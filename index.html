@@ -310,7 +310,7 @@ const SET=[
 {id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[s('lang','اللغة',['العربية (RTL)']),t('tz','المنطقة الزمنية'),s('dateFmt','صيغة التاريخ',['YYYY-MM-DD','DD/MM/YYYY'])]}];
 function b(k,l){return{k,l,t:'b'}}
 SET.forEach(g=>MODS[MODS.length-1].tabs.push({id:g.id,title:g.title,icon:g.icon,settings:g.id}));
-MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cf',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView});
+MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 
 /* ---------- ربط شجرة الحسابات والبيانات ---------- */
@@ -1311,7 +1311,7 @@ function aiFieldForm(){
    '<div class="ai-row2"><div class="ai-field"><label>النوع</label><select id="af_type">'+Object.keys(CF_TYPES).map(k=>'<option value="'+k+'">'+CF_TYPES[k]+'</option>').join('')+'</select></div>'+
    '<div class="ai-field"><label>خيارات (للقائمة)</label><input id="af_opts" placeholder="أ, ب, ج"></div></div>'+
    '<div class="ai-row2" style="margin-bottom:6px"><label class="chk" style="font-size:11.5px"><input type="checkbox" id="af_form" checked> في النموذج</label><label class="chk" style="font-size:11.5px"><input type="checkbox" id="af_list" checked> في الجدول</label></div>'+
-   '<div class="ai-actions"><button class="ai-btn pri" onclick="aiFieldSave()">➕ إضافة الحقل</button><button class="ai-btn" onclick="go(\'sys\',\'cf\')">إدارة كل الحقول</button></div>');
+   '<div class="ai-actions"><button class="ai-btn pri" onclick="aiFieldSave()">➕ إضافة الحقل</button><button class="ai-btn" onclick="go(\'sys\',\'cfields\')">إدارة كل الحقول</button></div>');
 }
 function aiFieldSave(){
   try{
