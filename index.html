@@ -70,6 +70,58 @@ th{background:var(--n);color:#fff;padding:10px}td{padding:9px 10px;border-top:1p
 .hint{font-size:11px;color:#2563eb;margin-top:3px;min-height:15px;font-weight:700}
 textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#0f172a;color:#e2e8f0;font-family:Consolas,monospace;font-size:12.5px;direction:ltr;text-align:left}
 @media(max-width:800px){#login{grid-template-columns:1fr}.brand{display:none}}
+/* ===== المساعد الذكي ===== */
+#aiFab{position:fixed;left:14px;bottom:14px;z-index:40;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff;border:0;border-radius:99px;padding:11px 16px;box-shadow:0 12px 26px rgba(11,31,68,.38);font-size:13px}
+#aiFab:active{transform:scale(.97)}
+#aiFab b{font-size:13px}
+#aiPanel{position:fixed;left:12px;bottom:74px;width:min(430px,calc(100vw - 24px));height:min(78vh,700px);z-index:60;background:#fff;border:1px solid var(--bd);border-radius:20px;box-shadow:0 26px 60px rgba(7,11,20,.42);display:flex;flex-direction:column;overflow:hidden}
+.ai-head{background:linear-gradient(120deg,#070b14,#0b1f44 55%,#1d4ed8);color:#fff;padding:11px 14px;display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.ai-head .t{font-weight:900;font-size:14px;flex:1;display:flex;flex-direction:column;line-height:1.3}
+.ai-head .t small{font-weight:700;color:#bfdbfe;font-size:10.5px}
+.ai-head button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:9px;padding:5px 8px;font-size:13px}
+.ai-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:9px;background:#f6f9ff}
+.ai-msg{background:#fff;border:1px solid var(--bd);border-radius:13px;padding:10px 12px;font-size:12.6px;line-height:1.85;max-width:100%;white-space:pre-wrap;word-break:break-word}
+.ai-msg.me{align-self:flex-start;background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff;border:0;max-width:88%}
+.ai-msg.sys{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a;font-weight:700}
+.ai-msg.err{background:#fff1f2;border-color:#fecdd3;color:#be123c;font-weight:700}
+.ai-msg.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;font-weight:700}
+.ai-msg h4{margin:0 0 6px;font-size:12.8px;color:var(--n)}
+.ai-tbl{width:100%;border-collapse:collapse;margin:6px 0;font-size:11.6px}
+.ai-tbl th{background:#0b1f44;color:#fff;padding:5px 6px;font-weight:700;text-align:right;border:0}
+.ai-tbl td{border-top:1px solid #e8eef6;padding:5px 6px;text-align:right}
+.ai-tbl tr:nth-child(even) td{background:#f8fafc}
+.ai-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ai-btn{background:#e2e8f0;color:#0f172a;border:0;border-radius:9px;padding:6px 11px;font-size:11.8px;font-weight:700}
+.ai-btn.pri{background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff}
+.ai-btn.grn{background:#059669;color:#fff}
+.ai-btn.red{background:#be123c;color:#fff}
+.ai-prop{border:1.5px solid #f59e0b;background:#fffbeb;border-radius:13px;padding:10px 12px;font-size:12.3px}
+.ai-prop .ph{font-weight:900;color:#92400e;margin-bottom:6px;font-size:12.6px}
+.ai-chg{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:11.8px;margin:6px 0;padding:6px 8px;background:#fff;border-radius:9px;border:1px solid #fde68a}
+.ai-chg .old{color:#be123c;text-decoration:line-through}
+.ai-chg .new{color:#047857;font-weight:900}
+.ai-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 2px;background:#fff;border-top:1px solid var(--bd);flex:0 0 auto}
+.ai-chip{white-space:nowrap;background:#f1f5f9;border:1px solid var(--bd);border-radius:99px;padding:6px 11px;font-size:11.6px;color:#334155;font-weight:700}
+.ai-chip:active{background:#e0e7ff}
+.ai-input{display:flex;gap:7px;padding:9px 10px 10px;background:#fff;flex:0 0 auto}
+.ai-input textarea{flex:1;resize:none;border:1px solid #cbd5e1;border-radius:11px;padding:9px 11px;font-size:12.6px;font-family:Cairo,sans-serif;max-height:88px;background:#f8fafc}
+.ai-input textarea:focus{outline:2px solid #93b4f8;background:#fff}
+.ai-input button{background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff;border:0;border-radius:11px;padding:0 16px;font-size:12.6px;font-weight:900}
+.ai-input button[disabled]{opacity:.5}
+.ai-lim{font-size:11.2px;color:#64748b;line-height:1.8}
+.ai-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ai-field{display:grid;gap:4px;margin-bottom:8px}
+.ai-field label{font-size:11.6px;font-weight:700;color:#475569}
+.ai-field input,.ai-field select,.ai-field textarea{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:12.4px;font-family:Cairo,sans-serif;background:#fff}
+.ai-tag{display:inline-block;background:#e0e7ff;color:#1e3a8a;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:900;margin-inline-start:4px}
+.ai-logrow{border-bottom:1px solid #eef2f7;padding:6px 0;font-size:11.8px}
+.ai-logrow b{color:var(--n)}
+.ai-logrow small{color:#64748b;display:block}
+@media(max-width:520px){
+  #aiPanel{left:0;right:0;bottom:0;width:100%;height:88vh;border-radius:20px 20px 0 0}
+  #aiFab{left:10px;bottom:10px;padding:10px 14px}
+}
+
 </style></head>
 <body>
 
@@ -97,6 +149,21 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
  </div>
  <div class="crumb" id="crumb"></div>
  <main id="main"></main>
+<button id="aiFab" onclick="aiOpen()" title="المساعد الذكي"><span style="font-size:17px">🤖</span><b>مساعد</b></button>
+<div id="aiPanel" class="hidden">
+ <div class="ai-head">
+  <div class="t">🤖 مساعد تنتوي <small id="aiMode">وضع بدون ذكاء اصطناعي</small></div>
+  <button onclick="aiShowLog()" title="سجل التغييرات">📜</button>
+  <button onclick="aiSettings()" title="الإعدادات">⚙️</button>
+  <button onclick="aiClose()" title="إغلاق">✕</button>
+ </div>
+ <div id="aiBody" class="ai-body"></div>
+ <div id="aiChips" class="ai-chips"></div>
+ <div class="ai-input">
+  <textarea id="aiText" rows="1" placeholder="اكتب طلبك… مثال: اعرض الأصناف تحت حد الطلب" onkeydown="aiKeyDown(event)"></textarea>
+  <button id="aiSend" onclick="aiSend()">إرسال</button>
+ </div>
+</div>
 </div>
 <div id="modal" class="modal hidden"></div>
 
@@ -105,8 +172,9 @@ const K='tantawe_erp_v2',$=s=>document.querySelector(s),today=()=>new Date().toI
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports'.split(' ');
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
-function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'YYYY-MM-DD',autoInvMove:true,showDiscCol:true,showTaxCol:true}};
+function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'YYYY-MM-DD',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash'}};
 COLL.forEach(c=>d[c]=[]);
+d.aiNotes=[];d.aiLog=[];d.customFields=[];
 d.coa=[['1','الأصول','أصول','',0],['11','الأصول المتداولة','أصول','1',0],['1101','الخزينة','أصول','11',0],['1102','البنوك','أصول','11',0],['1103','العملاء','أصول','11',0],['1104','المخزون','أصول','11',0],['12','الأصول الثابتة','أصول','1',0],['2','الالتزامات','التزامات','',0],['2101','الموردون','التزامات','2',0],['2102','ضريبة القيمة المضافة','التزامات','2',0],['3','حقوق الملكية','حقوق ملكية','',0],['3101','رأس المال','حقوق ملكية','3',0],['3102','الأرباح المرحلة','حقوق ملكية','3',0],['4','الإيرادات','إيرادات','',0],['4101','إيرادات المبيعات','إيرادات','4',0],['4102','إيرادات متنوعة وأرباح أخرى','إيرادات','4',0],['5','المصروفات','مصروفات','',0],['5101','تكلفة المشتريات','مصروفات','5',0],['5102','الرواتب والأجور','مصروفات','5',0],['5103','مصاريف عمومية وإدارية','مصروفات','5',0],['5104','مصاريف إيجار وصيانة','مصروفات','5',0]].map(a=>({code:a[0],name:a[1],type:a[2],parent:a[3],openBal:a[4]}));
 d.expenseTypes=[{name:'مصاريف إيجار',acc:'مصاريف إيجار وصيانة'},{name:'كهرباء ومياه',acc:'مصاريف عمومية وإدارية'},{name:'صيانة وتشغيل',acc:'مصاريف إيجار وصيانة'},{name:'دعاية وإعلان',acc:'مصاريف عمومية وإدارية'},{name:'مصاريف نثرية',acc:'مصاريف عمومية وإدارية'}];
 d.revenueTypes=[{name:'إيراد خدمات وفحص',acc:'إيرادات متنوعة وأرباح أخرى'},{name:'عمولات واستشارات',acc:'إيرادات متنوعة وأرباح أخرى'},{name:'أرباح بيع أصول',acc:'إيرادات متنوعة وأرباح أخرى'}];
@@ -242,7 +310,7 @@ const SET=[
 {id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[s('lang','اللغة',['العربية (RTL)']),t('tz','المنطقة الزمنية'),s('dateFmt','صيغة التاريخ',['YYYY-MM-DD','DD/MM/YYYY'])]}];
 function b(k,l){return{k,l,t:'b'}}
 SET.forEach(g=>MODS[MODS.length-1].tabs.push({id:g.id,title:g.title,icon:g.icon,settings:g.id}));
-MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView});
+MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cf',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 
 /* ---------- ربط شجرة الحسابات والبيانات ---------- */
@@ -398,6 +466,7 @@ function inp(f,tb,prefix='f_',valOverride){
   if(f.t=='r')return`<div><label>${f.l}</label><div class="cmb" data-ref="${f.o}"><input id="${id}" class="inp cmb-inp" value="${esc(v)}" placeholder="اضغط أو اكتب للبحث..." autocomplete="off"><div class="cmb-list hidden"></div></div>${f.k=='item'?`<div id="hint_${id}" class="hint"></div>`:''}</div>`;
   if(f.t=='n')return`<div><label>${f.l}</label><input id="${id}" type="number" step="any" class="inp" value="${esc(v)}"></div>`;
   if(f.t=='c')return`<div><label>${f.l}</label><input id="${id}" type="number" class="inp" readonly style="font-weight:900;color:var(--b)" value="${esc(v||0)}"></div>`;
+  if(f.t=='b')return`<div><label>${f.l}</label><label class="chk"><input type="checkbox" id="${id}" ${v?'checked':''}><span style="font-size:11.5px;color:#64748b">مُفعّل</span></label></div>`;
   return`<div><label>${f.l}</label><input id="${id}" type="${f.t=='d'?'date':'text'}" class="inp" value="${esc(v)}"></div>`;
 }
 
@@ -434,7 +503,7 @@ function doImportRow(tbId,srcColl,idx){
 }
 
 function crudView(B,tb){
-  const rows=db[tb.coll],fs=tb.fields;
+  const rows=db[tb.coll],fs=tb.fields.concat(cfFormFields(tb.coll));
   const impBtn=tb.importFrom?`<button type="button" class="btn green" style="margin-bottom:10px" onclick="openImportModal(findTab('${tb.id}'))">${esc(tb.importLabel)}</button>`:'';
   B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${tb.icon} ${tb.title}</h3>${impBtn}</div><form id="frm" class="grid">${fs.map(f=>inp(f,tb)).join('')}<button class="btn">حفظ</button></form></div>
   <div class="card"><div style="display:flex;gap:10px;margin-bottom:12px"><input id="q" class="inp" style="max-width:260px" placeholder="🔍 بحث..."><span style="flex:1"></span><button class="btn sec" onclick="printList('${tb.id}')">🖨️ طباعة القائمة</button></div><div class="tw"><table><thead><tr>${tb.num?'<th>الرقم</th>':''}${fs.map(f=>`<th>${f.l}</th>`).join('')}${tb.coll=='fixedAssets'?'<th>صافي القيمة</th>':''}<th></th></tr></thead><tbody id="tbd"></tbody></table></div></div>`;
@@ -455,6 +524,7 @@ function crudView(B,tb){
     e.preventDefault();
     const row={};
     for(const f of fs){
+      if(f.t=='b'){row[f.k]=$('#f_'+f.k).checked;continue}
       let v=$('#f_'+f.k).value;
       if(f.t=='r'&&v){
         const valid=refItems(f.o).some(x=>x.value==v);
@@ -478,7 +548,7 @@ function crudView(B,tb){
     const f=($('#q').value||'').toLowerCase(),sh=rows.map((r,i)=>({r,i})).filter(x=>JSON.stringify(x.r).toLowerCase().includes(f));
     $('#tbd').innerHTML=sh.map(({r,i})=>{
       const netFa=tb.coll=='fixedAssets'?`<td><b>${money((+r.val||0)-(+r.accDep||0))}</b></td>`:'';
-      return`<tr>${tb.num?`<td><b>${esc(r.id)}</b></td>`:''}${fs.map(f=>`<td>${f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?r[f.k]:money(r[f.k])):esc(r[f.k])}</td>`).join('')}${netFa}<td class="act"><button title="طباعة" onclick="printRow('${tb.id}',${i})">🖨️</button><button title="حذف" onclick="delRow('${tb.id}',${i})">🗑️</button></td></tr>`;
+      return`<tr>${tb.num?`<td><b>${esc(r.id)}</b></td>`:''}${fs.map(f=>f.custom?`<td>${cfCell(f,r[f.k])}</td>`:`<td>${f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?r[f.k]:money(r[f.k])):esc(r[f.k])}</td>`).join('')}${netFa}<td class="act"><button title="طباعة" onclick="printRow('${tb.id}',${i})">🖨️</button>${cfFor(tb.coll).length?`<button title="تعديل الحقول المخصصة" onclick="cfEditRow('${tb.id}',${i})">✏️</button>`:''}<button title="حذف" onclick="delRow('${tb.id}',${i})">🗑️</button></td></tr>`;
     }).join('')||`<tr><td colspan="${fs.length+(tb.coll=='fixedAssets'?3:2)}" class="empty">لا توجد بيانات بعد — أضف أول سجل من النموذج أعلاه</td></tr>`;
   };
   $('#q').oninput=draw;draw();
@@ -698,10 +768,10 @@ function printHtml(title,body,chainCall){
   },400);
 }
 function printDoc(tb,row,chainCall){
-  printHtml(tb.title+(row.id?' رقم '+row.id:''),`<table>${tb.fields.map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k])}</td></tr>`).join('')}</table>`,chainCall);
+  printHtml(tb.title+(row.id?' رقم '+row.id:''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
 }
 function printRow(id,i){const tb=findTab(id);printDoc(tb,db[tb.coll][i])}
-function printList(id){const tb=findTab(id);printHtml(tb.title,`<table><tr>${tb.fields.map(f=>`<th>${f.l}</th>`).join('')}</tr>${db[tb.coll].map(r=>`<tr>${tb.fields.map(f=>`<td>${esc(r[f.k])}</td>`).join('')}</tr>`).join('')}</table>`)}
+function printList(id){const tb=findTab(id),pf=tb.fields.concat(cfAllFields(tb.coll));printHtml(tb.title,`<table><tr>${pf.map(f=>`<th>${f.l}</th>`).join('')}</tr>${db[tb.coll].map(r=>`<tr>${pf.map(f=>`<td>${f.custom?cfCell(f,r[f.k]):esc(r[f.k])}</td>`).join('')}</tr>`).join('')}</table>`)}
 
 function askPrint(tb,row){
   const m=$('#modal');
@@ -719,6 +789,684 @@ function askPrint(tb,row){
   };
   $('#pno').onclick=()=>m.classList.add('hidden');
 }
+
+/* ============================================================
+   الحقول المخصصة + المساعد الذكي — TANTAWE ERP
+   ============================================================ */
+const CF_TYPES={text:'نص',number:'رقم',date:'تاريخ',select:'قائمة اختيار',checkbox:'نعم / لا'};
+function cfReg(){if(!Array.isArray(db.customFields))db.customFields=[];return db.customFields}
+function cfEntities(){const out=[];MODS.flatMap(m=>m.tabs).forEach(tb=>{if(tb.coll&&tb.fields&&!out.some(x=>x.coll==tb.coll))out.push({coll:tb.coll,label:tb.title,icon:tb.icon})});return out}
+function cfFor(coll){return cfReg().filter(f=>f.coll==coll)}
+function cfNewKey(){let k;do{k='cf_'+Math.random().toString(36).slice(2,8)}while(cfReg().some(f=>f.k==k));return k}
+function cfDesc(f){
+  const b={k:f.k,l:f.label,custom:1,cfId:f.id,ftype:f.type};
+  if(f.type=='number')return Object.assign(b,{t:'n',v:0});
+  if(f.type=='date')return Object.assign(b,{t:'d'});
+  if(f.type=='select')return Object.assign(b,{t:'s',o:(f.options&&f.options.length?f.options:['—'])});
+  if(f.type=='checkbox')return Object.assign(b,{t:'b'});
+  return Object.assign(b,{t:'t',v:''});
+}
+function cfFormFields(coll){return cfFor(coll).filter(f=>f.showInForm!==false).map(cfDesc)}
+function cfAllFields(coll){return cfFor(coll).map(cfDesc)}
+function cfCell(f,v){if(f.ftype=='checkbox')return v?'✅ نعم':'—';if(v===undefined||v===null||v==='')return '—';return esc(v)}
+function cfAdd(o){
+  const reg=cfReg(),label=String(o.label||'').trim();
+  if(!label)throw new Error('اسم الحقل مطلوب');
+  const ent=cfEntities().find(e=>e.coll==o.coll);
+  if(!ent)throw new Error('الشاشة غير معروفة: '+String(o.coll||''));
+  if(reg.some(f=>f.coll==o.coll&&f.label==label))throw new Error('يوجد حقل بنفس الاسم في شاشة '+ent.label+': '+label);
+  const type=CF_TYPES[o.type]?o.type:'text';
+  const opts=(Array.isArray(o.options)?o.options:String(o.options||'').split(/[,،]/)).map(x=>String(x).trim()).filter(Boolean);
+  if(type=='select'&&!opts.length)throw new Error('حقل القائمة يحتاج خياراً واحداً على الأقل');
+  const f={id:'cf'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),k:cfNewKey(),coll:o.coll,label,type,options:type=='select'?opts:[],showInForm:o.showInForm!==false,showInList:o.showInList!==false};
+  reg.push(f);save();
+  return f;
+}
+function cfDel(coll,id){db.customFields=cfReg().filter(f=>!(f.coll==coll&&f.id==id));save()}
+function cfEditRow(tabId,i){
+  const tb=findTab(tabId),row=db[tb.coll][i],fs=cfAllFields(tb.coll);
+  if(!fs.length){alert('لا توجد حقول مخصصة في هذه الشاشة');return}
+  const m=$('#modal');
+  m.innerHTML='<div style="max-width:520px;text-align:right"><h3 style="margin:0 0 4px">✏️ تعديل الحقول المخصصة</h3><div style="color:#64748b;font-size:11.5px;margin-bottom:10px">'+esc(tb.title)+(row.id?' — '+esc(row.id):'')+'</div><form id="cfef" style="display:grid;gap:8px">'+fs.map(f=>inp(f,tb,'e_',row[f.k])).join('')+'<div class="r"><button class="btn">حفظ</button><button type="button" class="btn sec" onclick="$(\'#modal\').classList.add(\'hidden\')">إلغاء</button></div></form></div>';
+  m.classList.remove('hidden');
+  $('#cfef').onsubmit=ev=>{
+    ev.preventDefault();
+    fs.forEach(f=>{
+      const el=$('#e_'+f.k);if(!el)return;
+      let v=f.t=='b'?el.checked:(f.t=='n'?+el.value||0:el.value);
+      row[f.k]=v;
+    });
+    save();log('تعديل حقول مخصصة في '+tb.title+(row.id?' '+row.id:''));
+    m.classList.add('hidden');render();
+  };
+  initCombos();
+}
+/* ---------- إدارة الحقول المخصصة ---------- */
+function cfAdminView(B){
+  const ents=cfEntities();
+  const cur=window.__cfCur&&ents.some(e=>e.coll==window.__cfCur)?window.__cfCur:ents[0].coll;
+  window.__cfCur=cur;
+  const list=cfFor(cur);
+  B.innerHTML=`<div class="card"><h3>🧩 الحقول المخصصة — أضف حقلاً لأي شاشة بدون كود</h3>
+   <div class="grid" style="margin-bottom:12px">
+     <div><label>الشاشة</label><select id="cf_ent" class="inp">${ents.map(e=>`<option value="${esc(e.coll)}" ${e.coll==cur?'selected':''}>${e.icon} ${esc(e.label)}</option>`).join('')}</select></div>
+   </div>
+   <form id="cf_add" class="grid">
+     <div><label>اسم الحقل</label><input id="cf_label" class="inp" placeholder="مثال: الرقم الضريبي" required></div>
+     <div><label>النوع</label><select id="cf_type" class="inp">${Object.keys(CF_TYPES).map(k=>`<option value="${k}">${CF_TYPES[k]}</option>`).join('')}</select></div>
+     <div><label>خيارات القائمة (بفاصلة)</label><input id="cf_opts" class="inp" placeholder="صغير, متوسط, كبير"></div>
+     <label class="chk"><input type="checkbox" id="cf_form" checked> يظهر في النموذج</label>
+     <label class="chk"><input type="checkbox" id="cf_list" checked> يظهر في الجدول</label>
+     <button class="btn">➕ إضافة الحقل</button>
+   </form></div>
+   <div class="card"><h3>الحقول المسجلة في: ${esc((ents.find(e=>e.coll==cur)||{}).label||cur)}</h3>
+   <div class="tw"><table><thead><tr><th>اسم الحقل</th><th>النوع</th><th>في النموذج</th><th>في الجدول</th><th>التحكم</th></tr></thead><tbody>
+   ${list.map(f=>`<tr><td><b>${esc(f.label)}</b></td><td>${CF_TYPES[f.type]||f.type}${f.type=='select'?' — '+esc((f.options||[]).join(' / ')):''}</td><td>${f.showInForm!==false?'✅':'—'}</td><td>${f.showInList!==false?'✅':'—'}</td>
+   <td class="act"><button title="تعديل الاسم" onclick="cfRename('${esc(f.coll)}','${esc(f.id)}')">✏️</button><button title="إظهار/إخفاء" onclick="cfToggle('${esc(f.coll)}','${esc(f.id)}')">👁️</button><button title="حذف" onclick="cfRemove('${esc(f.coll)}','${esc(f.id)}')">🗑️</button></td></tr>`).join('')||`<tr><td colspan="5" class="empty">لا توجد حقول مخصصة في هذه الشاشة بعد</td></tr>`}
+   </tbody></table></div>
+   <div class="ai-lim" style="margin-top:10px">الحقول المخصصة تُخزَّن مع بيانات النظام في هذا المتصفح، وتظهر في النموذج والجدول والطباعة فوراً. القيم تُحفظ مع كل سجل.</div>
+   </div>`;
+  $('#cf_ent').onchange=()=>{window.__cfCur=$('#cf_ent').value;render()};
+  $('#cf_add').onsubmit=e=>{
+    e.preventDefault();
+    try{
+      const nm=$('#cf_label').value;
+      cfAdd({coll:cur,label:nm,type:$('#cf_type').value,options:$('#cf_opts').value,showInForm:$('#cf_form').checked,showInList:$('#cf_list').checked});
+      log('إضافة حقل مخصص في '+((ents.find(x=>x.coll==cur)||{}).label||cur)+': '+nm);
+      render();
+    }catch(err){alert(err.message)}
+  };
+}
+function cfRename(coll,id){const f=cfReg().find(x=>x.coll==coll&&x.id==id);if(!f)return;const v=prompt('اسم الحقل الجديد:',f.label);if(v&&v.trim()&&v.trim()!=f.label){f.label=v.trim();save();log('تعديل اسم حقل مخصص إلى '+f.label);render()}}
+function cfToggle(coll,id){const f=cfReg().find(x=>x.coll==coll&&x.id==id);if(!f)return;if(f.showInForm!==false&&f.showInList!==false)f.showInForm=false;else if(f.showInForm===false&&f.showInList!==false)f.showInList=false;else{f.showInForm=true;f.showInList=true}save();render()}
+function cfRemove(coll,id){const f=cfReg().find(x=>x.coll==coll&&x.id==id);if(!f)return;if(confirm('حذف الحقل "'+f.label+'"؟ القيم المسجلة له لن تظهر بعد الحذف.')){cfDel(coll,id);log('حذف حقل مخصص: '+f.label);render()}}
+/* ============================================================
+   محرك الفحص المحلي (يعمل بدون ذكاء اصطناعي)
+   ============================================================ */
+const MONEY_KEYS=new Set(['price','cost','total','amt','balance','sal','val','salvage','accDep','openBal','bud','limit','disc','rate','comm','stmt','wage','net','amount']);
+const isMoneyKey=k=>MONEY_KEYS.has(k);
+function aiFmtNum(v){const n=Number(v||0);return n.toLocaleString('en-US',{maximumFractionDigits:2})}
+function aiDiag(){
+  const out=[],lowLimit=i=>(+i.min||+S().lowStock||0);
+  const low=db.items.filter(i=>(+i.qty||0)<=lowLimit(i));
+  if(low.length)out.push({key:'low',icon:'📦',sev:'warn',title:'أصناف وصلت أو تحت حد الطلب',n:low.length,
+    cols:['الصنف','الكود','الرصيد','حد الطلب','سعر البيع'],
+    rows:low.slice(0,8).map(i=>[i.name,i.code||'—',aiFmtNum(i.qty),aiFmtNum(lowLimit(i)),aiFmtNum(i.price)]),
+    more:Math.max(0,low.length-8),
+    acts:[{t:'📝 حفظ قائمة مشتريات في الملاحظات',f:()=>{
+      const txt='مشتريات مطلوبة ('+today()+'): '+low.map(i=>i.name+' × '+Math.max(1,lowLimit(i)*2-(+i.qty||0))).join('، ');
+      aiNoteSave(txt);aiSay('تم حفظ قائمة المشتريات في الملاحظات:<br><b>'+esc(txt)+'</b>','ok');
+    }},{t:'فتح شاشة الأصناف',f:()=>go('inv','it')}]});
+  const dupMap={};
+  db.salesInvoices.forEach((r,idx)=>{const k=[r.cust,r.item,r.qty,r.total,r.dt].join('|');(dupMap[k]=dupMap[k]||[]).push({r,idx})});
+  const dups=Object.values(dupMap).filter(g=>g.length>1);
+  if(dups.length)out.push({key:'dup',icon:'🧾',sev:'warn',title:'فواتير مبيعات مكررة (نفس العميل والصنف والكمية والإجمالي والتاريخ)',n:dups.reduce((s,g)=>s+g.length-1,0),
+    cols:['الفاتورة','العميل','الصنف','الكمية','الإجمالي','التاريخ'],
+    rows:dups.slice(0,5).flatMap(g=>g.slice(1).map(x=>[x.r.id||'—',x.r.cust||'—',x.r.item||'—',aiFmtNum(x.r.qty),aiFmtNum(x.r.total),x.r.dt||'—'])),
+    more:Math.max(0,dups.length-5),
+    acts:[{t:'🧹 حذف النسخ المكررة',f:()=>{
+      const changes=[],targets=[];
+      dups.forEach(g=>g.slice(1).forEach(x=>{targets.push(x.idx);changes.push({label:'حذف فاتورة '+(x.r.id||'—')+' — '+(x.r.cust||'')+' / '+(x.r.item||''),old:'إجمالي '+aiFmtNum(x.r.total),new:'محذوفة'})}));
+      aiPropose('حذف فواتير مبيعات مكررة',targets.length+' فاتورة ستُحذف. الحذف لا يعيد المخزون ولا يعكس القيد المحاسبي — راجعها قبل التأكيد.',changes,()=>{
+        targets.sort((a,b)=>b-a).forEach(i=>db.salesInvoices.splice(i,1));
+        save();log('المساعد: حذف '+targets.length+' فاتورة مبيعات مكررة');
+        aiLogAdd('حذف','حذف '+targets.length+' فاتورة مبيعات مكررة','نسخ مكررة في فواتير المبيعات');
+        render();
+      });
+    }},{t:'فتح شاشة الفواتير',f:()=>go('sales','si')}]});
+  const neg=db.items.filter(i=>(+i.qty||0)<0);
+  if(neg.length)out.push({key:'neg',icon:'⚠️',sev:'bad',title:'أصناف برصيد مخزون سالب',n:neg.length,
+    cols:['الصنف','الكود','الرصيد الحالي'],rows:neg.slice(0,8).map(i=>[i.name,i.code||'—',aiFmtNum(i.qty)]),
+    more:Math.max(0,neg.length-8),
+    acts:[{t:'🛠️ تسوية الأرصدة السالبة إلى صفر',f:()=>{
+      const changes=neg.map(i=>({label:i.name,old:'الرصيد '+aiFmtNum(i.qty),new:'الرصيد 0'}));
+      aiPropose('تسوية الأصناف السالبة إلى صفر',neg.length+' صنف سيُسجَّل له إذن تسوية بالرصيد الفعلي = 0.',changes,()=>{
+        neg.forEach(i=>{const row={dt:today(),item:i.name,qty:0,reason:'تسوية تلقائية — رصيد سالب (المساعد)'};if(H.adjustments)H.adjustments(row);db.adjustments.push(row)});
+        save();log('المساعد: تسوية '+neg.length+' صنف برصيد سالب');
+        aiLogAdd('تسوية','تسوية '+neg.length+' صنف برصيد سالب إلى صفر',neg.map(i=>i.name+': '+i.qty).join(' | '));
+        render();
+      });
+    }}]});
+  const rules=[
+    {coll:'items',title:'أصناف بدون كود',test:i=>!String(i.code||'').trim(),open:['inv','it']},
+    {coll:'items',title:'أصناف بدون سعر بيع',test:i=>!(+i.price>0),open:['inv','it']},
+    {coll:'items',title:'أصناف بدون تكلفة',test:i=>!(+i.cost>0),open:['inv','it']},
+    {coll:'customers',title:'عملاء بدون رقم هاتف',test:i=>!String(i.phone||'').trim(),open:['sales','cu']},
+    {coll:'customers',title:'عملاء بدون حد ائتمان محدد',test:i=>!(+i.limit>0),open:['sales','cu']},
+    {coll:'vendors',title:'موردون بدون رقم هاتف',test:i=>!String(i.phone||'').trim(),open:['pur','vn']},
+    {coll:'salesInvoices',title:'فواتير مبيعات بدون عميل',test:i=>!String(i.cust||'').trim(),open:['sales','si']},
+    {coll:'salesInvoices',title:'فواتير مبيعات بقيمة صفر',test:i=>!(+i.total>0),open:['sales','si']},
+    {coll:'employees',title:'موظفون بدون وظيفة',test:i=>!String(i.job||'').trim(),open:['hr','em']}
+  ];
+  rules.forEach(r=>{
+    const hits=(db[r.coll]||[]).filter(r.test);
+    if(!hits.length)return;
+    out.push({key:'miss_'+r.coll+'_'+hits.length,icon:'🧩',sev:'info',title:r.title,n:hits.length,
+      cols:['السجل','التفاصيل'],rows:hits.slice(0,6).map(i=>[i.name||i.id||i.item||'—',i.phone||i.cust||i.job||'—']),
+      more:Math.max(0,hits.length-6),acts:[{t:'فتح الشاشة لإكمال البيانات',f:()=>go(r.open[0],r.open[1])}]});
+  });
+  const negCh=db.channels.filter(c=>(+c.balance||0)<0);
+  if(negCh.length)out.push({key:'negch',icon:'🏦',sev:'bad',title:'خزائن أو بنوك برصيد سالب',n:negCh.length,
+    cols:['الخزينة / البنك','الرصيد'],rows:negCh.map(c=>[c.name,aiFmtNum(c.balance)]),more:0,
+    acts:[{t:'فتح شاشة الخزائن',f:()=>go('acc','ch')}]});
+  const over=db.customers.map(c=>{const a=sum(db.salesInvoices.filter(i=>i.cust==c.name&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==c.name),'amt')-sum(db.creditNotes.filter(i=>i.cust==c.name),'amt');return{c,bal:a}}).filter(x=>x.c.limit>0&&x.bal>x.c.limit);
+  if(over.length)out.push({key:'credit',icon:'💳',sev:'warn',title:'عملاء تجاوزوا حد الائتمان',n:over.length,
+    cols:['العميل','الرصيد المستحق','حد الائتمان'],rows:over.slice(0,8).map(x=>[x.c.name,aiFmtNum(x.bal),aiFmtNum(x.c.limit)]),more:Math.max(0,over.length-8),
+    acts:[{t:'فتح شاشة العملاء',f:()=>go('sales','cu')}]});
+  if(!db.items.length&&!db.customers.length&&!db.salesInvoices.length)out.push({key:'empty',icon:'🌱',sev:'info',title:'النظام جديد — لا توجد أصناف أو عملاء أو فواتير بعد',n:0,cols:[],rows:[],more:0,
+    acts:[{t:'➕ إضافة صنف',f:()=>go('inv','it')},{t:'➕ إضافة عميل',f:()=>go('sales','cu')},{t:'🧩 إضافة حقل لشاشة',f:()=>aiFieldForm()}]});
+  return out;
+}
+function aiSalesSummary(from,to){
+  const inv=db.salesInvoices.filter(r=>{const dt=String(r.dt||'');return (!from||dt>=from)&&(!to||dt<=to)});
+  const total=sum(inv,'total'),tax=+S().taxRate||0;
+  const byItem={},byCust={};
+  inv.forEach(r=>{byItem[r.item]=(byItem[r.item]||0)+(+r.total||0);byCust[r.cust]=(byCust[r.cust]||0)+(+r.total||0)});
+  const topItem=Object.entries(byItem).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const topCust=Object.entries(byCust).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const rets=db.salesReturns.filter(r=>{const dt=String(r.dt||'');return (!from||dt>=from)&&(!to||dt<=to)});
+  const cols=sum(db.collections.filter(r=>{const dt=String(r.dt||'');return (!from||dt>=from)&&(!to||dt<=to)}),'amt');
+  return {from:from||'البداية',to:to||'اليوم',invoices:inv.length,revenue:total,taxRate:tax,returns:sum(rets,'total'),collected:cols,
+    avgInvoice:inv.length?+(total/inv.length).toFixed(2):0,topItems:topItem,topCustomers:topCust,currency:S().currency};
+}
+/* ============================================================
+   طبقة الأدوات التي يستدعيها الموديل على بيانات النظام
+   ============================================================ */
+function aiEnts(){
+  const out={};
+  MODS.forEach(m=>m.tabs.forEach(tb=>{
+    if(!tb.coll||!tb.fields||out[tb.coll])return;
+    const tmap={t:'text',n:'number',d:'date',s:'select',r:'ref',c:'computed'};
+    const fields=tb.fields.map(f=>({k:f.k,l:f.l,t:tmap[f.t]||'text',money:isMoneyKey(f.k),opts:f.o||null}))
+      .concat(cfAllFields(tb.coll).map(f=>({k:f.k,l:f.l,t:f.ftype,money:false,custom:true,opts:f.o||null})));
+    out[tb.coll]={coll:tb.coll,label:tb.title,mod:m.id,tab:tb.id,tabObj:tb,fields};
+  }));
+  return out;
+}
+function aiFindRec(coll,ref){
+  const arr=db[coll]||[];
+  if(ref===undefined||ref===null||ref==='')return null;
+  let i=arr.findIndex(r=>String(r.id||'')===String(ref));
+  if(i<0){const n=Number(ref);if(!isNaN(n)&&n>=1&&n<=arr.length)i=n-1}
+  return i<0?null:{row:arr[i],index:i};
+}
+function aiCoerce(E,values){
+  const row={},bad=[];
+  Object.keys(values||{}).forEach(k=>{
+    const f=E.fields.find(x=>x.k===k);
+    if(!f){bad.push(k);return}
+    let v=values[k];
+    if(f.t==='number'||f.t==='computed')v=Number(v)||0;
+    else if(f.t==='checkbox')v=!!v;
+    else v=(v===null||v===undefined)?'':String(v);
+    row[k]=v;
+  });
+  if(bad.length)throw new Error('حقول غير موجودة في شاشة '+E.label+': '+bad.join(', ')+'. الحقول المتاحة: '+E.fields.map(f=>f.k).join(', '));
+  return row;
+}
+function aiCreateRow(coll,values){
+  const E=aiEnts()[coll];if(!E)throw new Error('شاشة غير معروفة: '+coll);
+  const tab=E.tabObj,row=aiCoerce(E,values);
+  if(tab.calc)row.total=+((( +row.qty||0)*(+row.price||0)*(1-(+row.disc||0)/100))*(1+(tab.tax?(+S().taxRate||0)/100:0))).toFixed(2);
+  if(tab.id=='sr'||tab.id=='pr'){if(!row.total){const i=db.items.find(x=>x.name==row.item);row.total=(+row.qty||0)*(i?(i.price||0):0)}}
+  if(H[coll]&&H[coll](row,tab)===false)throw new Error('النظام رفض العملية (رصيد مخزون غير كافٍ أو تجاوز حد الائتمان)');
+  if(tab.num)row.id=(S()[tab.pf]||'')+(db[coll].length+1);
+  db[coll].push(row);
+  return row;
+}
+function aiApplyUpdate(coll,ref,values){
+  const E=aiEnts()[coll];if(!E)throw new Error('شاشة غير معروفة: '+coll);
+  const hit=aiFindRec(coll,ref);if(!hit)throw new Error('لم أجد السجل: '+ref);
+  const row=aiCoerce(E,values),changes=[];
+  Object.keys(row).forEach(k=>{
+    const f=E.fields.find(x=>x.k===k)||{l:k};
+    if(String(hit.row[k]??'')!==String(row[k]??''))changes.push({k,label:f.l,old:hit.row[k]??'—',new:row[k],money:isMoneyKey(k)});
+  });
+  return {hit,row,changes};
+}
+function aiNoteSave(text){
+  if(!Array.isArray(db.aiNotes))db.aiNotes=[];
+  db.aiNotes.unshift({ts:new Date().toLocaleString('ar-EG'),text:String(text||'').trim()});
+  db.aiNotes=db.aiNotes.slice(0,100);save();
+  aiLogAdd('ملاحظة','حفظ ملاحظة',String(text||'').slice(0,160));
+}
+/* ---------- تعريف الأدوات للموديل ---------- */
+const AI_DECLS=[
+ {name:'business_overview',description:'ملخص أرقام النظام: المبيعات، المشتريات، النقدية، قيمة المخزون، عدد العملاء والأصناف.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'list_entities',description:'قائمة شاشات النظام (الجداول) المتاحة مع معرّف كل شاشة واسمها.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'get_entity_schema',description:'حقول شاشة معينة وأنواعها، وأيها مالي. استخدمها قبل الإضافة أو التعديل.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING',description:'معرّف الشاشة مثل items أو customers أو salesInvoices'}},required:['entity']}},
+ {name:'list_records',description:'قراءة سجلات شاشة معينة، مع بحث نصي اختياري.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},search:{type:'STRING'},limit:{type:'NUMBER'}},required:['entity']}},
+ {name:'get_record',description:'قراءة سجل واحد بالمعرّف أو برقم الصف.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},id:{type:'STRING'}},required:['entity','id']}},
+ {name:'list_low_stock',description:'الأصناف التي وصلت أو تحت حد الطلب.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'find_duplicate_invoices',description:'فواتير المبيعات المكررة (نفس العميل والصنف والكمية والإجمالي والتاريخ).',parameters:{type:'OBJECT',properties:{}}},
+ {name:'find_negative_stock',description:'الأصناف التي رصيدها سالب.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'find_missing_fields',description:'سجلات ناقصة البيانات (بدون هاتف، بدون سعر، بدون كود، بدون عميل...).',parameters:{type:'OBJECT',properties:{entity:{type:'STRING',description:'اختياري: شاشة محددة'}}}},
+ {name:'summarize_sales',description:'ملخص المبيعات في فترة: الإجمالي، عدد الفواتير، أعلى الأصناف والعملاء، التحصيل.',parameters:{type:'OBJECT',properties:{from:{type:'STRING',description:'YYYY-MM-DD'},to:{type:'STRING',description:'YYYY-MM-DD'}},required:['from','to']}},
+ {name:'run_diagnostics',description:'فحص شامل للنظام وإرجاع كل المشاكل التي وجدها محلياً.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'create_record',description:'إضافة سجل جديد في أي شاشة. القيم في values_json ككائن JSON. لو فيه قيمة مالية (سعر/مبلغ/إجمالي/رصيد/حد ائتمان) سيُعرض على المستخدم للتأكيد قبل التطبيق.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},values_json:{type:'STRING',description:'مثال: {"name":"صنف جديد","code":"A1","unit":"قطعة"}'}},required:['entity','values_json']}},
+ {name:'update_record',description:'تعديل سجل موجود. القيم في values_json. أي تغيير مالي يُعرض للتأكيد مع القيمة القديمة والجديدة.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},id:{type:'STRING'},values_json:{type:'STRING'}},required:['entity','id','values_json']}},
+ {name:'delete_record',description:'حذف سجل. يُعرض دائماً على المستخدم للتأكيد قبل الحذف.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},id:{type:'STRING'}},required:['entity','id']}},
+ {name:'add_custom_field',description:'إضافة حقل مخصص لشاشة (بدون كود). يُطبَّق فوراً ويظهر في النموذج والجدول.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},label:{type:'STRING',description:'اسم الحقل بالعربي'},type:{type:'STRING',description:'text أو number أو date أو select أو checkbox'},options:{type:'STRING',description:'خيارات القائمة مفصولة بفاصلة (لنوع select)'},show_in_form:{type:'BOOLEAN'},show_in_list:{type:'BOOLEAN'}},required:['entity','label','type']}},
+ {name:'list_custom_fields',description:'الحقول المخصصة المسجلة، اختيارياً لشاشة واحدة.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'}}}},
+ {name:'delete_custom_field',description:'حذف حقل مخصص بالاسم. يُعرض للتأكيد.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},label:{type:'STRING'}},required:['entity','label']}},
+ {name:'save_note',description:'حفظ ملاحظة عمل يستطيع تذكّرها لاحقاً (طلبات، قرارات، أرقام مهمة).',parameters:{type:'OBJECT',properties:{text:{type:'STRING'}},required:['text']}},
+ {name:'list_notes',description:'قراءة الملاحظات المحفوظة.',parameters:{type:'OBJECT',properties:{}}}
+];
+/* ---------- تنفيذ الأدوات ---------- */
+function aiRunTool(name,args){
+  const E=aiEnts();
+  switch(name){
+    case 'business_overview':{
+      return {sales:sum(db.salesInvoices,'total'),purchases:sum(db.purInvoices,'total'),cash:sum(db.channels,'balance'),
+        stockValue:db.items.reduce((s,i)=>s+(+i.qty||0)*(+i.price||0),0),customers:db.customers.length,items:db.items.length,
+        vendors:db.vendors.length,invoices:db.salesInvoices.length,
+        lowStock:db.items.filter(i=>(+i.qty||0)<=(+i.min||+S().lowStock||0)).length,currency:S().currency};
+    }
+    case 'list_entities':return Object.values(E).map(e=>({entity:e.coll,label:e.label}));
+    case 'get_entity_schema':{
+      const e=E[args.entity];if(!e)throw new Error('شاشة غير معروفة: '+args.entity+'. المتاح: '+Object.keys(E).join(', '));
+      return {entity:e.coll,label:e.label,fields:e.fields.map(f=>({key:f.k,label:f.l,type:f.t,money:!!f.money,options:f.opts||undefined,custom:!!f.custom}))};
+    }
+    case 'list_records':{
+      const e=E[args.entity];if(!e)throw new Error('شاشة غير معروفة: '+args.entity);
+      let rows=db[e.coll]||[];
+      const q=String(args.search||'').toLowerCase();
+      if(q)rows=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
+      const lim=Math.min(50,Math.max(1,+args.limit||20));
+      return {entity:e.coll,total:rows.length,shown:Math.min(lim,rows.length),rows:rows.slice(0,lim).map(r=>{const o={};Object.keys(r).forEach(k=>{if(!k.startsWith('_'))o[k]=r[k]});return o})};
+    }
+    case 'get_record':{
+      const hit=aiFindRec(args.entity,args.id);if(!hit)throw new Error('لم أجد السجل: '+args.id);
+      return hit.row;
+    }
+    case 'list_low_stock':{
+      const lim=i=>(+i.min||+S().lowStock||0);
+      const rows=db.items.filter(i=>(+i.qty||0)<=lim(i));
+      return {count:rows.length,items:rows.map(i=>({name:i.name,code:i.code,qty:i.qty,min:lim(i),price:i.price,cost:i.cost}))};
+    }
+    case 'find_duplicate_invoices':{
+      const map={};db.salesInvoices.forEach((r,i)=>{const k=[r.cust,r.item,r.qty,r.total,r.dt].join('|');(map[k]=map[k]||[]).push({id:r.id,index:i+1,cust:r.cust,item:r.item,qty:r.qty,total:r.total,dt:r.dt})});
+      const groups=Object.values(map).filter(g=>g.length>1);
+      return {groups:groups.length,duplicates:groups.map(g=>({records:g}))};
+    }
+    case 'find_negative_stock':{
+      const rows=db.items.filter(i=>(+i.qty||0)<0);
+      return {count:rows.length,items:rows.map(i=>({name:i.name,code:i.code,qty:i.qty}))};
+    }
+    case 'find_missing_fields':{
+      const rules=[
+        {entity:'items',title:'أصناف بدون كود',test:i=>!String(i.code||'').trim()},
+        {entity:'items',title:'أصناف بدون سعر بيع',test:i=>!(+i.price>0)},
+        {entity:'items',title:'أصناف بدون تكلفة',test:i=>!(+i.cost>0)},
+        {entity:'customers',title:'عملاء بدون هاتف',test:i=>!String(i.phone||'').trim()},
+        {entity:'vendors',title:'موردون بدون هاتف',test:i=>!String(i.phone||'').trim()},
+        {entity:'salesInvoices',title:'فواتير بدون عميل',test:i=>!String(i.cust||'').trim()},
+        {entity:'employees',title:'موظفون بدون وظيفة',test:i=>!String(i.job||'').trim()}
+      ].filter(r=>!args.entity||r.entity==args.entity);
+      return {findings:rules.map(r=>{const hits=(db[r.entity]||[]).filter(r.test);return hits.length?{entity:r.entity,problem:r.title,count:hits.length,records:hits.slice(0,10).map(i=>({id:i.id,name:i.name||i.item||'',phone:i.phone||'',job:i.job||''}))}:null}).filter(Boolean)};
+    }
+    case 'summarize_sales':return aiSalesSummary(args.from,args.to);
+    case 'run_diagnostics':return {findings:aiDiag().map(d=>({title:d.title,count:d.n,rows:d.rows.slice(0,5)}))};
+    case 'create_record':{
+      const e=E[args.entity];if(!e)throw new Error('شاشة غير معروفة: '+args.entity);
+      let vals={};try{vals=typeof args.values_json==='string'?JSON.parse(args.values_json):(args.values_json||{})}catch(err){throw new Error('values_json ليس JSON صالح')}
+      const probe=aiCoerce(e,vals);
+      const moneyKeys=Object.keys(probe).filter(k=>isMoneyKey(k)&&(+probe[k]||probe[k]));
+      if(moneyKeys.length){
+        const changes=moneyKeys.map(k=>({label:(e.fields.find(f=>f.k==k)||{}).l||k,old:'—',new:probe[k]}));
+        const pid=aiPropose('إضافة سجل في '+e.label+' فيه قيم مالية','راجع القيم المالية قبل التأكيد. لن يُحفظ شيء قبل ضغط تأكيد.',changes,()=>{
+          const row=aiCreateRow(args.entity,vals);save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
+          aiLogAdd('إضافة','إضافة سجل في '+e.label,JSON.stringify(vals).slice(0,300));render();
+        });
+        return {status:'pending_user_confirmation',proposal_id:pid,note:'لم يُحفظ بعد. عُرضت القيم على المستخدم للتأكيد.'};
+      }
+      const row=aiCreateRow(args.entity,vals);save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
+      aiLogAdd('إضافة','إضافة سجل في '+e.label,JSON.stringify(vals).slice(0,300));render();
+      return {status:'created',entity:args.entity,record:row};
+    }
+    case 'update_record':{
+      const e=E[args.entity];if(!e)throw new Error('شاشة غير معروفة: '+args.entity);
+      let vals={};try{vals=typeof args.values_json==='string'?JSON.parse(args.values_json):(args.values_json||{})}catch(err){throw new Error('values_json ليس JSON صالح')}
+      const r=aiApplyUpdate(args.entity,args.id,vals);
+      if(!r.changes.length)return {status:'no_change',note:'القيم مطابقة بالفعل'};
+      const money=r.changes.filter(c=>c.money);
+      const doApply=()=>{
+        r.changes.forEach(c=>{r.hit.row[c.k]=r.row[c.k]});
+        save();log('المساعد: تعديل في '+e.label+' '+(r.hit.row.id||''));
+        aiLogAdd('تعديل','تعديل في '+e.label+' '+(r.hit.row.id||''),r.changes.map(c=>c.label+': '+c.old+' ← '+c.new).join(' | '));
+        render();
+      };
+      if(money.length){
+        const pid=aiPropose('تعديل قيم مالية في '+e.label,'السجل: '+(r.hit.row.id||('صف '+(r.hit.index+1)))+'. راجع الفرق قبل التأكيد.',r.changes,doApply);
+        return {status:'pending_user_confirmation',proposal_id:pid,changes:r.changes,note:'لم يُطبَّق بعد.'};
+      }
+      doApply();
+      return {status:'updated',changes:r.changes};
+    }
+    case 'delete_record':{
+      const e=E[args.entity];if(!e)throw new Error('شاشة غير معروفة: '+args.entity);
+      const hit=aiFindRec(args.entity,args.id);if(!hit)throw new Error('لم أجد السجل: '+args.id);
+      const pid=aiPropose('حذف سجل من '+e.label,'سيُحذف السجل نهائياً. الحذف لا يعكس القيود أو المخزون المرتبط.',[{label:'حذف '+(hit.row.id||('صف '+(hit.index+1))),old:JSON.stringify(hit.row).slice(0,120),new:'محذوف'}],()=>{
+        db[args.entity].splice(hit.index,1);save();log('المساعد: حذف من '+e.label);
+        aiLogAdd('حذف','حذف سجل من '+e.label,JSON.stringify(hit.row).slice(0,300));render();
+      });
+      return {status:'pending_user_confirmation',proposal_id:pid,note:'لم يُحذف بعد.'};
+    }
+    case 'add_custom_field':{
+      const f=cfAdd({coll:args.entity,label:args.label,type:args.type,options:args.options,showInForm:args.show_in_form!==false,showInList:args.show_in_list!==false});
+      const ent=E[args.entity];
+      log('المساعد: إضافة حقل مخصص "'+f.label+'" في '+(ent?ent.label:args.entity));
+      aiLogAdd('حقل مخصص','إضافة حقل "'+f.label+'" في '+(ent?ent.label:args.entity),'النوع: '+f.type);
+      render();
+      return {status:'created',field:{entity:f.coll,label:f.label,type:f.type,options:f.options,show_in_form:f.showInForm,show_in_list:f.showInList},note:'ظهر الحقل فوراً في شاشة '+(ent?ent.label:args.entity)};
+    }
+    case 'list_custom_fields':{
+      const rows=cfReg().filter(f=>!args.entity||f.coll==args.entity);
+      return {count:rows.length,fields:rows.map(f=>({entity:f.coll,entity_label:(E[f.coll]||{}).label||f.coll,label:f.label,type:f.type,options:f.options,in_form:f.showInForm!==false,in_list:f.showInList!==false}))};
+    }
+    case 'delete_custom_field':{
+      const f=cfReg().find(x=>x.coll==args.entity&&x.label==String(args.label||'').trim());
+      if(!f)throw new Error('لا يوجد حقل بهذا الاسم في '+args.entity);
+      const pid=aiPropose('حذف حقل مخصص','الحقل "'+f.label+'" سيُحذف من النموذج والجدول. القيم المسجلة تبقى في البيانات لكنها لن تُعرض.',[{label:f.label,old:'موجود',new:'محذوف'}],()=>{
+        cfDel(f.coll,f.id);log('المساعد: حذف حقل مخصص '+f.label);
+        aiLogAdd('حقل مخصص','حذف حقل "'+f.label+'"',f.coll);render();
+      });
+      return {status:'pending_user_confirmation',proposal_id:pid};
+    }
+    case 'save_note':aiNoteSave(args.text);return {status:'saved'};
+    case 'list_notes':return {count:(db.aiNotes||[]).length,notes:(db.aiNotes||[]).slice(0,20)};
+    default:throw new Error('أداة غير معروفة: '+name);
+  }
+}
+/* ============================================================
+   الواجهة: اللوحة، المحادثة، المقترحات، الإعدادات
+   ============================================================ */
+const AI={hist:[],busy:false,props:{},diag:null,off:false,init:false};
+const AI_KEY_STORE='tantawe_gemini_key';
+const aiKey=()=>{try{return localStorage.getItem(AI_KEY_STORE)||''}catch(e){return ''}};
+const aiSetKey=k=>{try{k?localStorage.setItem(AI_KEY_STORE,k):localStorage.removeItem(AI_KEY_STORE)}catch(e){}};
+function aiLogAdd(kind,summary,detail){
+  if(!Array.isArray(db.aiLog))db.aiLog=[];
+  db.aiLog.unshift({ts:new Date().toLocaleString('ar-EG'),kind,summary,detail:detail||''});
+  db.aiLog=db.aiLog.slice(0,200);
+  log('المساعد: '+summary);save();
+}
+function aiFmt(t){
+  return esc(String(t||'')).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^###?\s*(.+)$/gm,'<b>$1</b>').replace(/`([^`]+)`/g,'<span style="background:#eef2f7;border-radius:5px;padding:0 4px">$1</span>').replace(/\n/g,'<br>');
+}
+function aiSay(html,cls){
+  const b=$('#aiBody');if(!b)return null;
+  const d=document.createElement('div');d.className='ai-msg '+(cls||'');d.innerHTML=html;
+  b.appendChild(d);b.scrollTop=b.scrollHeight;return d;
+}
+function aiBusy(on){AI.busy=on;const btn=$('#aiSend');if(btn){btn.disabled=!!on;btn.textContent=on?'…':'إرسال'}}
+function aiOpen(){
+  $('#aiPanel').classList.remove('hidden');
+  if(!AI.init){AI.init=true;aiChipsRender();aiWelcome()}
+  aiModeUpdate();
+  const b=$('#aiBody');if(b)b.scrollTop=b.scrollHeight;
+  setTimeout(()=>{const t=$('#aiText');if(t&&window.innerWidth>520)t.focus()},200);
+}
+function aiClose(){$('#aiPanel').classList.add('hidden')}
+function aiModeUpdate(){
+  const el=$('#aiMode');if(!el)return;
+  el.textContent=AI.off?'وضع بدون ذكاء اصطناعي':(aiKey()?'متصل بـ Gemini':'بدون مفتاح — الفحص والإصلاح متاحان');
+}
+/* ---------- المقترحات والتأكيد ---------- */
+function aiPropose(title,note,changes,apply){
+  const id='p'+Math.random().toString(36).slice(2,9);
+  AI.props[id]={title,note,changes,apply};
+  const rows=(changes||[]).map(c=>`<div class="ai-chg"><span>${esc(c.label)}</span><span><span class="old">${esc(c.old)}</span> ← <span class="new">${esc(c.new)}</span></span></div>`).join('');
+  aiSay(`<div class="ai-prop" id="prop_${id}"><div class="ph">⚠️ ${esc(title)}</div><div style="font-size:11.8px;color:#78350f">${esc(note||'')}</div>${rows}<div class="ai-actions"><button class="ai-btn grn" onclick="aiApply('${id}')">✅ تأكيد</button><button class="ai-btn" onclick="aiCancel('${id}')">إلغاء</button></div></div>`);
+  return id;
+}
+function aiApply(id){
+  const p=AI.props[id];if(!p){aiSay('انتهت صلاحية هذا المقترح.','err');return}
+  try{p.apply()}catch(e){aiSay('تعذر التنفيذ: '+esc(e.message||e),'err');return}
+  delete AI.props[id];
+  const el=document.getElementById('prop_'+id);
+  if(el){el.className='ai-msg ok';el.innerHTML='✅ تم التنفيذ: '+esc(p.title)+'<div class="ai-lim">'+new Date().toLocaleString('ar-EG')+' — مسجّل في سجل التغييرات</div>'}
+  aiModeUpdate();
+}
+function aiCancel(id){
+  const p=AI.props[id];if(!p)return;
+  delete AI.props[id];
+  const el=document.getElementById('prop_'+id);
+  if(el){el.className='ai-msg';el.innerHTML='↩️ أُلغي: '+esc(p.title)+' — لم يُطبَّق أي تغيير.'}
+}
+/* ---------- الفحص المحلي ---------- */
+function aiRunDiag(quiet){
+  const f=aiDiag();AI.diag=f;
+  if(!f.length){aiSay('✅ فحصت النظام: لا توجد مشاكل واضحة في البيانات الحالية.','ok');return f}
+  aiSay('<h4>🔍 الفحص: '+f.length+' ملاحظة</h4><div class="ai-lim">كل إصلاح يحتاج ضغطك عليه، وأي تغيير مالي يظهر بقيمته القديمة والجديدة قبل التنفيذ.</div>','sys');
+  f.forEach((d,idx)=>{
+    let html='<h4>'+d.icon+' '+esc(d.title)+(d.n?' <span class="ai-tag">'+d.n+'</span>':'')+'</h4>';
+    if(d.rows&&d.rows.length){
+      html+='<table class="ai-tbl"><thead><tr>'+d.cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+      if(d.more)html+='<div class="ai-lim">+ '+d.more+' سجل آخر</div>';
+    }
+    html+='<div class="ai-actions">'+(d.acts||[]).map((a,i)=>'<button class="ai-btn" onclick="aiAct('+idx+','+i+')">'+esc(a.t)+'</button>').join('')+'</div>';
+    aiSay(html);
+  });
+  return f;
+}
+function aiAct(i,j){
+  const d=AI.diag&&AI.diag[i];if(!d)return;
+  const a=(d.acts||[])[j];if(!a)return;
+  try{a.f()}catch(e){aiSay('تعذر: '+esc(e.message||e),'err')}
+}
+/* ---------- الشرائح السريعة ---------- */
+const AI_CHIPS=[
+ {t:'🔍 فحص سريع',f:()=>aiRunDiag()},
+ {t:'📦 تحت حد الطلب',f:()=>aiChipLow()},
+ {t:'🧾 فواتير مكررة',f:()=>aiChipDup()},
+ {t:'⚠️ أرصدة سالبة',f:()=>aiChipNeg()},
+ {t:'📊 مبيعات الشهر',f:()=>aiChipSales()},
+ {t:'🧩 إضافة حقل',f:()=>aiFieldForm()},
+ {t:'📝 ملاحظاتي',f:()=>aiNotesView()},
+ {t:'⚙️ الإعدادات',f:()=>aiSettings()}
+];
+function aiChipsRender(){$('#aiChips').innerHTML=AI_CHIPS.map((c,i)=>'<button class="ai-chip" onclick="aiChip('+i+')">'+c.t+'</button>').join('')}
+function aiChip(i){try{AI_CHIPS[i].f()}catch(e){aiSay('تعذر: '+esc(e.message||e),'err')}}
+function aiChipLow(){
+  const lim=i=>(+i.min||+S().lowStock||0),low=db.items.filter(i=>(+i.qty||0)<=lim(i));
+  if(!low.length){aiSay('✅ كل الأصناف فوق حد الطلب.','ok');return}
+  aiSay('<h4>📦 '+low.length+' صنف تحت حد الطلب</h4><table class="ai-tbl"><thead><tr><th>الصنف</th><th>الرصيد</th><th>حد الطلب</th><th>سعر البيع</th></tr></thead><tbody>'+low.slice(0,12).map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+aiFmtNum(i.qty)+'</td><td>'+aiFmtNum(lim(i))+'</td><td>'+aiFmtNum(i.price)+'</td></tr>').join('')+'</tbody></table><div class="ai-actions"><button class="ai-btn" onclick="go(\'inv\',\'it\')">فتح شاشة الأصناف</button><button class="ai-btn pri" onclick="aiChip(0)">الفحص الكامل</button></div>');
+}
+function aiChipDup(){
+  const map={};db.salesInvoices.forEach(r=>{const k=[r.cust,r.item,r.qty,r.total,r.dt].join('|');(map[k]=map[k]||[]).push(r)});
+  const g=Object.values(map).filter(x=>x.length>1);
+  if(!g.length){aiSay('✅ لا توجد فواتير مبيعات مكررة.','ok');return}
+  aiSay('<h4>🧾 '+g.length+' مجموعة فواتير مكررة</h4><table class="ai-tbl"><thead><tr><th>العميل</th><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th></tr></thead><tbody>'+g.slice(0,10).map(x=>'<tr><td>'+esc(x[0].cust||'—')+'</td><td>'+esc(x[0].item||'—')+'</td><td>'+aiFmtNum(x[0].qty)+'</td><td>'+aiFmtNum(x[0].total)+'</td><td>'+esc(x[0].dt||'—')+'</td></tr>').join('')+'</tbody></table><div class="ai-actions"><button class="ai-btn pri" onclick="aiChip(0)">الفحص الكامل + إصلاح</button></div>');
+}
+function aiChipNeg(){
+  const neg=db.items.filter(i=>(+i.qty||0)<0);
+  if(!neg.length){aiSay('✅ لا توجد أرصدة سالبة.','ok');return}
+  aiSay('<h4>⚠️ '+neg.length+' صنف برصيد سالب</h4><table class="ai-tbl"><thead><tr><th>الصنف</th><th>الرصيد</th></tr></thead><tbody>'+neg.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+aiFmtNum(i.qty)+'</td></tr>').join('')+'</tbody></table><div class="ai-actions"><button class="ai-btn pri" onclick="aiChip(0)">الفحص الكامل + تسوية</button></div>');
+}
+function aiChipSales(){
+  const d=new Date(),from=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01',to=today();
+  const s=aiSalesSummary(from,to);
+  aiSay('<h4>📊 مبيعات '+from+' → '+to+'</h4><div>عدد الفواتير: <b>'+s.invoices+'</b><br>إجمالي المبيعات: <b>'+money(s.revenue)+'</b><br>متوسط الفاتورة: <b>'+money(s.avgInvoice)+'</b><br>المرتجعات: <b>'+money(s.returns)+'</b><br>المحصّل: <b>'+money(s.collected)+'</b></div>'+
+   (s.topItems.length?'<div class="ai-lim" style="margin-top:6px">أعلى الأصناف: '+s.topItems.map(x=>esc(x[0])+' ('+aiFmtNum(x[1])+')').join('، ')+'</div>':'')+
+   (s.topCustomers.length?'<div class="ai-lim">أعلى العملاء: '+s.topCustomers.map(x=>esc(x[0])+' ('+aiFmtNum(x[1])+')').join('، ')+'</div>':''));
+}
+function aiNotesView(){
+  const n=db.aiNotes||[];
+  if(!n.length){aiSay('لا توجد ملاحظات محفوظة بعد. اكتب طلبك للمساعد وسيحفظ الملاحظات هنا.','sys');return}
+  aiSay('<h4>📝 ملاحظاتي ('+n.length+')</h4>'+n.map((x,i)=>'<div class="ai-logrow"><b>'+esc(x.text)+'</b><small>'+esc(x.ts)+' <a style="color:#be123c;cursor:pointer" onclick="aiNoteDel('+i+')">حذف</a></small></div>').join(''));
+}
+function aiNoteDel(i){const n=db.aiNotes||[];if(!n[i])return;n.splice(i,1);save();aiSay('تم حذف الملاحظة.','ok')}
+function aiShowLog(){
+  const l=db.aiLog||[];
+  if(!l.length){aiSay('سجل التغييرات فاضي — لم أغيّر أي شيء بعد.','sys');return}
+  aiSay('<h4>📜 سجل تغييرات المساعد ('+l.length+')</h4>'+l.slice(0,40).map(x=>'<div class="ai-logrow"><b>'+esc(x.summary)+'</b><small>'+esc(x.ts)+' · '+esc(x.kind)+(x.detail?' · '+esc(x.detail):'')+'</small></div>').join(''));
+}
+/* ---------- إضافة حقل من اللوحة ---------- */
+function aiFieldForm(){
+  const ents=cfEntities();
+  aiSay('<h4>🧩 إضافة حقل لشاشة</h4>'+
+   '<div class="ai-field"><label>الشاشة</label><select id="af_ent">'+ents.map(e=>'<option value="'+esc(e.coll)+'">'+e.icon+' '+esc(e.label)+'</option>').join('')+'</select></div>'+
+   '<div class="ai-field"><label>اسم الحقل</label><input id="af_label" placeholder="مثال: الرقم الضريبي"></div>'+
+   '<div class="ai-row2"><div class="ai-field"><label>النوع</label><select id="af_type">'+Object.keys(CF_TYPES).map(k=>'<option value="'+k+'">'+CF_TYPES[k]+'</option>').join('')+'</select></div>'+
+   '<div class="ai-field"><label>خيارات (للقائمة)</label><input id="af_opts" placeholder="أ, ب, ج"></div></div>'+
+   '<div class="ai-row2" style="margin-bottom:6px"><label class="chk" style="font-size:11.5px"><input type="checkbox" id="af_form" checked> في النموذج</label><label class="chk" style="font-size:11.5px"><input type="checkbox" id="af_list" checked> في الجدول</label></div>'+
+   '<div class="ai-actions"><button class="ai-btn pri" onclick="aiFieldSave()">➕ إضافة الحقل</button><button class="ai-btn" onclick="go(\'sys\',\'cf\')">إدارة كل الحقول</button></div>');
+}
+function aiFieldSave(){
+  try{
+    const ent=$('#af_ent').value,label=$('#af_label').value;
+    const f=cfAdd({coll:ent,label,type:$('#af_type').value,options:$('#af_opts').value,showInForm:$('#af_form').checked,showInList:$('#af_list').checked});
+    const E=aiEnts()[ent];
+    aiLogAdd('حقل مخصص','إضافة حقل "'+f.label+'" في '+(E?E.label:ent),'النوع: '+f.type);
+    aiSay('✅ تمت إضافة الحقل <b>'+esc(f.label)+'</b> في شاشة <b>'+esc(E?E.label:ent)+'</b> وظهر فوراً في النموذج والجدول.','ok');
+    render();
+  }catch(e){aiSay('تعذر: '+esc(e.message||e),'err')}
+}
+/* ---------- الإعدادات ---------- */
+function aiSettings(){
+  const has=!!aiKey();
+  aiSay('<h4>⚙️ إعدادات المساعد</h4>'+
+   '<div class="ai-field"><label>مفتاح Google Gemini (مجاني)</label><input id="ai_key_inp" type="password" autocomplete="off" placeholder="'+(has?'مفتاح محفوظ — اكتب مفتاحاً جديداً لتغييره':'الصق المفتاح هنا')+'"></div>'+
+   '<div class="ai-field"><label>الموديل</label><input id="ai_model_inp" value="'+esc(S().aiModel||'gemini-2.5-flash')+'"></div>'+
+   '<div class="ai-actions"><button class="ai-btn pri" onclick="aiSaveKey()">حفظ</button><button class="ai-btn" onclick="aiPing()">اختبار الاتصال</button>'+(has?'<button class="ai-btn red" onclick="aiClearKey()">مسح المفتاح</button>':'')+'</div>'+
+   '<div class="ai-lim" style="margin-top:8px">المفتاح يُخزَّن في متصفحك (localStorage) فقط، ولا يُكتب في الكود ولا يُرسل لأي جهة غير Google. '+
+   'لو مش عندك مفتاح: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a>، سجّل بحساب Google، اضغط Create API key، وانسخ المفتاح هنا. مجاني بالكامل ضمن حدود الاستخدام.</div>'+
+   '<div class="ai-lim" style="margin-top:8px"><b>حدود بصراحة:</b> الخطة المجانية محدودة بعدد الطلبات في الدقيقة واليوم، ولو خلص الحد هعمل بالوضع المحلي. البيانات في هذا المتصفح فقط، فأنا لا أرى أي جهاز آخر. والمفتاح في متصفح على صفحة ثابتة مناسب لاستخدامك الشخصي، لكن لو هتشارك اللينك مع حد تاني لازم يتشال.</div>');
+}
+function aiSaveKey(){
+  const v=($('#ai_key_inp').value||'').trim(),m=($('#ai_model_inp').value||'').trim();
+  if(m){S().aiModel=m;save()}
+  if(v){if(v.length<20){aiSay('المفتاح قصير جداً — مفتاح Gemini عادة أطول من كذا. راجع النسخ.','err');return}aiSetKey(v);AI.off=false;aiSay('✅ تم حفظ المفتاح في متصفحك.','ok');aiModeUpdate();aiSay('اكتب طلبك دلوقتي، أو اضغط «اختبار الاتصال» للتأكد.','sys')}
+  else aiSay('تم حفظ الإعدادات.','ok');
+}
+function aiClearKey(){aiSetKey('');AI.off=false;aiModeUpdate();aiSay('تم مسح المفتاح من المتصفح. اللوحة هتشتغل بالوضع المحلي.','ok')}
+async function aiPing(){
+  const key=aiKey();
+  if(!key){aiSay('مفيش مفتاح محفوظ. الصق المفتاح واضغط حفظ الأول.','err');return}
+  aiSay('بجرّب الاتصال بـ Gemini…','sys');
+  try{
+    const j=await aiRequest(key,[{role:'user',parts:[{text:'اكتب كلمة: تم'}]}],null,true);
+    const txt=((j.candidates||[])[0]||{}).content;
+    aiSay('✅ الاتصال شغال. رد الموديل: '+esc(((txt&&txt.parts)||[]).map(p=>p.text||'').join(' ').slice(0,80)),'ok');
+  }catch(e){aiError(e,true)}
+}
+/* ---------- استدعاء Gemini ---------- */
+function aiSystem(){
+  const ents=Object.values(aiEnts()).map(e=>e.coll+' ('+e.label+')').join('، ');
+  return 'أنت "مساعد تنتوي"، المساعد الذكي داخل نظام TANTAWE ERP لمحمد. تتكلم بالعربية المصرية المبسطة وتكون مختصر وعملي.\n'+
+  'قواعد ثابتة:\n'+
+  '1) استخدم الأدوات دائماً لقراءة أو تغيير أي بيانات. لا تخترع أرقاماً أو سجلات. لو الأداة رجعت خطأ، اشرحه ببساطة واقترح الخطوة التالية.\n'+
+  '2) أي تغيير مالي (سعر، تكلفة، مبلغ، إجمالي، رصيد، حد ائتمان، دفعة) لا يُطبَّق تلقائياً: الأدوات تعرضه على المستخدم بالقيمة القديمة والجديدة. قول له يراجع ويضغط تأكيد، ولا تدّعي أنه تم قبل التأكيد.\n'+
+  '3) الحذف دائماً يحتاج تأكيد المستخدم.\n'+
+  '4) إضافة سجلات غير مالية، إضافة الحقول المخصصة، وحفظ الملاحظات تُطبَّق فوراً وتُسجَّل.\n'+
+  '5) الإجابات قصيرة: الأرقام أولاً ثم سطر توضيحي. استخدم عملة النظام ('+S().currency+').\n'+
+  '6) لو طلب إضافة حقل لشاشة، استخدم add_custom_field بمعرّف الشاشة الصحيح (مثال: العملاء = customers، الأصناف = items، فواتير المبيعات = salesInvoices).\n'+
+  '7) البيانات محفوظة في متصفح المستخدم فقط — لا تدّعي أنك ترى بيانات أجهزة أو فروع أخرى.\n'+
+  '8) لا تذكر مفاتيح API ولا تفاصيل تقنية عن الطلبات.\n'+
+  'شاشات النظام (المعرّف والاسم): '+ents+'.\n'+
+  'تاريخ اليوم: '+today()+'.';
+}
+async function aiRequest(key,contents,tools,plain){
+  const models=[(S().aiModel||'gemini-2.5-flash'),'gemini-flash-latest','gemini-2.0-flash','gemini-1.5-flash'].filter((v,i,a)=>v&&a.indexOf(v)===i);
+  let lastErr=null;
+  for(const m of models){
+    const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent';
+    const body={contents,generationConfig:{temperature:0.25,maxOutputTokens:2048}};
+    if(!plain)body.systemInstruction={parts:[{text:aiSystem()}]};
+    if(tools&&tools.length)body.tools=[{functionDeclarations:tools}];
+    let r;
+    try{
+      r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+    }catch(e){const err=new Error('تعذر الوصول لخدمة Gemini. اتأكد من الإنترنت.');err.net=true;throw err}
+    const txt=await r.text();
+    let j={};try{j=JSON.parse(txt)}catch(e){}
+    if(r.ok)return j;
+    const msg=((j.error&&j.error.message)||txt||('HTTP '+r.status)).slice(0,300);
+    lastErr=new Error(msg);lastErr.status=r.status;
+    if(r.status==404||/not found|not supported|unsupported/i.test(msg))continue;
+    throw lastErr;
+  }
+  throw lastErr||new Error('تعذر الوصول للموديل');
+}
+async function aiAsk(text){
+  const key=aiKey();
+  if(!key||AI.off){aiLocal(text);return}
+  AI.hist.push({role:'user',parts:[{text}]});
+  aiBusy(true);
+  try{
+    let rounds=0;
+    while(rounds++<6){
+      const j=await aiRequest(key,AI.hist.slice(-20),AI_DECLS,false);
+      const cand=(j.candidates||[])[0]||{};
+      const parts=(cand.content&&cand.content.parts)||[];
+      const calls=parts.filter(p=>p.functionCall);
+      const out=parts.filter(p=>p.text).map(p=>p.text).join('\n').trim();
+      if(calls.length){
+        AI.hist.push({role:'model',parts});
+        const res=[];
+        for(const p of calls){
+          const fc=p.functionCall||{};
+          let result;
+          try{result=aiRunTool(fc.name,fc.args||{})}
+          catch(e){result={error:String(e.message||e)}}
+          res.push({functionResponse:{name:fc.name,response:result}});
+        }
+        AI.hist.push({role:'user',parts:res});
+        continue;
+      }
+      if(out){AI.hist.push({role:'model',parts});aiSay(aiFmt(out));return}
+      break;
+    }
+    aiSay('الموديل مارجعش إجابة واضحة. جرّب صياغة أبسط، أو استخدم «فحص سريع».','sys');
+  }catch(e){aiError(e)}finally{aiBusy(false);aiModeUpdate()}
+}
+function aiError(e,quiet){
+  const st=e&&e.status;
+  let msg='';
+  if(st==400||st==403)msg='المفتاح مرفوض من Google. اتأكد إنك نسخته كامل وإن Gemini API مفعّل على المشروع، أو اعمل مفتاح جديد من AI Studio.';
+  else if(st==429)msg='وصلت لحد الاستخدام المجاني (طلبات كتير في وقت قصير). استنى دقيقة وأعد المحاولة، أو استخدم الوضع المحلي دلوقتي.';
+  else if(e&&e.net)msg='مفيش اتصال بالإنترنت أو خدمة Gemini مش متاحة دلوقتي.';
+  else msg='حصل خطأ في الاتصال بالموديل: '+((e&&e.message)||'غير معروف');
+  aiSay('⚠️ '+esc(msg),'err');
+  if(!quiet){
+    AI.off=true;aiModeUpdate();
+    aiSay('هكمّل معاك بالوضع المحلي: نفس الفحص والإصلاحات بدون ذكاء اصطناعي.','sys');
+    aiRunDiag();
+  }
+}
+/* ---------- الوضع المحلي (بدون AI) ---------- */
+function aiLocal(text){
+  aiSay('<b>أنت:</b> '+esc(text),'me');
+  if(/فحص|مشكل|دقق|اختبر|راجع/.test(text)){aiRunDiag();return}
+  if(/حد الطلب|ناقص|قليل/.test(text)){aiChipLow();return}
+  if(/مكرر/.test(text)){aiChipDup();return}
+  if(/سالب/.test(text)){aiChipNeg();return}
+  if(/ملخص|مبيعات|إيراد/.test(text)){aiChipSales();return}
+  if(/حقل/.test(text)){aiFieldForm();return}
+  if(/ملاحظ/.test(text)){aiNotesView();return}
+  if(/سجل|عملت ايه|غيّرت/.test(text)){aiShowLog();return}
+  aiSay('دلوقتي أنا في الوضع المحلي، فنفّذ الفحص والإصلاحات الجاهزة فقط. للأسئلة الحرة (زي «ليه مبيعات الشهر أقل؟» أو «ضيف صنف اسمه كذا بسعر كذا») محتاج مفتاح Gemini المجاني — من ⚙️ الإعدادات، دقيقة واحدة.',"sys");
+  aiRunDiag();
+}
+function aiNoKeyCard(){
+  aiSay('<h4>المفتاح لسه مش متسجل</h4>أقدر أشتغل معاك دلوقتي بالفحص والإصلاح بدون أي مفتاح. لو عايز أسئلة حرة وأوامر بالكلام، هات مفتاح Gemini مجاني: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a> → سجّل بحساب Google → Create API key → انسخ المفتاح → الصقه هنا.<div class="ai-actions"><button class="ai-btn pri" onclick="aiSettings()">⚙️ إضافة المفتاح</button><button class="ai-btn" onclick="aiRunDiag()">🔍 الفحص المحلي</button></div>','sys');
+}
+function aiWelcome(){
+  aiSay('<h4>أهلاً يا محمد 👋</h4>أنا المساعد جوه النظام: أقرأ بياناتك، أفحصها، أضيف سجلات، أضيف حقول لأي شاشة، وأحفظ ملاحظاتك.<br><br><b>الحدود بصراحة:</b><div class="ai-lim">• البيانات محفوظة في هذا المتصفح فقط — أنا أرى اللي في المتصفح ده ومش شايف أي جهاز تاني.<br>• المفتاح المجاني من Gemini له حد للطلبات (في الدقيقة وفي اليوم). لو خلص أو فشل الاتصال هعمل بالوضع المحلي بنفس الفحص.<br>• المفتاح بيتخزن في متصفحك بس، ومش بيتبعت لحد غير Google، ومش موجود في الكود.<br>• أي تغيير في فلوس (سعر/مبلغ/إجمالي/رصيد/دفعة) بيتعرض عليك بالقيمة القديمة والجديدة، ومش بيتنفذ غير لما تضغط تأكيد.</div>');
+  if(!aiKey())aiNoKeyCard();
+  aiModeUpdate();
+  aiRunDiag();
+}
+function aiSend(){
+  if(AI.busy)return;
+  const el=$('#aiText');if(!el)return;
+  const text=(el.value||'').trim();if(!text)return;
+  el.value='';
+  if(!aiKey()||AI.off)aiLocal(text);else aiAsk(text);
+}
+function aiKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSend()}}
+window.__ai={tool:aiRunTool,diag:aiDiag,ents:aiEnts,propose:aiPropose,apply:aiApply,open:aiOpen,ask:aiAsk,local:aiLocal,sales:aiSalesSummary};
 
 boot();
 </script>
