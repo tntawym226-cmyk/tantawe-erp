@@ -164,6 +164,7 @@ function drawList(tb){
 
 /* ---------------- create / edit ---------------- */
 function openRecordForm(tbId,index){
+  if(!guardWrite(index==null?'create':'edit'))return;
   const tb=findTab(tbId); if(!tb)return;
   const isEdit=index!==undefined&&index!==null;
   const rec=isEdit?(db[tb.coll][index]||{}):{};
@@ -192,6 +193,7 @@ function recalcForm(tb){
   if(el)el.value=+(g('qty')*g('price')*(1-g('disc')/100)*(1+(tb.tax?(+S().taxRate||0)/100:0))).toFixed(2);
 }
 function saveRecordForm(tbId,index){
+  if(!guardWrite(index==null?'create':'edit'))return;
   const tb=findTab(tbId);
   const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   const {row,bad}=readForm(fs,'rf_');
@@ -221,6 +223,7 @@ function saveRecordForm(tbId,index){
   if(S().askPrint&&tb.num&&typeof askPrint==='function')askPrint(tb,row);
 }
 function deleteRecord(tbId,index){
+  if(!guardWrite('delete'))return;
   const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
   confirmDialog(T('حذف سجل','Delete record'),
     `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${TRANSACTIONAL.has(tb.coll)?T('لن يتم عكس القيود المرتبطة به.','Related entries will not be reversed.'):''}`,

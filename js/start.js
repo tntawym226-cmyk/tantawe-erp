@@ -15,6 +15,7 @@
     if(DEMO){db=demoData();demoPostAll()}
     else{migrateDocs();legacySync()}
     installDocTabs();installReportTabs();installAdminTabs();
+  try{installStockTabs()}catch(e){console.error(e)}
   }catch(e){console.error('install',e)}
   try{boot()}catch(e){
     console.error(e);

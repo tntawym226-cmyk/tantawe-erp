@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e1729">
+<meta name="theme-color" content="#12141a">
 <title>TANTAWE ERP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="assets/theme.css">
 </head>
@@ -52,12 +52,12 @@
     <div class="side-head">
       <span class="brand-mark">T</span>
       <div class="side-title"><b id="cname"></b><small>ERP</small></div>
-      <button class="side-collapse" id="collapseBtn" onclick="toggleCollapse()" title="تصغير القائمة">‹</button>
     </div>
     <div class="side-scroll"><nav id="nav" class="nav"></nav></div>
     <div class="side-foot">
       <button class="lang-toggle" id="langBtn" onclick="toggleLang()" title="Language">EN</button>
       <span id="licBadge" class="lic-badge"></span>
+      <button class="side-collapse" id="collapseBtn" onclick="toggleCollapse()" title="تصغير القائمة" aria-label="collapse">‹</button>
     </div>
   </aside>
 
@@ -65,15 +65,15 @@
     <header class="top topbar">
       <button class="icon-btn only-mobile" id="menuBtn" onclick="toggleNav()" aria-label="القائمة">☰</button>
       <div class="gsearch" id="gsearchWrap">
-        <span class="gs-ic">⌕</span>
+        <span class="gs-ic" id="gsIc"></span>
         <input id="gsearch" autocomplete="off" placeholder="ابحث عن عميل، صنف، فاتورة…" oninput="gsearchInput(event)" onkeydown="gsearchKey(event)" onfocus="gsearchInput(event)">
         <kbd>Ctrl K</kbd>
         <div class="gs-results hidden" id="gsResults"></div>
       </div>
       <span class="sp"></span>
-      <button class="btn ghost sm hide-sm" onclick="openPalette()" title="كل الشاشات (Ctrl K)">⌘ شاشات</button>
+      <button class="btn ghost sm hide-sm" id="paletteBtn" onclick="openPalette()" title="كل الشاشات (Ctrl K)">⌘ شاشات</button>
       <div class="user-chip" onclick="openUserMenu(event)">
-        <span class="avatar" id="who">👤</span>
+        <span class="avatar" id="who">T</span>
         <span class="u-name hide-sm" id="uname"></span>
         <span class="caret">▾</span>
       </div>
@@ -123,5 +123,6 @@
 <script src="js/demo.js"></script>
 <script src="js/reports.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/stock.js"></script>
 <script src="js/start.js"></script>
 </body></html>

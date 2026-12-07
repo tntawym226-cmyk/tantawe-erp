@@ -15,6 +15,26 @@ function docStatusBadge(d){
 }
 function docFilterState(){ if(!window.__docF)window.__docF={}; return window.__docF; }
 
+
+/* ---------- document chains ---------- */
+function docNextTypes(type){
+  const map={
+    quote:[['so','أمر بيع','Sales order'],['invoice','فاتورة مبيعات','Sales invoice']],
+    so:[['invoice','فاتورة مبيعات','Sales invoice']],
+    rfp:[['po','أمر شراء','Purchase order']],
+    po:[['bill','فاتورة مشتريات','Vendor bill']]
+  };
+  return (map[type]||[]).map(([t,ar,en])=>({type:t,label:T(ar,en)}));
+}
+function docChainButtons(d,big){
+  const next=docNextTypes(d.type);
+  if(!next.length||d.status!=='confirmed')return '';
+  const ic={invoice:'receipt',so:'cart',po:'truck',bill:'file'};
+  return next.map(n=>big
+    ? `<button class="btn dark" onclick="docFrom('${d.id}','${n.type}')">${icon('arrow')} ${T('تحويل إلى','Convert to')} ${n.label}</button>`
+    : `<button title="${T('تحويل إلى','Convert to')} ${n.label}" onclick="docFrom('${d.id}','${n.type}')">${icon(ic[n.type]||'arrow')}</button>`
+  ).join('');
+}
 function docView(B,tb){
   const type=tb.docType, cfg=DOCS[type];
   const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
@@ -66,6 +86,7 @@ function docView(B,tb){
             <td class="num ${open>0?'neg':''}" style="text-align:end">${money2(open)}</td>
             <td class="act">
               ${open>0.5&&d.status!=='draft'?`<button title="${T('تحصيل','Register payment')}" onclick="docPay('${d.id}')">${icon('coins')}</button>`:''}
+              ${docChainButtons(d)}
               <button title="${T('فتح','Open')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
               <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
               <button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>
@@ -93,6 +114,7 @@ function docExport(type){
   exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid')],rows);
 }
 function docRemove(id){
+  if(!guardWrite('delete'))return;
   const d=db.docs.find(x=>x.id===id); if(!d)return;
   confirmDialog(T('حذف مستند','Delete document'),`${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟`,()=>{
     if(d.status==='confirmed')cancelDoc(id);
@@ -102,6 +124,7 @@ function docRemove(id){
 
 /* ---------------- editor ---------------- */
 function docNew(type,fromDoc){
+  if(!guardWrite('create'))return;
   const cfg=DOCS[type];
   const n=nextDocNo(type);
   const due=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
@@ -137,6 +160,7 @@ function docPreview(d){
      footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
        ${d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
        <button class="btn sec" onclick="closeModal();docPrint('${d.id}')">${icon('print')} ${T('طباعة','Print')}</button>
+       ${d.status==='confirmed'?docNextTypes(d.type).map(n=>`<button class="btn dark" onclick="closeModal();docFrom('${d.id}','${n.type}')">${icon('arrow')} ${n.label}</button>`).join(''):''}
        ${d.status==='confirmed'?`<button class="btn red" onclick="closeModal();cancelDoc('${d.id}')">${T('إلغاء المستند','Cancel document')}</button>`:''}`});
 }
 function docPaint(){
@@ -151,6 +175,7 @@ function docPaint(){
       <p>${d.status==='draft'?T('مسودة — عدّل السطور ثم أكّد لترحيل المستند.','Draft — edit the lines, then confirm to post it.'):T('مستند مرحّل','Posted document')}</p>
     </div>
     <div class="ph-a">
+      ${d.status==='confirmed'?docChainButtons(d,true):''}
       <button class="btn sec" onclick="docBack('${d.type}')">${T('رجوع','Back')}</button>
       <button class="btn sec" onclick="docSaveDraft()">${T('حفظ','Save')}</button>
       <button class="btn green" onclick="docConfirmSave()">${icon('check')} ${T('تأكيد وترحيل','Confirm & post')}</button>

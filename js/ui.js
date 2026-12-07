@@ -48,6 +48,15 @@ const MOD_ICON={acc:'book',sales:'cart',pur:'truck',inv:'box',hr:'users',cmp:'bu
 function moduleIcon(id){return MOD_ICON[id]||'box'}
 
 /* ---------- toasts ---------- */
+function guardWrite(action){
+  try{
+    if(typeof canDo==='function'&&!canDo((typeof view!=='undefined'&&view.m)||'sales',action||'create')){
+      toast(T('ليس لديك صلاحية لهذا الإجراء. راجع صلاحيات مجموعتك.','You do not have permission for this action. Check your group rights.'),'bad');
+      return false;
+    }
+  }catch(e){}
+  return true;
+}
 function toast(msg,type,action){
   const host=$1('#toasts'); if(!host)return;
   const el=document.createElement('div');
@@ -345,3 +354,6 @@ boot=function(){
     }
   }catch(e){}
 };
+
+/* icons injected into static markup */
+(function(){const g=document.getElementById('gsIc');if(g)g.innerHTML=icon('search');})();

@@ -168,5 +168,25 @@ function demoPostAll(){
     db.journals.push({id:'JE-'+(db.journals.length+1),dt:c.dt,ref:c.id,desc:'دفعة إلى '+c.vnd,
       lines:[{acc:ACC.ap,dr:c.amt,cr:0},{acc:c.chan,dr:0,cr:c.amt}]});
   });
+  /* a warehouse transfer and one stock count so the inventory screens are alive */
+  db.whTransfers=db.whTransfers||[];db.adjustments=db.adjustments||[];
+  const dwh=(db.warehouses||[]).map(w=>w.name), dit=(db.items||[]);
+  const dday=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  if(dwh.length>1&&dit[0]){
+    db.whTransfers.push({id:'TR-1',dt:dday(6),from:dwh[0],to:dwh[1],item:dit[0].name,qty:5,note:'نقل مخزون للفرع'});
+    stockPostMove({dt:dday(6),type:'تحويل صادر',item:dit[0].name,wh:dwh[0],qty:5,dir:-1,ref:'TR-1',note:dwh[0]+' → '+dwh[1]});
+    stockPostMove({dt:dday(6),type:'تحويل وارد',item:dit[0].name,wh:dwh[1],qty:5,dir:1,ref:'TR-1',note:dwh[0]+' → '+dwh[1]});
+  }
+  if(dit[1]){
+    const it=dit[1],counted=Math.max(0,(+it.qty||0)-2),diff=counted-(+it.qty||0);
+    if(diff){
+      db.adjustments.push({id:'ADJ-1',dt:dday(3),item:it.name,qty:counted,reason:'تالف أثناء التخزين'});
+      const cost=+it.cost||+it.price||0;
+      stockPostMove({dt:dday(3),type:'تسوية جرد',item:it.name,wh:it.wh,qty:diff,dir:diff>0?1:-1,ref:'ADJ-1',unitCost:cost,note:'تالف أثناء التخزين'});
+      it.qty=counted;
+      const va=ensureAcc('فروق جرد المخزون','مصروفات','5','5105');
+      postJE(dday(3),'ADJ-1','تسوية جرد عجز - '+it.name,[{acc:va,dr:-diff*cost,cr:0,desc:'فروق جرد'},{acc:ACC.inv,dr:0,cr:-diff*cost,desc:'عجز جرد'}]);
+    }
+  }
   legacySync();
 }

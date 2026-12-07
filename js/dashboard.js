@@ -1,7 +1,7 @@
 /* ============================================================
    Dashboard + chart primitives (inline SVG, no dependencies)
    ============================================================ */
-const PALETTE=['#2563eb','#0f9d58','#c2740a','#7c3aed','#0891b2','#d92d20','#475569','#db2777'];
+const PALETTE=['#f0511f','#0b6f57','#1f4bd8','#a8620a','#c2261b','#7a8393','#8b5cf6','#0891b2'];
 
 function svgWrap(inner,w,h){
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;overflow:visible">${inner}</svg>`;
@@ -48,25 +48,28 @@ function barChart(labels,series,opts){
 /* line/area chart: series=[{name,color,data:[]}] */
 function lineChart(labels,series,opts){
   opts=opts||{};
-  const w=620,h=opts.height||190,padL=46,padR=8,padT=16,padB=24;
+  const mini=!!opts.mini;
+  const w=620,h=opts.height||190;
+  const padL=mini?6:46,padR=mini?6:8,padT=mini?8:16,padB=mini?8:24;
   const all=series.flatMap(s=>s.data);
   const max=niceMax(Math.max(1,...all));
   const stepX=(w-padL-padR)/Math.max(1,labels.length-1);
   let g='';
-  for(let i=0;i<=3;i++){
+  if(!mini)for(let i=0;i<=3;i++){
     const y=padT+(h-padT-padB)*(i/3);
-    g+=`<line x1="${padL}" x2="${w-padR}" y1="${y}" y2="${y}" stroke="#eef2f8"/>`;
-    g+=`<text x="${padL-7}" y="${y+3}" text-anchor="end" font-size="9" fill="#94a3b8" style="direction:ltr">${axisTick(max*(1-i/3))}</text>`;
+    g+=`<line x1="${padL}" x2="${w-padR}" y1="${y}" y2="${y}" stroke="#efeae1"/>`;
+    g+=`<text x="${padL-7}" y="${y+3}" text-anchor="end" font-size="9" fill="#9aa2b1" style="direction:ltr">${axisTick(max*(1-i/3))}</text>`;
   }
   series.forEach((s,si)=>{
     const pts=s.data.map((v,i)=>[padL+stepX*i,h-padB-(h-padT-padB)*(v/max)]);
     const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
     const area=d+` L ${padL+stepX*(s.data.length-1)} ${h-padB} L ${padL} ${h-padB} Z`;
-    g+=`<path d="${area}" fill="${s.color}" opacity=".09"/>`;
-    g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    pts.forEach((p,i)=>{g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${s.color}" stroke-width="1.8"><title>${esc2(labels[i])} · ${esc2(s.name)}: ${fmtNum(s.data[i])}</title></circle>`});
+    g+=`<path d="${area}" fill="${s.color}" opacity="${mini?'.22':'.09'}"/>`;
+    g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${mini?2.8:2.2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(!mini)pts.forEach((p,i)=>{g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${s.color}" stroke-width="1.8"><title>${esc2(labels[i])} · ${esc2(s.name)}: ${fmtNum(s.data[i])}</title></circle>`});
+    else g+=`<circle cx="${pts[pts.length-1][0].toFixed(1)}" cy="${pts[pts.length-1][1].toFixed(1)}" r="4" fill="#fff" stroke="${s.color}" stroke-width="2.6"/>`;
   });
-  labels.forEach((lb,i)=>g+=`<text x="${padL+stepX*i}" y="${h-7}" text-anchor="middle" font-size="9.5" fill="#7b8aa1" font-weight="700">${esc2(lb)}</text>`);
+  if(!mini)labels.forEach((lb,i)=>g+=`<text x="${padL+stepX*i}" y="${h-7}" text-anchor="middle" font-size="9.5" fill="#8d95a3" font-weight="700">${esc2(lb)}</text>`);
   return svgWrap(g,w,h);
 }
 function donut(parts,opts){
@@ -206,17 +209,22 @@ function dashHome(){
   const topMax=Math.max(1,...topCust.map(x=>x.v));
   const trial=(()=>{try{return licState()}catch(e){return {mode:'none'}}})();
 
+  const dLabel=new Date().toLocaleDateString(LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   main.innerHTML=`
-  <div class="page-head">
-    <div class="ph-t">
+  <div class="hero">
+    <div class="h-l">
+      <div class="h-kicker">${T('لوحة التحكم','Dashboard')} · ${esc2(dLabel)}</div>
       <h1>${T('أهلاً','Welcome')} ${esc2((userLabel()||'').split(' ')[0]||'')}</h1>
-      <p>${T('نظرة سريعة على نشاطك','A quick look at your business')} · ${new Date().toLocaleDateString(LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
+      <div class="h-sub">${T('مبيعات هذا الشهر','Sales this month')}</div>
+      <div class="h-num"><span class="hero-num" data-to="${Math.round(salesNow)}">${fmtNum(0)}</span><small>${curSym()}</small></div>
+      <div class="h-delta"><span class="${dS>=0?'up':'down'}">${dS>=0?'▲':'▼'} ${fmtNum(Math.abs(dS),1)}%</span> ${T('عن الشهر السابق','vs last month')}</div>
+      <div class="h-acts">
+        <button class="btn" onclick="go('sales','si')">${icon('plus')} ${T('فاتورة مبيعات','New invoice')}</button>
+        <button class="btn sec" onclick="go('pur','pi')">${T('فاتورة مشتريات','New bill')}</button>
+        <button class="btn sec" onclick="openPalette()">${T('كل الشاشات','All screens')}</button>
+      </div>
     </div>
-    <div class="ph-a">
-      <button class="btn" onclick="go('sales','si')">＋ ${T('فاتورة مبيعات','New invoice')}</button>
-      <button class="btn sec" onclick="go('pur','pi')">＋ ${T('فاتورة مشتريات','New bill')}</button>
-      <button class="btn sec" onclick="openPalette()">⌘ ${T('كل الشاشات','All screens')}</button>
-    </div>
+    <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#f0511f',data:mt.sales}],{height:96,mini:true})}</div>
   </div>
 
   ${trial.mode!=='none'&&trial.daysLeft<=5?`<div class="lic-note">⏳ <b>${T('فاضل','')} ${trial.daysLeft} ${T('يوم','days left')}</b> ${T('في تجربة نشاطك. بياناتك محفوظة على جهازك.','in your trial. Your data stays on your device.')}</div>`:''}
@@ -240,14 +248,14 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('المبيعات والمشتريات','Sales & purchases')}</h3><span class="sub">${T('آخر 6 أشهر','last 6 months')}</span><span class="sp"></span>
         <span class="badge brand dot">${T('مبيعات','Sales')}</span><span class="badge dot">${T('مشتريات','Purchases')}</span></div>
-      <div style="height:215px">${barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#2563eb',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#93b4f8',data:mt.purch}])}</div>
+      <div style="height:215px">${barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#f0511f',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#0b6f57',data:mt.purch}])}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أعمار المستحقات','Receivables aging')}</h3><span class="sp"></span><span class="sub">${money2(recv)}</span></div>
       <div style="display:flex;gap:14px;align-items:center">
-        <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#2563eb'},{k:'31-60',v:ag[1],color:'#60a5fa'},{k:'61-90',v:ag[2],color:'#c2740a'},{k:'90+',v:ag[3],color:'#d92d20'}])}</div>
+        <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#0b6f57'},{k:'31-60',v:ag[1],color:'#4fae8f'},{k:'61-90',v:ag[2],color:'#a8620a'},{k:'90+',v:ag[3],color:'#c2261b'}])}</div>
         <div style="flex:1;display:grid;gap:7px">
-          ${[['0-30','#2563eb',ag[0]],['31-60','#60a5fa',ag[1]],['61-90','#c2740a',ag[2]],['90+','#d92d20',ag[3]]].map(([lb,c,v])=>
+          ${[['0-30','#0b6f57',ag[0]],['31-60','#4fae8f',ag[1]],['61-90','#a8620a',ag[2]],['90+','#c2261b',ag[3]]].map(([lb,c,v])=>
             `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
               <span style="width:9px;height:9px;border-radius:99px;background:${c}"></span>
               <span style="color:var(--muted);font-weight:800;min-width:44px">${lb}</span>
@@ -265,13 +273,13 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('الحركة النقدية','Cash movement')}</h3><span class="sub">${T('داخل وخارج','in & out')}</span><span class="sp"></span>
         <span class="badge ok dot">${T('داخل','In')}</span><span class="badge bad dot">${T('خارج','Out')}</span></div>
-      <div style="height:190px">${lineChart(cf.labels,[{name:T('داخل','In'),color:'#0f9d58',data:cf.inn},{name:T('خارج','Out'),color:'#d92d20',data:cf.out}])}</div>
+      <div style="height:190px">${lineChart(cf.labels,[{name:T('داخل','In'),color:'#0b6f57',data:cf.inn},{name:T('خارج','Out'),color:'#c2261b',data:cf.out}])}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أكبر العملاء','Top customers')}</h3><span class="sp"></span><button class="link-btn" onclick="go('sales','cu')">${T('الكل','All')}</button></div>
       ${topCust.map((c,i)=>`<div style="margin-bottom:9px">
         <div style="display:flex;gap:8px;font-size:12.3px;margin-bottom:4px"><b style="font-weight:700">${esc2(c.n)}</b><span class="mono" style="margin-inline-start:auto;color:var(--muted)">${money2(c.v)}</span></div>
-        <div style="height:6px;border-radius:9px;background:#eef2f8;overflow:hidden"><div style="width:${Math.max(3,(c.v/topMax*100)).toFixed(1)}%;height:100%;border-radius:9px;background:${PALETTE[i%PALETTE.length]}"></div></div>
+        <div style="height:6px;border-radius:9px;background:var(--paper-2);overflow:hidden"><div style="width:${Math.max(3,(c.v/topMax*100)).toFixed(1)}%;height:100%;border-radius:9px;background:${PALETTE[i%PALETTE.length]}"></div></div>
       </div>`).join('')||`<div class="empty">${T('لا مبيعات بعد','No sales yet')}</div>`}
     </div>
   </div>
@@ -298,4 +306,20 @@ function dashHome(){
       </div>
     </div>
   </div>`;
+  animateHero();
 }
+
+/* ---------- hero number count-up ---------- */
+function animateHero(){
+  const el=document.querySelector('.hero-num'); if(!el)return;
+  const to=+el.dataset.to||0;
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmtNum(to);return}
+  const t0=performance.now(),dur=760;
+  function step(t){
+    const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+    el.textContent=fmtNum(Math.round(to*e));
+    if(p<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+setTimeout(animateHero,60);

@@ -31,6 +31,13 @@ function applyLang(){
   document.body.classList.toggle('ltr',LANG==='en');
   const b=document.getElementById('langBtn'); if(b)b.textContent=LANG==='en'?'ع':'EN';
   const g=document.getElementById('gsearch'); if(g)g.placeholder=T('ابحث عن عميل، صنف، فاتورة…','Search customers, products, invoices…');
+  const pb=document.getElementById('paletteBtn'); if(pb)pb.innerHTML='⌘ '+T('شاشات','Screens');
+  const af=document.querySelector('#aiFab b'); if(af)af.textContent=T('مساعد','Assistant');
+  try{ if(typeof demoBar==='function'&&document.getElementById('demoBar')){document.getElementById('demoBar').remove();demoBar()} }catch(e){}
+  try{
+    const w=document.getElementById('who');
+    if(w&&typeof userLabel==='function'){const n=(userLabel()||'').trim(); if(n)w.textContent=n.charAt(0).toUpperCase()}
+  }catch(e){}
 }
 function setLang(l){
   LANG=l==='en'?'en':'ar';
@@ -55,7 +62,12 @@ function fmtDate(s){
 const MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const MONTHS_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const monthLabel=(i)=>LANG==='en'?MONTHS_EN[i]:MONTHS_AR[i];
-function curSym(){ try{return S().currency||''}catch(e){return ''} }
+const CUR_EN={'ج.م':'EGP','ر.س':'SAR','د.إ':'AED','د.ك':'KWD','ج.س':'SDG','$':'USD','€':'EUR'};
+function curSym(){
+  let c=''; try{c=S().currency||''}catch(e){}
+  if(LANG==='en'&&CUR_EN[c])return CUR_EN[c];
+  return c;
+}
 function money2(v){ return fmtNum(v)+' '+curSym(); }
 function shortMoney(v){
   const n=Number(v||0),a=Math.abs(n);

@@ -251,7 +251,8 @@ function demoExit(){location.href=location.pathname}
 function demoBar(){
   if(document.querySelector('#demoBar'))return;
   const d=document.createElement('div');d.id='demoBar';
-  d.innerHTML='<span>🔎 <b>نسخة تجريبية</b> — البيانات دي وهمية للعرض بس، مش بتتحفظ ولا بتتبعت لحساب.</span><button onclick="demoExit()">ابدأ بنشاطك الحقيقي</button>';
+  const tt=(typeof T==='function')?T:((ar)=>ar);
+  d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '+tt('البيانات دي وهمية للعرض بس، مش بتتحفظ ولا بتتبعت لحساب.','This data is a sample for the tour. Nothing is saved or sent to your account.')+'</span><button onclick="demoExit()">'+tt('ابدأ بنشاطك الحقيقي','Start my real business')+'</button>';
   document.body.appendChild(d);
 }
 function demoSeed(){
