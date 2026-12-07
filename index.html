@@ -95,6 +95,8 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 .ai-btn.pri{background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff}
 .ai-btn.grn{background:#059669;color:#fff}
 .ai-btn.red{background:#be123c;color:#fff}
+.ai-warn{border:1.5px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:10px 12px;font-size:11.9px;line-height:1.85;color:#78350f}
+.ai-warn .wh{font-weight:900;color:#92400e;margin-bottom:4px;font-size:12.6px}
 .ai-prop{border:1.5px solid #f59e0b;background:#fffbeb;border-radius:13px;padding:10px 12px;font-size:12.3px}
 .ai-prop .ph{font-weight:900;color:#92400e;margin-bottom:6px;font-size:12.6px}
 .ai-chg{display:grid;grid-template-columns:1fr;gap:3px;font-size:11.8px;margin:6px 0;padding:7px 9px;background:#fff;border-radius:9px;border:1px solid #fde68a;word-break:break-word}
@@ -1186,6 +1188,10 @@ const AI={hist:[],busy:false,props:{},diag:null,off:false,init:false};
 const AI_KEY_STORE='tantawe_gemini_key';
 const aiKey=()=>{try{return localStorage.getItem(AI_KEY_STORE)||''}catch(e){return ''}};
 const aiSetKey=k=>{try{k?localStorage.setItem(AI_KEY_STORE,k):localStorage.removeItem(AI_KEY_STORE)}catch(e){}};
+const AI_CONSENT_STORE='tantawe_ai_consent';
+const aiConsent=()=>{try{return localStorage.getItem(AI_CONSENT_STORE)==='1'}catch(e){return false}};
+const aiSetConsent=v=>{try{v?localStorage.setItem(AI_CONSENT_STORE,'1'):localStorage.removeItem(AI_CONSENT_STORE)}catch(e){}};
+const aiSmartOn=()=>aiConsent()&&!!aiKey();
 function aiLogAdd(kind,summary,detail){
   if(!Array.isArray(db.aiLog))db.aiLog=[];
   db.aiLog.unshift({ts:new Date().toLocaleString('ar-EG'),kind,summary,detail:detail||''});
@@ -1211,7 +1217,7 @@ function aiOpen(){
 function aiClose(){$('#aiPanel').classList.add('hidden')}
 function aiModeUpdate(){
   const el=$('#aiMode');if(!el)return;
-  el.textContent=AI.off?'وضع بدون ذكاء اصطناعي':(aiKey()?'متصل بـ Gemini':'بدون مفتاح — الفحص والإصلاح متاحان');
+  el.textContent=AI.off?'وضع محلي — كل حاجة على جهازك':(!aiConsent()?'وضع محلي — بياناتك على جهازك':(aiKey()?'الوضع الذكي مفعّل — البيانات بتتبعت لجوجل':'الوضع الذكي متاح — ضيف مفتاحك'));
 }
 /* ---------- المقترحات والتأكيد ---------- */
 function aiPropose(title,note,changes,apply){
@@ -1326,16 +1332,35 @@ function aiFieldSave(){
 }
 /* ---------- الإعدادات ---------- */
 function aiSettings(){
-  const has=!!aiKey();
-  aiSay('<h4>⚙️ إعدادات المساعد</h4>'+
-   '<div class="ai-field"><label>مفتاح Google Gemini (مجاني)</label><input id="ai_key_inp" type="password" autocomplete="off" placeholder="'+(has?'مفتاح محفوظ — اكتب مفتاحاً جديداً لتغييره':'الصق المفتاح هنا')+'"></div>'+
-   '<div class="ai-field"><label>الموديل</label><input id="ai_model_inp" value="'+esc(S().aiModel||'gemini-2.5-flash')+'"></div>'+
-   '<div class="ai-actions"><button class="ai-btn pri" onclick="aiSaveKey()">حفظ</button><button class="ai-btn" onclick="aiPing()">اختبار الاتصال</button>'+(has?'<button class="ai-btn red" onclick="aiClearKey()">مسح المفتاح</button>':'')+'</div>'+
-   '<div class="ai-lim" style="margin-top:8px">المفتاح يُخزَّن في متصفحك (localStorage) فقط، ولا يُكتب في الكود ولا يُرسل لأي جهة غير Google. '+
-   'لو مش عندك مفتاح: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a>، سجّل بحساب Google، اضغط Create API key، وانسخ المفتاح هنا. مجاني بالكامل ضمن حدود الاستخدام.</div>'+
+  if(AI.setNode&&AI.setNode.parentNode)AI.setNode.remove();
+  const has=!!aiKey(),on=aiConsent();
+  const warn='<div class="ai-warn"><div class="wh">⚠️ قبل ما تفعّل الوضع الذكي</div>'+
+   '<div>الوضع الذكي بيبعت البيانات اللي تسأل عنها (عملاء، فواتير، مدفوعات، أرصدة، أصناف) لخدمة <b>Google Gemini</b> على الإنترنت. وفي الخطة المجانية جوجل ممكن تستخدم البيانات دي لتحسين موديلاتها، وممكن يراجعها بشر.</div>'+
+   '<div style="margin-top:6px">الوضع المحلي (الافتراضي) بيسيب كل حاجة على جهازك: نفس الفحص، ونفس الإصلاحات بضغطة، ونفس الحقول المخصصة، ونفس تأكيد أي تغيير في الفلوس — ومن غير أي إرسال لأي حد.</div>'+
+   '<div class="ai-actions">'+(on?'<button class="ai-btn red" onclick="aiConsentOff()">⛔ إيقاف الوضع الذكي والرجوع للمحلي</button>':'<button class="ai-btn grn" onclick="aiConsentOn()">✅ أوافق — فعّل الوضع الذكي</button>')+'</div></div>';
+  const keyBox=on
+   ? '<div class="ai-field" style="margin-top:10px"><label>مفتاح Google Gemini (مجاني)</label><input id="ai_key_inp" type="password" autocomplete="off" placeholder="'+(has?'مفتاح محفوظ — اكتب مفتاحاً جديداً لتغييره':'الصق المفتاح هنا')+'"></div>'+
+     '<div class="ai-field"><label>الموديل</label><input id="ai_model_inp" value="'+esc(S().aiModel||'gemini-2.5-flash')+'"></div>'+
+     '<div class="ai-actions"><button class="ai-btn pri" onclick="aiSaveKey()">حفظ</button><button class="ai-btn" onclick="aiPing()">اختبار الاتصال</button>'+(has?'<button class="ai-btn red" onclick="aiClearKey()">مسح المفتاح</button>':'')+'</div>'+
+     '<div class="ai-lim" style="margin-top:8px">المفتاح يُخزَّن في متصفحك (localStorage) فقط، ولا يُكتب في الكود ولا يُرسل لأي جهة غير Google. '+
+     'لو مش عندك مفتاح: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a>، سجّل بحساب Google، اضغط Create API key، وانسخ المفتاح هنا. مجاني بالكامل ضمن حدود الاستخدام.</div>'
+   : '<div class="ai-field" style="margin-top:10px"><label>مفتاح Google Gemini (مقفول)</label><input type="password" disabled placeholder="🔒 مقفول — لازم توافق على التحذير الأول" style="background:#f1f5f9;color:#94a3b8;cursor:not-allowed"></div>'+
+     '<div class="ai-lim">مفيش أي بيانات بتخرج من جهازك دلوقتي، والحقل ده هيتفتح بس بعد ما توافق بنفسك على الوضع الذكي من الزرار اللي فوق.</div>';
+  AI.setNode=aiSay('<h4>⚙️ إعدادات المساعد</h4>'+warn+keyBox+
    '<div class="ai-lim" style="margin-top:8px"><b>حدود بصراحة:</b> الخطة المجانية محدودة بعدد الطلبات في الدقيقة واليوم، ولو خلص الحد هعمل بالوضع المحلي. البيانات في هذا المتصفح فقط، فأنا لا أرى أي جهاز آخر. والمفتاح في متصفح على صفحة ثابتة مناسب لاستخدامك الشخصي، لكن لو هتشارك اللينك مع حد تاني لازم يتشال.</div>');
 }
+function aiConsentOn(){
+  aiSetConsent(true);AI.off=false;aiModeUpdate();
+  aiSay('✅ اتفعل الوضع الذكي. دلوقتي تقدر تحط مفتاحك من الحقل اللي تحت. أي وقت تحب ترجع للوضع المحلي، اضغط إيقاف.','ok');
+  aiSettings();
+}
+function aiConsentOff(){
+  aiSetConsent(false);AI.off=true;aiModeUpdate();
+  aiSay('⛔ اتوقف الوضع الذكي. مفيش أي بيانات بتخرج من جهازك دلوقتي، وكل حاجة شغالة محلياً زي الأول.','ok');
+  aiSettings();
+}
 function aiSaveKey(){
+  if(!aiConsent()){aiSay('الحقل مقفول: لازم توافق على تحذير الوضع الذكي الأول. الوضع المحلي شغال ومحتفظ بكل حاجة على جهازك.','err');return}
   const v=($('#ai_key_inp').value||'').trim(),m=($('#ai_model_inp').value||'').trim();
   if(m){S().aiModel=m;save()}
   if(v){if(v.length<20){aiSay('المفتاح قصير جداً — مفتاح Gemini عادة أطول من كذا. راجع النسخ.','err');return}aiSetKey(v);AI.off=false;aiSay('✅ تم حفظ المفتاح في متصفحك.','ok');aiModeUpdate();aiSay('اكتب طلبك دلوقتي، أو اضغط «اختبار الاتصال» للتأكد.','sys')}
@@ -1343,6 +1368,7 @@ function aiSaveKey(){
 }
 function aiClearKey(){aiSetKey('');AI.off=false;aiModeUpdate();aiSay('تم مسح المفتاح من المتصفح. اللوحة هتشتغل بالوضع المحلي.','ok')}
 async function aiPing(){
+  if(!aiConsent()){aiSay('الوضع الذكي متوقف، فمفيش أي إرسال. فعّله الأول من التحذير فوق لو موافق.','err');return}
   const key=aiKey();
   if(!key){aiSay('مفيش مفتاح محفوظ. الصق المفتاح واضغط حفظ الأول.','err');return}
   aiSay('بجرّب الاتصال بـ Gemini…','sys');
@@ -1391,8 +1417,8 @@ async function aiRequest(key,contents,tools,plain){
   throw lastErr||new Error('تعذر الوصول للموديل');
 }
 async function aiAsk(text){
+  if(!aiSmartOn()||AI.off){aiLocal(text);return}
   const key=aiKey();
-  if(!key||AI.off){aiLocal(text);return}
   AI.hist.push({role:'user',parts:[{text}]});
   aiBusy(true);
   try{
@@ -1451,11 +1477,15 @@ function aiLocal(text){
   aiRunDiag();
 }
 function aiNoKeyCard(){
-  aiSay('<h4>المفتاح لسه مش متسجل</h4>أقدر أشتغل معاك دلوقتي بالفحص والإصلاح بدون أي مفتاح. لو عايز أسئلة حرة وأوامر بالكلام، هات مفتاح Gemini مجاني: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a> → سجّل بحساب Google → Create API key → انسخ المفتاح → الصقه هنا.<div class="ai-actions"><button class="ai-btn pri" onclick="aiSettings()">⚙️ إضافة المفتاح</button><button class="ai-btn" onclick="aiRunDiag()">🔍 الفحص المحلي</button></div>','sys');
+  if(!aiConsent()){
+    aiSay('<h4>الوضع الحالي: محلي فقط</h4>كل حاجة شغالة على جهازك: الفحص، الإصلاحات بضغطة، الحقول المخصصة، وتأكيد أي تغيير في الفلوس — ومن غير أي إرسال لأي حد.<br>لو عايز أسئلة حرة وأوامر بالكلام، ده يحتاج «الوضع الذكي»، وده بيبعت البيانات اللي تسأل عنها لجوجل Gemini (وفي الخطة المجانية ممكن يستخدموها لتحسين موديلاتهم). القرار قرارك، ومش بيتفعّل غير لما توافق بنفسك.<div class="ai-actions"><button class="ai-btn pri" onclick="aiSettings()">⚙️ شوف التحذير وخيارات الوضع الذكي</button><button class="ai-btn" onclick="aiRunDiag()">🔍 الفحص المحلي</button></div>','sys');
+    return;
+  }
+  aiSay('<h4>الوضع الذكي مفعّل — ناقص المفتاح</h4>وافقت على الوضع الذكي، فاضل تحط مفتاح Gemini المجاني: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a> → سجّل بحساب Google → Create API key → انسخ المفتاح → الصقه في الإعدادات. لحد ما تحط المفتاح، كل حاجة شغالة محلياً.<div class="ai-actions"><button class="ai-btn pri" onclick="aiSettings()">⚙️ إضافة المفتاح</button><button class="ai-btn" onclick="aiRunDiag()">🔍 الفحص المحلي</button></div>','sys');
 }
 function aiWelcome(){
   aiSay('<h4>أهلاً يا محمد 👋</h4>أنا المساعد جوه النظام: أقرأ بياناتك، أفحصها، أضيف سجلات، أضيف حقول لأي شاشة، وأحفظ ملاحظاتك.<br><br><b>الحدود بصراحة:</b><div class="ai-lim">• البيانات محفوظة في هذا المتصفح فقط — أنا أرى اللي في المتصفح ده ومش شايف أي جهاز تاني.<br>• المفتاح المجاني من Gemini له حد للطلبات (في الدقيقة وفي اليوم). لو خلص أو فشل الاتصال هعمل بالوضع المحلي بنفس الفحص.<br>• المفتاح بيتخزن في متصفحك بس، ومش بيتبعت لحد غير Google، ومش موجود في الكود.<br>• أي تغيير في فلوس (سعر/مبلغ/إجمالي/رصيد/دفعة) بيتعرض عليك بالقيمة القديمة والجديدة، ومش بيتنفذ غير لما تضغط تأكيد.</div>');
-  if(!aiKey())aiNoKeyCard();
+  if(!aiSmartOn())aiNoKeyCard();
   aiModeUpdate();
   aiRunDiag();
 }
@@ -1464,7 +1494,7 @@ function aiSend(){
   const el=$('#aiText');if(!el)return;
   const text=(el.value||'').trim();if(!text)return;
   el.value='';
-  if(!aiKey()||AI.off)aiLocal(text);else aiAsk(text);
+  if(!aiSmartOn()||AI.off)aiLocal(text);else aiAsk(text);
 }
 function aiKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSend()}}
 window.__ai={tool:aiRunTool,diag:aiDiag,ents:aiEnts,propose:aiPropose,apply:aiApply,open:aiOpen,ask:aiAsk,local:aiLocal,sales:aiSalesSummary};
