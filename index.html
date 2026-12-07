@@ -133,6 +133,10 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 .lic-kv b{font-size:13px;color:#0b1f44;word-break:break-word}
 .sync-dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-inline-end:5px;background:#94a3b8}
 .sync-dot.on{background:#059669}.sync-dot.off{background:#f59e0b}
+#demoBar{position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#0b1220;color:#e2e8f0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:9px 12px;font-size:12.5px;border-top:1px solid #1e293b}
+#demoBar b{color:#fbbf24}
+#demoBar button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 13px;font-weight:800;font-family:inherit;font-size:12px;cursor:pointer}
+body.demo{padding-bottom:54px}
 @media(max-width:800px){#onboard,#auth{grid-template-columns:1fr}.ob-brand{padding:22px}.ob-brand h1,.ob-brand p{display:none}.ob-brand{padding:14px 22px;gap:10px}.ob-panel{padding:20px 16px}.ob-2{grid-template-columns:1fr}}
 @media(max-width:560px){
  .top{gap:7px;padding:8px 12px;max-width:100vw}
@@ -226,6 +230,7 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 <script>
 const K='tantawe_erp_v2',$=s=>document.querySelector(s),today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DEMO=/[?&]demo=1/.test(location.search);
 const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports'.split(' ');
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
 function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'YYYY-MM-DD',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash'}};
@@ -241,8 +246,8 @@ d.groups=[{name:'مدير عام',perms:'all'},{name:'محاسب',perms:'acc,sal
 d.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'acc1',password:'123',group:'محاسب'}];
 d.dynReports=[{name:'أرصدة الأصناف الحالية',sql:'SELECT code, name, wh, qty, cost, price FROM items'},{name:'فواتير المبيعات الآجلة',sql:"SELECT id, dt, cust, item, qty, total FROM salesInvoices WHERE pay = 'آجل'"}];
 return d}
-let db=(()=>{try{const p=JSON.parse(localStorage.getItem(K));if(p){const s=seed();return{...s,...p,settings:{...s.settings,...p.settings}}}}catch(e){}return seed()})();
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
+let db=(()=>{if(DEMO)return demoSeed();try{const p=JSON.parse(localStorage.getItem(K));if(p){const s=seed();return{...s,...p,settings:{...s.settings,...p.settings}}}}catch(e){}return seed()})();
+const save=()=>{if(DEMO)return;try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+S().currency;
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
@@ -470,7 +475,100 @@ let view={m:null,t:null},sessTimer;
 function doLogin(e){e.preventDefault();const u=db.users.find(x=>x.username==lu.value.trim()&&x.password==lp.value);if(!u){lerr.classList.remove('hidden');return}db.session=u.username;save();boot()}
 function logout(){const s=(typeof sessGet==='function')?sessGet():null;db.session=null;save();if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}boot()}
 function perms(){const u=db.users.find(x=>x.username==db.session),g=db.groups.find(x=>x.name==u?.group);return!g||g.perms=='all'?ALL.split(','):g.perms.split(',').map(x=>x.trim())}
+/* ---------- نسخة تجريبية ببيانات وهمية ---------- */
+function demoEnter(){location.href=location.pathname+'?demo=1'}
+function demoExit(){location.href=location.pathname}
+function demoBar(){
+  if(document.querySelector('#demoBar'))return;
+  const d=document.createElement('div');d.id='demoBar';
+  d.innerHTML='<span>🔎 <b>نسخة تجريبية</b> — البيانات دي وهمية للعرض بس، مش بتتحفظ ولا بتتبعت لحساب.</span><button onclick="demoExit()">ابدأ بنشاطك الحقيقي</button>';
+  document.body.appendChild(d);
+}
+function demoSeed(){
+  const d=seed(),today=Date.now(),D=n=>new Date(today-n*86400000).toISOString().slice(0,10);
+  d.settings.name='شركة النيل للتجارة والتوريدات';d.settings.legal='شركة النيل للتجارة والتوريدات';d.settings.phone='01001234567';d.settings.email='info@nile-trade.com';d.settings.addr='القاهرة - مدينة نصر';d.settings.taxRate=14;
+  d.customers=[
+    {name:'شركة الأمل للتجارة والتوزيع',phone:'01001234567',email:'amal@trade.com',addr:'القاهرة - مدينة نصر',taxNo:'200-145-998',limit:50000,rep:'',acc:'العملاء'},
+    {name:'مؤسسة النور للمقاولات',phone:'01123456789',email:'noor@build.com',addr:'الجيزة - المهندسين',taxNo:'210-778-441',limit:80000,rep:'',acc:'العملاء'},
+    {name:'معرض الهرم للأدوات الكهربائية',phone:'01234567890',email:'haram@elec.com',addr:'الجيزة - الهرم',taxNo:'221-330-118',limit:25000,rep:'',acc:'العملاء'},
+    {name:'شركة دلتا للتوريدات الطبية',phone:'01098765432',email:'delta@med.com',addr:'الإسكندرية - سموحة',taxNo:'240-556-902',limit:60000,rep:'',acc:'العملاء'},
+    {name:'مكتبة المستقبل',phone:'01555667788',email:'future@books.com',addr:'القاهرة - وسط البلد',taxNo:'',limit:10000,rep:'',acc:'العملاء'}
+  ];
+  d.vendors=[
+    {name:'مصنع الشرق للأدوات الكهربائية',phone:'01022334455',email:'sales@sharq.com',addr:'العاشر من رمضان',taxNo:'250-112-774',terms:'30 يوم',acc:'الموردون'},
+    {name:'الشركة المصرية للتوريدات العمومية',phone:'01277889900',email:'info@masria.com',addr:'القاهرة - العبور',taxNo:'260-441-220',terms:'دفع عند الاستلام',acc:'الموردون'},
+    {name:'مؤسسة الرواد للأخشاب',phone:'01155667799',email:'rowad@wood.com',addr:'دمياط',taxNo:'270-909-331',terms:'45 يوم',acc:'الموردون'}
+  ];
+  d.items=[
+    {code:'EL-1001',name:'كابل نحاس 2 مم',grp:'عام',wh:'المخزن الرئيسي',unit:'لفة',cost:420,price:540,qty:120,min:20},
+    {code:'EL-1002',name:'مفتاح كهرباء مزدوج',grp:'عام',wh:'المخزن الرئيسي',unit:'قطعة',cost:38,price:55,qty:400,min:50},
+    {code:'EL-1003',name:'لمبة LED 12 وات',grp:'عام',wh:'المخزن الرئيسي',unit:'قطعة',cost:26,price:40,qty:650,min:100},
+    {code:'HW-2001',name:'شاكوش 500 جم',grp:'عام',wh:'المخزن الرئيسي',unit:'قطعة',cost:95,price:135,qty:60,min:10},
+    {code:'HW-2002',name:'طقم مفكات 6 قطع',grp:'عام',wh:'المخزن الرئيسي',unit:'طقم',cost:180,price:250,qty:45,min:10},
+    {code:'PL-3001',name:'مواسير PVC 2 بوصة',grp:'عام',wh:'المخزن الرئيسي',unit:'متر',cost:22,price:32,qty:900,min:150},
+    {code:'PL-3002',name:'كوع PVC 2 بوصة',grp:'عام',wh:'المخزن الرئيسي',unit:'قطعة',cost:9,price:15,qty:1200,min:200},
+    {code:'TL-4001',name:'صندوق عدادات 12 عين',grp:'عام',wh:'المخزن الرئيسي',unit:'قطعة',cost:640,price:850,qty:25,min:5}
+  ];
+  d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',balance:48500},{name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',balance:132000}];
+  d.salesInvoices=[
+    {id:'INV-1042',dt:D(18),cust:'شركة الأمل للتجارة والتوزيع',item:'كابل نحاس 2 مم',qty:40,price:540,disc:0,total:24624,pay:'آجل'},
+    {id:'INV-1043',dt:D(14),cust:'معرض الهرم للأدوات الكهربائية',item:'لمبة LED 12 وات',qty:300,price:40,disc:0,total:13680,pay:'نقدي'},
+    {id:'INV-1044',dt:D(11),cust:'مؤسسة النور للمقاولات',item:'مواسير PVC 2 بوصة',qty:400,price:32,disc:0,total:14592,pay:'آجل'},
+    {id:'INV-1045',dt:D(7),cust:'شركة دلتا للتوريدات الطبية',item:'مفتاح كهرباء مزدوج',qty:150,price:55,disc:0,total:9405,pay:'تحويل بنكي'},
+    {id:'INV-1046',dt:D(4),cust:'مكتبة المستقبل',item:'طقم مفكات 6 قطع',qty:20,price:250,disc:0,total:5700,pay:'نقدي'},
+    {id:'INV-1047',dt:D(2),cust:'شركة الأمل للتجارة والتوزيع',item:'صندوق عدادات 12 عين',qty:6,price:850,disc:0,total:5814,pay:'آجل'}
+  ];
+  d.purInvoices=[
+    {id:'PO-3011',dt:D(20),vnd:'مصنع الشرق للأدوات الكهربائية',item:'كابل نحاس 2 مم',qty:100,price:420,disc:0,total:47880,wh:'المخزن الرئيسي'},
+    {id:'PO-3012',dt:D(16),vnd:'مصنع الشرق للأدوات الكهربائية',item:'لمبة LED 12 وات',qty:500,price:26,disc:0,total:14820,wh:'المخزن الرئيسي'},
+    {id:'PO-3013',dt:D(9),vnd:'الشركة المصرية للتوريدات العمومية',item:'كوع PVC 2 بوصة',qty:800,price:9,disc:0,total:8208,wh:'المخزن الرئيسي'},
+    {id:'PO-3014',dt:D(5),vnd:'مؤسسة الرواد للأخشاب',item:'شاكوش 500 جم',qty:50,price:95,disc:0,total:5415,wh:'المخزن الرئيسي'}
+  ];
+  d.collections=[
+    {dt:D(15),cust:'شركة الأمل للتجارة والتوزيع',chan:'الخزينة الرئيسية',amt:20000,note:'شيك 44102'},
+    {dt:D(10),cust:'معرض الهرم للأدوات الكهربائية',chan:'الخزينة الرئيسية',amt:13680,note:'إيصال 771'},
+    {dt:D(6),cust:'مؤسسة النور للمقاولات',chan:'بنك CIB - حساب جاري',amt:14592,note:'تحويل بنكي'},
+    {dt:D(3),cust:'شركة دلتا للتوريدات الطبية',chan:'بنك CIB - حساب جاري',amt:9405,note:'تحويل بنكي'}
+  ];
+  d.expVouchers=[
+    {dt:D(20),expType:'مصاريف إيجار',chan:'الخزينة الرئيسية',amt:8000,desc:'إيجار المخزن - الشهر الحالي'},
+    {dt:D(19),expType:'كهرباء ومياه',chan:'الخزينة الرئيسية',amt:1450,desc:'فاتورة كهرباء'},
+    {dt:D(18),expType:'مصاريف عمومية وإدارية',chan:'بنك CIB - حساب جاري',amt:24000,desc:'رواتب الفريق'},
+    {dt:D(8),expType:'صيانة وتشغيل',chan:'الخزينة الرئيسية',amt:900,desc:'صيانة عربية النقل'},
+    {dt:D(3),expType:'دعاية وإعلان',chan:'الخزينة الرئيسية',amt:2200,desc:'إعلان على فيسبوك'}
+  ];
+  d.employees=[
+    {name:'أحمد سامي',natId:'',phone:'01011112222',job:'محاسب',dept:'الإدارة',shift:'صباحية',hire:'2024-03-01',sal:9000},
+    {name:'منى عبد الله',natId:'',phone:'01233334444',job:'مسؤول مبيعات',dept:'المبيعات',shift:'صباحية',hire:'2024-09-15',sal:7000},
+    {name:'كريم فؤاد',natId:'',phone:'01155556666',job:'أمين مخزن',dept:'المخازن',shift:'صباحية',hire:'2025-01-10',sal:6000},
+    {name:'هبة مصطفى',natId:'',phone:'01099998888',job:'موارد بشرية',dept:'الإدارة',shift:'صباحية',hire:'2025-06-01',sal:7500}
+  ];
+  d.depts=[{name:'الإدارة'},{name:'المبيعات'},{name:'المخازن'}];
+  d.shifts=[{name:'صباحية'},{name:'مسائية'}];
+  d.quotes=[{id:'QT-2201',dt:D(6),cust:'مؤسسة النور للمقاولات',item:'صندوق عدادات 12 عين',qty:10,price:850,disc:0,total:9690}];
+  d.salesOrders=[{id:'SO-1180',dt:D(3),cust:'مؤسسة النور للمقاولات',item:'صندوق عدادات 12 عين',qty:10,price:850,disc:0,total:9690}];
+  d.journals=[
+    {dt:D(20),dr:'المخزون',cr:'الموردون',cc:'',amt:47880,desc:'شراء كابل نحاس - فاتورة PO-3011'},
+    {dt:D(15),dr:'الخزينة',cr:'العملاء',cc:'',amt:20000,desc:'تحصيل من شركة الأمل'},
+    {dt:D(18),dr:'المصروفات',cr:'الخزينة',cc:'',amt:8000,desc:'إيجار المخزن'}
+  ];
+  d.logs=[{msg:'نسخة تجريبية — بيانات وهمية للعرض'}];
+  d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'محمد تنتوي',phone:'01001234567',email:'info@nile-trade.com',activity:'تجارة تجزئة',city:'القاهرة',users:'3 - 5',createdAt:new Date().toISOString()},start:today-2*86400000,trialDays:15};
+  return d;
+}
 function boot(){
+ if(DEMO){
+  document.body.classList.add('demo');demoBar();
+  db.session='admin';
+  ['#login','#onboard','#auth'].forEach(q=>{const e=document.querySelector(q);if(e)e.classList.add('hidden')});
+  const ap=document.querySelector('#app');if(ap)ap.classList.remove('hidden');
+  document.querySelector('#cname').textContent=S().name;
+  document.querySelector('#who').textContent='👤 '+((db.license.profile&&db.license.profile.person)||'');
+  view={m:null,t:null};render();licPaint();
+  const lo=document.querySelector('.top button[onclick*="logout"]');
+  if(lo){lo.textContent='ابدأ بنشاطك';lo.setAttribute('onclick','demoExit()')}
+  return;
+ }
  accHashCheck();
  if(cloudReady()&&sessGet()&&!db.session)db.session='admin';
  const reg=!!(db.license&&db.license.profile);
@@ -1579,7 +1677,7 @@ const CLOUD={
   anon:'sb_publishable_yJNorxF0wPwvIOQORJXN_g_rNhEkCm7',
   table:'workspaces'
 };
-const cloudReady=()=>!!(CLOUD.url&&CLOUD.anon&&/^https:\/\//.test(CLOUD.url));
+const cloudReady=()=>!DEMO&&!!(CLOUD.url&&CLOUD.anon&&/^https:\/\//.test(CLOUD.url));
 const TRIAL_DAYS=15;
 /* SEAM: بوابة الدفع والتفعيل هتتركب هنا في التحديث الجاي. */
 function licGate(){return false}
@@ -1623,7 +1721,8 @@ function obRender(){
     panel='<div class="ob-form"><h2>'+T.s1t+'</h2><p class="sub">'+T.s1p+'</p><div class="ob-feats">'+
       [['🏢',T.f1],['🎁',T.f2],['☁️',T.f3],['🔑',T.f4]].map(x=>'<div><span>'+x[0]+'</span>'+esc(x[1])+'</div>').join('')+
       '</div><div class="ob-trial">'+esc(T.trial)+'</div><button class="btn" style="padding:12px" onclick="OB.step=2;obRender()">'+esc(T.next)+'</button>'+
-      '<div class="ob-alt">'+esc(T.altq)+' <a onclick="authShow(\'signin\')">'+esc(T.altl)+'</a></div></div>';
+      '<div class="ob-alt">'+esc(T.altq)+' <a onclick="authShow(\'signin\')">'+esc(T.altl)+'</a></div>'+
+      '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">🔎 جرّب من غير تسجيل — نظام ببيانات جاهزة</a></div></div>';
   }else if(OB.step==2){
     panel='<div class="ob-form"><h2>'+T.s2t+'</h2><p class="sub">'+T.s2p+'</p>'+
       (OB.err?'<div class="ob-err">'+esc(OB.err)+'</div>':'')+
@@ -1796,6 +1895,7 @@ function authRender(){
       '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
       '<button class="btn" style="padding:12px" onclick="authSignIn()">دخول</button>'+
       ((db.license&&db.license.profile)?'<div class="ob-alt"><a onclick="accLocalOnly()">متابعة ببيانات هذا الجهاز من غير تسجيل دخول</a></div>':'')+
+      '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">🔎 جرّب من غير تسجيل — نظام ببيانات جاهزة</a></div>'+
       (AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
       '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+env+'</div>';
   }else if(AUTH.view=='forgot'){
@@ -1865,6 +1965,7 @@ function licState(){
 }
 function licPaint(){
   const s=licState(),b=document.querySelector('#licBadge');
+  if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 نسخة تجريبية';b.title='دي بيانات وهمية للعرض بس';b.onclick=()=>go('sys','lic')}
   if(b&&s.mode!='none'){
     b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
     b.textContent=s.daysLeft>0?('⏳ تجربة — '+s.daysLeft+' يوم'):'⏳ التجربة خلصت';
@@ -1878,6 +1979,7 @@ function licPaint(){
 }
 function dirAttr(v){return /^\d+\s*-\s*\d+$/.test(String(v||''))?' dir="ltr"':''}
 function accSettingsView(B){
+  if(DEMO){B.innerHTML='<div class="card"><h3>🔎 نسخة تجريبية</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. أي حاجة تضيفها أو تعدّلها هنا مش بتتحفظ ومش بتتبعت لأي حساب، وبيانات جهازك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div></div>';return}
   const s=licState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
   const syncTxt=!cloudReady()?'غير مفعّلة (تحتاج إعداد المشروع)':(sess?'مفعّلة':'مفعّلة — غير مسجّل الدخول');
   B.innerHTML='<div class="card"><h3>☁️ الحساب والمزامنة</h3><div class="lic-grid">'+
