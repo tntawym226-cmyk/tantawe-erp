@@ -1,0 +1,19 @@
+/* start the app once every module is loaded */
+(function(){
+  window.addEventListener('error',function(e){
+    try{
+      var host=document.getElementById('toasts');
+      if(!host)return;
+      var d=document.createElement('div');
+      d.className='toast bad';
+      d.textContent='خطأ: '+(e.message||'unknown')+(e.filename?(' @ '+String(e.filename).split('/').pop()+':'+e.lineno):'');
+      host.appendChild(d);
+    }catch(x){}
+  });
+  applyLang();
+  try{boot()}catch(e){
+    console.error(e);
+    var m=document.getElementById('main');
+    if(m)m.innerHTML='<div class="card"><h3>خطأ في التشغيل</h3><pre style="direction:ltr;text-align:left;white-space:pre-wrap">'+String(e&&e.stack||e)+'</pre></div>';
+  }
+})();

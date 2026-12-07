@@ -1,0 +1,288 @@
+/* ============================================================
+   Lists & forms — the engine behind every register screen
+   ============================================================ */
+const LSTATE={};
+const TRANSACTIONAL=new Set(['salesInvoices','purInvoices','collections','payments','expVouchers','revVouchers','journals','invMoves','transfers','adjustments','depreciations','payrolls','salesReturns','purReturns','creditNotes','purAddNotes','quotes','salesOrders','purQuotes','purOrders']);
+
+function lstate(id){
+  if(!LSTATE[id])LSTATE[id]={q:'',sort:null,dir:1,page:1,size:20,f:{}};
+  return LSTATE[id];
+}
+function audit(action,coll,id,changes){
+  if(!Array.isArray(db.audit))db.audit=[];
+  db.audit.unshift({ts:new Date().toISOString(),user:(()=>{try{return db.session||'admin'}catch(e){return 'admin'}})(),action,coll,id:id||'',changes:changes||[]});
+  db.audit=db.audit.slice(0,600);
+}
+function fLabel(f){return L(f.l)}
+function cellText(f,row){
+  const v=row[f.k];
+  if(v===undefined||v===null||v==='')return '';
+  if(f.t=='b')return v?'✓':'';
+  if(f.t=='n'||f.t=='c'){
+    const isQty=/qty|days|min|lifeYears|copies|rate|comm|disc|sessionMin|minPwd|taxRate|insRate|otRate|lowStock|workDays/i.test(f.k);
+    return isQty?fmtNum(v,v%1?2:0):fmtNum(v);
+  }
+  if(f.t=='d')return fmtDate(v);
+  if(f.t=='s')return L(String(v));
+  return String(v);
+}
+function fieldInput(f,val,prefix){
+  const id=prefix+f.k;
+  const v=val!==undefined&&val!==null?val:(f.t=='d'?today():(f.v!==undefined?f.v:''));
+  if(f.t=='s'){
+    return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label>
+      <select id="${id}" class="select">${(f.o||[]).map(o=>`<option value="${esc2(o)}" ${o==v?'selected':''}>${esc2(L(o))}</option>`).join('')}</select></div>`;
+  }
+  if(f.t=='r'){
+    const opts=(typeof refItems==='function'?refItems(f.o):[]).map(x=>x.value);
+    const dl='dl_'+id;
+    return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label>
+      <input id="${id}" class="inp" list="${dl}" value="${esc2(v)}" placeholder="${T('اكتب أو اختر…','Type or pick…')}" autocomplete="off">
+      <datalist id="${dl}">${opts.map(o=>`<option value="${esc2(o)}"></option>`).join('')}</datalist>
+      <div class="hint" id="hint_${id}"></div></div>`;
+  }
+  if(f.t=='n')return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="number" step="any" class="inp" value="${esc2(v)}"></div>`;
+  if(f.t=='c')return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="number" class="inp" readonly value="${esc2(v||0)}" style="font-weight:900;background:#f6f8fc"></div>`;
+  if(f.t=='b')return `<label class="chk"><input type="checkbox" id="${id}" ${v?'checked':''}><span>${esc2(fLabel(f))}</span></label>`;
+  return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="${f.t=='d'?'date':'text'}" class="inp" value="${esc2(v)}"></div>`;
+}
+function readForm(fs,prefix){
+  const row={},bad=[];
+  fs.forEach(f=>{
+    const el=document.getElementById(prefix+f.k); if(!el)return;
+    if(f.t=='b'){row[f.k]=el.checked;return}
+    let v=el.value;
+    if(f.t=='n'||f.t=='c')v=(v===''?0:+v||0);
+    if(f.t=='r'&&v){
+      const ok=(typeof refItems==='function'?refItems(f.o):[]).some(x=>String(x.value)===String(v));
+      if(!ok)bad.push(f);
+    }
+    row[f.k]=v;
+  });
+  return {row,bad};
+}
+
+/* ---------------- generic register screen ---------------- */
+function crudView(B,tb){
+  const coll=tb.coll, rows=db[coll]||[], fs=tb.fields||[];
+  const st=lstate(tb.id);
+  const cols=fs.slice(0,8);
+  const title=L(tb.title), icon=tb.icon;
+
+  B.innerHTML=`
+  ${pageHead(title,T('سجّل بياناتك هنا، وكل سجل يظهر فوراً في التقارير.','Add your records here; every record shows up in the reports.'),`
+    <button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة','Add')}</button>
+    ${tb.importFrom?`<button class="btn sec" onclick="openImportModal(findTab('${tb.id}'))">${esc2(L(tb.importLabel||'استدعاء'))}</button>`:''}
+    <button class="btn sec" onclick="exportList('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
+    <button class="btn sec" onclick="printList('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,icon)}
+  <div class="card tight">
+    <div style="padding:12px 14px 0">
+      <div class="toolbar">
+        <div class="search"><span class="sic">⌕</span><input class="inp" id="lq_${tb.id}" value="${esc2(st.q)}" placeholder="${T('بحث…','Search…')}" oninput="listSearch('${tb.id}',this.value)"></div>
+        <span class="sp"></span>
+        <span class="badge" id="lc_${tb.id}">${rows.length}</span>
+      </div>
+    </div>
+    <div class="table-wrap" style="border:0;border-radius:0">
+      <table class="tbl" id="lt_${tb.id}">
+        <thead><tr>${(tb.num?`<th class="sortable" onclick="listSort('${tb.id}','__id')">${T('الرقم','No.')}<span class="sarrow">▾</span></th>`:'')}
+          ${cols.map(f=>`<th class="sortable" onclick="listSort('${tb.id}','${f.k}')">${esc2(fLabel(f))}<span class="sarrow">▾</span></th>`).join('')}
+          ${coll=='fixedAssets'?`<th>${T('صافي القيمة','Net value')}</th>`:''}
+          <th style="width:110px"></th></tr></thead>
+        <tbody id="lb_${tb.id}"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="lp_${tb.id}"></div>
+  </div>`;
+  drawList(tb);
+}
+function listSearch(id,v){const st=lstate(id);st.q=v;st.page=1;drawList(findTab(id))}
+function listSort(id,k){
+  const st=lstate(id);
+  if(st.sort===k)st.dir=-st.dir; else {st.sort=k;st.dir=1}
+  drawList(findTab(id));
+}
+function listPage(id,p){const st=lstate(id);st.page=p;drawList(findTab(id))}
+function filteredRows(tb){
+  const st=lstate(tb.id), rows=(db[tb.coll]||[]).map((r,i)=>({r,i}));
+  const q=(st.q||'').toLowerCase();
+  let out=q?rows.filter(x=>Object.values(x.r).some(v=>String(v??'').toLowerCase().includes(q))):rows;
+  if(st.sort){
+    const k=st.sort==='__id'?'id':st.sort;
+    out=out.slice().sort((a,b)=>{
+      let x=a.r[k],y=b.r[k];
+      const nx=Number(x),ny=Number(y);
+      if(!isNaN(nx)&&!isNaN(ny)&&x!==''&&y!=='')return (nx-ny)*st.dir;
+      return String(x??'').localeCompare(String(y??''),'ar')*st.dir;
+    });
+  }
+  return out;
+}
+function drawList(tb){
+  const fs=tb.fields||[], cols=fs.slice(0,8), st=lstate(tb.id);
+  const all=filteredRows(tb);
+  const pages=Math.max(1,Math.ceil(all.length/st.size));
+  st.page=Math.min(st.page,pages);
+  const page=all.slice((st.page-1)*st.size,st.page*st.size);
+  const body=$1('#lb_'+tb.id); if(!body)return;
+  body.innerHTML=page.map(({r,i})=>`
+    <tr>
+      ${tb.num?`<td class="mono"><b>${esc2(r.id||'—')}</b></td>`:''}
+      ${cols.map(f=>{
+        const txt=cellText(f,r);
+        const money=/total|amt|price|cost|balance|val|sal|bud|limit|wage|net|stmt|accDep/i.test(f.k);
+        return `<td class="${money?'num':''}">${esc2(txt)}</td>`;
+      }).join('')}
+      ${tb.coll=='fixedAssets'?`<td class="num">${money2((+r.val||0)-(+r.accDep||0))}</td>`:''}
+      <td class="act">
+        <button title="${T('تفاصيل','Details')}" onclick="recordDetails('${tb.id}',${i})">${icon('eye')}</button>
+        ${TRANSACTIONAL.has(tb.coll)?'':`<button title="${T('تعديل','Edit')}" onclick="openRecordForm('${tb.id}',${i})">${icon('edit')}</button>`}
+        <button title="${T('طباعة','Print')}" onclick="printRow('${tb.id}',${i})">${icon('print')}</button>
+        <button title="${T('حذف','Delete')}" onclick="deleteRecord('${tb.id}',${i})">${icon('trash')}</button>
+      </td>
+    </tr>`).join('')||`<tr><td colspan="${cols.length+3}">
+      ${emptyState(T('لا توجد بيانات بعد','No records yet'),T('ابدأ بإضافة أول سجل من زر الإضافة فوق.','Add your first record with the button above.'),`<button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة سجل','Add record')}</button>`)}
+      </td></tr>`;
+  const cnt=$1('#lc_'+tb.id); if(cnt)cnt.textContent=all.length+' '+T('سجل','records');
+  const pg=$1('#lp_'+tb.id);
+  if(pg){
+    const from=all.length?((st.page-1)*st.size+1):0,to=Math.min(all.length,st.page*st.size);
+    let btns='';
+    const win=[];for(let p=1;p<=pages;p++){if(p===1||p===pages||Math.abs(p-st.page)<=1)win.push(p)}
+    let last=0;
+    win.forEach(p=>{if(p-last>1)btns+=`<span>…</span>`;btns+=`<button class="${p===st.page?'on':''}" onclick="listPage('${tb.id}',${p})">${p}</button>`;last=p});
+    pg.innerHTML=`<span style="direction:ltr">${from}–${to} / ${all.length}</span><span class="sp"></span>
+      <button onclick="listPage('${tb.id}',${st.page-1})" ${st.page<=1?'disabled':''}>›</button>${btns}
+      <button onclick="listPage('${tb.id}',${st.page+1})" ${st.page>=pages?'disabled':''}>‹</button>`;
+  }
+  $$('#lt_'+tb.id+' thead th').forEach(th=>{
+    const k=(th.getAttribute('onclick')||'').match(/'([^']+)'\)$/);
+    th.classList.toggle('sorted',!!(k&&k[1]===st.sort));
+    const ar=th.querySelector('.sarrow'); if(ar&&k&&k[1]===st.sort)ar.textContent=st.dir>0?'▴':'▾';
+  });
+}
+
+/* ---------------- create / edit ---------------- */
+function openRecordForm(tbId,index){
+  const tb=findTab(tbId); if(!tb)return;
+  const isEdit=index!==undefined&&index!==null;
+  const rec=isEdit?(db[tb.coll][index]||{}):{};
+  const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
+  openModal(`<form id="recForm" class="form-grid">${fs.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')}</form>`,
+   {title:`${tb.icon} ${esc2(L(tb.title))} — ${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
+    footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
+            <button class="btn" id="recSave">${T('حفظ','Save')}</button>`,
+    after:m=>{
+      m.querySelector('#recSave').onclick=()=>saveRecordForm(tbId,isEdit?index:null);
+      const it=document.getElementById('rf_item');
+      if(it&&tb.calc)it.addEventListener('change',()=>{
+        const i=db.items.find(x=>x.name===it.value); if(!i)return;
+        if(document.getElementById('rf_price'))document.getElementById('rf_price').value=tb.pcost?(i.cost||i.price):i.price;
+        recalcForm(tb);
+      });
+      const f=m.querySelector('#recForm');
+      if(f)f.addEventListener('input',()=>recalcForm(tb));
+      recalcForm(tb);
+    }});
+}
+function recalcForm(tb){
+  if(!tb.calc)return;
+  const g=k=>+((document.getElementById('rf_'+k)||{}).value||0);
+  const el=document.getElementById('rf_total');
+  if(el)el.value=+(g('qty')*g('price')*(1-g('disc')/100)*(1+(tb.tax?(+S().taxRate||0)/100:0))).toFixed(2);
+}
+function saveRecordForm(tbId,index){
+  const tb=findTab(tbId);
+  const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
+  const {row,bad}=readForm(fs,'rf_');
+  if(bad.length){toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');return}
+  if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
+  if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){toast(T('الخصم أعلى من الحد المسموح','Discount above the allowed maximum'),'bad');return}
+  const isEdit=index!==undefined&&index!==null;
+  if(isEdit){
+    const rec=db[tb.coll][index];
+    const changes=[];
+    Object.keys(row).forEach(k=>{if(String(rec[k]??'')!==String(row[k]??''))changes.push({k,from:rec[k],to:row[k]})});
+    Object.assign(rec,row);
+    audit('edit',tb.coll,rec.id||('#'+(index+1)),changes);
+    log(T('تعديل في ','Edit in ')+L(tb.title)+(rec.id?' '+rec.id:''));
+    save();closeModal();render();
+    toast(T('تم حفظ التعديلات','Changes saved'),'ok');
+    return;
+  }
+  if(typeof H!=='undefined'&&H[tb.coll]&&H[tb.coll](row,tb)===false)return;
+  if(tb.num)row.id=(S()[tb.pf]||'')+((db[tb.coll]||[]).length+1);
+  if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
+  db[tb.coll].push(row);
+  audit('create',tb.coll,row.id||'',[{k:'*',from:'',to:'created'}]);
+  log(T('إضافة في ','Added to ')+L(tb.title)+(row.id?' '+row.id:''));
+  save();closeModal();render();
+  toast(T('تم الحفظ','Saved'),'ok');
+  if(S().askPrint&&tb.num&&typeof askPrint==='function')askPrint(tb,row);
+}
+function deleteRecord(tbId,index){
+  const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
+  confirmDialog(T('حذف سجل','Delete record'),
+    `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${TRANSACTIONAL.has(tb.coll)?T('لن يتم عكس القيود المرتبطة به.','Related entries will not be reversed.'):''}`,
+    ()=>{
+      db[tb.coll].splice(index,1);
+      audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''}]);
+      log(T('حذف من ','Deleted from ')+L(tb.title)+(rec.id?' '+rec.id:''));
+      save();render();toast(T('تم الحذف','Deleted'),'ok');
+    },T('حذف','Delete'),'danger');
+}
+function recordDetails(tbId,index){
+  const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
+  const fs=(tb.fields||[]).concat(typeof cfAllFields==='function'?cfAllFields(tb.coll):[]);
+  openModal(`<div class="form-grid">${fs.map(f=>`
+    <div class="field"><label>${esc2(fLabel(f))}</label><div style="font-weight:700;font-size:13px">${esc2(cellText(f,rec)||'—')}</div></div>`).join('')}</div>`,
+   {title:`${tb.icon} ${esc2(rec.id||rec.name||L(tb.title))}`,width:680,
+    footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
+            <button class="btn sec" onclick="closeModal();printRow('${tbId}',${index})">🖨️ ${T('طباعة','Print')}</button>
+            ${TRANSACTIONAL.has(tb.coll)?'':`<button class="btn" onclick="closeModal();openRecordForm('${tbId}',${index})">✏️ ${T('تعديل','Edit')}</button>`}`});
+}
+function listFocus(coll,index){
+  const tb=findTab((MODS.flatMap(m=>m.tabs).find(t=>t.coll===coll)||{}).id);
+  if(tb)setTimeout(()=>recordDetails(tb.id,index),120);
+}
+
+/* ---------------- export & print ---------------- */
+function csvCell(v){const s=String(v??'');return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function exportCSV(filename,cols,rows){
+  const bom='\uFEFF';
+  const body=[cols.map(csvCell).join(','),...rows.map(r=>r.map(csvCell).join(','))].join('\r\n');
+  const blob=new Blob([bom+body],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  toast(T('تم تنزيل الملف — يفتح في Excel','File downloaded — opens in Excel'),'ok');
+}
+function exportList(tbId){
+  const tb=findTab(tbId), fs=tb.fields||[], cols=fs.slice(0,8);
+  const rows=filteredRows(tb).map(({r})=>[(tb.num?r.id:''),...cols.map(f=>cellText(f,r))].filter((_,i)=>tb.num||i>0));
+  exportCSV(`${L(tb.title)}-${today()}.csv`,[...(tb.num?[T('الرقم','No.')]:[]),...cols.map(f=>fLabel(f))],rows);
+}
+function repView(B,tb){
+  const R=(()=>{try{return tb.rep()}catch(e){return {cols:['⚠️'],rows:[[e.message]]}}})();
+  const money1=R.cols.map((c,i)=>R.rows.some(r=>/[\d,]+\.\d\d/.test(String(r[i]||''))));
+  B.innerHTML=`
+  ${pageHead(L(tb.title),T('تقرير مبني على بياناتك الحالية.','Report built from your current data.'),`
+    <button class="btn sec" onclick="exportReport('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
+    <button class="btn sec" onclick="printReport('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,tb.icon)}
+  <div class="card tight"><div class="table-wrap" style="border:0">
+    <table class="tbl" id="rpt_${tb.id}">
+      <thead><tr>${R.cols.map((c,i)=>`<th style="${money1[i]?'text-align:end':''}">${esc2(c)}</th>`).join('')}</tr></thead>
+      <tbody>${R.rows.map((r,ri)=>`<tr>${r.map((x,i)=>`<td class="${money1[i]?'num':''}" style="${money1[i]?'text-align:end':''}">${esc2(x)}</td>`).join('')}</tr>`).join('')
+        ||`<tr><td colspan="${R.cols.length}">${emptyState(T('لا بيانات لعرضها','Nothing to show'))}</td></tr>`}</tbody>
+    </table></div></div>`;
+  window.__rep={cols:R.cols,rows:R.rows};
+}
+function exportReport(tbId){
+  const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
+  exportCSV(`${L(tb.title)}-${today()}.csv`,R.cols,R.rows);
+}
+function printReport(tbId){
+  const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
+  printHtml(L(tb.title),`<table><tr>${R.cols.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc2(x)}</td>`).join('')}</tr>`).join('')}</table>`);
+}
