@@ -474,7 +474,8 @@ function boot(){
  accHashCheck();
  if(cloudReady()&&sessGet()&&!db.session)db.session='admin';
  const reg=!!(db.license&&db.license.profile);
- const showOb=!reg,showAuth=reg&&AUTH.view!='newpass'&&((cloudReady()&&!sessGet())||AUTH.open);
+ const localOK=!!(db.license&&db.license.localOnly&&!sessGet());
+ const showOb=!reg,showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
  if(ob)ob.classList.toggle('hidden',!showOb);
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
@@ -1781,6 +1782,7 @@ function accPaint(state){
 const AUTH={view:'signin',msg:'',err:'',open:false};
 function authShow(v){AUTH.view=v||'signin';AUTH.err='';AUTH.msg='';AUTH.open=true;authRender();boot()}
 function authBack(){AUTH.open=false;AUTH.err='';AUTH.msg='';boot()}
+function accLocalOnly(){if(!db.license)db.license={};db.license.localOnly=true;db.session='admin';AUTH.open=false;save();boot()}
 function authRender(){
   const lang=obLang(),el=document.querySelector('#auth');if(!el)return;
   const T=OB_TXT[lang];
@@ -1792,7 +1794,9 @@ function authRender(){
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
       '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
       '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
-      '<button class="btn" style="padding:12px" onclick="authSignIn()">دخول</button>'+(AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
+      '<button class="btn" style="padding:12px" onclick="authSignIn()">دخول</button>'+
+      ((db.license&&db.license.profile)?'<div class="ob-alt"><a onclick="accLocalOnly()">متابعة ببيانات هذا الجهاز من غير تسجيل دخول</a></div>':'')+
+      (AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
       '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+env+'</div>';
   }else if(AUTH.view=='forgot'){
     body='<div class="ob-form"><h2>استعادة كلمة المرور</h2><p class="sub">اكتب بريدك وهنبعتلك لينك تعيّن بيه كلمة مرور جديدة.</p>'+
@@ -1820,7 +1824,7 @@ async function authSignIn(){
   AUTH.email=e.trim();
   if(!e.trim()||!p){AUTH.err='اكتب البريد وكلمة المرور';authRender();return}
   if(!cloudReady()){AUTH.err='الخدمة السحابية لسه مش مفعّلة على النسخة دي. الحساب بيشتغل محلياً على الجهاز.';authRender();return}
-  try{await accSignIn(e.trim(),p);AUTH.err='';AUTH.open=false;boot()}
+  try{await accSignIn(e.trim(),p);AUTH.err='';AUTH.open=false;if(db.license)db.license.localOnly=false;boot()}
   catch(err){AUTH.err=(err.status==400?'البريد أو كلمة المرور غير صحيحة':'تعذر الدخول: '+err.message);authRender()}
 }
 async function authForgot(){
