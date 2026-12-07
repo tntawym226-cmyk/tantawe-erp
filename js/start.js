@@ -18,6 +18,7 @@
     try{installCrmModule()}catch(e){console.error(e)}
     try{installHrTabs()}catch(e){console.error(e)}
   try{installStockTabs()}catch(e){console.error(e)}
+  try{installOpsTabs()}catch(e){console.error('ops',e)}
   }catch(e){console.error('install',e)}
   try{boot()}catch(e){
     console.error(e);
