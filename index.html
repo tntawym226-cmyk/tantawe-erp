@@ -1820,7 +1820,7 @@ async function authSignIn(){
   AUTH.email=e.trim();
   if(!e.trim()||!p){AUTH.err='اكتب البريد وكلمة المرور';authRender();return}
   if(!cloudReady()){AUTH.err='الخدمة السحابية لسه مش مفعّلة على النسخة دي. الحساب بيشتغل محلياً على الجهاز.';authRender();return}
-  try{await accSignIn(e.trim(),p);AUTH.err='';boot()}
+  try{await accSignIn(e.trim(),p);AUTH.err='';AUTH.open=false;boot()}
   catch(err){AUTH.err=(err.status==400?'البريد أو كلمة المرور غير صحيحة':'تعذر الدخول: '+err.message);authRender()}
 }
 async function authForgot(){
@@ -1837,7 +1837,7 @@ async function authNewPass(){
   if(p!==p2){AUTH.err='كلمتا المرور مش متطابقتين';authRender();return}
   const s=sessGet();
   if(!s||!s.access_token){AUTH.err='لينك الاستعادة انتهت صلاحيته — اطلب لينك جديد.';authRender();return}
-  try{await accSetPassword(s.access_token,p);db.session='admin';save();alert('تم تعيين كلمة المرور ✅');boot()}
+  try{await accSetPassword(s.access_token,p);db.session='admin';AUTH.open=false;save();alert('تم تعيين كلمة المرور ✅');boot()}
   catch(err){AUTH.err='تعذر الحفظ: '+err.message;authRender()}
 }
 function accHashCheck(){
