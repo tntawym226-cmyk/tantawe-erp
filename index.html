@@ -95,6 +95,46 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 .ai-btn.pri{background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff}
 .ai-btn.grn{background:#059669;color:#fff}
 .ai-btn.red{background:#be123c;color:#fff}
+/* ===== التسجيل والحساب والمزامنة ===== */
+#onboard,#auth{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr;background:#fff}
+.ob-brand{background:radial-gradient(circle at 20% 10%,#1d4ed8 0,#0b1f44 45%,#070b14 100%);color:#fff;padding:46px;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
+.ob-brand h1{font-size:36px;font-weight:900;margin:0 0 10px;line-height:1.28}
+.ob-brand p{color:#bfdbfe;line-height:1.9;max-width:430px;margin:0}
+.ob-steps{display:flex;gap:7px}
+.ob-steps i{width:36px;height:6px;border-radius:99px;background:rgba(255,255,255,.24);font-style:normal}
+.ob-steps i.on{background:#60a5fa}
+.ob-panel{padding:36px;display:flex;align-items:center;justify-content:center;overflow-y:auto}
+.ob-form{width:100%;max-width:440px;display:grid;gap:12px}
+.ob-form h2{margin:0;font-size:25px;font-weight:900;color:#0b1f44}
+.ob-form .sub{color:#64748b;font-size:12.5px;line-height:1.85;margin:0}
+.ob-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ob-field label{display:block;font-weight:700;color:#475569;font-size:12px;margin-bottom:4px}
+.ob-field input,.ob-field select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;font-size:13px;font-family:Cairo,sans-serif;color:#0f172a}
+.ob-field input:focus,.ob-field select:focus{outline:2px solid #93b4f8;background:#fff;border-color:#1d4ed8}
+.ob-err{background:#fff1f2;color:#be123c;border:1px solid #fecdd3;padding:8px;border-radius:8px;font-weight:700;font-size:12px}
+.ob-ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:9px;border-radius:8px;font-weight:700;font-size:12px;line-height:1.8}
+.ob-lang{display:flex;gap:6px;justify-content:flex-end}
+.ob-lang button{background:#eef2f7;border:1px solid #dbe4f0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;color:#334155}
+.ob-lang button.on{background:#0b1f44;color:#fff;border-color:#0b1f44}
+.ob-feats{display:grid;gap:8px;margin-top:4px}
+.ob-feats div{display:flex;gap:9px;align-items:center;font-size:12.8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;color:#0f172a}
+.ob-feats span{font-size:17px}
+.ob-trial{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:12.3px;color:#1e3a8a;font-weight:700;line-height:1.8}
+.ob-alt{font-size:12px;color:#64748b;text-align:center;line-height:1.9}
+.ob-alt a{color:#1d4ed8;font-weight:900;cursor:pointer;text-decoration:none}
+.lic-badge{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.lic-badge.warn{background:#f59e0b;border-color:#f59e0b;color:#3b2503}
+.lic-badge.ok{background:#059669;border-color:#059669}
+.lic-note{background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:11px 14px;margin-bottom:14px;font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;line-height:1.8}
+.lic-note.info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+.lic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.lic-kv{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px}
+.lic-kv small{display:block;color:#64748b;font-weight:700;font-size:11px}
+.lic-kv b{font-size:13px;color:#0b1f44;word-break:break-word}
+.sync-dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-inline-end:5px;background:#94a3b8}
+.sync-dot.on{background:#059669}.sync-dot.off{background:#f59e0b}
+@media(max-width:800px){#onboard,#auth{grid-template-columns:1fr}.ob-brand{padding:24px}.ob-brand h1{font-size:26px}.ob-panel{padding:20px 16px}.ob-2{grid-template-columns:1fr}}
+
 .ai-warn{border:1.5px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:10px 12px;font-size:11.9px;line-height:1.85;color:#78350f}
 .ai-warn .wh{font-weight:900;color:#92400e;margin-bottom:4px;font-size:12.6px}
 .ai-prop{border:1.5px solid #f59e0b;background:#fffbeb;border-radius:13px;padding:10px 12px;font-size:12.3px}
@@ -144,10 +184,13 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
  </form></div>
 </div>
 
+<div id="onboard" class="hidden"></div>
+<div id="auth" class="hidden"></div>
 <div id="app" class="hidden">
  <div class="top">
   <div class="logo" onclick="go()"><i>T</i><span id="cname"></span></div>
   <button onclick="go()">▦ التطبيقات</button><span class="sp"></span>
+  <span id="licBadge" class="lic-badge"></span>
   <span id="who"></span><button onclick="logout()">خروج</button>
  </div>
  <div class="crumb" id="crumb"></div>
@@ -189,7 +232,7 @@ d.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'a
 d.dynReports=[{name:'أرصدة الأصناف الحالية',sql:'SELECT code, name, wh, qty, cost, price FROM items'},{name:'فواتير المبيعات الآجلة',sql:"SELECT id, dt, cust, item, qty, total FROM salesInvoices WHERE pay = 'آجل'"}];
 return d}
 let db=(()=>{try{const p=JSON.parse(localStorage.getItem(K));if(p){const s=seed();return{...s,...p,settings:{...s.settings,...p.settings}}}}catch(e){}return seed()})();
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}},S=()=>db.settings;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+S().currency;
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
@@ -313,7 +356,7 @@ const SET=[
 {id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[s('lang','اللغة',['العربية (RTL)']),t('tz','المنطقة الزمنية'),s('dateFmt','صيغة التاريخ',['YYYY-MM-DD','DD/MM/YYYY'])]}];
 function b(k,l){return{k,l,t:'b'}}
 SET.forEach(g=>MODS[MODS.length-1].tabs.push({id:g.id,title:g.title,icon:g.icon,settings:g.id}));
-MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView});
+MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 
 /* ---------- ربط شجرة الحسابات والبيانات ---------- */
@@ -415,9 +458,24 @@ function trial(){
 /* ---------- الواجهة ---------- */
 let view={m:null,t:null},sessTimer;
 function doLogin(e){e.preventDefault();const u=db.users.find(x=>x.username==lu.value.trim()&&x.password==lp.value);if(!u){lerr.classList.remove('hidden');return}db.session=u.username;save();boot()}
-function logout(){db.session=null;save();boot()}
+function logout(){const s=(typeof sessGet==='function')?sessGet():null;db.session=null;save();if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}boot()}
 function perms(){const u=db.users.find(x=>x.username==db.session),g=db.groups.find(x=>x.name==u?.group);return!g||g.perms=='all'?ALL.split(','):g.perms.split(',').map(x=>x.trim())}
-function boot(){const on=!!db.session;login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;cname.textContent=S().name;who.textContent='👤 '+db.session;view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);render()}
+function boot(){
+ accHashCheck();
+ if(cloudReady()&&sessGet()&&!db.session)db.session='admin';
+ const reg=!!(db.license&&db.license.profile);
+ const showOb=!reg,showAuth=reg&&cloudReady()&&!sessGet()&&AUTH.view!='newpass';
+ const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
+ if(ob)ob.classList.toggle('hidden',!showOb);
+ if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
+ if(showOb){login.classList.add('hidden');app.classList.add('hidden');obRender();return}
+ if(showAuth||AUTH.view=='newpass'){login.classList.add('hidden');app.classList.add('hidden');authRender();return}
+ const on=!!db.session;login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
+ cname.textContent=S().name;
+ who.textContent='👤 '+((db.license.profile&&db.license.profile.person)||db.session);
+ view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
+ render();licPaint();
+}
 function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
  crumb.innerHTML='<a onclick="go()">الرئيسية</a>'+(m?` › <a onclick="go('${m.id}')">${m.name}</a>`:'')+(tb?' › '+tb.title:'');
@@ -425,7 +483,7 @@ function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==vi
  const strip=`<div class="strip">${m.tabs.map(x=>`<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${x.icon} ${x.title}</button>`).join('')}</div>`;
  main.innerHTML=strip+'<div id="body"></div>';const B=$('#body');
  if(tb.custom)tb.custom(B);else if(tb.settings)setView(B,tb);else if(tb.rep)repView(B,tb);else crudView(B,tb);
- initCombos()}
+ initCombos();licPaint()}
 function home(){const p=perms(),low=db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).length;
  main.innerHTML=`<div class="kpis"><div class="kpi"><small>إجمالي المبيعات</small><b>${money(sum(db.salesInvoices,'total'))}</b></div><div class="kpi"><small>إجمالي المشتريات</small><b>${money(sum(db.purInvoices,'total'))}</b></div><div class="kpi"><small>النقدية والبنوك</small><b>${money(sum(db.channels,'balance'))}</b></div><div class="kpi"><small>قيمة المخزون</small><b>${money(db.items.reduce((x,i)=>x+i.qty*i.price,0))}</b></div>${S().lowAlert&&low?`<div class="kpi" style="border-color:#f59e0b"><small>أصناف تحت حد الطلب</small><b>⚠ ${low}</b></div>`:''}</div>
  <div class="apps">${MODS.filter(m=>p.includes(m.id)).map(m=>`<button class="app" style="--c:${m.color};border:1px solid var(--bd)" onclick="go('${m.id}')"><div class="ic">${m.icon}</div><b>${m.name}</b><small>${m.tabs.length} قسم</small></button>`).join('')}</div>`}
@@ -763,7 +821,7 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
 function printHtml(title,body,chainCall){
   const w=window.open('','_blank');
   if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة');return}
-  w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':'A4'}}body{font-family:Cairo,Tahoma,sans-serif;padding:24px;color:#0f172a}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${S().taxNo?'| ض: '+esc(S().taxNo):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`);
+  w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':'A4'}}body{font-family:Cairo,Tahoma,sans-serif;padding:24px;color:#0f172a}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${S().taxNo?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`);
   w.document.close();w.focus();
   setTimeout(()=>{
     for(let i=0;i<(+S().copies||1);i++)w.print();
@@ -1498,6 +1556,303 @@ function aiSend(){
 }
 function aiKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSend()}}
 window.__ai={tool:aiRunTool,diag:aiDiag,ents:aiEnts,propose:aiPropose,apply:aiApply,open:aiOpen,ask:aiAsk,local:aiLocal,sales:aiSalesSummary};
+
+/* ============================================================
+   الحساب والمزامنة: تسجيل النشاط، الدخول، استعادة كلمة المرور،
+   ومزامنة بيانات النظام مع Supabase. التجربة 15 يوم للعرض فقط،
+   وبوابة الدفع/التفعيل هتتركب بعدين في المكان المعلّم SEAM.
+   ============================================================ */
+const CLOUD={
+  /* ⬇️ المكان الوحيد اللي بيتغير لما يجهز المشروع */
+  url:'',            /* PLACEHOLDER: https://xxxxx.supabase.co */
+  anon:'',           /* PLACEHOLDER: anon public key */
+  table:'workspaces'
+};
+const cloudReady=()=>!!(CLOUD.url&&CLOUD.anon&&/^https:\/\//.test(CLOUD.url));
+const TRIAL_DAYS=15;
+/* SEAM: بوابة الدفع والتفعيل هتتركب هنا في التحديث الجاي. */
+function licGate(){return false}
+/* ---------- نصوص التسجيل (عربي / إنجليزي) ---------- */
+const OB_TXT={
+ ar:{lang:'English',next:'يلا نبدأ',back:'رجوع',create:'أنشئ نظامي',
+  s1t:'ابدأ نظامك في دقيقتين',s1p:'حساباتك، مبيعاتك، مشترياتك ومخازنك في نظام واحد. سجّل بيانات نشاطك مرة واحدة، وادخل من أي جهاز بنفس الحساب.',
+  f1:'حساب واحد لنشاطك — يفتح من اللابتوب والموبايل',f2:'15 يوم تجربة كاملة بكل المميزات',f3:'بياناتك متزامنة مع حسابك',f4:'استعادة كلمة المرور لو نسيتها',
+  s2t:'بيانات النشاط والحساب',s2p:'اكتب بياناتك مرة واحدة، وتظهر في الترويسة والمستندات المطبوعة.',
+  company:'اسم الشركة / النشاط',person:'اسمك',phone:'رقم الموبايل',email:'البريد الإلكتروني',activity:'نشاط العمل',city:'المدينة',users:'عدد المستخدمين',pass:'كلمة المرور',pass2:'تأكيد كلمة المرور',
+  pick:'اختر...',req:'اكتب اسم الشركة واسمك ورقم الموبايل',badphone:'رقم الموبايل مش صحيح',bademail:'البريد الإلكتروني مش صحيح',badpass:'كلمة المرور 6 حروف على الأقل',badpass2:'كلمتا المرور مش متطابقتين',
+  trial:'التجربة 15 يوم بكل المميزات. بياناتك ملكك وتقدر تصدّرها في أي وقت.',
+  s3t:'نظامك جاهز',s3p:'اتسجل نشاطك وبدأت التجربة.',enter:'ادخل النظام',left:'فاضل من التجربة',checkmail:'بعتنا لك رسالة تأكيد على بريدك. افتح اللينك وبعدها سجّل الدخول.',
+  localnote:'الخدمة السحابية لسه مش مفعّلة على النسخة دي، فالحساب اتعمل محلياً على الجهاز. أول ما تتوصل، نفس البيانات هتترفع لحسابك.'},
+ en:{lang:'العربية',next:'Get started',back:'Back',create:'Create my system',
+  s1t:'Set up your system in two minutes',s1p:'Accounting, sales, purchasing and stock in one system. Register your business once and sign in from any device.',
+  f1:'One account for your business — laptop and phone',f2:'15-day trial with every feature',f3:'Your data syncs with your account',f4:'Password reset if you forget it',
+  s2t:'Business and account details',s2p:'Enter them once; they appear in the header and on printed documents.',
+  company:'Company / business name',person:'Your name',phone:'Mobile number',email:'Email',activity:'Business activity',city:'City',users:'Number of users',pass:'Password',pass2:'Confirm password',
+  pick:'Select...',req:'Company name, your name and mobile are required',badphone:'That mobile number does not look right',bademail:'That email does not look right',badpass:'Password must be at least 6 characters',badpass2:'Passwords do not match',
+  trial:'15 days with every feature. Your data is yours and can be exported any time.',
+  s3t:'Your system is ready',s3p:'Your business is registered and the trial has started.',enter:'Enter the system',left:'Trial days left',checkmail:'We sent a confirmation link to your email. Open it, then sign in.',
+  localnote:'Cloud is not enabled on this build yet, so the account was created locally on this device. Once it is connected, the same data will upload to your account.'}
+};
+const OB_ACT={ar:['تجارة تجزئة','تجارة جملة','مقاولات وتوريدات','خدمات','تصنيع','مطاعم وكافيهات','أخرى'],en:['Retail','Wholesale','Contracting & supply','Services','Manufacturing','Restaurants & cafes','Other']};
+const OB_USERS=['1 - 2','3 - 5','6 - 10','أكثر من 10'];
+const OB={step:1,err:'',msg:''};
+const obLang=()=>{try{return localStorage.getItem('tantawe_ob_lang')||'ar'}catch(e){return 'ar'}};
+function obSetLang(l){try{localStorage.setItem('tantawe_ob_lang',l)}catch(e){}obRender();authRender()}
+function obBrand(lang,steps){const T=OB_TXT[lang];
+ return '<div class="ob-brand"><div style="font-weight:900;font-size:17px;letter-spacing:.5px">TANTAWE ERP</div><div><h1>'+T.s1t+'</h1><p>'+T.s1p+'</p></div><div class="ob-steps">'+(steps||'')+'</div></div>'}
+function obLangBar(lang){return '<div class="ob-lang"><button class="'+(lang=='ar'?'on':'')+'" onclick="obSetLang(\'ar\')">العربية</button><button class="'+(lang=='en'?'on':'')+'" onclick="obSetLang(\'en\')">English</button></div>'}
+function obRender(){
+  const lang=obLang(),T=OB_TXT[lang],el=document.querySelector('#onboard');if(!el)return;
+  el.dir=lang=='ar'?'rtl':'ltr';
+  const steps='<i class="'+(OB.step>=1?'on':'')+'"></i><i class="'+(OB.step>=2?'on':'')+'"></i><i class="'+(OB.step>=3?'on':'')+'"></i>';
+  let panel='';
+  if(OB.step==1){
+    panel='<div class="ob-form"><h2>'+T.s1t+'</h2><p class="sub">'+T.s1p+'</p><div class="ob-feats">'+
+      [['🏢',T.f1],['🎁',T.f2],['☁️',T.f3],['🔑',T.f4]].map(x=>'<div><span>'+x[0]+'</span>'+esc(x[1])+'</div>').join('')+
+      '</div><div class="ob-trial">'+esc(T.trial)+'</div><button class="btn" style="padding:12px" onclick="OB.step=2;obRender()">'+esc(T.next)+'</button>'+
+      '<div class="ob-alt">عندك حساب؟ <a onclick="authShow(\'signin\')">سجّل الدخول</a></div></div>';
+  }else if(OB.step==2){
+    panel='<div class="ob-form"><h2>'+T.s2t+'</h2><p class="sub">'+T.s2p+'</p>'+
+      (OB.err?'<div class="ob-err">'+esc(OB.err)+'</div>':'')+
+      '<div class="ob-field"><label>'+T.company+' *</label><input id="ob_company" value="'+esc(OB.company||'')+'" placeholder="'+(lang=='ar'?'مثال: تنتوي للتجارة والتوريدات':'e.g. Tantawe Trading')+'"></div>'+
+      '<div class="ob-2"><div class="ob-field"><label>'+T.person+' *</label><input id="ob_person" value="'+esc(OB.person||'')+'"></div>'+
+      '<div class="ob-field"><label>'+T.phone+' *</label><input id="ob_phone" value="'+esc(OB.phone||'')+'" inputmode="tel" placeholder="01xxxxxxxxx"></div></div>'+
+      '<div class="ob-field"><label>'+T.email+' *</label><input id="ob_email" value="'+esc(OB.email||'')+'" inputmode="email" placeholder="name@company.com"></div>'+
+      '<div class="ob-2"><div class="ob-field"><label>'+T.activity+'</label><select id="ob_activity">'+OB_ACT[lang].map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join('')+'</select></div>'+
+      '<div class="ob-field"><label>'+T.city+'</label><input id="ob_city" value="'+esc(OB.city||'')+'" placeholder="'+(lang=='ar'?'القاهرة':'Cairo')+'"></div></div>'+
+      '<div class="ob-field"><label>'+T.users+'</label><select id="ob_users">'+OB_USERS.map(u=>'<option>'+u+'</option>').join('')+'</select></div>'+
+      '<div class="ob-2"><div class="ob-field"><label>'+T.pass+' *</label><input id="ob_pass" type="password" autocomplete="new-password"></div>'+
+      '<div class="ob-field"><label>'+T.pass2+' *</label><input id="ob_pass2" type="password" autocomplete="new-password"></div></div>'+
+      '<div class="ob-trial">'+esc(T.trial)+(cloudReady()?'':'<br>'+esc(T.localnote))+'</div>'+
+      '<div class="ob-2"><button class="btn sec" style="padding:11px" onclick="OB.step=1;obRender()">'+esc(T.back)+'</button><button class="btn" style="padding:11px" id="ob_go" onclick="obSubmit()">'+esc(T.create)+'</button></div></div>';
+  }else{
+    const s=licState();
+    panel='<div class="ob-form" style="text-align:center"><div style="font-size:52px">🎉</div><h2>'+T.s3t+'</h2><p class="sub">'+T.s3p+'</p>'+
+      (OB.msg?'<div class="ob-ok">'+esc(OB.msg)+'</div>':'')+
+      '<div class="ob-trial">'+esc(T.left)+': <b>'+s.daysLeft+'</b> / '+TRIAL_DAYS+'</div>'+
+      '<button class="btn" style="padding:12px" onclick="boot()">'+esc(T.enter)+'</button></div>';
+  }
+  el.innerHTML=obBrand(lang,steps)+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+panel+'</div></div>';
+  const f=el.querySelector('#ob_company');if(f)f.focus();
+}
+async function obSubmit(){
+  const v=id=>{const e=document.querySelector('#'+id);return e?(e.value||'').trim():''};
+  const lang=obLang(),T=OB_TXT[lang];
+  const company=v('ob_company'),person=v('ob_person'),phone=v('ob_phone'),email=v('ob_email'),pass=v('ob_pass'),pass2=v('ob_pass2');
+  OB.company=company;OB.person=person;OB.phone=phone;OB.email=email;OB.city=v('ob_city');
+  if(!company||!person||!phone){OB.err=T.req;obRender();return}
+  if(!/^[0-9+\-\s]{8,16}$/.test(phone)){OB.err=T.badphone;obRender();return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){OB.err=T.bademail;obRender();return}
+  if(pass.length<6){OB.err=T.badpass;obRender();return}
+  if(pass!==pass2){OB.err=T.badpass2;obRender();return}
+  const prof={company,person,phone,email,activity:v('ob_activity'),city:v('ob_city'),users:v('ob_users'),createdAt:new Date().toISOString(),lang};
+  const btn=document.querySelector('#ob_go');if(btn){btn.disabled=true;btn.textContent='…'}
+  db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
+  S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
+  db.session='admin';save();log('تسجيل نشاط جديد: '+company);
+  OB.err='';OB.msg='';
+  if(cloudReady()){
+    try{
+      const j=await sbFetch('/auth/v1/signup',{method:'POST',body:{email,password:pass,data:{company,person,phone,activity:prof.activity,city:prof.city,users:prof.users}}});
+      if(j&&j.access_token){sessSet(sessFrom(j));await accAfterSignIn(true)}
+      else{OB.msg=T.checkmail}
+    }catch(e){OB.err=(e.status==422?'البريد مسجّل بالفعل — جرّب تسجيل الدخول':'تعذر إنشاء الحساب: '+e.message);obRender();return}
+  }else{OB.msg=T.localnote}
+  OB.step=3;obRender();
+}
+/* ---------- الجلسة ---------- */
+const SESS_KEY='tantawe_session';
+function sessGet(){try{return JSON.parse(localStorage.getItem(SESS_KEY)||'null')}catch(e){return null}}
+function sessSet(s){try{s?localStorage.setItem(SESS_KEY,JSON.stringify(s)):localStorage.removeItem(SESS_KEY)}catch(e){}}
+function sessFrom(j){return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+((j.expires_in||3600)*1000),user:j.user||(j.session&&j.session.user)||null}}
+async function sbFetch(path,o){
+  o=o||{};
+  const h={'apikey':CLOUD.anon,'Authorization':'Bearer '+(o.token||CLOUD.anon),'Content-Type':'application/json'};
+  if(o.prefer)h['Prefer']=o.prefer;
+  const r=await fetch(CLOUD.url+path,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j={raw:t}}
+  if(!r.ok){const m=(j&&(j.error_description||j.msg||j.message||j.error))||('HTTP '+r.status);const e=new Error(m);e.status=r.status;throw e}
+  return j;
+}
+async function accEnsure(){
+  const s=sessGet();if(!s)return null;
+  if(s.expires_at&&Date.now()<s.expires_at-60000)return s;
+  try{const j=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}});const ns=sessFrom(j);ns.user=ns.user||s.user;sessSet(ns);return ns}
+  catch(e){sessSet(null);return null}
+}
+async function accSignIn(email,password){
+  const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+  sessSet(sessFrom(j));await accAfterSignIn(false);return true;
+}
+async function accSignOut(){
+  const s=sessGet();
+  try{if(s&&s.access_token)await sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}
+  sessSet(null);db.session=null;save();boot();
+}
+async function accRecover(email){return sbFetch('/auth/v1/recover',{method:'POST',body:{email}})}
+async function accSetPassword(token,password){return sbFetch('/auth/v1/user',{method:'PUT',body:{password},token})}
+/* ---------- المزامنة ---------- */
+let accTimer=null;
+function dbHasData(d){d=d||db;return ['items','customers','vendors','salesInvoices','purInvoices','journals','employees'].some(k=>Array.isArray(d[k])&&d[k].length>0)}
+async function cloudPull(){
+  const s=await accEnsure();if(!s||!s.user)return null;
+  const rows=await sbFetch('/rest/v1/'+CLOUD.table+'?select=data,updated_at&user_id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
+  return rows&&rows[0]?rows[0]:null;
+}
+async function cloudPush(){
+  const s=await accEnsure();if(!s||!s.user)return false;
+  await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,prefer:'resolution=merge-duplicates,return=minimal',
+    body:{user_id:s.user.id,data:db,updated_at:new Date().toISOString()}});
+  return true;
+}
+function accAfterSave(){
+  if(!cloudReady()||!sessGet())return;
+  clearTimeout(accTimer);
+  accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(()=>accPaint('error'))},2500);
+}
+async function accAfterSignIn(isNew){
+  const s=sessGet();
+  db.session='admin';
+  if(!s||!s.user){save();return}
+  if(!db.license)db.license={};
+  const meta=s.user.user_metadata||{};
+  if(!db.license.profile||isNew){
+    db.license.profile={company:meta.company||(db.license.profile||{}).company||'',person:meta.person||'',phone:meta.phone||'',email:s.user.email||'',activity:meta.activity||'',city:meta.city||'',users:meta.users||'',createdAt:new Date().toISOString()};
+    db.license.start=db.license.start||Date.now();db.license.trialDays=TRIAL_DAYS;
+    if(meta.company){S().name=meta.company;S().legal=meta.company;S().phone=meta.phone||S().phone;S().email=s.user.email||S().email;S().addr=meta.city||S().addr}
+  }
+  db.license.account={email:s.user.email,id:s.user.id,since:(db.license.account&&db.license.account.since)||new Date().toISOString()};
+  save();
+  try{
+    const row=await cloudPull();
+    if(row&&row.data&&dbHasData(row.data)){
+      if(dbHasData(db)){try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}}
+      const base=seed();
+      db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+      save();log('تم تحميل بيانات الحساب من السحابة');
+    }else if(dbHasData(db)){
+      await cloudPush();log('تم رفع بيانات الجهاز لحسابك (ترحيل أول مرة)');
+    }
+  }catch(e){log('تعذرت المزامنة: '+e.message)}
+}
+function accPaint(state){
+  const s=sessGet(),el=document.querySelector('#licBadge');
+  if(el&&cloudReady()){
+    if(state=='synced')el.textContent='☁️ متزامن';
+    else if(state=='error')el.textContent='⚠️ مزامنة';
+  }
+}
+/* ---------- شاشات الدخول ---------- */
+const AUTH={view:'signin',msg:'',err:''};
+function authShow(v){AUTH.view=v||'signin';AUTH.err='';AUTH.msg='';authRender();boot()}
+function authRender(){
+  const lang=obLang(),el=document.querySelector('#auth');if(!el)return;
+  const T=OB_TXT[lang];
+  el.dir=lang=='ar'?'rtl':'ltr';
+  const env=cloudReady()?'':'<div class="ob-trial" style="margin-top:6px">'+esc(T.localnote)+'</div>';
+  let body='';
+  if(AUTH.view=='signin'){
+    body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">ادخل بحساب نشاطك — نفس الحساب يفتح من أي جهاز.</p>'+
+      (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
+      '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
+      '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
+      '<button class="btn" style="padding:12px" onclick="authSignIn()">دخول</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+env+'</div>';
+  }else if(AUTH.view=='forgot'){
+    body='<div class="ob-form"><h2>استعادة كلمة المرور</h2><p class="sub">اكتب بريدك وهنبعتلك لينك تعيّن بيه كلمة مرور جديدة.</p>'+
+      (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
+      (AUTH.msg?'<div class="ob-ok">'+esc(AUTH.msg)+'</div>':'')+
+      '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
+      '<button class="btn" style="padding:12px" onclick="authForgot()">ابعت اللينك</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'signin\')">رجوع لتسجيل الدخول</a></div>'+env+'</div>';
+  }else if(AUTH.view=='newpass'){
+    body='<div class="ob-form"><h2>كلمة مرور جديدة</h2><p class="sub">اختر كلمة مرور جديدة لحسابك.</p>'+
+      (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
+      '<div class="ob-field"><label>كلمة المرور الجديدة</label><input id="au_pass" type="password" autocomplete="new-password"></div>'+
+      '<div class="ob-field"><label>تأكيد كلمة المرور</label><input id="au_pass2" type="password" autocomplete="new-password"></div>'+
+      '<button class="btn" style="padding:12px" onclick="authNewPass()">حفظ ودخول</button></div>';
+  }else{
+    body='<div class="ob-form"><h2>أهلاً بيك</h2><p class="sub">سجّل نشاطك في خطوتين، والتجربة 15 يوم بكل المميزات.</p>'+
+      '<button class="btn" style="padding:12px" onclick="obStart()">سجّل نشاطك</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'signin\')">عندك حساب؟ سجّل الدخول</a></div>'+env+'</div>';
+  }
+  el.innerHTML=obBrand(lang,'')+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+body+'</div></div>';
+}
+function obStart(){OB.step=2;OB.err='';obRender();boot()}
+async function authSignIn(){
+  const e=(document.querySelector('#au_email')||{}).value||'',p=(document.querySelector('#au_pass')||{}).value||'';
+  AUTH.email=e.trim();
+  if(!e.trim()||!p){AUTH.err='اكتب البريد وكلمة المرور';authRender();return}
+  if(!cloudReady()){AUTH.err='الخدمة السحابية لسه مش مفعّلة على النسخة دي. الحساب بيشتغل محلياً على الجهاز.';authRender();return}
+  try{await accSignIn(e.trim(),p);AUTH.err='';boot()}
+  catch(err){AUTH.err=(err.status==400?'البريد أو كلمة المرور غير صحيحة':'تعذر الدخول: '+err.message);authRender()}
+}
+async function authForgot(){
+  const e=(document.querySelector('#au_email')||{}).value||'';
+  AUTH.email=e.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim())){AUTH.err='اكتب بريد صحيح';authRender();return}
+  if(!cloudReady()){AUTH.err='استعادة كلمة المرور تحتاج الخدمة السحابية، ولسه مش مفعّلة على النسخة دي.';authRender();return}
+  try{await accRecover(e.trim());AUTH.msg='لو البريد مسجّل عندنا، هتوصلك رسالة فيها لينك تعيين كلمة مرور جديدة.';AUTH.err='';authRender()}
+  catch(err){AUTH.err='تعذر إرسال الرسالة: '+err.message;authRender()}
+}
+async function authNewPass(){
+  const p=(document.querySelector('#au_pass')||{}).value||'',p2=(document.querySelector('#au_pass2')||{}).value||'';
+  if(p.length<6){AUTH.err='كلمة المرور 6 حروف على الأقل';authRender();return}
+  if(p!==p2){AUTH.err='كلمتا المرور مش متطابقتين';authRender();return}
+  const s=sessGet();
+  if(!s||!s.access_token){AUTH.err='لينك الاستعادة انتهت صلاحيته — اطلب لينك جديد.';authRender();return}
+  try{await accSetPassword(s.access_token,p);db.session='admin';save();alert('تم تعيين كلمة المرور ✅');boot()}
+  catch(err){AUTH.err='تعذر الحفظ: '+err.message;authRender()}
+}
+function accHashCheck(){
+  const h=String(location.hash||'');
+  if(!h||h.length<3)return;
+  const p=new URLSearchParams(h.slice(1));
+  const type=p.get('type');
+  if(type=='recovery'&&p.get('access_token')){
+    sessSet({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:Date.now()+3600000,user:null});
+    AUTH.view='newpass';history.replaceState(null,'',location.pathname+location.search);
+  }else if(type=='signup'||p.get('error_description')){
+    AUTH.view='signin';AUTH.msg=p.get('error_description')||'اتأكد من بريدك وسجّل الدخول.';history.replaceState(null,'',location.pathname+location.search);
+  }
+}
+/* ---------- حالة التجربة (عرض فقط — مفيش بوابة دفع) ---------- */
+function licState(){
+  const L=db.license||{},prof=L.profile,now=Date.now();
+  if(!prof)return {mode:'none',daysLeft:0};
+  const start=L.start||now,days=L.trialDays||TRIAL_DAYS,end=start+days*86400000,left=Math.ceil((end-now)/86400000);
+  return {mode:'trial',daysLeft:Math.max(0,left),exp:new Date(end).toISOString(),start};
+}
+function licPaint(){
+  const s=licState(),b=document.querySelector('#licBadge');
+  if(b&&s.mode!='none'){
+    b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
+    b.textContent=s.daysLeft>0?('⏳ تجربة — '+s.daysLeft+' يوم'):'⏳ التجربة خلصت';
+    b.onclick=()=>go('sys','lic');b.title='حالة الحساب والتجربة';
+  }
+  const main=document.querySelector('#main');
+  if(main&&s.mode!='none'&&s.daysLeft<=3){
+    const msg=s.daysLeft>0?('<b>فاضل '+s.daysLeft+' يوم</b> في تجربة نشاطك. بياناتك محفوظة ومتزامنة، والاشتراك هيتحدد في التحديث الجاي.'):'<b>تجربة نشاطك خلصت.</b> بياناتك كلها موجودة وشغالة زي ما هي — الاشتراك هيتحدد في التحديث الجاي.';
+    main.innerHTML='<div class="lic-note">⏳ '+msg+'<button class="btn sec" style="padding:7px 14px" onclick="go(\'sys\',\'lic\')">حالة الحساب</button></div>'+main.innerHTML;
+  }
+}
+function accSettingsView(B){
+  const s=licState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
+  const syncTxt=!cloudReady()?'غير مفعّلة (تحتاج إعداد المشروع)':(sess?'مفعّلة':'مفعّلة — غير مسجّل الدخول');
+  B.innerHTML='<div class="card"><h3>☁️ الحساب والمزامنة</h3><div class="lic-grid">'+
+   '<div class="lic-kv"><small>البريد</small><b>'+esc(acc.email||p.email||'—')+'</b></div>'+
+   '<div class="lic-kv"><small>المزامنة السحابية</small><b><span class="sync-dot '+(cloudReady()&&sess?'on':'off')+'"></span>'+esc(syncTxt)+'</b></div>'+
+   '<div class="lic-kv"><small>التجربة</small><b>'+s.daysLeft+' يوم متبقي</b></div>'+
+   '<div class="lic-kv"><small>المستخدمون</small><b>'+esc(p.users||'—')+'</b></div></div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
+   (sess?'<button class="btn sec" onclick="accSignOut()">تسجيل الخروج</button>':'<button class="btn" onclick="authShow(\'signin\')">تسجيل الدخول</button>')+
+   '<button class="btn sec" onclick="exportBk()">تصدير نسخة من بياناتي</button></div>'+
+   '<div class="ai-lim" style="margin-top:10px">بياناتك بتتحفظ في هذا المتصفح وبتتزامن مع حسابك لما تكون الخدمة السحابية مفعّلة، فنفس النشاط يفتح من اللابتوب والموبايل.</div></div>'+
+   '<div class="card"><h3>🏢 بيانات النشاط المسجّلة</h3><div class="lic-grid">'+
+   [['اسم الشركة',p.company],['المسؤول',p.person],['الموبايل',p.phone],['البريد',p.email],['النشاط',p.activity],['المدينة',p.city],['عدد المستخدمين',p.users],['تاريخ التسجيل',String(p.createdAt||'').slice(0,10)]]
+    .map(x=>'<div class="lic-kv"><small>'+esc(x[0])+'</small><b>'+esc(x[1]||'—')+'</b></div>').join('')+
+   '</div><div class="ai-lim" style="margin-top:10px">البيانات دي بتظهر في الترويسة والمستندات المطبوعة. تعديلها من «بيانات الشركة» في نفس القسم.</div></div>';
+}
 
 boot();
 </script>
