@@ -443,3 +443,9 @@ table.tbl tbody tr:nth-child(even):hover td{background:rgba(255,255,255,.055)}
   .hero .h-spark{flex:1 0 100%;height:92px;min-width:0;margin-top:10px}
   .hero .h-acts{justify-content:flex-start}
 }
+
+/* phone: any table wrapper scrolls sideways instead of crushing columns */
+@media (max-width:700px){
+  .table-wrap,.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .table-wrap > table.tbl,.tw > table.tbl{min-width:640px}
+}
