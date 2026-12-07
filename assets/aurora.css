@@ -470,3 +470,61 @@ table.tbl tbody tr:nth-child(even):hover td{background:rgba(255,255,255,.055)}
   .pos-ticket .card-h{margin-bottom:6px}
   .pos-tile{padding:10px}
 }
+
+/* ============================================================
+   Navigation, second pass: grouped, calmer, more hierarchy
+   ============================================================ */
+#nav{padding:12px 10px 22px;display:flex;flex-direction:column;gap:2px}
+#nav .nav-item{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;
+  border-radius:11px;border:1px solid transparent;background:transparent;color:var(--side-ink);
+  font-family:inherit;font-size:12.7px;font-weight:600;cursor:pointer;text-align:start;transition:background .15s,color .15s,border-color .15s}
+#nav .nav-item .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;
+  background:rgba(255,255,255,.045);color:var(--side-dim);transition:.15s}
+#nav .nav-item .ic svg{width:14px;height:14px}
+#nav .nav-item .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nav .nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+#nav .nav-item:hover .ic{color:var(--brand);background:rgba(63,224,164,.12)}
+#nav .nav-item.on{background:linear-gradient(90deg,rgba(63,224,164,.17),rgba(55,189,248,.05));
+  border-color:rgba(63,224,164,.2);color:#fff;font-weight:800}
+#nav .nav-item.on .ic{background:linear-gradient(150deg,#8bf7d2,#37bdf8);color:#04231a;box-shadow:0 0 18px -6px rgba(63,224,164,.7)}
+#nav .nav-item.on::before{content:"";position:absolute;inset-inline-start:-10px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,#8bf7d2,#37bdf8)}
+#nav .nav-item.home{margin-bottom:6px}
+#nav .nav-sec{margin:15px 9px 6px;font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;
+  color:rgba(255,255,255,.26);font-weight:800;display:flex;align-items:center;gap:8px}
+#nav .nav-sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.08),transparent)}
+#nav .nav-sub{margin:2px 0 6px;padding-inline-start:12px;margin-inline-start:34px;
+  border-inline-start:1px solid rgba(255,255,255,.075);display:flex;flex-direction:column;gap:1px}
+#nav .nav-sub a{font-size:11.5px;color:var(--side-dim);padding:5px 8px;border-radius:8px;cursor:pointer;
+  transition:color .14s,background .14s;line-height:1.5}
+#nav .nav-sub a:hover{color:#fff;background:rgba(255,255,255,.045)}
+#nav .nav-sub a.on{color:#9df9dc;font-weight:800;background:rgba(63,224,164,.1)}
+/* collapsed rail */
+body.nav-collapsed #nav .nav-sec{visibility:hidden;height:0;margin:8px 0 0}
+body.nav-collapsed #nav .nav-item{justify-content:center;padding:8px 0}
+body.nav-collapsed #nav .nav-item .lb{display:none}
+
+/* tab strip overflow */
+.strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.strip .strip-more{display:inline-flex;align-items:center;gap:6px;font-size:11.8px;font-weight:700;
+  color:var(--muted);border:1px dashed rgba(255,255,255,.16);background:transparent;border-radius:999px;padding:6px 12px;cursor:pointer}
+.strip .strip-more:hover{color:#fff;border-color:rgba(63,224,164,.4)}
+.strip .strip-more .ch{font-size:9px;opacity:.8}
+.tabmore{position:fixed;z-index:80;min-width:230px;max-height:64vh;overflow:auto;padding:6px;
+  border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(8,20,18,.98);
+  box-shadow:0 30px 60px -28px #000,0 0 0 1px rgba(63,224,164,.06);backdrop-filter:blur(14px);
+  display:flex;flex-direction:column;gap:1px}
+.tabmore button{text-align:start;padding:8px 11px;border-radius:9px;border:0;background:transparent;
+  color:var(--ink-2);font-family:inherit;font-size:12.3px;font-weight:600;cursor:pointer}
+.tabmore button:hover{background:rgba(255,255,255,.06);color:#fff}
+.tabmore button.on{background:rgba(63,224,164,.14);color:#9df9dc;font-weight:800}
+
+/* extra screens on a module landing */
+.more-tabs{margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,.07)}
+.more-tabs .mt-lb{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:rgba(255,255,255,.28);font-weight:800;margin-bottom:10px}
+.more-tabs .mt-list{display:flex;flex-wrap:wrap;gap:8px}
+.more-tabs .mt-list button{padding:7px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.03);color:var(--ink-2);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.more-tabs .mt-list button:hover{color:#fff;border-color:rgba(63,224,164,.35);background:rgba(63,224,164,.08)}
+#nav .nav-sub a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}

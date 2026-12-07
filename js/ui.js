@@ -94,29 +94,63 @@ function confirmDialog(title,msg,onYes,yesLabel,type){
 
 /* ---------- shell painting ---------- */
 function can(mid){ try{return perms().includes(mid)}catch(e){return true} }
+/* ---------- tab diet: the screens a real user touches stay on the strip,
+   the rest live behind "المزيد" instead of crowding it ---------- */
+const RARE_TABS={
+  acc:['expc','tr','rec','match','bank','cc','acfg','fa','dep','tax','cl','ledger','tb','is','bs','cf'],
+  sales:['dd','cn','pl','rp','cs','prd','srep','scfg'],
+  pur:['grn','vpl','prep','pan','vs','pcfg'],
+  inv:['ig','wh','loc','lots','ro','val','irep','ad'],
+  hr:['dp','sh','lvapp','av','pb','co','in','reg','run'],
+  cmp:['fy','pd','cur','ug'],
+  crm:['lost'],
+  rep:['dyn','bal'],
+  sys:['stypes','company','sacc','ssales','spur','sinv','sui','shr','stax','sprint','ssec','sloc','logs','bk','cfields']
+};
+const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',shop:'box2',
+  crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};
+function applyTabDiet(){
+  MODS.forEach(m=>{
+    const rare=RARE_TABS[m.id]; if(!rare)return;
+    m.tabs.forEach(t=>{ t.more=rare.includes(t.id) });
+  });
+  /* one distinct icon per module, so the rail reads at a glance */
+  Object.assign(MOD_ICON,NAV_ICONS);
+}
+
+const NAV_GROUPS=[
+  {id:'ops',label:'التشغيل اليومي',en:'Operations',mods:['sales','pur','inv','pos']},
+  {id:'rel',label:'العملاء والبيع',en:'Customers',mods:['crm','shop','dir']},
+  {id:'fin',label:'المالية',en:'Finance',mods:['acc']},
+  {id:'team',label:'الفريق',en:'People',mods:['hr','cal']},
+  {id:'ana',label:'التحليل',en:'Analysis',mods:['rep']},
+  {id:'sys',label:'النظام',en:'System',mods:['cmp','sys']}
+];
+function navItem(m,cur,curT){
+  const on=cur===m.id;
+  const subs=m.tabs.filter(tb=>!tb.hidden&&!tb.more);
+  return `<button class="nav-item ${on?'on':''}" onclick="go('${m.id}')" title="${esc2(L(m.name))}">
+      <span class="ic">${icon(moduleIcon(m.id))}</span><span class="lb">${esc2(L(m.name))}</span></button>`+
+    (on?`<div class="nav-sub">${subs.map(tb=>
+      `<a class="${curT===tb.id?'on':''}" title="${esc2(L(tb.title))}" onclick="go('${m.id}','${tb.id}')">${esc2(L(tb.title))}</a>`).join('')}</div>`:'');
+}
 function paintNav(){
   const nav=$1('#nav'); if(!nav)return;
   const p=(()=>{try{return perms()}catch(e){return 'acc,sales,pur,inv,hr,cmp,rep,sys'.split(',')}})();
   const cur=view&&view.m, curT=view&&view.t;
-  let h='';
-  h+=`<button class="nav-item ${!cur?'on':''}" onclick="go()"><span class="ic">${icon('home')}</span><span class="lb">${T('الرئيسية','Home')}</span></button>`;
-  MODS.filter(m=>m.id!=='sys'&&p.includes(m.id)).forEach(m=>{
-    const on=cur===m.id;
-    h+=`<button class="nav-item ${on?'on':''}" onclick="go('${m.id}')" title="${esc2(L(m.name))}">
-      <span class="ic">${icon(moduleIcon(m.id))}</span><span class="lb">${esc2(L(m.name))}</span></button>`;
-    if(on){
-      h+=`<div class="nav-sub">`+m.tabs.filter(tb=>!tb.hidden).map(tb=>
-        `<a class="${curT===tb.id?'on':''}" onclick="go('${m.id}','${tb.id}')">${esc2(L(tb.title))}</a>`).join('')+`</div>`;
-    }
+  const ok=m=>m&&p.includes(m.id);
+  let h=`<button class="nav-item home ${!cur?'on':''}" onclick="go()"><span class="ic">${icon('home')}</span><span class="lb">${T('الرئيسية','Home')}</span></button>`;
+  const seen={};
+  NAV_GROUPS.forEach(g=>{
+    const list=g.mods.map(id=>MODS.find(m=>m.id===id)).filter(ok);
+    if(!list.length)return;
+    h+=`<div class="nav-sec"><span>${T(g.label,g.en)}</span></div>`;
+    list.forEach(m=>{seen[m.id]=1;h+=navItem(m,cur,curT)});
   });
-  const sys=MODS.find(m=>m.id==='sys');
-  if(sys&&p.includes('sys')){
-    h+=`<div class="nav-sec">${T('النظام','System')}</div>`;
-    h+=`<button class="nav-item ${cur==='sys'?'on':''}" onclick="go('sys')"><span class="ic">${icon('settings')}</span><span class="lb">${esc2(L(sys.name))}</span></button>`;
-    if(cur==='sys'){
-      h+=`<div class="nav-sub">`+sys.tabs.filter(tb=>!tb.hidden).map(tb=>
-        `<a class="${curT===tb.id?'on':''}" onclick="go('sys','${tb.id}')">${esc2(L(tb.title))}</a>`).join('')+`</div>`;
-    }
+  const rest=MODS.filter(m=>m.id!=='sys'&&ok(m)&&!seen[m.id]);
+  if(rest.length){
+    h+=`<div class="nav-sec"><span>${T('أخرى','More')}</span></div>`;
+    rest.forEach(m=>{h+=navItem(m,cur,curT)});
   }
   nav.innerHTML=h;
   const cn=$1('#cname'); if(cn)cn.textContent=(()=>{try{return S().name}catch(e){return 'TANTAWE ERP'}})();
@@ -142,8 +176,12 @@ function render(){
   paintNav();
   if(!m)return home();
   if(!tb)return modHome(m);
-  const strip=`<div class="strip" id="tabstrip">${m.tabs.filter(x=>!x.hidden).map(x=>
-    `<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${esc2(L(x.title))}</button>`).join('')}</div>`;
+  const vis=m.tabs.filter(x=>!x.hidden), prim=vis.filter(x=>!x.more), extra=vis.filter(x=>x.more);
+  const inExtra=extra.some(x=>x.id===tb.id);
+  const strip=`<div class="strip" id="tabstrip">${prim.map(x=>
+      `<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${esc2(L(x.title))}</button>`).join('')}${
+      inExtra?`<button class="on" onclick="go('${m.id}','${tb.id}')">${esc2(L(tb.title))}</button>`:''}${
+      extra.length?`<button class="strip-more" onclick="toggleTabMore(event,this)">${T('المزيد','More')} ${extra.length}<span class="ch">▾</span></button>`:''}</div>`;
   const main=$1('#main');
   main.innerHTML='<div id="body"></div>';
   const B=$1('#body');
@@ -172,12 +210,15 @@ function home(){
 function modHome(m){
   const main=$1('#main');
   const tabs=m.tabs.filter(t=>!t.hidden);
+  const prim=tabs.filter(t=>!t.more), extra=tabs.filter(t=>t.more);
   main.innerHTML=`
   <div class="page-head"><div class="ph-t">
-    <h1><span class="em">${m.icon}</span> ${esc2(L(m.name))}</h1>
+    <h1><span class="em">${icon(moduleIcon(m.id))}</span> ${esc2(L(m.name))}</h1>
     <p>${esc2(L(m.sub||''))}</p></div></div>
-  <div class="tiles" style="--c:${m.color}">${tabs.map(t=>
-    `<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div>`;
+  <div class="tiles" style="--c:${m.color}">${prim.map(t=>
+    `<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div>
+  ${extra.length?`<div class="more-tabs"><span class="mt-lb">${T('شاشات إضافية','More screens')}</span>
+    <div class="mt-list">${extra.map(t=>`<button onclick="go('${m.id}','${t.id}')">${esc2(L(t.title))}</button>`).join('')}</div></div>`:''}`;
 }
 
 /* ---------- navigation helpers ---------- */
@@ -358,3 +399,28 @@ boot=function(){
 
 /* icons injected into static markup */
 (function(){const g=document.getElementById('gsIc');if(g)g.innerHTML=icon('search');})();
+
+/* ---------- the "المزيد" tab menu ---------- */
+function toggleTabMore(ev,btn){
+  if(ev)ev.stopPropagation();
+  const old=document.getElementById('tabMore');
+  if(old){old.remove();return}
+  const m=MODS.find(x=>x.id===view.m); if(!m)return;
+  const extra=m.tabs.filter(x=>!x.hidden&&x.more);
+  const el=document.createElement('div');
+  el.id='tabMore'; el.className='tabmore';
+  el.innerHTML=extra.map(x=>`<button class="${x.id===view.t?'on':''}" onclick="go('${m.id}','${x.id}');this.parentNode.remove()">${esc2(L(x.title))}</button>`).join('');
+  document.body.appendChild(el);
+  const r=(btn||ev.target).getBoundingClientRect();
+  el.style.maxHeight=Math.min(innerHeight-40,Math.round(innerHeight*0.64))+'px';
+  const h=el.offsetHeight;
+  let top=r.bottom+6;
+  if(top+h>innerHeight-10)top=Math.max(10,r.top-h-6);
+  el.style.top=top+'px';
+  el.style.left=Math.max(10,Math.min(r.left,innerWidth-el.offsetWidth-10))+'px';
+  setTimeout(()=>document.addEventListener('click',function h(e){
+    const t=document.getElementById('tabMore');
+    if(t&&!t.contains(e.target)){t.remove()}
+    document.removeEventListener('click',h);
+  }),0);
+}
