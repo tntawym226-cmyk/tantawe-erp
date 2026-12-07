@@ -93,6 +93,107 @@ function shopDemo(){
     db.shopOrders.forEach(o=>{o.sub=o.lines.reduce((a,l)=>a+l.price*l.qty,0);o.total=o.sub+o.ship});
   }
 }
+/* ---------- the shop's own data over Supabase ---------- */
+function shopId(){const s=(typeof sessGet==='function')?sessGet():null;return (s&&s.user&&s.user.id)||''}
+function shopLink(){
+  const id=shopId(); if(!id)return '';
+  const base=location.href.split('?')[0].replace(/index\.html$/,'');
+  return base+'store.html?s='+id;
+}
+async function shopRest(path,opt){
+  const s=(typeof sessGet==='function')?sessGet():null;
+  if(!s||!s.access_token)throw new Error(T('سجّل الدخول الأول','Sign in first'));
+  const ss=(typeof accEnsure==='function')?await accEnsure():s;
+  return sbFetch(path,Object.assign({token:(ss&&ss.access_token)||s.access_token},opt||{}));
+}
+function shopErr(e){
+  const m=(e&&e.message)||'';
+  if(/Could not find the table|does not exist|PGRST205/i.test(m))return T('جدولا المتجر لسه مش موجودين في المشروع','The two store tables do not exist in the project yet');
+  if(/permission denied|42501/i.test(m))return T('صلاحيات الجداول مش مظبوطة','The table permissions are not set up');
+  return m||T('خطأ غير معروف','Unknown error');
+}
+async function shopPushCatalogue(){
+  const id=shopId(); if(!id)throw new Error(T('سجّل الدخول الأول','Sign in first'));
+  const cfg=shopCfg(), ov=cfg.items||{};
+  const rows=shopCatalogue().map(i=>({owner:id,name:i.name,grp:i.grp||'',unit:i.unit||'',
+    price:+i.price||0,stock:+i.qty||0,
+    description:(ov[i.name]||{}).desc||'',badge:(ov[i.name]||{}).badge||'',active:true}));
+  await shopRest('/rest/v1/store_products?owner=eq.'+id,{method:'DELETE',prefer:'return=minimal'});
+  if(rows.length)await shopRest('/rest/v1/store_products',{method:'POST',prefer:'return=minimal',body:rows});
+  cfg.pushedAt=new Date().toISOString(); db.settings.shop=cfg; save();
+  return rows.length;
+}
+async function shopPullOrders(silent){
+  const id=shopId(); if(!id)return 0;
+  const rows=await shopRest('/rest/v1/store_orders?select=*&owner=eq.'+id+'&status=eq.new&order=created_at.asc');
+  let n=0, ids=[];
+  (rows||[]).forEach(r=>{
+    ids.push(r.id);
+    if(shopOrders().some(o=>o.id===r.order_no))return;
+    let lines=r.lines; if(typeof lines==='string'){try{lines=JSON.parse(lines)}catch(e){lines=[]}}
+    shopOrders().unshift({id:r.order_no,dt:String(r.created_at||'').slice(0,10),at:r.created_at,state:'جديد',source:'store',
+      pay:r.pay||'',ship:+r.ship||0,total:+r.total||0,
+      cust:{name:r.customer_name,phone:r.customer_phone,addr:r.customer_addr,note:r.note||''},
+      lines:Array.isArray(lines)?lines:[],remote:r.id});
+    n++;
+  });
+  if(ids.length){
+    await shopRest('/rest/v1/store_orders?id=in.('+ids.join(',')+')',{method:'PATCH',prefer:'return=minimal',body:{status:'imported'}});
+  }
+  if(n){
+    if(shopCfg().auto)shopOrders().filter(o=>o.state==='جديد').forEach(o=>{try{shopConvert(o.id,true)}catch(e){}});
+    save();
+    if(!silent){render();toast(T('وصل','Arrived')+' '+n+' '+T('طلب','orders'),'ok')}
+  }
+  return n;
+}
+function shopConnCard(){
+  const id=shopId(), link=shopLink(), cfg=shopCfg();
+  const state=id?`<span class="badge ok dot">${T('متوصل بحسابك','Signed in')}</span>`:`<span class="badge warn dot">${T('مش متوصل','Not signed in')}</span>`;
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-h"><h3>${T('ربط الصفحة بالمتجر','Connection to the store page')}</h3><span class="sp"></span>${state}</div>
+    <div style="font-size:12.5px;line-height:1.9;color:var(--ink2)">
+      ${T('الصفحة العامة بتقرأ المنتجات من حساب المتجر وبتكتب الطلب عليه، عشان طلب العميل من موبايله يوصل هنا.','The public page reads the products from the shop account and writes the order to it, so a customer ordering from their own phone reaches this screen.')}
+    </div>
+    <div class="field" style="margin-top:12px"><label>${T('رابط المتجر','Store link')}</label>
+      <div style="display:flex;gap:8px">
+        <input class="inp mono" id="sh_link" readonly value="${esc2(link||T('سجّل الدخول الأول','Sign in first'))}" style="font-size:11.5px">
+        <button class="btn sec" onclick="shopCopyLink()">${icon('file')}</button>
+      </div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" onclick="shopPushUI()">${icon('download')} ${T('ارفع المنتجات للمتجر','Push the products up')}</button>
+      <button class="btn sec" onclick="shopPullUI()">${icon('inbox')} ${T('اسحب الطلبات','Pull the orders')}</button>
+      <button class="btn sec" onclick="shopTestUI()">${icon('check')} ${T('اختبر الاتصال','Test the connection')}</button>
+    </div>
+    <div id="sh_conn" style="font-size:12px;margin-top:12px;color:var(--muted);line-height:1.9">
+      ${cfg.pushedAt?T('آخر رفع للمنتجات','Last catalogue push')+': '+esc2(new Date(cfg.pushedAt).toLocaleString('ar-EG')):T('لسه مرفعتش المنتجات','Products not pushed yet')}
+    </div>
+  </div>`;
+}
+function shopConnMsg(html,bad){
+  const el=document.getElementById('sh_conn'); if(!el)return;
+  el.innerHTML=html; el.style.color=bad?'var(--bad)':'var(--brand)';
+}
+async function shopPushUI(){
+  shopConnMsg('...');
+  try{const n=await shopPushCatalogue();shopConnMsg(T('اترفع','Pushed')+' '+n+' '+T('منتج للمتجر','products to the store'),false);}
+  catch(e){shopConnMsg(T('تعذر الرفع: ','Could not push: ')+shopErr(e),true)}
+}
+async function shopPullUI(){
+  shopConnMsg('...');
+  try{const n=await shopPullOrders(true);shopConnMsg(n?T('وصل','Arrived')+' '+n+' '+T('طلب جديد','new orders'):T('مفيش طلبات جديدة','No new orders'),false);}
+  catch(e){shopConnMsg(T('تعذر السحب: ','Could not pull: ')+shopErr(e),true)}
+}
+async function shopTestUI(){
+  shopConnMsg('...');
+  try{
+    const id=shopId(); if(!id)throw new Error(T('سجّل الدخول الأول','Sign in first'));
+    const p=await shopRest('/rest/v1/store_products?select=name&owner=eq.'+id+'&limit=1');
+    const o=await shopRest('/rest/v1/store_orders?select=id&owner=eq.'+id+'&limit=1');
+    shopConnMsg(T('الاتصال شغال: جدول المنتجات وجدول الطلبات موجودين.','Connected: both the products and orders tables answer.'),false);
+  }catch(e){shopConnMsg(T('الاتصال مش مظبوط: ','Not connected: ')+shopErr(e),true)}
+}
+
 /* ---------- screens ---------- */
 function shopStoreView(B){
   const cfg=shopCfg(), orders=shopOrders();
@@ -113,17 +214,18 @@ function shopStoreView(B){
     <div class="kpi"><span class="k-ic" style="background:var(--info-soft)">${icon('box')}</span><small>${T('منتجات معروضة','Products shown')}</small><b>${shopCatalogue().length}</b><span class="delta">${T('من','of')} ${(db.items||[]).length}</span></div>
     <div class="kpi"><span class="k-ic">${icon('chart')}</span><small>${T('إجمالي طلبات المتجر','Store orders, all time')}</small><b>${orders.length}</b><span class="delta">${money2(orders.reduce((a,o)=>a+(+o.total||0),0))}</span></div>
   </div>
+  ${shopConnCard()}
   <div class="card" style="padding:12px">
     <div class="card-h" style="margin-bottom:10px"><h3>${T('معاينة مباشرة','Live preview')}</h3><span class="sp"></span>
       <span class="badge info dot">store.html</span></div>
-    <iframe src="store.html?preview=1" title="store" style="width:100%;height:660px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:#050d0c"></iframe>
+    <iframe src="${shopId()?('store.html?s='+shopId()):'store.html?preview=1'}" title="store" style="width:100%;height:660px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:#050d0c"></iframe>
     <div style="font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.8">
       ${T('دي الصفحة اللي العميل بيشوفها. اطلب منها هنا في النسخة التجريبية وهتلاقي الطلب في «طلبات المتجر».','This is the page the customer sees. Order from it here in the demo and the order shows up in "Store orders".')}
     </div>
   </div>`;
 }
 function shopCopyLink(){
-  const url=location.href.split('?')[0].replace(/index\.html$/,'')+'store.html';
+  const url=shopLink()||location.href.split('?')[0].replace(/index\.html$/,'')+'store.html';
   try{navigator.clipboard.writeText(url)}catch(e){}
   openModal(`<div style="font-size:12.8px;line-height:1.9">${T('ابعت الرابط ده للعملاء:','Send this link to customers:')}
     <div class="mono" style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);word-break:break-all">${esc2(url)}</div>
@@ -137,6 +239,7 @@ function shopCatalogue(){
   });
 }
 function shopOrdersView(B){
+  if(!DEMO&&shopId()){try{shopPullOrders(true)}catch(e){}}
   const list=shopOrders().slice().sort((a,b)=>String(b.at||b.dt).localeCompare(String(a.at||a.dt)));
   const fresh=shopNew();
   const val=list.reduce((a,o)=>a+(+o.total||0),0);
@@ -219,6 +322,7 @@ function shopSettingsView(B){
     <h1><span class="em">${icon('settings')}</span> ${T('إعدادات المتجر','Store settings')}</h1>
     <p>${T('اسم المتجر والكلام اللي فوق، والشحن، وطرق الدفع، وهل الطلب يتحوّل لفاتورة لوحده.','The store name and headline, delivery, payment methods, and whether an order turns into an invoice by itself.')}</p>
   </div></div>
+  ${shopConnCard()}
   <div class="card">
     <div class="form-grid">
       <div class="field"><label>${T('اسم المتجر','Store name')}</label><input class="inp" id="sh_name" value="${esc2(c.name)}"></div>
@@ -257,6 +361,7 @@ function installShopModule(){
   if(!Array.isArray(db.shopOrders))db.shopOrders=[];
   if(!db.settings.shop)db.settings.shop=shopCfg();
   if(DEMO){try{shopDemo()}catch(e){console.error('shopDemo',e)}}
+  else{setTimeout(()=>{try{shopPullOrders(true)}catch(e){}},1800)}
   window.addEventListener('message',e=>{
     if(e&&e.data&&e.data.t==='tantawe-shop-order'){try{shopReceiveOrder(e.data.order)}catch(err){console.error('shop order',err)}}
   });
@@ -284,6 +389,11 @@ function installShopModule(){
     'الطلب يتحوّل لفاتورة لوحده':'Turn an order into an invoice automatically','أيوه، على طول':'Yes, at once','لأ، أنا أراجعه':'No, I review it',
     'ترحيل الطلبات المعلقة':'Post the waiting orders','طلب متجر':'Store order','حرف الشعار':'Logo letter','سطر تحت الاسم':'Line under the name',
     'شارة فوق العنوان':'Chip above the headline','العنوان الرئيسي (سطرين)':'Headline (two lines)','النص تحته':'Paragraph under it',
-    'طلب جديد من المتجر':'New store order','تم تحويل الطلب لفاتورة':'Store order turned into an invoice','خدمة التوصيل':'Delivery service'
+    'طلب جديد من المتجر':'New store order','تم تحويل الطلب لفاتورة':'Store order turned into an invoice','خدمة التوصيل':'Delivery service',
+    'ربط الصفحة بالمتجر':'Connection to the store page','متوصل بحسابك':'Signed in','مش متوصل':'Not signed in',
+    'ارفع المنتجات للمتجر':'Push the products up','اسحب الطلبات':'Pull the orders','اختبر الاتصال':'Test the connection',
+    'آخر رفع للمنتجات':'Last catalogue push','لسه مرفعتش المنتجات':'Products not pushed yet',
+    'جدولا المتجر لسه مش موجودين في المشروع':'The two store tables do not exist in the project yet',
+    'صلاحيات الجداول مش مظبوطة':'The table permissions are not set up','سجّل الدخول الأول':'Sign in first'
   })}catch(e){}
 }

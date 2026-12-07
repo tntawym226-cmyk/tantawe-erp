@@ -213,6 +213,36 @@ const CFG=Object.assign({
 },(SRC&&SRC.settings&&SRC.settings.shop)||{});
 if(PREVIEW&&QS.get('embed')==='1'){/* same config, just inside the app */}
 
+/* ---------- the shop's own data, over Supabase ---------- */
+const SB_URL='https://pkatpfdqxdcdoclinlov.supabase.co';
+const SB_KEY='sb_publishable_yJNorxF0wPwvIOQORJXN_g_rNhEkCm7';
+const SHOP_ID=(QS.get('s')||'').trim();
+const CONNECTED=!DEMO&&/^[0-9a-f-]{20,}$/i.test(SHOP_ID);
+let CLOUD_CAT=null, CLOUD_ERR='';
+async function sb(path,opt){
+  const o=opt||{};
+  const r=await fetch(SB_URL+'/rest/v1/'+path,{method:o.method||'GET',
+    headers:Object.assign({'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},o.headers||{}),
+    body:o.body?JSON.stringify(o.body):undefined});
+  const txt=await r.text();
+  let data=null; try{data=txt?JSON.parse(txt):null}catch(e){data=txt}
+  if(!r.ok){const err=new Error((data&&data.message)||('HTTP '+r.status));err.code=data&&data.code;err.status=r.status;throw err}
+  return data;
+}
+async function loadCloud(){
+  try{
+    CLOUD_CAT=await sb('store_products?select=name,grp,unit,price,stock,description,badge&owner=eq.'+SHOP_ID+'&active=is.true&order=name.asc');
+  }catch(e){
+    CLOUD_ERR=e.message||'error';
+    CLOUD_CAT=[];
+  }
+}
+function orderNo(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return 'WEB-'+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+'-'+
+    String(Math.floor(1000+Math.random()*9000));
+}
+
 /* ---------- language ---------- */
 const EN={
  'المتجر':'Store','سلة الطلب':'Your cart','السلة':'Cart','ابحث عن منتج':'Search products','تسوق الآن':'Shop now',
@@ -247,7 +277,10 @@ const DEMO_ITEMS=[
 function catalogue(){
   const ov=CFG.items||{};
   let list;
-  if(SRC&&Array.isArray(SRC.items)&&SRC.items.length){
+  if(CONNECTED){
+    list=(CLOUD_CAT||[]).map(i=>({name:i.name,grp:i.grp||'عام',price:+i.price||0,qty:+i.stock||0,
+      unit:i.unit||'',desc:i.description||'',badge:i.badge||'',on:true}));
+  } else if(SRC&&Array.isArray(SRC.items)&&SRC.items.length){
     list=SRC.items.map(i=>{
       const o=ov[i.name]||{};
       return {name:i.name,grp:o.grp||i.grp||'عام',price:o.price!=null?+o.price:+i.price||0,
@@ -285,7 +318,9 @@ function paint(){
         </div>
       </div></article>`;
   }).join('');
-  document.getElementById('empty').style.display=items.length?'none':'block';
+  const emp=document.getElementById('empty');
+  emp.style.display=items.length?'none':'block';
+  emp.textContent=items.length?'':(CONNECTED&&CLOUD_ERR?'المتجر مش جاهز دلوقتي — كلمنا وهناخد طلبك على التليفون.':T('لا يوجد منتج مطابق'));
   document.getElementById('cartN').textContent=CART.reduce((a,l)=>a+l.qty,0);
 }
 function add(name){
@@ -351,7 +386,7 @@ function nextNo(){
   if(DEMO){window.__seq=(window.__seq||1000)+1;n=window.__seq}
   return 'WEB-'+String(n).padStart(4,'0');
 }
-function submitOrder(){
+async function submitOrder(){
   const g=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
   const name=g('c_name'), phone=g('c_phone'), addr=g('c_addr'), note=g('c_note');
   const payEl=document.querySelector('input[name="pay"]:checked');
@@ -363,14 +398,26 @@ function submitOrder(){
     return;
   }
   const t=totals();
-  const order={id:nextNo(),at:new Date().toISOString(),dt:new Date().toISOString().slice(0,10),
+  const order={id:CONNECTED?orderNo():nextNo(),at:new Date().toISOString(),dt:new Date().toISOString().slice(0,10),
     cust:{name,phone,addr,note},pay,ship:t.ship,sub:+t.sub.toFixed(2),total:+t.total.toFixed(2),
     lines:CART.map(l=>({item:l.item,qty:l.qty,price:+l.price,unit:l.unit||''})),
     state:'جديد',source:'store'};
-  const ok=persist(order);
+  const btn=document.querySelector('.dfoot .btn.go');
+  if(btn){btn.disabled=true;btn.textContent='...'}
+  const ok=await persist(order);
+  if(btn){btn.disabled=false;btn.textContent=T('إتمام الطلب')}
   showDone(order,ok);
 }
-function persist(order){
+async function persist(order){
+  if(CONNECTED){
+    try{
+      await sb('store_orders',{method:'POST',headers:{'Prefer':'return=minimal'},body:{
+        owner:SHOP_ID,order_no:order.id,customer_name:order.cust.name,customer_phone:order.cust.phone,
+        customer_addr:order.cust.addr,note:order.cust.note||'',pay:order.pay,ship:order.ship,
+        total:order.total,lines:order.lines,status:'new'}});
+      return true;
+    }catch(e){CLOUD_ERR=e.message||'error';return false}
+  }
   if(DEMO){
     try{parent.postMessage({t:'tantawe-shop-order',order},'*')}catch(e){}
     return false; /* demo: nothing is written, the app keeps it in memory */
@@ -396,7 +443,7 @@ function showDone(o,ok){
     `<div style="display:flex;justify-content:space-between;padding:6px 0 0;margin-top:6px;border-top:1px dashed rgba(255,255,255,.16)"><span>${T('الإجمالي')}</span><b>${money(o.total)}</b></div>`;
   document.getElementById('doneNote').textContent=DEMO
     ? 'نسخة تجريبية — الطلب يظهر في شاشة طلبات المتجر داخل البرنامج ولا يُحفظ.'
-    : (ok?'طلبك محفوظ في المتجر':'تعذر الحفظ في هذا المتصفح — كلمنا على الرقم.');
+    : (ok?'وصلنا طلبك وسجّلناه باسمك.':'مقدرناش نسجّل الطلب. كلمنا على الرقم وهناخده منك.');
   document.getElementById('done').classList.add('on');
   CART=[];paint();
 }
@@ -433,7 +480,23 @@ function applyLang(){
 }
 document.getElementById('q').addEventListener('input',e=>{Q=e.target.value;paint()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeCart();document.getElementById('done').classList.remove('on')}});
-applyLang();
+function offline(){
+  const main=document.querySelector('main'), hero=document.querySelector('.hero');
+  hero.innerHTML=`<div class="wrap"><h1>المتجر مش متوصل</h1>
+    <p>الصفحة دي محتاجة رابط المتجر الخاص بالمتجر، وبياناته بتتقرأ من حساب المتجر على السحابة.</p></div>`;
+  main.innerHTML=`<div class="card" style="border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:26px;background:rgba(255,255,255,.04);max-width:560px;margin:0 auto 40px">
+    <b style="display:block;font-size:15px;margin-bottom:8px">الرابط ناقص</b>
+    <div style="font-size:12.8px;line-height:1.9;color:var(--ink2)">لو انت صاحب المتجر، انسخ رابط المتجر من شاشة «إعدادات المتجر» في البرنامج وابعته للعملاء.
+    الرابط بيكون على الشكل <span class="mono" style="font-family:var(--font-num)">store.html?s=...</span></div></div>`;
+}
+(async()=>{
+  if(CONNECTED){
+    await loadCloud();
+    if(CLOUD_ERR){console.warn('store load',CLOUD_ERR)}
+  }
+  applyLang();
+  if(!CONNECTED&&!DEMO)offline();
+})();
 </script>
 </body>
 </html>
