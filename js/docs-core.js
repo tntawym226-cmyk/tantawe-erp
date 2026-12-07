@@ -88,6 +88,7 @@ function postStock(d,sign){
   (d.lines||[]).forEach(l=>{
     if(!l.item)return;
     const it=(db.items||[]).find(x=>x.name===l.item);
+    if(it&&it.service)return; /* a service line has no stock to move */
     const qty=(+l.qty||0)*sign;
     if(it)it.qty=(+it.qty||0)+qty;
     const mv={id:'MV-'+(db.invMoves.length+1),dt:d.date,type:sign<0?'إذن صرف':'إذن إضافة',item:l.item,
@@ -137,7 +138,7 @@ function confirmDoc(id){
     if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item)need[l.item]=(need[l.item]||0)+(+l.qty||0)});
     for(const nm in need){
       const it=(db.items||[]).find(x=>x.name===nm);
-      if(it&&(+it.qty||0)<need[nm]&&!S().allowNeg){
+      if(it&&!it.service&&(+it.qty||0)<need[nm]&&!S().allowNeg){
         toast(T('الرصيد غير كافٍ للصنف: ','Not enough stock for: ')+nm,'bad');return;
       }
     }
