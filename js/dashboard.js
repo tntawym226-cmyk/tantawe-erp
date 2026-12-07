@@ -1,7 +1,7 @@
 /* ============================================================
    Dashboard + chart primitives (inline SVG, no dependencies)
    ============================================================ */
-const PALETTE=['#f0511f','#0b6f57','#1f4bd8','#a8620a','#c2261b','#7a8393','#8b5cf6','#0891b2'];
+const PALETTE=['#3fe0a4','#37bdf8','#8fe3c8','#ffc266','#ff8072','#9fb3ae','#7c8cff','#5ee0d0'];
 
 function svgWrap(inner,w,h){
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;overflow:visible">${inner}</svg>`;
@@ -30,8 +30,8 @@ function barChart(labels,series,opts){
   let g='';
   for(let i=0;i<=3;i++){
     const y=padT+(h-padT-padB)*(i/3);
-    g+=`<line x1="${padL}" x2="${w-padR}" y1="${y}" y2="${y}" stroke="#eef2f8" stroke-width="1"/>`;
-    g+=`<text x="${padL-7}" y="${y+3}" text-anchor="end" font-size="9" fill="#94a3b8" style="direction:ltr">${axisTick(max*(1-i/3))}</text>`;
+    g+=`<line x1="${padL}" x2="${w-padR}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
+    g+=`<text x="${padL-7}" y="${y+3}" text-anchor="end" font-size="9" fill="rgba(233,242,239,.45)" style="direction:ltr">${axisTick(max*(1-i/3))}</text>`;
   }
   labels.forEach((lb,i)=>{
     const cx=padL+gw*i+gw/2;
@@ -41,7 +41,7 @@ function barChart(labels,series,opts){
       const x=cx-(bw*series.length)/2+bw*si;
       g+=`<rect x="${x}" y="${h-padB-bh}" width="${bw-3}" height="${bh}" rx="3" fill="${s.color}" opacity=".92"><title>${esc2(lb)} · ${esc2(s.name)}: ${fmtNum(v)}</title></rect>`;
     });
-    g+=`<text x="${cx}" y="${h-8}" text-anchor="middle" font-size="9.5" fill="#7b8aa1" font-weight="700">${esc2(lb)}</text>`;
+    g+=`<text x="${cx}" y="${h-8}" text-anchor="middle" font-size="9.5" fill="rgba(233,242,239,.4)" font-weight="700">${esc2(lb)}</text>`;
   });
   return svgWrap(g,w,h);
 }
@@ -57,19 +57,19 @@ function lineChart(labels,series,opts){
   let g='';
   if(!mini)for(let i=0;i<=3;i++){
     const y=padT+(h-padT-padB)*(i/3);
-    g+=`<line x1="${padL}" x2="${w-padR}" y1="${y}" y2="${y}" stroke="#efeae1"/>`;
-    g+=`<text x="${padL-7}" y="${y+3}" text-anchor="end" font-size="9" fill="#9aa2b1" style="direction:ltr">${axisTick(max*(1-i/3))}</text>`;
+    g+=`<line x1="${padL}" x2="${w-padR}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.07)"/>`;
+    g+=`<text x="${padL-7}" y="${y+3}" text-anchor="end" font-size="9" fill="rgba(233,242,239,.45)" style="direction:ltr">${axisTick(max*(1-i/3))}</text>`;
   }
   series.forEach((s,si)=>{
     const pts=s.data.map((v,i)=>[padL+stepX*i,h-padB-(h-padT-padB)*(v/max)]);
     const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
     const area=d+` L ${padL+stepX*(s.data.length-1)} ${h-padB} L ${padL} ${h-padB} Z`;
     g+=`<path d="${area}" fill="${s.color}" opacity="${mini?'.22':'.09'}"/>`;
-    g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${mini?2.8:2.2}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    if(!mini)pts.forEach((p,i)=>{g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${s.color}" stroke-width="1.8"><title>${esc2(labels[i])} · ${esc2(s.name)}: ${fmtNum(s.data[i])}</title></circle>`});
-    else g+=`<circle cx="${pts[pts.length-1][0].toFixed(1)}" cy="${pts[pts.length-1][1].toFixed(1)}" r="4" fill="#fff" stroke="${s.color}" stroke-width="2.6"/>`;
+    g+=`<path d="${d}" pathLength="1000" fill="none" stroke="${s.color}" stroke-width="${mini?2.8:2.2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(!mini)pts.forEach((p,i)=>{g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#05100d" stroke="${s.color}" stroke-width="1.8"><title>${esc2(labels[i])} · ${esc2(s.name)}: ${fmtNum(s.data[i])}</title></circle>`});
+    else g+=`<circle cx="${pts[pts.length-1][0].toFixed(1)}" cy="${pts[pts.length-1][1].toFixed(1)}" r="4" fill="#05100d" stroke="${s.color}" stroke-width="2.6"/>`;
   });
-  if(!mini)labels.forEach((lb,i)=>g+=`<text x="${padL+stepX*i}" y="${h-7}" text-anchor="middle" font-size="9.5" fill="#8d95a3" font-weight="700">${esc2(lb)}</text>`);
+  if(!mini)labels.forEach((lb,i)=>g+=`<text x="${padL+stepX*i}" y="${h-7}" text-anchor="middle" font-size="9.5" fill="rgba(233,242,239,.4)" font-weight="700">${esc2(lb)}</text>`);
   return svgWrap(g,w,h);
 }
 function donut(parts,opts){
@@ -87,7 +87,7 @@ function donut(parts,opts){
     }
     a+=ang;
   });
-  g+=`<circle cx="${cx}" cy="${cy}" r="${r*0.6}" fill="#fff"/>`;
+  g+=`<circle cx="${cx}" cy="${cy}" r="${r*0.6}" fill="#0a1a16"/>`;
   return svgWrap(g,size,size);
 }
 
@@ -224,7 +224,7 @@ function dashHome(){
         <button class="btn sec" onclick="openPalette()">${T('كل الشاشات','All screens')}</button>
       </div>
     </div>
-    <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#f0511f',data:mt.sales}],{height:96,mini:true})}</div>
+    <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:96,mini:true})}</div>
   </div>
 
   ${trial.mode!=='none'&&trial.daysLeft<=5?`<div class="lic-note">⏳ <b>${T('فاضل','')} ${trial.daysLeft} ${T('يوم','days left')}</b> ${T('في تجربة نشاطك. بياناتك محفوظة على جهازك.','in your trial. Your data stays on your device.')}</div>`:''}
@@ -248,14 +248,14 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('المبيعات والمشتريات','Sales & purchases')}</h3><span class="sub">${T('آخر 6 أشهر','last 6 months')}</span><span class="sp"></span>
         <span class="badge brand dot">${T('مبيعات','Sales')}</span><span class="badge dot">${T('مشتريات','Purchases')}</span></div>
-      <div style="height:215px">${barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#f0511f',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#0b6f57',data:mt.purch}])}</div>
+      <div style="height:215px">${barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#37bdf8',data:mt.purch}])}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أعمار المستحقات','Receivables aging')}</h3><span class="sp"></span><span class="sub">${money2(recv)}</span></div>
       <div style="display:flex;gap:14px;align-items:center">
-        <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#0b6f57'},{k:'31-60',v:ag[1],color:'#4fae8f'},{k:'61-90',v:ag[2],color:'#a8620a'},{k:'90+',v:ag[3],color:'#c2261b'}])}</div>
+        <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#3fe0a4'},{k:'31-60',v:ag[1],color:'#8fe3c8'},{k:'61-90',v:ag[2],color:'#ffc266'},{k:'90+',v:ag[3],color:'#ff8072'}])}</div>
         <div style="flex:1;display:grid;gap:7px">
-          ${[['0-30','#0b6f57',ag[0]],['31-60','#4fae8f',ag[1]],['61-90','#a8620a',ag[2]],['90+','#c2261b',ag[3]]].map(([lb,c,v])=>
+          ${[['0-30','#3fe0a4',ag[0]],['31-60','#8fe3c8',ag[1]],['61-90','#ffc266',ag[2]],['90+','#ff8072',ag[3]]].map(([lb,c,v])=>
             `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
               <span style="width:9px;height:9px;border-radius:99px;background:${c}"></span>
               <span style="color:var(--muted);font-weight:800;min-width:44px">${lb}</span>
@@ -273,7 +273,7 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('الحركة النقدية','Cash movement')}</h3><span class="sub">${T('داخل وخارج','in & out')}</span><span class="sp"></span>
         <span class="badge ok dot">${T('داخل','In')}</span><span class="badge bad dot">${T('خارج','Out')}</span></div>
-      <div style="height:190px">${lineChart(cf.labels,[{name:T('داخل','In'),color:'#0b6f57',data:cf.inn},{name:T('خارج','Out'),color:'#c2261b',data:cf.out}])}</div>
+      <div style="height:190px">${lineChart(cf.labels,[{name:T('داخل','In'),color:'#3fe0a4',data:cf.inn},{name:T('خارج','Out'),color:'#ff8072',data:cf.out}])}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أكبر العملاء','Top customers')}</h3><span class="sp"></span><button class="link-btn" onclick="go('sales','cu')">${T('الكل','All')}</button></div>
