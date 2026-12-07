@@ -133,7 +133,17 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 .lic-kv b{font-size:13px;color:#0b1f44;word-break:break-word}
 .sync-dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-inline-end:5px;background:#94a3b8}
 .sync-dot.on{background:#059669}.sync-dot.off{background:#f59e0b}
-@media(max-width:800px){#onboard,#auth{grid-template-columns:1fr}.ob-brand{padding:24px}.ob-brand h1{font-size:26px}.ob-panel{padding:20px 16px}.ob-2{grid-template-columns:1fr}}
+@media(max-width:800px){#onboard,#auth{grid-template-columns:1fr}.ob-brand{padding:22px}.ob-brand h1,.ob-brand p{display:none}.ob-panel{padding:20px 16px}.ob-2{grid-template-columns:1fr}}
+@media(max-width:560px){
+ .top{gap:7px;padding:8px 12px;max-width:100vw}
+ .top .logo{min-width:0;flex:0 1 auto}
+ .top .logo span{display:block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+ .top .logo i{width:28px;height:28px;font-size:13px}
+ .top #who{display:none}
+ .top button{padding:5px 9px;font-size:11.5px}
+ .lic-badge{font-size:10.5px;padding:4px 7px}
+ body{overflow-x:hidden}
+}
 
 .ai-warn{border:1.5px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:10px 12px;font-size:11.9px;line-height:1.85;color:#78350f}
 .ai-warn .wh{font-weight:900;color:#92400e;margin-bottom:4px;font-size:12.6px}
