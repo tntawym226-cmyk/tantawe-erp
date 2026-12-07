@@ -1481,7 +1481,10 @@ const OB={step:1,err:'',msg:''};
 const obLang=()=>{try{return localStorage.getItem('tantawe_ob_lang')||'ar'}catch(e){return 'ar'}};
 function obSetLang(l){try{localStorage.setItem('tantawe_ob_lang',l)}catch(e){}obRender();authRender()}
 function obBrand(lang,steps){const T=OB_TXT[lang];
- return '<div class="ob-brand"><div style="font-weight:900;font-size:17px;letter-spacing:.5px">TANTAWE ERP</div><div><h1>'+T.s1t+'</h1><p>'+T.s1p+'</p></div><div class="ob-steps">'+(steps||'')+'</div></div>'}
+ const chips=(lang=='ar'?['الحسابات','المبيعات','المشتريات','المخازن','التقارير']:['Accounting','Sales','Purchases','Inventory','Reports']);
+ return '<div class="ob-brand"><div class="brand-top"><span class="brand-mark">T</span><span style="font-weight:800;font-size:14px;letter-spacing:.06em">TANTAWE ERP</span></div>'+
+   '<div><h1>'+T.s1t+'</h1><p>'+T.s1p+'</p><div class="chips">'+chips.map(c=>'<span>'+esc(c)+'</span>').join('')+'</div></div>'+
+   '<div class="ob-steps">'+(steps||'')+'</div></div>'}
 function obLangBar(lang){return '<div class="ob-lang"><button class="'+(lang=='ar'?'on':'')+'" onclick="obSetLang(\'ar\')">العربية</button><button class="'+(lang=='en'?'on':'')+'" onclick="obSetLang(\'en\')">English</button></div>'}
 function obRender(){
   const lang=obLang(),T=OB_TXT[lang],el=document.querySelector('#onboard');if(!el)return;
@@ -1490,10 +1493,10 @@ function obRender(){
   let panel='';
   if(OB.step==1){
     panel='<div class="ob-form"><h2>'+T.s1t+'</h2><p class="sub">'+T.s1p+'</p><div class="ob-feats">'+
-      [['🏢',T.f1],['🎁',T.f2],['☁️',T.f3],['🔑',T.f4]].map(x=>'<div><span>'+x[0]+'</span>'+esc(x[1])+'</div>').join('')+
+      [['building',T.f1],['box2',T.f2],['chart',T.f3],['shield',T.f4]].map(x=>'<div><span>'+icon(x[0])+'</span>'+esc(x[1])+'</div>').join('')+
       '</div><div class="ob-trial">'+esc(T.trial)+'</div><button class="btn" style="padding:12px" onclick="OB.step=2;obRender()">'+esc(T.next)+'</button>'+
       '<div class="ob-alt">'+esc(T.altq)+' <a onclick="authShow(\'signin\')">'+esc(T.altl)+'</a></div>'+
-      '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">🔎 جرّب من غير تسجيل — نظام ببيانات جاهزة</a></div></div>';
+      '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">'+(lang=='ar'?'جرّب من غير تسجيل — نظام ببيانات جاهزة':'Try it without signing up — a system full of sample data')+'</a></div></div>';
   }else if(OB.step==2){
     panel='<div class="ob-form"><h2>'+T.s2t+'</h2><p class="sub">'+T.s2p+'</p>'+
       (OB.err?'<div class="ob-err">'+esc(OB.err)+'</div>':'')+
@@ -1666,7 +1669,7 @@ function authRender(){
       '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
       '<button class="btn" style="padding:12px" onclick="authSignIn()">دخول</button>'+
       ((db.license&&db.license.profile)?'<div class="ob-alt"><a onclick="accLocalOnly()">متابعة ببيانات هذا الجهاز من غير تسجيل دخول</a></div>':'')+
-      '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">🔎 جرّب من غير تسجيل — نظام ببيانات جاهزة</a></div>'+
+      '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">'+(lang=='ar'?'جرّب من غير تسجيل — نظام ببيانات جاهزة':'Try it without signing up — a system full of sample data')+'</a></div>'+
       (AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
       '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+env+'</div>';
   }else if(AUTH.view=='forgot'){
@@ -1736,10 +1739,10 @@ function licState(){
 }
 function licPaint(){
   const s=licState(),b=document.querySelector('#licBadge');
-  if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 نسخة تجريبية';b.title='دي بيانات وهمية للعرض بس';b.onclick=()=>go('sys','lic');return}
+  if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 '+T('نسخة تجريبية','Demo');b.title=T('دي بيانات وهمية للعرض بس','Sample data for the tour');b.onclick=()=>go('sys','lic');return}
   if(b&&s.mode!='none'){
     b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
-    b.textContent=s.daysLeft>0?('⏳ تجربة — '+s.daysLeft+' يوم'):'⏳ التجربة خلصت';
+    b.textContent=s.daysLeft>0?('⏳ '+T('تجربة','Trial')+' — '+s.daysLeft+' '+T('يوم','days')):('⏳ '+T('التجربة خلصت','Trial ended'));
     b.onclick=()=>go('sys','lic');b.title='حالة الحساب والتجربة';
   }
   const main=document.querySelector('#main');

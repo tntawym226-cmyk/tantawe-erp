@@ -32,6 +32,8 @@ function applyLang(){
   const b=document.getElementById('langBtn'); if(b)b.textContent=LANG==='en'?'ع':'EN';
   const g=document.getElementById('gsearch'); if(g)g.placeholder=T('ابحث عن عميل، صنف، فاتورة…','Search customers, products, invoices…');
   const pb=document.getElementById('paletteBtn'); if(pb)pb.innerHTML='⌘ '+T('شاشات','Screens');
+  const de=document.getElementById('demoExitBtn'); if(de)de.textContent=T('ابدأ بنشاطك','Start now');
+  const mn=document.getElementById('menuBtn'); if(mn)mn.setAttribute('aria-label',T('القائمة','Menu'));
   const af=document.querySelector('#aiFab b'); if(af)af.textContent=T('مساعد','Assistant');
   try{ if(typeof demoBar==='function'&&document.getElementById('demoBar')){document.getElementById('demoBar').remove();demoBar()} }catch(e){}
   try{
