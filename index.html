@@ -484,7 +484,7 @@ function boot(){
  cname.textContent=S().name;
  who.textContent='👤 '+((db.license.profile&&db.license.profile.person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
- render();licPaint();
+ render();licPaint();cloudSyncOnBoot();
 }
 function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
@@ -1574,8 +1574,8 @@ window.__ai={tool:aiRunTool,diag:aiDiag,ents:aiEnts,propose:aiPropose,apply:aiAp
    ============================================================ */
 const CLOUD={
   /* ⬇️ المكان الوحيد اللي بيتغير لما يجهز المشروع */
-  url:'',            /* https://<project-ref>.supabase.co */
-  anon:'',           /* publishable key */
+  url:'https://pkatpfdqxdcdoclinlov.supabase.co',
+  anon:'sb_publishable_yJNorxF0wPwvIOQORJXN_g_rNhEkCm7',
   table:'workspaces'
 };
 const cloudReady=()=>!!(CLOUD.url&&CLOUD.anon&&/^https:\/\//.test(CLOUD.url));
@@ -1716,6 +1716,7 @@ async function cloudPush(){
   const s=await accEnsure();if(!s||!s.user)return false;
   await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,prefer:'resolution=merge-duplicates,return=minimal',
     body:{user_id:s.user.id,data:db,updated_at:new Date().toISOString()}});
+  if(db.license){db.license.syncAt=Date.now();try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   return true;
 }
 function accAfterSave(){
@@ -1742,11 +1743,32 @@ async function accAfterSignIn(isNew){
       if(dbHasData(db)){try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}}
       const base=seed();
       db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+      if(!db.license)db.license={};db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
       save();log('تم تحميل بيانات الحساب من السحابة');
     }else if(dbHasData(db)){
       await cloudPush();log('تم رفع بيانات الجهاز لحسابك (ترحيل أول مرة)');
     }
   }catch(e){log('تعذرت المزامنة: '+e.message)}
+}
+let syncBootDone=false;
+async function cloudSyncOnBoot(){
+  if(syncBootDone||!cloudReady()||!sessGet())return;
+  syncBootDone=true;
+  try{
+    const row=await cloudPull();
+    if(!row||!row.data||!dbHasData(row.data))return;
+    const remote=new Date(row.updated_at||0).getTime(),last=(db.license&&db.license.syncAt)||0;
+    if(!(remote>last+1000))return;
+    try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
+    const base=seed();
+    db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+    if(!db.license)db.license={};db.license.syncAt=remote;
+    try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
+    log('تم تحديث بياناتك من السحابة');
+    const ap=document.querySelector('#app');
+    if(ap&&!ap.classList.contains('hidden')){render();licPaint()}
+    accPaint('synced');
+  }catch(e){}
 }
 function accPaint(state){
   const s=sessGet(),el=document.querySelector('#licBadge');
