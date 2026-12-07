@@ -10,6 +10,30 @@
 function opInstallDocTypes(){
   DOCS.delivery={lab:['أمر تسليم','Delivery order'],ic:'truck',side:'sales',partner:'cust',prefix:'DO-',stock:-1,ledger:0,docTab:'dd'};
   DOCS.receipt ={lab:['إذن استلام','Goods receipt'],ic:'truck',side:'purchase',partner:'vnd',prefix:'GRN-',stock:1,ledger:0,docTab:'grn'};
+  /* a delivery already moved the stock, so the invoice it turns into must not move it again;
+     the same for a receipt and the bill that follows it */
+  if(typeof docNew==='function'&&!window.__opDocGuards){
+    window.__opDocGuards=1;
+    const baseNew=docNew;
+    docNew=function(type,fromDoc){
+      baseNew(type,fromDoc);
+      try{
+        if(fromDoc&&(fromDoc.type==='delivery'||fromDoc.type==='receipt')&&(type==='invoice'||type==='bill')){
+          DOC.noStock=true; DOC.sourceDoc=fromDoc.id;
+        }
+      }catch(e){console.error('docNew guard',e)}
+    };
+    const basePost=postStock;
+    postStock=function(d,sign){ if(d&&d.noStock)return []; return basePost(d,sign) };
+    const baseCancel=cancelDoc;
+    cancelDoc=function(id){
+      const d=(db.docs||[]).find(x=>x.id===id);
+      if(!d||!d.noStock)return baseCancel(id);
+      const cfg=DOCS[d.type], keep=cfg.stock;
+      cfg.stock=0;
+      try{ return baseCancel(id) } finally { cfg.stock=keep }
+    };
+  }
   /* extend the conversion chains: order -> delivery -> invoice, order -> receipt -> bill */
   const base=docNextTypes;
   docNextTypes=function(type){
