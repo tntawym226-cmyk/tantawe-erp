@@ -527,6 +527,8 @@ function calendarView(B){
     </div>`;
   }
   const monthName=first.toLocaleDateString(LANG==='en'?'en-GB':'ar-EG-u-nu-latn',{month:'long',year:'numeric'});
+  const mKey=`${y}-${String(m+1).padStart(2,'0')}`;
+  const agendaDays=[...new Set(evs.filter(e=>e.date.slice(0,7)===mKey).map(e=>e.date))].sort();
   const upcoming=evs.filter(e=>e.date>=todayStr).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8);
   B.innerHTML=`
   <div class="page-head"><div class="ph-t">
@@ -537,15 +539,22 @@ function calendarView(B){
     <button class="btn sec" onclick="CAL={y:null,m:null};render()">${T('اليوم','Today')}</button>
     <button class="btn sec" onclick="calMove(1)">${T('التالي','Next')}</button>
   </div></div>
-  <div class="card">
+  <div class="card cal-month">
     <div class="card-h"><h3>${esc2(monthName)}</h3><span class="sp"></span>
       <span class="badge brand dot">${T('نشاط','Activity')}</span>
       <span class="badge warn dot">${T('استحقاق','Due')}</span>
       <span class="badge info dot">${T('إجازة','Leave')}</span></div>
-    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">
+    <div class="cal-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">
       ${names.map(n=>`<div style="text-align:center;font-size:11px;font-weight:800;color:var(--muted);padding-bottom:4px">${n}</div>`).join('')}
       ${cells}
     </div>
+  </div>
+  <div class="card cal-agenda">
+    <div class="card-h"><h3>${T('أيام الشهر','Days with something')}</h3><span class="sp"></span><span class="sub">${agendaDays.length}</span></div>
+    ${agendaDays.map(k=>`<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.06)">
+      <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:5px">${fmtDate(k)}</div>
+      ${evs.filter(e=>e.date===k).map(e=>`<span class="badge ${e.tone}" style="margin:0 0 4px;margin-inline-end:5px">${esc2(e.kind)} · ${esc2(e.label)}</span>`).join('')}
+    </div>`).join('')||`<div class="empty">${T('لا مواعيد هذا الشهر','Nothing this month')}</div>`}
   </div>
   <div class="card">
     <div class="card-h"><h3>${T('القادم','Coming up')}</h3><span class="sp"></span><span class="sub">${upcoming.length}</span></div>

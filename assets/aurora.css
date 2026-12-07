@@ -427,3 +427,19 @@ table.tbl tbody tr:nth-child(even):hover td{background:rgba(255,255,255,.055)}
 /* tab strips wrap instead of hiding tabs off the edge */
 .strip{flex-wrap:wrap;overflow-x:visible;row-gap:5px}
 .strip button{flex:0 0 auto}
+
+/* calendar: agenda list on a phone, month grid on a desktop */
+@media (min-width:701px){ .cal-agenda{display:none} }
+@media (max-width:700px){ .cal-grid{display:none!important} }
+
+/* hero: spark beside the figure, actions on their own row */
+.hero .h-acts{flex:1 0 100%;margin-top:14px;justify-content:flex-start}
+.hero .h-spark{align-self:center;height:112px}
+@media (max-width:820px){ .hero .h-acts{margin-top:12px} .hero .h-spark{height:96px} }
+
+/* phone: tables scroll sideways instead of crushing their columns */
+@media (max-width:700px){
+  .tw > table.tbl{min-width:620px}
+  .hero .h-spark{flex:1 0 100%;height:92px;min-width:0;margin-top:10px}
+  .hero .h-acts{justify-content:flex-start}
+}

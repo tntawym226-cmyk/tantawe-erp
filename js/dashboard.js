@@ -218,13 +218,13 @@ function dashHome(){
       <div class="h-sub">${T('مبيعات هذا الشهر','Sales this month')}</div>
       <div class="h-num"><span class="hero-num" data-to="${Math.round(salesNow)}">${fmtNum(0)}</span><small>${curSym()}</small></div>
       <div class="h-delta"><span class="${dS>=0?'up':'down'}">${dS>=0?'▲':'▼'} ${fmtNum(Math.abs(dS),1)}%</span> ${T('عن الشهر السابق','vs last month')}</div>
-      <div class="h-acts">
-        <button class="btn" onclick="go('sales','si')">${icon('plus')} ${T('فاتورة مبيعات','New invoice')}</button>
-        <button class="btn sec" onclick="go('pur','pi')">${T('فاتورة مشتريات','New bill')}</button>
-        <button class="btn sec" onclick="openPalette()">${T('كل الشاشات','All screens')}</button>
-      </div>
     </div>
-    <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:96,mini:true})}</div>
+    <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:112,mini:true})}</div>
+    <div class="h-acts">
+      <button class="btn" onclick="go('sales','si')">${icon('plus')} ${T('فاتورة مبيعات','New invoice')}</button>
+      <button class="btn sec" onclick="go('pur','pi')">${T('فاتورة مشتريات','New bill')}</button>
+      <button class="btn sec" onclick="openPalette()">${T('كل الشاشات','All screens')}</button>
+    </div>
   </div>
 
   ${trial.mode!=='none'&&trial.daysLeft<=5?`<div class="lic-note">⏳ <b>${T('فاضل','')} ${trial.daysLeft} ${T('يوم','days left')}</b> ${T('في تجربة نشاطك. بياناتك محفوظة على جهازك.','in your trial. Your data stays on your device.')}</div>`:''}
