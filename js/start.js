@@ -19,6 +19,7 @@
     try{installHrTabs()}catch(e){console.error(e)}
   try{installStockTabs()}catch(e){console.error(e)}
   try{installOpsTabs()}catch(e){console.error('ops',e)}
+  try{installFinTabs()}catch(e){console.error('fin',e)}
   }catch(e){console.error('install',e)}
   try{boot()}catch(e){
     console.error(e);

@@ -423,3 +423,7 @@ table.tbl tbody tr:nth-child(even):hover td{background:rgba(255,255,255,.055)}
 #docLines tbody tr:nth-child(even) td{background:rgba(255,255,255,.03)}
 .hero .h-spark{flex:1 1 42%;min-width:240px;height:124px;opacity:.95}
 .hero .h-l{flex:1 1 46%}
+
+/* tab strips wrap instead of hiding tabs off the edge */
+.strip{flex-wrap:wrap;overflow-x:visible;row-gap:5px}
+.strip button{flex:0 0 auto}
