@@ -165,6 +165,46 @@ function userLabel(){
   }catch(e){return 'admin'}
 }
 
+/* ---------- a screen with numbers on it can always be printed or exported ---------- */
+function screenTools(B,tb){
+  if(!B)return;
+  const strip=B.querySelector('#tabstrip');
+  const tbl=B.querySelector('table');
+  if(!tbl)return;
+  const btns=[...B.querySelectorAll('button')].filter(b=>!strip||!strip.contains(b));
+  if(btns.length)return;                       /* the screen already has its own actions */
+  const bar=document.createElement('div');
+  bar.className='screen-tools';
+  bar.innerHTML=`<span>${T('تصدير أو طباعة','Export or print')}</span>
+    <button onclick="screenExport(this)">${icon('download')} CSV</button>
+    <button onclick="screenPrint(this)">${icon('print')} ${T('طباعة','Print')}</button>`;
+  const host=B.querySelector('.page-head');
+  const after=strip||host;
+  if(after&&after.parentNode)after.parentNode.insertBefore(bar,after.nextSibling);
+  else B.insertAdjacentElement('afterbegin',bar);
+}
+function screenTable(el){
+  const box=el.closest('.screen-tools');
+  return (box&&box.parentNode?box.parentNode:document.getElementById('main')).querySelector('table');
+}
+function screenExport(el){
+  const t=screenTable(el); if(!t)return;
+  const rows=[...t.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')]
+    .map(c=>'"'+String(c.innerText||'').replace(/\s+/g,' ').trim().replace(/"/g,'""')+'"').join(','));
+  const blob=new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=((typeof view!=='undefined'&&view.t)||'screen')+'-'+today()+'.csv';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast(T('تم تصدير الملف','Exported'),'ok');
+}
+function screenPrint(el){
+  const t=screenTable(el); if(!t)return;
+  const title=(document.querySelector('.page-head h1')||{}).innerText||'';
+  printHtml(title,`<div style="font-family:Cairo,sans-serif;font-size:12px">${t.outerHTML}</div>`);
+}
+
 function render(){
   const m=MODS.find(x=>x.id==view.m), tb=m&&m.tabs.find(x=>x.id==view.t);
   const cr=$1('#crumb');
@@ -197,6 +237,7 @@ function render(){
   }
   const ph=B.querySelector('.page-head');
   if(ph)ph.insertAdjacentHTML('afterend',strip); else B.insertAdjacentHTML('afterbegin',strip);
+  try{screenTools(B,tb)}catch(e){console.error('tools',e)}
   initCombos();
   try{licPaint()}catch(e){}
 }
