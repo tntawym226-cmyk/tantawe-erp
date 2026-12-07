@@ -1848,6 +1848,7 @@ function licPaint(){
     main.innerHTML='<div class="lic-note">⏳ '+msg+'<button class="btn sec" style="padding:7px 14px" onclick="go(\'sys\',\'lic\')">حالة الحساب</button></div>'+main.innerHTML;
   }
 }
+function dirAttr(v){return /^\d+\s*-\s*\d+$/.test(String(v||''))?' dir="ltr"':''}
 function accSettingsView(B){
   const s=licState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
   const syncTxt=!cloudReady()?'غير مفعّلة (تحتاج إعداد المشروع)':(sess?'مفعّلة':'مفعّلة — غير مسجّل الدخول');
@@ -1855,14 +1856,14 @@ function accSettingsView(B){
    '<div class="lic-kv"><small>البريد</small><b>'+esc(acc.email||p.email||'—')+'</b></div>'+
    '<div class="lic-kv"><small>المزامنة السحابية</small><b><span class="sync-dot '+(cloudReady()&&sess?'on':'off')+'"></span>'+esc(syncTxt)+'</b></div>'+
    '<div class="lic-kv"><small>التجربة</small><b>'+s.daysLeft+' يوم متبقي</b></div>'+
-   '<div class="lic-kv"><small>المستخدمون</small><b>'+esc(p.users||'—')+'</b></div></div>'+
+   '<div class="lic-kv"><small>المستخدمون</small><b'+dirAttr(p.users)+'>'+esc(p.users||'—')+'</b></div></div>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
-   (sess?'<button class="btn sec" onclick="accSignOut()">تسجيل الخروج</button>':'<button class="btn" onclick="authShow(\'signin\')">تسجيل الدخول</button>')+
+   (sess?'<button class="btn sec" onclick="accSignOut()">تسجيل الخروج</button>':(cloudReady()?'<button class="btn" onclick="authShow(\'signin\')">تسجيل الدخول</button>':''))+
    '<button class="btn sec" onclick="exportBk()">تصدير نسخة من بياناتي</button></div>'+
-   '<div class="ai-lim" style="margin-top:10px">بياناتك بتتحفظ في هذا المتصفح وبتتزامن مع حسابك لما تكون الخدمة السحابية مفعّلة، فنفس النشاط يفتح من اللابتوب والموبايل.</div></div>'+
+   '<div class="ai-lim" style="margin-top:10px">'+(cloudReady()?'بياناتك بتتحفظ في هذا المتصفح وبتتزامن مع حسابك، فنفس النشاط يفتح من اللابتوب والموبايل.':'بياناتك بتتحفظ على هذا الجهاز. الدخول من أي جهاز (لابتوب أو موبايل) هيتفعّل في التحديث الجاي، وبياناتك الحالية هتترفع لحسابك وقتها من غير ما تفقد حاجة.')+'</div></div>'+
    '<div class="card"><h3>🏢 بيانات النشاط المسجّلة</h3><div class="lic-grid">'+
    [['اسم الشركة',p.company],['المسؤول',p.person],['الموبايل',p.phone],['البريد',p.email],['النشاط',p.activity],['المدينة',p.city],['عدد المستخدمين',p.users],['تاريخ التسجيل',String(p.createdAt||'').slice(0,10)]]
-    .map(x=>'<div class="lic-kv"><small>'+esc(x[0])+'</small><b>'+esc(x[1]||'—')+'</b></div>').join('')+
+    .map(x=>'<div class="lic-kv"><small>'+esc(x[0])+'</small><b'+dirAttr(x[1])+'>'+esc(x[1]||'—')+'</b></div>').join('')+
    '</div><div class="ai-lim" style="margin-top:10px">البيانات دي بتظهر في الترويسة والمستندات المطبوعة. تعديلها من «بيانات الشركة» في نفس القسم.</div></div>';
 }
 
