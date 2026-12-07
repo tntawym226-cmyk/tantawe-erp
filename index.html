@@ -1679,7 +1679,8 @@ function sessSet(s){try{s?localStorage.setItem(SESS_KEY,JSON.stringify(s)):local
 function sessFrom(j){return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+((j.expires_in||3600)*1000),user:j.user||(j.session&&j.session.user)||null}}
 async function sbFetch(path,o){
   o=o||{};
-  const h={'apikey':CLOUD.anon,'Authorization':'Bearer '+(o.token||CLOUD.anon),'Content-Type':'application/json'};
+  const h={'apikey':CLOUD.anon,'Content-Type':'application/json'};
+  if(o.token)h['Authorization']='Bearer '+o.token;
   if(o.prefer)h['Prefer']=o.prefer;
   const r=await fetch(CLOUD.url+path,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined});
   const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j={raw:t}}
