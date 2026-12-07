@@ -20,6 +20,7 @@
   try{installStockTabs()}catch(e){console.error(e)}
   try{installOpsTabs()}catch(e){console.error('ops',e)}
   try{installFinTabs()}catch(e){console.error('fin',e)}
+  try{installPosModule()}catch(e){console.error('pos',e)}
   }catch(e){console.error('install',e)}
   try{boot()}catch(e){
     console.error(e);
