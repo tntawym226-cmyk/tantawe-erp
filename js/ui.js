@@ -323,9 +323,25 @@ function gsearchInput(){
       if(hay.includes(q))out.push({coll,key,ic,label,mod,tab,i,r});
     });
   });
-  gsItems=out.slice(0,24); gsSel=0;
+  /* screens: type a word, land on the screen */
+  MODS.forEach(m=>{
+    if(typeof can==='function'&&!can(m.id))return;
+    m.tabs.filter(t=>!t.hidden).forEach(t=>{
+      const nm=(L(m.name)+' '+L(t.title)).toLowerCase();
+      if(nm.includes(q))out.push({screen:1,ic:moduleIcon(m.id),label:L(m.name),mod:m.id,tab:t.id,r:{name:L(t.title)}});
+    });
+  });
+  /* documents from the engine, which is where the real invoices live */
+  (db.docs||[]).forEach(d=>{
+    const nm=(String(d.no||'')+' '+(d.partner||'')).toLowerCase();
+    if(!nm.includes(q))return;
+    const cfg=DOCS[d.type]||{};
+    out.push({doc:1,ic:cfg.ic||'file',label:(cfg.lab&&T(cfg.lab[0],cfg.lab[1]))||d.type,
+      mod:cfg.side==='purchase'?'pur':'sales',tab:cfg.docTab,r:{name:d.no+' — '+(d.partner||''),total:d.total,id:d.id}});
+  });
+  gsItems=out.slice(0,30); gsSel=0;
   box.innerHTML=gsItems.length?gsItems.map((x,ix)=>`
-    <div class="gs-row ${ix===0?'sel':''}" data-ix="${ix}" onclick="gsearchPick(${ix})">
+    <div class="gs-row ${ix===0?'sel':''}" data-ix="${ix}" onclick="gsearchPick(${ix})" onmouseenter="gsSel=${ix}">
       <div class="gi">${icon(x.ic)}</div>
       <div class="gt"><b>${esc2(x.r[x.key]||x.r.name||x.r.id||'—')}</b>
       <small>${x.label}${x.r.total?(' · '+fmtNum(x.r.total)+' '+curSym()):''}${x.r.phone?(' · '+esc2(x.r.phone)):''}</small></div>
@@ -345,10 +361,27 @@ function gsearchKey(e){
 }
 function gsearchPick(ix){
   const x=gsItems[ix]; if(!x)return;
-  $1('#gsResults').classList.add('hidden');
-  $1('#gsearch').value='';
+  const box=$1('#gsResults'); if(box)box.classList.add('hidden');
+  const inp=$1('#gsearch'); if(inp)inp.blur();
+  if(x.screen){go(x.mod,x.tab);return}
+  if(x.doc){
+    const id=(x.r&&x.r.id)||'';
+    go(x.mod,x.tab);
+    setTimeout(()=>{try{if(typeof docOpen==='function')docOpen(id)}catch(e){}},60);
+    return;
+  }
   go(x.mod,x.tab);
-  setTimeout(()=>{ if(typeof listFocus==='function')listFocus(x.coll,x.i); },60);
+  setTimeout(()=>{
+    try{
+      if(x.coll&&window.CRUD&&typeof crudSearchSeed==='function')crudSearchSeed(x.coll,x.r[x.key]||x.r.name);
+    }catch(e){}
+  },60);
+}
+function gsFocus(){
+  const inp=$1('#gsearch');
+  if(!inp){if(typeof openPalette==='function')openPalette();return}
+  inp.focus(); inp.select();
+  if(inp.value)gsearchInput();
 }
 document.addEventListener('click',e=>{
   if(!e.target.closest('#gsearchWrap')){const b=$1('#gsResults');if(b)b.classList.add('hidden')}
@@ -400,7 +433,7 @@ function paletteKey(e){
 $1('#palette').onclick=e=>{if(e.target.id==='palette')closePalette()};
 
 document.addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();openPalette();return}
+  if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();gsFocus();return}
   if(e.key==='Escape'){closePalette();closeCtx();const b=$1('#gsResults');if(b)b.classList.add('hidden')}
 });
 
