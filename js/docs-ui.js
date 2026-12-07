@@ -1,0 +1,259 @@
+/* ============================================================
+   Document screens — list + editor
+   ============================================================ */
+let DOC=null; // document being edited
+
+function docStatusBadge(d){
+  const paid=docPaid(d),total=+d.total||0;
+  if(d.status==='draft')return badge(T('مسودة','Draft'),'');
+  if(d.status==='cancelled')return badge(T('ملغي','Cancelled'),'bad');
+  if(d.status==='confirmed'&&total>0&&paid>=total-0.5)return badge(T('مدفوع','Paid'),'ok');
+  if(paid>0.5)return badge(T('مدفوع جزئياً','Partially paid'),'warn');
+  const days=d.due?Math.floor((new Date()-new Date(d.due))/86400000):0;
+  if(days>0)return badge(T('متأخر','Overdue'),'bad');
+  return badge(T('مؤكد','Confirmed'),'info');
+}
+function docFilterState(){ if(!window.__docF)window.__docF={}; return window.__docF; }
+
+function docView(B,tb){
+  const type=tb.docType, cfg=DOCS[type];
+  const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
+  let rows=docsOf(type).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(st.status!=='all')rows=rows.filter(d=>{
+    if(st.status==='open')return d.status!=='cancelled'&&docPaid(d)<(+d.total||0)-0.5;
+    if(st.status==='overdue')return d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5&&d.due&&new Date(d.due)<new Date();
+    return d.status===st.status;
+  });
+  if(st.from)rows=rows.filter(d=>d.date>=st.from);
+  if(st.to)rows=rows.filter(d=>d.date<=st.to);
+  const q=(st.q||'').toLowerCase();
+  if(q)rows=rows.filter(d=>(String(d.no)+' '+d.partner+' '+(d.lines||[]).map(l=>l.item).join(' ')).toLowerCase().includes(q));
+  const totalAll=rows.reduce((s,d)=>s+(+d.total||0),0);
+  const openAll=rows.reduce((s,d)=>s+Math.max(0,(+d.total||0)-docPaid(d)),0);
+
+  B.innerHTML=`
+  ${pageHead(docLab(type),T('مستند بسطور متعددة، ضريبة تلقائية، وترحيل على المخزون والحسابات عند التأكيد.','Multi-line documents, automatic tax, and posting to stock and the ledger on confirm.'),
+    `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>
+     <button class="btn sec" onclick="docExport('${type}')">${icon('download')} ${T('تصدير','Export')}</button>`,cfg.ic)}
+  <div class="card tight">
+    <div style="padding:12px 14px 0">
+      <div class="toolbar">
+        <div class="chipset">
+          ${[['all',T('الكل','All')],['draft',T('مسودة','Draft')],['confirmed',T('مؤكد','Confirmed')],['open',T('غير مسدد','Open')],['overdue',T('متأخر','Overdue')],['cancelled',T('ملغي','Cancelled')]].map(([k,l])=>
+            `<button class="chip ${st.status===k?'on':''}" onclick="docSetFilter('${type}','status','${k}')">${l}</button>`).join('')}
+        </div>
+        <span class="sp"></span>
+        <div class="search" style="max-width:230px"><span class="sic">${icon('search')}</span>
+          <input class="inp" value="${esc2(st.q)}" placeholder="${T('رقم أو طرف…','Number or party…')}" oninput="docSetFilter('${type}','q',this.value,1)"></div>
+      </div>
+    </div>
+    <div class="table-wrap" style="border:0;border-radius:0">
+      <table class="tbl">
+        <thead><tr>
+          <th>${T('الرقم','Number')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th>
+          <th>${T('الحالة','Status')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th>
+          <th style="text-align:end">${T('المسدد','Paid')}</th><th style="text-align:end">${T('المتبقي','Open')}</th><th></th>
+        </tr></thead>
+        <tbody>${rows.map(d=>{
+          const open=Math.max(0,(+d.total||0)-docPaid(d));
+          return `<tr>
+            <td class="mono"><b>${esc2(d.no)}</b></td>
+            <td class="mono">${fmtDate(d.date)}</td>
+            <td>${esc2(d.partner)}</td>
+            <td>${docStatusBadge(d)}</td>
+            <td class="num" style="text-align:end">${money2(d.total)}</td>
+            <td class="num" style="text-align:end;color:var(--muted)">${money2(docPaid(d))}</td>
+            <td class="num ${open>0?'neg':''}" style="text-align:end">${money2(open)}</td>
+            <td class="act">
+              ${open>0.5&&d.status!=='draft'?`<button title="${T('تحصيل','Register payment')}" onclick="docPay('${d.id}')">${icon('coins')}</button>`:''}
+              <button title="${T('فتح','Open')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
+              <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
+              <button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>
+            </td></tr>`}).join('')||`<tr><td colspan="8">${emptyState(T('لا مستندات','No documents'),'',
+              `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>`)}</td></tr>`}
+        </tbody>
+        ${rows.length?`<tfoot><tr><td colspan="4">${rows.length} ${T('مستند','documents')}</td>
+          <td class="num" style="text-align:end">${money2(totalAll)}</td><td></td>
+          <td class="num" style="text-align:end">${money2(openAll)}</td><td></td></tr></tfoot>`:''}
+      </table>
+    </div>
+  </div>`;
+}
+function docSetFilter(type,k,v,soft){
+  const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
+  st[k]=v; const tb=findTab(DOCS[type].docTab);
+  if(soft){ // repaint only the table part to keep focus in the search box
+    const B=$1('#body'); const val=v; docView(B,tb); const inp=$1('.toolbar .search .inp'); if(inp){inp.value=val;inp.focus();inp.setSelectionRange(val.length,val.length)}
+    return;
+  }
+  render();
+}
+function docExport(type){
+  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,d.status,d.total,docPaid(d)]);
+  exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid')],rows);
+}
+function docRemove(id){
+  const d=db.docs.find(x=>x.id===id); if(!d)return;
+  confirmDialog(T('حذف مستند','Delete document'),`${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟`,()=>{
+    if(d.status==='confirmed')cancelDoc(id);
+    db.docs=db.docs.filter(x=>x.id!==id);legacySync();save();render();toast(T('تم الحذف','Deleted'),'ok');
+  },T('حذف','Delete'),'danger');
+}
+
+/* ---------------- editor ---------------- */
+function docNew(type,fromDoc){
+  const cfg=DOCS[type];
+  const n=nextDocNo(type);
+  const due=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  DOC={id:n,no:n,type,date:today(),due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
+    warehouse:(db.warehouses[0]||{}).name||'',ref:'',terms:30,pay:'آجل',
+    lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(db.warehouses[0]||{}).name||''}],
+    status:'draft',notes:'',source:fromDoc?fromDoc.id:''};
+  if(fromDoc){DOC.lines=JSON.parse(JSON.stringify(fromDoc.lines));DOC.partner=fromDoc.partner;DOC.warehouse=fromDoc.warehouse;DOC.ref=fromDoc.no}
+  docPaint();
+}
+function docOpen(id){
+  const d=db.docs.find(x=>x.id===id); if(!d)return;
+  if(d.status!=='draft'){docPreview(d);return}
+  DOC=JSON.parse(JSON.stringify(d)); docPaint();
+}
+function docPreview(d){
+  const t=docTotals(d);
+  openModal(`
+    <div class="form-grid">
+      <div class="field"><label>${T('الطرف','Party')}</label><div style="font-weight:800">${esc2(d.partner)}</div></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><div class="mono">${fmtDate(d.date)}</div></div>
+      <div class="field"><label>${T('الحالة','Status')}</label><div>${docStatusBadge(d)}</div></div>
+      <div class="field"><label>${T('الإجمالي','Total')}</label><div class="num">${money2(d.total)}</div></div>
+    </div>
+    <div class="table-wrap" style="margin-top:14px">
+      <table class="tbl compact"><thead><tr><th>${T('الصنف','Product')}</th><th>${T('الكمية','Qty')}</th><th>${T('السعر','Price')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
+      <tbody>${(d.lines||[]).map(l=>`<tr><td>${esc2(l.item)}</td><td class="num">${fmtNum(l.qty,0)}</td><td class="num">${money2(l.price)}</td><td class="num" style="text-align:end">${money2(l._total||((l.qty*l.price)))}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3">${T('الإجمالي قبل الضريبة','Subtotal')}</td><td class="num" style="text-align:end">${money2(t.untaxed)}</td></tr>
+      <tr><td colspan="3">${T('الضريبة','Tax')}</td><td class="num" style="text-align:end">${money2(t.tax)}</td></tr>
+      <tr><td colspan="3"><b>${T('الإجمالي','Total')}</b></td><td class="num" style="text-align:end"><b>${money2(t.total)}</b></td></tr></tfoot>
+    </table></div>`,
+    {title:`${docLab(d.type)} — ${esc2(d.no)}`,width:700,
+     footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
+       ${d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
+       <button class="btn sec" onclick="closeModal();docPrint('${d.id}')">${icon('print')} ${T('طباعة','Print')}</button>
+       ${d.status==='confirmed'?`<button class="btn red" onclick="closeModal();cancelDoc('${d.id}')">${T('إلغاء المستند','Cancel document')}</button>`:''}`});
+}
+function docPaint(){
+  const d=DOC, cfg=DOCS[d.type], side=cfg.side;
+  const partners=(side==='sales'?db.customers:db.vendors).map(x=>x.name);
+  const main=$1('#main');
+  const t=docTotals(d);
+  main.innerHTML=`
+  <div class="page-head">
+    <div class="ph-t">
+      <h1><span class="em">${icon(cfg.ic)}</span> ${docLab(d.type)} <span class="mono" style="color:var(--muted);font-size:15px">${esc2(d.no)}</span></h1>
+      <p>${d.status==='draft'?T('مسودة — عدّل السطور ثم أكّد لترحيل المستند.','Draft — edit the lines, then confirm to post it.'):T('مستند مرحّل','Posted document')}</p>
+    </div>
+    <div class="ph-a">
+      <button class="btn sec" onclick="docBack('${d.type}')">${T('رجوع','Back')}</button>
+      <button class="btn sec" onclick="docSaveDraft()">${T('حفظ','Save')}</button>
+      <button class="btn green" onclick="docConfirmSave()">${icon('check')} ${T('تأكيد وترحيل','Confirm & post')}</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="form-grid">
+      <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')} <span class="req">*</span></label>
+        <input id="d_partner" class="inp" list="dl_partners" value="${esc2(d.partner)}" oninput="DOC.partner=this.value">
+        <datalist id="dl_partners">${partners.map(p=>`<option value="${esc2(p)}"></option>`).join('')}</datalist></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" type="date" class="inp" value="${esc2(d.date)}" onchange="DOC.date=this.value;docTotalsRefresh()"></div>
+      ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" type="date" class="inp" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
+      ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
+        <select class="select" onchange="DOC.warehouse=this.value">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
+      <div class="field"><label>${T('المرجع','Reference')}</label><input class="inp" value="${esc2(d.ref||'')}" placeholder="${T('أمر شراء العميل…','Customer PO…')}" oninput="DOC.ref=this.value"></div>
+      ${side==='sales'?`<div class="field"><label>${T('طريقة الدفع','Payment method')}</label>
+        <select class="select" onchange="DOC.pay=this.value">${['آجل','نقدي','تحويل بنكي'].map(o=>`<option value="${o}" ${o===d.pay?'selected':''}>${L(o)}</option>`).join('')}</select></div>`:''}
+    </div>
+  </div>
+
+  <div class="card tight">
+    <div class="card-h" style="padding:14px 16px 6px"><h3>${T('السطور','Lines')}</h3><span class="sp"></span>
+      <button class="btn sec sm" onclick="docAddLine()">${icon('plus')} ${T('سطر','Line')}</button></div>
+    <div class="table-wrap" style="border:0;border-radius:0">
+      <table class="tbl" id="docLines">
+        <thead><tr><th style="width:34px">#</th><th>${T('الصنف','Product')}</th><th style="width:90px">${T('الكمية','Qty')}</th>
+          <th style="width:110px">${T('السعر','Price')}</th><th style="width:80px">${T('خصم %','Disc %')}</th>
+          <th style="width:70px">${T('ضريبة','Tax')}</th><th style="width:110px;text-align:end">${T('الإجمالي','Total')}</th><th style="width:36px"></th></tr></thead>
+        <tbody>
+        ${d.lines.map((l,i)=>`<tr>
+          <td class="mono">${i+1}</td>
+          <td><input class="inp" list="dl_items" value="${esc2(l.item)}" onchange="docPickItem(${i},this.value)" style="min-width:160px">
+            <datalist id="dl_items">${(db.items||[]).map(x=>`<option value="${esc2(x.name)}"></option>`).join('')}</datalist></td>
+          <td><input type="number" step="any" class="inp" value="${l.qty}" oninput="docLine(${i},'qty',this.value)"></td>
+          <td><input type="number" step="any" class="inp" value="${l.price}" oninput="docLine(${i},'price',this.value)"></td>
+          <td><input type="number" step="any" class="inp" value="${l.disc||0}" oninput="docLine(${i},'disc',this.value)"></td>
+          <td style="text-align:center"><input type="checkbox" ${l.tax===false?'':'checked'} onchange="docLine(${i},'tax',this.checked)" style="width:16px;height:16px"></td>
+          <td class="num" id="lt_${i}" style="text-align:end">${money2((l.qty||0)*(l.price||0))}</td>
+          <td class="act"><button onclick="docDelLine(${i})">${icon('trash')}</button></td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:10px 16px 16px;display:flex;justify-content:flex-end">
+      <button class="btn ghost sm" onclick="docAddLine()">${icon('plus')} ${T('إضافة سطر','Add line')}</button>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-h"><h3>${T('ملاحظات','Notes')}</h3></div>
+      <textarea class="inp" rows="4" placeholder="${T('ملاحظات تظهر في المطبوع…','Notes shown on the printed document…')}" oninput="DOC.notes=this.value">${esc2(d.notes||'')}</textarea>
+    </div>
+    <div class="card" id="docTotalsBox">${docTotalsHtml(d)}</div>
+  </div>`;
+}
+function docTotalsHtml(d){
+  const t=docTotals(d);
+  return `<div style="display:grid;gap:8px;font-size:13px">
+    <div style="display:flex"><span>${T('الإجمالي قبل الضريبة','Subtotal')}</span><b class="mono" style="margin-inline-start:auto">${money2(t.untaxed)}</b></div>
+    ${t.disc?`<div style="display:flex;color:var(--muted)"><span>${T('الخصم','Discount')}</span><b class="mono" style="margin-inline-start:auto">− ${money2(t.disc)}</b></div>`:''}
+    <div style="display:flex"><span>${T('الضريبة','Tax')} (${fmtNum(S().taxRate,0)}%)</span><b class="mono" style="margin-inline-start:auto">${money2(t.tax)}</b></div>
+    <div style="display:flex;border-top:1px solid var(--line);padding-top:9px;font-size:16px"><b>${T('الإجمالي','Total')}</b><b class="mono" style="margin-inline-start:auto;color:var(--brand)">${money2(t.total)}</b></div>
+    <div style="color:var(--muted);font-size:11.6px;line-height:1.7">${esc2(amountWords(t.total))}</div>
+  </div>`;
+}
+function docTotalsRefresh(){
+  const box=$1('#docTotalsBox'); if(box)box.innerHTML=docTotalsHtml(DOC);
+  (DOC.lines||[]).forEach((l,i)=>{const el=$1('#lt_'+i); if(el){const t=docTotals({lines:[l]});el.textContent=money2(t.total)}});
+}
+function docLine(i,k,v){DOC.lines[i][k]=(k==='tax')?!!v:(+v||0);docTotalsRefresh()}
+function docPickItem(i,name){
+  const it=(db.items||[]).find(x=>x.name===name);
+  DOC.lines[i].item=name;
+  if(it){DOC.lines[i].price=(DOCS[DOC.type].side==='purchase')?(it.cost||it.price||0):(it.price||0);DOC.lines[i].wh=it.wh||DOC.warehouse}
+  docPaint();
+}
+function docAddLine(){
+  DOC.lines.push({item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:DOC.warehouse||''});
+  docPaint();
+}
+function docDelLine(i){DOC.lines.splice(i,1);if(!DOC.lines.length)DOC.lines.push({item:'',qty:1,price:0,disc:0,tax:true});docPaint()}
+function docBack(type){go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab)}
+function docStore(){
+  const t=docTotals(DOC);
+  DOC.untaxed=t.untaxed;DOC.taxTotal=t.tax;DOC.total=t.total;
+  const ix=db.docs.findIndex(x=>x.id===DOC.id);
+  if(ix>=0)db.docs[ix]=JSON.parse(JSON.stringify(DOC)); else db.docs.push(JSON.parse(JSON.stringify(DOC)));
+  legacySync();save();
+}
+function docSaveDraft(){
+  if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}
+  docStore();toast(T('تم حفظ المسودة','Draft saved'),'ok');
+}
+function docConfirmSave(){
+  if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}
+  if(!DOC.lines.some(l=>l.item&&l.qty)){toast(T('أضف صنفاً واحداً على الأقل','Add at least one product line'),'bad');return}
+  docStore();
+  const id=DOC.id, type=DOC.type;
+  DOC=null;
+  confirmDoc(id);
+  const d=db.docs.find(x=>x.id===id);
+  if(d&&d.status==='confirmed'){ if(S().askPrint)docPrint(id); go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab); }
+  else { DOC=d;docPaint(); }
+}

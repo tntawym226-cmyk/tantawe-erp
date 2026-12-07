@@ -138,7 +138,7 @@ function render(){
   main.innerHTML='<div id="body"></div>';
   const B=$1('#body');
   try{
-    if(tb.custom)tb.custom(B);
+    if(tb.custom)tb.custom(B,tb);
     else if(tb.settings)setView(B,tb);
     else if(tb.rep)repView(B,tb);
     else if(tb.doc)docView(B,tb);

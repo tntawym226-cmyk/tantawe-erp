@@ -1,0 +1,209 @@
+/* ============================================================
+   Document engine — multi-line documents, posting, settlement
+   ============================================================ */
+const DOCS={
+ quote :{lab:['عرض سعر','Quotation'],        ic:'file',    side:'sales',   partner:'cust', prefix:'QT-',  stock:0, ledger:0, docTab:'sq'},
+ so    :{lab:['أمر بيع','Sales order'],      ic:'receipt', side:'sales',   partner:'cust', prefix:'SO-',  stock:0, ledger:0, docTab:'so'},
+ invoice:{lab:['فاتورة مبيعات','Sales invoice'],ic:'receipt',side:'sales', partner:'cust', prefix:'INV-', stock:-1, ledger:1, docTab:'si', due:1},
+ credit:{lab:['إشعار دائن (مرتجع)','Credit note'],ic:'file',side:'sales',  partner:'cust', prefix:'CN-',  stock:1, ledger:-1, docTab:'cn'},
+ rfp   :{lab:['طلب عرض سعر','Request for quote'],ic:'file',side:'purchase',partner:'vnd',prefix:'RFQ-',stock:0, ledger:0, docTab:'pq'},
+ po    :{lab:['أمر شراء','Purchase order'],  ic:'truck',   side:'purchase',partner:'vnd', prefix:'PO-',  stock:0, ledger:0, docTab:'po'},
+ bill  :{lab:['فاتورة مشتريات','Vendor bill'],ic:'file',   side:'purchase',partner:'vnd', prefix:'BILL-',stock:1, ledger:1, docTab:'pi', due:1},
+ debit :{lab:['إشعار مدين (مرتجع شراء)','Debit note'],ic:'file',side:'purchase',partner:'vnd',prefix:'DN-',stock:-1,ledger:-1,docTab:'pan'}
+};
+const docLab=(t)=>T(DOCS[t].lab[0],DOCS[t].lab[1]);
+const ACC={ar:'العملاء',ap:'الموردون',vat:'ضريبة القيمة المضافة',rev:'إيرادات المبيعات',cogs:'تكلفة المشتريات',inv:'المخزون'};
+function accName(n){const a=(db.coa||[]).find(x=>x.name===n);return a?a.name:n}
+function defaultChannel(){return (db.channels&&db.channels[0]&&db.channels[0].name)||'الخزينة'}
+
+/* ---------- migration from the old single-line collections ---------- */
+function migrateDocs(){
+  if(db.schema>=3)return;
+  if(!Array.isArray(db.docs))db.docs=[];
+  const push=(type,src,map)=>{
+    (db[src]||[]).forEach(r=>{
+      const m=map(r);
+      db.docs.push(Object.assign({
+        id:r.id||m.no,no:r.id||m.no,type,date:r.dt||today(),due:r.dt||today(),partner:m.partner,
+        lines:m.lines,status:'confirmed',paid:0,notes:'',warehouse:m.wh||((db.warehouses[0]||{}).name||''),
+        createdAt:new Date().toISOString(),legacy:true
+      },m.extra||{}));
+    });
+  };
+  const line=(r,tax)=>({item:r.item||'',desc:'',qty:+r.qty||1,price:+r.price||0,disc:+r.disc||0,tax:tax,wh:r.wh||''});
+  push('invoice','salesInvoices',r=>({no:r.id,partner:r.cust,lines:[line(r,true)],extra:{pay:r.pay||'آجل'}}));
+  push('bill','purInvoices',r=>({no:r.id,partner:r.vnd,lines:[line(r,true)],wh:r.wh}));
+  push('quote','quotes',r=>({no:r.id,partner:r.cust,lines:[line(r,true)]}));
+  push('so','salesOrders',r=>({no:r.id,partner:r.cust,lines:[line(r,true)]}));
+  push('rfp','purQuotes',r=>({no:r.id,partner:r.vnd,lines:[line(r,true)]}));
+  push('po','purOrders',r=>({no:r.id,partner:r.vnd,lines:[line(r,true)]}));
+  db.docs.forEach(d=>{d.untaxed=docTotals(d).untaxed;d.taxTotal=docTotals(d).tax;d.total=docTotals(d).total});
+  db.schema=3;
+  legacySync();
+  try{save()}catch(e){}
+}
+/* keep the old collections in sync so every existing report, the assistant and the SQL reports keep working */
+function legacySync(){
+  const first=d=>d.lines&&d.lines[0]?d.lines[0].item:'';
+  db.salesInvoices=docsOf('invoice').map(d=>({id:d.no,dt:d.date,cust:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,disc:0,total:d.total,pay:d.pay||'آجل',paid:docPaid(d),terms:d.terms||30}));
+  db.purInvoices=docsOf('bill').map(d=>({id:d.no,dt:d.date,vnd:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,disc:0,total:d.total,wh:d.warehouse||'',paid:docPaid(d),terms:d.terms||30}));
+  db.quotes=docsOf('quote').map(d=>({id:d.no,dt:d.date,cust:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,total:d.total,status:d.status}));
+  db.salesOrders=docsOf('so').map(d=>({id:d.no,dt:d.date,cust:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,total:d.total,status:d.status}));
+  db.purQuotes=docsOf('rfp').map(d=>({id:d.no,dt:d.date,vnd:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,total:d.total}));
+  db.purOrders=docsOf('po').map(d=>({id:d.no,dt:d.date,vnd:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,total:d.total,status:d.status}));
+}
+function docsOf(type){return (db.docs||[]).filter(d=>d.type===type)}
+function docPaid(d){
+  let p=+d.paid||0;
+  (db.collections||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)p+=+a.amt||0})});
+  (db.payments||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)p+=+a.amt||0})});
+  return p;
+}
+function docTotals(d){
+  let untaxed=0,tax=0,disc=0;
+  (d.lines||[]).forEach(l=>{
+    const gross=(+l.qty||0)*(+l.price||0);
+    const dsc=gross*((+l.disc||0)/100);
+    const net=gross-dsc;
+    const tx=l.tax===false?0:net*((+S().taxRate||0)/100);
+    l._net=net; l._tax=tx; l._total=net+tx;
+    untaxed+=net; disc+=dsc; tax+=tx;
+  });
+  return {untaxed,disc,tax,total:untaxed+tax,lines:(d.lines||[]).length};
+}
+function docCost(d){
+  let c=0;
+  (d.lines||[]).forEach(l=>{const it=(db.items||[]).find(x=>x.name===l.item);c+=(+l.qty||0)*((it&&(it.cost||it.price))||0)});
+  return c;
+}
+function nextDocNo(type){
+  const P=DOCS[type].prefix;
+  const nums=docsOf(type).map(d=>parseInt(String(d.no||'').replace(/[^\d]/g,''),10)||0);
+  const n=(nums.length?Math.max(...nums):1000)+1;
+  return P+n;
+}
+/* ---------- posting ---------- */
+function postStock(d,sign){
+  const moves=[];
+  (d.lines||[]).forEach(l=>{
+    if(!l.item)return;
+    const it=(db.items||[]).find(x=>x.name===l.item);
+    const qty=(+l.qty||0)*sign;
+    if(it)it.qty=(+it.qty||0)+qty;
+    const mv={id:'MV-'+(db.invMoves.length+1),dt:d.date,type:sign<0?'إذن صرف':'إذن إضافة',item:l.item,
+      wh:l.wh||d.warehouse||((db.warehouses[0]||{}).name||''),qty:Math.abs(qty),ref:d.no,doc:d.id,
+      unitCost:it?(+it.cost||+it.price||0):0};
+    db.invMoves.push(mv); moves.push(mv);
+  });
+  return moves;
+}
+function postLedger(d){
+  const t=docTotals(d),type=d.type,side=DOCS[type].side;
+  const partnerAcc=side==='sales'?ACC.ar:ACC.ap;
+  const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
+  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:+dr||0,cr:+cr||0,desc:desc||''});
+  if(type==='invoice'){
+    add(partnerAcc,t.total,0,'فاتورة '+d.no);
+    add(ACC.rev,0,t.untaxed,'مبيعات');
+    if(t.tax)add(ACC.vat,0,t.tax,'ضريبة القيمة المضافة');
+    const cost=docCost(d);
+    if(cost){add(ACC.cogs,cost,0,'تكلفة المبيعات');add(ACC.inv,0,cost,'صرف مخزون')}
+  }else if(type==='credit'){
+    add(ACC.rev,t.untaxed,0,'مرتجع مبيعات');
+    if(t.tax)add(ACC.vat,t.tax,0,'ضريبة القيمة المضافة');
+    add(partnerAcc,0,t.total,'إشعار دائن '+d.no);
+    const cost=docCost(d);
+    if(cost){add(ACC.inv,cost,0,'إضافة مخزون');add(ACC.cogs,0,cost,'تكلفة المرتجع')}
+  }else if(type==='bill'){
+    add(ACC.cogs,t.untaxed,0,'مشتريات');
+    if(t.tax)add(ACC.vat,t.tax,0,'ضريبة مشتريات');
+    add(partnerAcc,0,t.total,'فاتورة '+d.no);
+  }else if(type==='debit'){
+    add(partnerAcc,t.total,0,'إشعار مدين '+d.no);
+    add(ACC.cogs,0,t.untaxed,'مرتجع مشتريات');
+    if(t.tax)add(ACC.vat,0,t.tax,'ضريبة مشتريات');
+  }
+  db.journals.push(entry);
+  return entry;
+}
+function confirmDoc(id){
+  const d=(db.docs||[]).find(x=>x.id===id); if(!d)return;
+  if(d.status!=='draft'){toast(T('المستند مؤكد بالفعل','Document already confirmed'),'warn');return}
+  const t=docTotals(d);
+  if(!t.lines||!t.total){toast(T('أضف سطراً واحداً على الأقل','Add at least one line'),'bad');return}
+  const cfg=DOCS[d.type];
+  if(cfg.stock){
+    const need={};
+    if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item)need[l.item]=(need[l.item]||0)+(+l.qty||0)});
+    for(const nm in need){
+      const it=(db.items||[]).find(x=>x.name===nm);
+      if(it&&(+it.qty||0)<need[nm]&&!S().allowNeg){
+        toast(T('الرصيد غير كافٍ للصنف: ','Not enough stock for: ')+nm,'bad');return;
+      }
+    }
+    d.moves=postStock(d,cfg.stock).map(m=>m.id);
+  }
+  if(cfg.ledger)d.entry=postLedger(d).id;
+  d.status='confirmed';d.untaxed=t.untaxed;d.taxTotal=t.tax;d.total=t.total;
+  d.confirmedAt=new Date().toISOString();
+  audit('post','docs',d.no,[{k:'status',from:'draft',to:'confirmed'}]);
+  legacySync();save();
+  toast(T('تم تأكيد المستند وترحيله','Document confirmed and posted'),'ok');
+  render();
+}
+function cancelDoc(id){
+  const d=(db.docs||[]).find(x=>x.id===id); if(!d)return;
+  if(d.status==='confirmed'){
+    const cfg=DOCS[d.type];
+    if(cfg.stock)(d.lines||[]).forEach(l=>{const it=(db.items||[]).find(x=>x.name===l.item);if(it)it.qty=(+it.qty||0)-(+l.qty||0)*cfg.stock});
+    if(d.entry)db.journals=db.journals.filter(j=>j.id!==d.entry);
+    if(d.moves)db.invMoves=db.invMoves.filter(m=>!d.moves.includes(m.id));
+  }
+  d.status='cancelled';
+  audit('cancel','docs',d.no,[{k:'status',from:'confirmed',to:'cancelled'}]);
+  legacySync();save();toast(T('تم إلغاء المستند وعكس أثره','Document cancelled and reversed'),'ok');render();
+}
+/* ---------- settlements ---------- */
+function openDocInvoices(partner,side){
+  const type=side==='sales'?'invoice':'bill';
+  return docsOf(type).filter(d=>d.partner===partner&&d.status!=='cancelled'&&d.status!=='draft')
+    .map(d=>({d,open:Math.max(0,(+d.total||0)-docPaid(d))})).filter(x=>x.open>0.5);
+}
+function settlementOutstanding(){
+  const rows=[];
+  ['invoice','bill'].forEach(type=>{
+    docsOf(type).forEach(d=>{
+      if(d.status==='draft'||d.status==='cancelled')return;
+      const open=Math.max(0,(+d.total||0)-docPaid(d));
+      if(open>0.5)rows.push({doc:d,open,days:Math.floor((new Date()-new Date(d.date))/86400000)});
+    });
+  });
+  return rows;
+}
+
+/* ---------- install the document screens into the navigation ---------- */
+function installDocTabs(){
+  const sales=MODS.find(m=>m.id==='sales'), pur=MODS.find(m=>m.id==='pur');
+  const docTab=type=>({id:DOCS[type].docTab,title:DOCS[type].lab[0],icon:DOCS[type].ic,doc:true,docType:type});
+  const byId=(m,id)=>m.tabs.find(t=>t.id===id);
+  if(sales){
+    const cu=byId(sales,'cu'), col=byId(sales,'col'), pl=byId(sales,'pl'), rp=byId(sales,'rp'), cs=byId(sales,'cs');
+    sales.tabs=[
+      cu,
+      docTab('quote'),
+      docTab('so'),
+      docTab('invoice'),
+      docTab('credit'),
+      col,
+      pl,
+      rp,
+      cs
+    ].filter(Boolean);
+    sales.sub='العملاء، عروض الأسعار، أوامر البيع، الفواتير والتحصيل';
+  }
+  if(pur){
+    const vn=byId(pur,'vn'), pay=byId(pur,'pay'), vs=byId(pur,'vs');
+    pur.tabs=[vn,docTab('rfp'),docTab('po'),docTab('bill'),docTab('debit'),pay,vs].filter(Boolean);
+    pur.sub='الموردون، أوامر الشراء، الفواتير والمدفوعات';
+  }
+}

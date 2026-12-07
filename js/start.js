@@ -11,6 +11,11 @@
     }catch(x){}
   });
   applyLang();
+  try{
+    if(DEMO){db=demoData();demoPostAll()}
+    else{migrateDocs();legacySync()}
+    installDocTabs();installReportTabs();installAdminTabs();
+  }catch(e){console.error('install',e)}
   try{boot()}catch(e){
     console.error(e);
     var m=document.getElementById('main');
