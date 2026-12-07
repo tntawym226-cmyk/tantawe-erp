@@ -1585,8 +1585,8 @@ function licGate(){return false}
 /* ---------- نصوص التسجيل (عربي / إنجليزي) ---------- */
 const OB_TXT={
  ar:{lang:'English',next:'يلا نبدأ',back:'رجوع',create:'أنشئ نظامي',
-  s1t:'ابدأ نظامك في دقيقتين',s1p:'حساباتك، مبيعاتك، مشترياتك ومخازنك في نظام واحد. سجّل بيانات نشاطك مرة واحدة، وادخل من أي جهاز بنفس الحساب.',
-  f1:'حساب واحد لنشاطك — يفتح من اللابتوب والموبايل',f2:'15 يوم تجربة كاملة بكل المميزات',f3:'بياناتك متزامنة مع حسابك',f4:'استعادة كلمة المرور لو نسيتها',
+  s1t:'ابدأ نظامك في دقيقتين',s1p:'حساباتك، مبيعاتك، مشترياتك ومخازنك في نظام واحد. سجّل بيانات نشاطك مرة واحدة، والنظام يبقى جاهز باسمك من أول يوم.',
+  f1:'حساب واحد لنشاطك — بياناتك مسجّلة مرة واحدة',f2:'15 يوم تجربة كاملة بكل المميزات',f3:'بياناتك محفوظة على جهازك، والتزامن لما السحابة تتفعّل',f4:'استعادة كلمة المرور لو نسيتها',
   s2t:'بيانات النشاط والحساب',s2p:'اكتب بياناتك مرة واحدة، وتظهر في الترويسة والمستندات المطبوعة.',
   company:'اسم الشركة / النشاط',person:'اسمك',phone:'رقم الموبايل',email:'البريد الإلكتروني',activity:'نشاط العمل',city:'المدينة',users:'عدد المستخدمين',pass:'كلمة المرور',pass2:'تأكيد كلمة المرور',
   pick:'اختر...',req:'اكتب اسم الشركة واسمك ورقم الموبايل',badphone:'رقم الموبايل مش صحيح',bademail:'البريد الإلكتروني مش صحيح',badpass:'كلمة المرور 6 حروف على الأقل',badpass2:'كلمتا المرور مش متطابقتين',
@@ -1595,8 +1595,8 @@ const OB_TXT={
   altq:'عندك حساب؟',altl:'سجّل الدخول',
   localnote:'الخدمة السحابية لسه مش مفعّلة على النسخة دي، فالحساب اتعمل محلياً على الجهاز. أول ما تتوصل، نفس البيانات هتترفع لحسابك.'},
  en:{lang:'العربية',next:'Get started',back:'Back',create:'Create my system',
-  s1t:'Set up your system in two minutes',s1p:'Accounting, sales, purchasing and stock in one system. Register your business once and sign in from any device.',
-  f1:'One account for your business — laptop and phone',f2:'15-day trial with every feature',f3:'Your data syncs with your account',f4:'Password reset if you forget it',
+  s1t:'Set up your system in two minutes',s1p:'Accounting, sales, purchasing and stock in one system. Register your business once and the system is ready under your name.',
+  f1:'One account for your business — details entered once',f2:'15-day trial with every feature',f3:'Your data is saved on this device; sync turns on with the cloud',f4:'Password reset if you forget it',
   s2t:'Business and account details',s2p:'Enter them once; they appear in the header and on printed documents.',
   company:'Company / business name',person:'Your name',phone:'Mobile number',email:'Email',activity:'Business activity',city:'City',users:'Number of users',pass:'Password',pass2:'Confirm password',
   pick:'Select...',req:'Company name, your name and mobile are required',badphone:'That mobile number does not look right',bademail:'That email does not look right',badpass:'Password must be at least 6 characters',badpass2:'Passwords do not match',
@@ -1765,7 +1765,7 @@ function authRender(){
   const env=cloudReady()?'':'<div class="ob-trial" style="margin-top:6px">'+esc(T.localnote)+'</div>';
   let body='';
   if(AUTH.view=='signin'){
-    body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">ادخل بحساب نشاطك — نفس الحساب يفتح من أي جهاز.</p>'+
+    body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">ادخل بحساب نشاطك.</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
       '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
       '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
@@ -1845,7 +1845,7 @@ function licPaint(){
   }
   const main=document.querySelector('#main');
   if(main&&s.mode!='none'&&s.daysLeft<=3){
-    const msg=s.daysLeft>0?('<b>فاضل '+s.daysLeft+' يوم</b> في تجربة نشاطك. بياناتك محفوظة ومتزامنة، والاشتراك هيتحدد في التحديث الجاي.'):'<b>تجربة نشاطك خلصت.</b> بياناتك كلها موجودة وشغالة زي ما هي — الاشتراك هيتحدد في التحديث الجاي.';
+    const msg=s.daysLeft>0?('<b>فاضل '+s.daysLeft+' يوم</b> في تجربة نشاطك. بياناتك محفوظة على جهازك، والاشتراك هيتحدد في التحديث الجاي.'):'<b>تجربة نشاطك خلصت.</b> بياناتك كلها موجودة وشغالة زي ما هي — الاشتراك هيتحدد في التحديث الجاي.';
     main.innerHTML='<div class="lic-note">⏳ '+msg+'<button class="btn sec" style="padding:7px 14px" onclick="go(\'sys\',\'lic\')">حالة الحساب</button></div>'+main.innerHTML;
   }
 }
