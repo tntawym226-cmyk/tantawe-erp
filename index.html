@@ -1592,6 +1592,7 @@ const OB_TXT={
   pick:'اختر...',req:'اكتب اسم الشركة واسمك ورقم الموبايل',badphone:'رقم الموبايل مش صحيح',bademail:'البريد الإلكتروني مش صحيح',badpass:'كلمة المرور 6 حروف على الأقل',badpass2:'كلمتا المرور مش متطابقتين',
   trial:'التجربة 15 يوم بكل المميزات. بياناتك ملكك وتقدر تصدّرها في أي وقت.',
   s3t:'نظامك جاهز',s3p:'اتسجل نشاطك وبدأت التجربة.',enter:'ادخل النظام',left:'فاضل من التجربة',checkmail:'بعتنا لك رسالة تأكيد على بريدك. افتح اللينك وبعدها سجّل الدخول.',
+  altq:'عندك حساب؟',altl:'سجّل الدخول',
   localnote:'الخدمة السحابية لسه مش مفعّلة على النسخة دي، فالحساب اتعمل محلياً على الجهاز. أول ما تتوصل، نفس البيانات هتترفع لحسابك.'},
  en:{lang:'العربية',next:'Get started',back:'Back',create:'Create my system',
   s1t:'Set up your system in two minutes',s1p:'Accounting, sales, purchasing and stock in one system. Register your business once and sign in from any device.',
@@ -1601,10 +1602,11 @@ const OB_TXT={
   pick:'Select...',req:'Company name, your name and mobile are required',badphone:'That mobile number does not look right',bademail:'That email does not look right',badpass:'Password must be at least 6 characters',badpass2:'Passwords do not match',
   trial:'15 days with every feature. Your data is yours and can be exported any time.',
   s3t:'Your system is ready',s3p:'Your business is registered and the trial has started.',enter:'Enter the system',left:'Trial days left',checkmail:'We sent a confirmation link to your email. Open it, then sign in.',
+  altq:'Already have an account?',altl:'Sign in',
   localnote:'Cloud is not enabled on this build yet, so the account was created locally on this device. Once it is connected, the same data will upload to your account.'}
 };
 const OB_ACT={ar:['تجارة تجزئة','تجارة جملة','مقاولات وتوريدات','خدمات','تصنيع','مطاعم وكافيهات','أخرى'],en:['Retail','Wholesale','Contracting & supply','Services','Manufacturing','Restaurants & cafes','Other']};
-const OB_USERS=['1 - 2','3 - 5','6 - 10','أكثر من 10'];
+const OB_USERS={ar:['1 - 2','3 - 5','6 - 10','أكثر من 10'],en:['1 - 2','3 - 5','6 - 10','More than 10']};
 const OB={step:1,err:'',msg:''};
 const obLang=()=>{try{return localStorage.getItem('tantawe_ob_lang')||'ar'}catch(e){return 'ar'}};
 function obSetLang(l){try{localStorage.setItem('tantawe_ob_lang',l)}catch(e){}obRender();authRender()}
@@ -1620,7 +1622,7 @@ function obRender(){
     panel='<div class="ob-form"><h2>'+T.s1t+'</h2><p class="sub">'+T.s1p+'</p><div class="ob-feats">'+
       [['🏢',T.f1],['🎁',T.f2],['☁️',T.f3],['🔑',T.f4]].map(x=>'<div><span>'+x[0]+'</span>'+esc(x[1])+'</div>').join('')+
       '</div><div class="ob-trial">'+esc(T.trial)+'</div><button class="btn" style="padding:12px" onclick="OB.step=2;obRender()">'+esc(T.next)+'</button>'+
-      '<div class="ob-alt">عندك حساب؟ <a onclick="authShow(\'signin\')">سجّل الدخول</a></div></div>';
+      '<div class="ob-alt">'+esc(T.altq)+' <a onclick="authShow(\'signin\')">'+esc(T.altl)+'</a></div></div>';
   }else if(OB.step==2){
     panel='<div class="ob-form"><h2>'+T.s2t+'</h2><p class="sub">'+T.s2p+'</p>'+
       (OB.err?'<div class="ob-err">'+esc(OB.err)+'</div>':'')+
@@ -1630,7 +1632,7 @@ function obRender(){
       '<div class="ob-field"><label>'+T.email+' *</label><input id="ob_email" value="'+esc(OB.email||'')+'" inputmode="email" placeholder="name@company.com"></div>'+
       '<div class="ob-2"><div class="ob-field"><label>'+T.activity+'</label><select id="ob_activity">'+OB_ACT[lang].map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join('')+'</select></div>'+
       '<div class="ob-field"><label>'+T.city+'</label><input id="ob_city" value="'+esc(OB.city||'')+'" placeholder="'+(lang=='ar'?'القاهرة':'Cairo')+'"></div></div>'+
-      '<div class="ob-field"><label>'+T.users+'</label><select id="ob_users">'+OB_USERS.map(u=>'<option>'+u+'</option>').join('')+'</select></div>'+
+      '<div class="ob-field"><label>'+T.users+'</label><select id="ob_users">'+(OB_USERS[lang]||OB_USERS.ar).map(u=>'<option>'+esc(u)+'</option>').join('')+'</select></div>'+
       '<div class="ob-2"><div class="ob-field"><label>'+T.pass+' *</label><input id="ob_pass" type="password" autocomplete="new-password"></div>'+
       '<div class="ob-field"><label>'+T.pass2+' *</label><input id="ob_pass2" type="password" autocomplete="new-password"></div></div>'+
       '<div class="ob-trial">'+esc(T.trial)+(cloudReady()?'':'<br>'+esc(T.localnote))+'</div>'+
