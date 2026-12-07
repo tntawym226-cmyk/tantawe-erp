@@ -1965,7 +1965,7 @@ function licState(){
 }
 function licPaint(){
   const s=licState(),b=document.querySelector('#licBadge');
-  if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 نسخة تجريبية';b.title='دي بيانات وهمية للعرض بس';b.onclick=()=>go('sys','lic')}
+  if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 نسخة تجريبية';b.title='دي بيانات وهمية للعرض بس';b.onclick=()=>go('sys','lic');return}
   if(b&&s.mode!='none'){
     b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
     b.textContent=s.daysLeft>0?('⏳ تجربة — '+s.daysLeft+' يوم'):'⏳ التجربة خلصت';
