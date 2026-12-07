@@ -171,6 +171,20 @@ function demoPostAll(){
   /* a warehouse transfer and one stock count so the inventory screens are alive */
   db.whTransfers=db.whTransfers||[];db.adjustments=db.adjustments||[];
   const ldday=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  /* attendance, one leave and one advance so the HR screens are alive */
+  db.attendance=db.attendance||[];db.leaves=db.leaves||[];db.advances=db.advances||[];
+  const nowD=new Date(),yy=nowD.getFullYear(),mm=String(nowD.getMonth()+1).padStart(2,'0');
+  const dayStr=d=>yy+'-'+mm+'-'+String(d).padStart(2,'0');
+  const staff=(db.employees||[]).map(e=>e.name);
+  for(let day=1;day<=Math.min(12,nowD.getDate());day++){
+    staff.forEach((nm,i)=>{
+      const st=(day%7===0&&i===2)?'غائب':(day%5===0?'متأخر':'حاضر');
+      db.attendance.push({emp:nm,dt:dayStr(day),st,in:'09:00',out:'17:00'});
+    });
+  }
+  db.leaves.push({id:'LV-1',emp:staff[1]||'',type:'سنوية',from:dayStr(3),days:2});
+  db.advances.push({id:'AV-1',emp:staff[2]||'',dt:ldday(20),amt:1000});
+
   db.leads=[
    {id:'LD-1',dt:ldday(18),company:'مؤسسة الدلتا للأغذية',name:'سامح عبد الله',phone:'01001112223',email:'sami@delta-food.com',src:'ref',stage:'nego',value:185000,note:'عايزين ٣ مخازن وربط الفروع'},
    {id:'LD-2',dt:ldday(12),company:'شركة المستقبل للمقاولات',name:'هشام فتحي',phone:'01234445556',email:'h.fathy@future-co.com',src:'call',stage:'quote',value:420000,note:'عرض سعر لعدد ٤٠ عمود إنارة'},

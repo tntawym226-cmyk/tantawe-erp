@@ -16,6 +16,7 @@
     else{migrateDocs();legacySync()}
     installDocTabs();installReportTabs();installAdminTabs();
     try{installCrmModule()}catch(e){console.error(e)}
+    try{installHrTabs()}catch(e){console.error(e)}
   try{installStockTabs()}catch(e){console.error(e)}
   }catch(e){console.error('install',e)}
   try{boot()}catch(e){
