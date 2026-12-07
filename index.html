@@ -1574,8 +1574,8 @@ window.__ai={tool:aiRunTool,diag:aiDiag,ents:aiEnts,propose:aiPropose,apply:aiAp
    ============================================================ */
 const CLOUD={
   /* ⬇️ المكان الوحيد اللي بيتغير لما يجهز المشروع */
-  url:'https://pkaptfdqxdcdoclinlov.supabase.co',
-  anon:'sb_publishable_yJNorxF0wPwvIOQORJXN_g_rNhEkCm7',
+  url:'',            /* https://<project-ref>.supabase.co */
+  anon:'',           /* publishable key */
   table:'workspaces'
 };
 const cloudReady=()=>!!(CLOUD.url&&CLOUD.anon&&/^https:\/\//.test(CLOUD.url));
