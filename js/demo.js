@@ -11,7 +11,7 @@ function demoData(){
     taxNo:'200-145-998',crNo:'CR-44821',taxRate:14,currency:'ج.م',baseCur:'الجنيه المصري (EGP)',
     invFooter:'شكراً لتعاملكم معنا — البضاعة المباعة لا تُرد إلا خلال 14 يوم بفاتورة أصلية.',askPrint:false
   });
-  d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'محمد تنتوي',phone:'01001234567',
+  d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'محمد تنتوي',companyEn:'Nile Trading & Supply',personEn:'Mohamed Tantawe',phone:'01001234567',
     email:'info@nile-trade.com',activity:'تجارة تجزئة',city:'القاهرة',users:'3 - 5',createdAt:new Date().toISOString()},
     start:Date.now()-2*86400000,trialDays:15};
   d.warehouses=[{name:'المخزن الرئيسي',loc:'مدينة نصر',keeper:'كريم فؤاد',br:'الفرع الرئيسي'},
@@ -170,6 +170,16 @@ function demoPostAll(){
   });
   /* a warehouse transfer and one stock count so the inventory screens are alive */
   db.whTransfers=db.whTransfers||[];db.adjustments=db.adjustments||[];
+  const ldday=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  db.leads=[
+   {id:'LD-1',dt:ldday(18),company:'مؤسسة الدلتا للأغذية',name:'سامح عبد الله',phone:'01001112223',email:'sami@delta-food.com',src:'ref',stage:'nego',value:185000,note:'عايزين ٣ مخازن وربط الفروع'},
+   {id:'LD-2',dt:ldday(12),company:'شركة المستقبل للمقاولات',name:'هشام فتحي',phone:'01234445556',email:'h.fathy@future-co.com',src:'call',stage:'quote',value:420000,note:'عرض سعر لعدد ٤٠ عمود إنارة'},
+   {id:'LD-3',dt:ldday(9),company:'مطاعم بيت الكشري',name:'أمينة سيد',phone:'01555667788',src:'visit',stage:'talk',value:65000,note:'تجربة فرع واحد الأول'},
+   {id:'LD-4',dt:ldday(6),company:'مصنع النور للبلاستيك',name:'كريم منصور',phone:'01099887766',src:'show',stage:'new',value:240000,note:'جاي من معرض الصناعات'},
+   {id:'LD-5',dt:ldday(30),company:'مكتبة الأندلس',name:'وليد سمير',phone:'01277889900',src:'web',stage:'won',value:38000,note:'اتفقوا على عرض سعر سنوي'},
+   {id:'LD-6',dt:ldday(24),company:'شركة الرياض للشحن',name:'طارق علي',phone:'01122334455',src:'social',stage:'lost',value:95000,note:'رحلوا لمورد تاني'}
+  ];
+
   const dwh=(db.warehouses||[]).map(w=>w.name), dit=(db.items||[]);
   const dday=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
   if(dwh.length>1&&dit[0]){

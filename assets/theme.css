@@ -513,3 +513,24 @@ body.demo .work{min-height:calc(100vh - 52px)}
 .ob-feats div span{width:30px;height:30px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 30px}
 .ob-feats div span .ic-svg{width:16px;height:16px}
 .ob-brand .ob-steps{position:relative;z-index:1}
+
+/* ---------------- CRM pipeline ---------------- */
+.pipe{display:grid;grid-template-columns:repeat(6,minmax(178px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.pipe-col{background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:16px;padding:10px;min-width:178px;display:flex;flex-direction:column;gap:6px}
+.pipe-h{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.pipe-h .sp{flex:1}
+.pipe-sum{font-family:var(--font-num);font-weight:800;font-size:12.5px;color:var(--ink);letter-spacing:-.02em;margin-bottom:4px}
+.pipe-body{display:flex;flex-direction:column;gap:8px;min-height:56px}
+.pipe-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px;cursor:pointer;box-shadow:var(--sh);transition:transform .14s,box-shadow .14s,border-color .14s}
+.pipe-card:hover{transform:translateY(-2px);box-shadow:var(--sh-lift);border-color:#f0b9a5}
+.pipe-card b{display:block;font-size:12.6px;line-height:1.4}
+.pipe-card small{color:var(--muted);font-size:11px;display:block;margin-top:3px;line-height:1.5}
+.pipe-foot{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:11.5px;font-weight:700;gap:6px}
+.pipe-foot .mono{color:var(--brand)}
+.pipe-card .btn.xs{margin-top:8px;width:100%}
+.pipe-empty{color:var(--muted);font-size:11.5px;text-align:center;padding:14px 4px;border:1px dashed var(--line);border-radius:11px}
+@media(max-width:900px){ .pipe{grid-template-columns:repeat(6,minmax(168px,1fr))} }
+.pipe-foot{flex-wrap:nowrap}
+.pipe-foot .mono{white-space:nowrap;font-size:10.8px;letter-spacing:-.03em}
+.pipe-foot .badge{font-size:10px;padding:2px 7px;flex:0 0 auto}
+.pipe-card{padding:9px}

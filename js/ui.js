@@ -126,6 +126,7 @@ function paintNav(){
 function userLabel(){
   try{
     const p=(db.license&&db.license.profile)||{};
+    if(LANG==='en'&&p.personEn)return p.personEn;
     return p.person||db.session||'admin';
   }catch(e){return 'admin'}
 }
