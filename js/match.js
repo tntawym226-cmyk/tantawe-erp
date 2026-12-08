@@ -148,6 +148,7 @@ function matchView(B,tb){
     ${chip('open',T('ناقص','Incomplete'),counts.partial)}${chip('price',T('فرق سعر','Price'),counts.price)}
     ${chip('over',T('زيادة كمية','Over'),counts.over)}
   </div></div>
+  <div class="mtbl-hint">⇠ ${T('اسحب جداول الأصناف تشوف أسعار الفاتورة والفروق','Swipe the item tables for bill prices and differences')}</div>
   ${rows.map(r=>`
     <div class="card">
       <div class="card-h" style="flex-wrap:wrap;gap:8px">
@@ -158,13 +159,16 @@ function matchView(B,tb){
         <span class="sub">${T('استلام','Receipts')}: ${r.grns.length?r.grns.map(g=>esc2(g.no)).join(' · '):T('مفيش','none')}</span>
         <span class="sub">${T('فاتورة','Bill')}: ${r.bills.length?r.bills.map(b=>esc2(b.no)).join(' · '):T('مفيش','none')}</span>
       </div>
-      <div class="table-wrap" style="border:0">
-        <table class="tbl"><thead><tr>
+      <div class="table-wrap mtbl-wrap" style="border:0">
+        <table class="tbl mtbl"><thead><tr>
           <th>${T('الصنف','Item')}</th>
-          <th style="text-align:center">${T('مطلوب','Ordered')}</th><th style="text-align:end">${T('سعر الطلب','Order price')}</th>
+          <th style="text-align:center">${T('مطلوب','Ordered')}</th>
           <th style="text-align:center">${T('مستلم','Received')}</th>
-          <th style="text-align:center">${T('مفوتر','Billed')}</th><th style="text-align:end">${T('سعر الفاتورة','Bill price')}</th>
-          <th style="text-align:end">${T('فرق الكمية','Qty diff')}</th><th style="text-align:end">${T('فرق القيمة','Value diff')}</th></tr></thead>
+          <th style="text-align:center">${T('مفوتر','Billed')}</th>
+          <th style="text-align:end">${T('سعر الطلب','Order price')}</th>
+          <th style="text-align:end">${T('سعر الفاتورة','Bill price')}</th>
+          <th style="text-align:end">${T('فرق الكمية','Qty diff')}</th>
+          <th style="text-align:end">${T('فرق القيمة','Value diff')}</th></tr></thead>
         <tbody>${r.lines.map(l=>{
           const hasBill=r.bills.length>0;
           const qd=l.bq-l.oq, rd=l.rq-l.oq, pd=(l.bp&&l.op)?(l.bp-l.op):0;
@@ -173,9 +177,9 @@ function matchView(B,tb){
           return `<tr>
             <td>${esc2(l.item)}</td>
             <td class="num" style="text-align:center">${fmtNum(l.oq)}</td>
-            <td class="num" style="text-align:end">${money2(l.op)}</td>
             <td class="num" style="text-align:center;color:${Math.abs(rd)>0.001?'var(--bad)':'inherit'}">${l.rq?fmtNum(l.rq):'—'}</td>
             <td class="num" style="text-align:center;color:${hasBill&&Math.abs(qd)>0.001?'var(--warn,#f0b429)':'inherit'}">${l.bq?fmtNum(l.bq):'—'}</td>
+            <td class="num" style="text-align:end">${money2(l.op)}</td>
             <td class="num" style="text-align:end">${l.bp?money2(l.bp):'—'}${pd?` <span style="color:var(--bad);font-size:11px">(${pd>0?'+':''}${fmtNum(pd)})</span>`:''}</td>
             <td class="num" style="text-align:end;color:${hasBill&&Math.abs(qd)>0.001?'var(--bad)':'var(--muted)'}">${hasBill&&qd?fmtNum(qd):'—'}</td>
             <td class="num" style="text-align:end;font-weight:800;color:${hasBill&&Math.abs(vd)>0.5?(vd>0?'var(--bad)':'var(--brand)'):'var(--muted)'}">${hasBill&&Math.abs(vd)>0.5?money2(vd):'—'}</td>
