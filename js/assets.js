@@ -140,8 +140,8 @@ function depView(B){
       :`<span class="badge ok">${T('الشهر ده مرحّل بالكامل','This month is fully posted')}</span>`}
   </div></div>
   <div class="card">
-    <div class="table-wrap">
-      <table class="tbl"><thead><tr>
+    <div class="table-wrap mtbl-wrap">
+      <table class="tbl mtbl"><thead><tr>
         <th>${T('الكود','Code')}</th><th>${T('الأصل','Asset')}</th>
         <th style="text-align:end">${T('التكلفة','Cost')}</th>
         <th style="text-align:end">${T('الخردة','Salvage')}</th>
@@ -174,6 +174,7 @@ function depView(B){
         <td class="num" style="text-align:end">${money2(tot.due>0.5?tot.due:tot.posted)}</td>
         <td></td></tr></tfoot>
     </table></div>
+    <div class="mtbl-hint">⇠ ${T('اسحب الجدول تشوف مجمع الإهلاك والقيمة الدفترية','Swipe the table for accumulated depreciation and book value')}</div>
     <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
       ${T('مجمع الإهلاك على الشاشة (سجل الأصول) ','Accumulated on screen (asset register) ')}<b style="color:${tieAcc?'var(--brand)':'var(--bad)'}">${money2(tot.accDep)}</b>
       ${T(' · رصيد حساب '+DEP_ACC+' في الدفاتر ',' · ledger balance of '+DEP_ACC+' ')}<b style="color:${tieAcc?'var(--brand)':'var(--bad)'}">${money2(ledgerAccBal)}</b>
