@@ -48,6 +48,14 @@ function demoData(){
   d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',balance:62500},
               {name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',balance:184000},
               {name:'محفظة إلكترونية',type:'خزينة',accNo:'01001234567',balance:8600}];
+  /* the money already sitting in the boxes and the bank is opening too, so the
+     cash and bank accounts in the ledger are not born in the red */
+  const cashOpen=d.channels.filter(c=>c.type==='خزينة').reduce((x,c)=>x+(+c.balance||0),0);
+  const bankOpen=d.channels.filter(c=>c.type==='بنك').reduce((x,c)=>x+(+c.balance||0),0);
+  const cashAcc=d.coa.find(a=>a.code==='1101'),bankAcc=d.coa.find(a=>a.code==='1102');
+  if(cashAcc)cashAcc.openBal=(+cashAcc.openBal||0)+cashOpen;
+  if(bankAcc)bankAcc.openBal=(+bankAcc.openBal||0)+bankOpen;
+  if(capAcc)capAcc.openBal=(+capAcc.openBal||0)+cashOpen+bankOpen;
   d.reps=[{name:'منى عبد الله',phone:'01233334444',comm:2},{name:'أحمد سامي',phone:'01011112222',comm:1.5}];
   d.employees=[
     {name:'أحمد سامي',phone:'01011112222',job:'محاسب',dept:'الإدارة',shift:'صباحية',hire:'2024-03-01',sal:9000},
