@@ -172,7 +172,8 @@ rolesView=function(B,tb){
       <span class="sp"></span>
       <span class="badge">${modsOn} ${T('أقسام','modules')}</span>
       <span class="badge">${screensOn}/${screensAll} ${T('شاشة','screens')}</span></div>
-    <div class="table-wrap" style="border:0">
+    <div class="perm-hint"><span class="ar">←</span> ${T('اسحب الجدول لليسار لباقي الأعمدة','Swipe the table left for the rest of the columns')}</div>
+    <div class="table-wrap perm-scroll" style="border:0">
       <table class="tbl perm-tbl"><thead><tr>
         <th>${T('القسم / الشاشة','Module / screen')}</th>
         ${ACTIONS.map(a=>`<th style="text-align:center">${T(a[1],a[2])}</th>`).join('')}
@@ -202,7 +203,15 @@ rolesView=function(B,tb){
   <div class="card"><div style="font-size:12.5px;color:var(--muted);line-height:1.9">
     ${T('القسم مقفول = كل شاشاته مقفولة. افتح القسم، وبعدها شيل علامة أي شاشة عايز تمنعها.','A closed module closes all its screens. Open the module, then untick any screen you want to withhold.')}
     · ${T('المستخدم الحالي','Current user')}: <b>${esc2(db.session||'admin')}</b> — ${esc2(g.name||'')}</div></div>`;
+  setTimeout(permHintInit,0);
 };
+/* the swipe hint only shows when the matrix really is wider than the card */
+function permHintInit(){
+  try{
+    const w=document.querySelector('.perm-scroll'),h=document.querySelector('.perm-hint');
+    if(w&&h&&w.scrollWidth>w.clientWidth+2)h.classList.add('show');
+  }catch(e){}
+}
 
 /* a small note on the users screen: how many screens each group actually reaches */
 const __usersView=usersView;
