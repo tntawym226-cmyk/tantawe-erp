@@ -435,7 +435,7 @@ function auditSet(k,v){
 }
 function auditOpen(ts){
   const a=(db.audit||[]).find(x=>x.ts===ts); if(!a)return;
-  const actLab={create:['إضافة','Create'],edit:['تعديل','Edit'],delete:['حذف','Delete'],post:['ترحيل','Post'],cancel:['إلغاء','Cancel'],settle:['دفعة','Settlement'],setting:['إعداد','Setting'],stock:['مخزون','Stock'],payroll:['رواتب','Payroll'],blocked:['محاولة مرفوضة','Blocked']};
+  const actLab={create:['إضافة','Create'],edit:['تعديل','Edit'],delete:['حذف','Delete'],post:['ترحيل','Post'],cancel:['إلغاء','Cancel'],settle:['دفعة','Settlement'],setting:['إعداد','Setting'],stock:['مخزون','Stock'],payroll:['رواتب','Payroll'],blocked:['محاولة مرفوضة','Blocked'],submit:['إرسال للاعتماد','Submitted'],approve:['اعتماد','Approved'],reject:['رفض','Rejected']};
   const al=actLab[a.action]||[a.action,a.action];
   openModal(`<div class="form-grid">
       <div class="field"><label>${T('الوقت','When')}</label><div style="font-weight:700">${new Date(a.ts).toLocaleString(LANG==='en'?'en-GB':'ar-EG')}</div></div>
@@ -454,8 +454,8 @@ function auditOpen(ts){
 auditView=function(B,tb){
   const f=window.__auditF||(window.__auditF={q:'',user:'',action:'',from:'',to:''});
   const rows=auditRows();
-  const actLab={create:['إضافة','Create'],edit:['تعديل','Edit'],delete:['حذف','Delete'],post:['ترحيل','Post'],cancel:['إلغاء','Cancel'],settle:['دفعة','Settlement'],setting:['إعداد','Setting'],stock:['مخزون','Stock'],payroll:['رواتب','Payroll'],blocked:['محاولة مرفوضة','Blocked']};
-  const kinds=[['','الكل','All'],['create','إضافة','Create'],['edit','تعديل','Edit'],['post','ترحيل','Post'],['cancel','إلغاء','Cancel'],['settle','دفعة','Settlement'],['delete','حذف','Delete'],['setting','إعداد','Setting'],['blocked','محاولة مرفوضة','Blocked']];
+  const actLab={create:['إضافة','Create'],edit:['تعديل','Edit'],delete:['حذف','Delete'],post:['ترحيل','Post'],cancel:['إلغاء','Cancel'],settle:['دفعة','Settlement'],setting:['إعداد','Setting'],stock:['مخزون','Stock'],payroll:['رواتب','Payroll'],blocked:['محاولة مرفوضة','Blocked'],submit:['إرسال للاعتماد','Submitted'],approve:['اعتماد','Approved'],reject:['رفض','Rejected']};
+  const kinds=[['','الكل','All'],['create','إضافة','Create'],['edit','تعديل','Edit'],['post','ترحيل','Post'],['cancel','إلغاء','Cancel'],['settle','دفعة','Settlement'],['delete','حذف','Delete'],['setting','إعداد','Setting'],['blocked','محاولة مرفوضة','Blocked'],['submit','إرسال للاعتماد','Submitted'],['approve','اعتماد','Approved']];
   B.innerHTML=`${pageHead(T('سجل التعديلات','Audit trail'),T('مين عدّل إيه وامتى، بالقيم القديمة والجديدة. اضغط أي سطر تشوف التفاصيل كاملة.','Who changed what and when, with old and new values. Open any row for the full detail.'),
     `<button class="btn sec" onclick="exportAudit()">${icon('download')} Excel</button>`,'file')}
   <div class="card">
