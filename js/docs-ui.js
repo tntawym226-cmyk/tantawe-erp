@@ -192,6 +192,8 @@ function docPaint(){
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
         <select class="select" onchange="DOC.warehouse=this.value">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
       <div class="field"><label>${T('المرجع','Reference')}</label><input class="inp" value="${esc2(d.ref||'')}" placeholder="${T('أمر شراء العميل…','Customer PO…')}" oninput="DOC.ref=this.value"></div>
+      <div class="field"><label>${T('مركز التكلفة','Cost centre')}</label>
+        <select class="select" onchange="DOC.cc=this.value"><option value="">${T('بدون','None')}</option>${(typeof ccList==='function'?ccList():[]).map(n=>`<option ${n===d.cc?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>
       ${side==='sales'?`<div class="field"><label>${T('طريقة الدفع','Payment method')}</label>
         <select class="select" onchange="DOC.pay=this.value">${['آجل','نقدي','تحويل بنكي'].map(o=>`<option value="${o}" ${o===d.pay?'selected':''}>${L(o)}</option>`).join('')}</select></div>`:''}
     </div>

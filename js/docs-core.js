@@ -102,7 +102,7 @@ function postLedger(d){
   const t=docTotals(d),type=d.type,side=DOCS[type].side;
   const partnerAcc=side==='sales'?ACC.ar:ACC.ap;
   const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
-  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:+dr||0,cr:+cr||0,desc:desc||''});
+  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:+dr||0,cr:+cr||0,desc:desc||'',cc:d.cc||''});
   if(type==='invoice'){
     add(partnerAcc,t.total,0,'فاتورة '+d.no);
     add(ACC.rev,0,t.untaxed,'مبيعات');

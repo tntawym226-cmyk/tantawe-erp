@@ -1,0 +1,125 @@
+/* ================= cost centres =================
+   A document can carry a cost centre, the posting keeps it on every ledger
+   line, and the report shows revenue, cost, expenses and profit per centre
+   against its budget. */
+
+function ccList(){ return (db.costCenters||[]).map(c=>c.name) }
+function ccLabel(d){ return (d&&d.cc)||T('بدون مركز','No cost centre') }
+function ccDocCost(d){
+  try{ return typeof docCost==='function'?(+docCost(d)||0):0 }catch(e){ return 0 }
+}
+function ccReport(){
+  const map={};
+  const row=k=>map[k]||(map[k]={name:k,rev:0,cost:0,exp:0,budget:0,docs:0});
+  (db.costCenters||[]).forEach(c=>{const r=row(c.name);r.budget=+c.budget||0});
+  (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='invoice'||d.type==='credit')).forEach(d=>{
+    const r=row(ccLabel(d));
+    const t=docTotals(d), sign=d.type==='invoice'?1:-1;
+    r.rev+=sign*(+t.untaxed||0);
+    r.cost+=sign*ccDocCost(d);
+    r.docs++;
+  });
+  const expAccs=(db.coa||[]).filter(a=>/^5/.test(String(a.code||''))&&!/5101/.test(String(a.code))).map(a=>a.name);
+  (db.journals||[]).forEach(j=>{
+    (j.lines||[]).forEach(l=>{
+      if(!l.cc)return;
+      if(expAccs.indexOf(l.acc)<0)return;
+      const r=row(l.cc);
+      r.exp+=(+l.dr||0)-(+l.cr||0);
+    });
+  });
+  return Object.keys(map).map(k=>map[k]).map(r=>{
+    r.gross=r.rev-r.cost; r.net=r.gross-r.exp;
+    r.used=r.budget?Math.round((r.exp/r.budget)*1000)/10:0;
+    return r;
+  }).sort((a,b)=>b.rev-a.rev);
+}
+function ccView(B,tb){
+  const rows=ccReport();
+  const tot=rows.reduce((s,r)=>({rev:s.rev+r.rev,cost:s.cost+r.cost,exp:s.exp+r.exp,net:s.net+r.net,budget:s.budget+r.budget}),{rev:0,cost:0,exp:0,net:0,budget:0});
+  B.innerHTML=`${pageHead(T('الربحية حسب مركز التكلفة','Profit by cost centre'),
+    T('الإيراد والتكلفة والمصروف لكل مركز، ومقارنة المصروف بالموازنة. المستندات من غير مركز بتظهر في سطر لوحدها.',
+      'Revenue, cost and expenses for each centre, against its budget. Documents with no centre show on their own line.'),
+    '', 'coins')}
+  <div class="kpis">
+    <div class="kpi"><small>${T('الإيرادات','Revenue')}</small><b>${money2(tot.rev)}</b></div>
+    <div class="kpi"><small>${T('تكلفة المبيعات','Cost of sales')}</small><b>${money2(tot.cost)}</b></div>
+    <div class="kpi"><small>${T('المصروفات','Expenses')}</small><b>${money2(tot.exp)}</b></div>
+    <div class="kpi"><small>${T('صافي الربح','Net profit')}</small><b style="color:${tot.net>=0?'var(--brand)':'var(--bad)'}">${money2(tot.net)}</b></div>
+  </div>
+  <div class="card tight"><div class="table-wrap" style="border:0">
+    <table class="tbl"><thead><tr>
+      <th>${T('مركز التكلفة','Cost centre')}</th><th style="text-align:center">${T('مستندات','Docs')}</th>
+      <th style="text-align:end">${T('الإيرادات','Revenue')}</th><th style="text-align:end">${T('تكلفة المبيعات','Cost of sales')}</th>
+      <th style="text-align:end">${T('ربح إجمالي','Gross')}</th><th style="text-align:end">${T('مصروفات','Expenses')}</th>
+      <th style="text-align:end">${T('صافي','Net')}</th><th style="text-align:end">${T('الموازنة','Budget')}</th>
+      <th style="text-align:end">${T('استهلاك الموازنة','Budget used')}</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr>
+      <td><b>${esc2(r.name)}</b></td>
+      <td class="num" style="text-align:center">${r.docs}</td>
+      <td class="num" style="text-align:end">${money2(r.rev)}</td>
+      <td class="num" style="text-align:end">${money2(r.cost)}</td>
+      <td class="num" style="text-align:end">${money2(r.gross)}</td>
+      <td class="num" style="text-align:end">${money2(r.exp)}</td>
+      <td class="num" style="text-align:end;font-weight:800;color:${r.net>=0?'var(--brand)':'var(--bad)'}">${money2(r.net)}</td>
+      <td class="num" style="text-align:end;color:var(--muted)">${r.budget?money2(r.budget):'—'}</td>
+      <td style="text-align:end;min-width:110px">${r.budget?`<div style="display:flex;align-items:center;gap:7px;justify-content:flex-end">
+        <div style="flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.08);max-width:70px">
+          <div style="height:6px;border-radius:4px;width:${Math.min(100,r.used)}%;background:${r.used>100?'var(--bad)':'var(--brand)'}"></div></div>
+        <span style="font-size:11.5px;color:${r.used>100?'var(--bad)':'var(--muted)'}">${r.used}%</span></div>`:'—'}</td></tr>`).join('')
+      ||`<tr><td colspan="9">${emptyState(T('مفيش حركة على مراكز التكلفة','No activity on any cost centre'),
+        T('افتح مستند واختار مركز التكلفة عشان يظهر هنا.','Open a document and pick a cost centre to see it here.'))}</td></tr>`}
+    </tbody>
+    ${rows.length?`<tfoot><tr><td colspan="2">${T('الإجمالي','Total')}</td>
+      <td class="num" style="text-align:end">${money2(tot.rev)}</td><td class="num" style="text-align:end">${money2(tot.cost)}</td>
+      <td class="num" style="text-align:end">${money2(tot.rev-tot.cost)}</td><td class="num" style="text-align:end">${money2(tot.exp)}</td>
+      <td class="num" style="text-align:end">${money2(tot.net)}</td><td class="num" style="text-align:end">${tot.budget?money2(tot.budget):'—'}</td><td></td></tr></tfoot>`:''}
+    </table></div></div>`;
+  window.__rep={cols:[T('مركز التكلفة','Cost centre'),T('مستندات','Docs'),T('الإيرادات','Revenue'),T('تكلفة المبيعات','Cost of sales'),T('ربح إجمالي','Gross'),T('مصروفات','Expenses'),T('صافي','Net'),T('الموازنة','Budget'),T('استهلاك الموازنة','Budget used')],
+    rows:rows.map(r=>[r.name,r.docs,r.rev,r.cost,r.gross,r.exp,r.net,r.budget,r.used+'%'])};
+}
+
+(function(){
+  const __irt=installReportTabs;
+  installReportTabs=function(){
+    __irt();
+    const acc=MODS.find(m=>m.id==='acc'); if(!acc)return;
+    if(acc.tabs.some(t=>t.id==='ccp'))return;
+    const at=Math.max(0,acc.tabs.findIndex(t=>t.id==='is'));
+    acc.tabs.splice(at+1,0,{id:'ccp',title:'ربحية مراكز التكلفة',icon:'coins',custom:ccView});
+  };
+})();
+
+/* demo: three centres with budgets, and the confirmed documents spread over them */
+function seedDemoCC(){
+  try{
+    if(typeof DEMO==='undefined'||!DEMO)return false;
+    if(typeof db==='undefined'||!db||!Array.isArray(db.docs))return false;
+    if(!(db.costCenters||[]).length){
+      db.costCenters=[
+        {name:T('المعرض الرئيسي','Main showroom'),br:(db.branches&&db.branches[0]?db.branches[0].name:''),budget:45000},
+        {name:T('فرع الجيزة','Giza branch'),br:(db.branches&&db.branches[1]?db.branches[1].name:''),budget:30000},
+        {name:T('التوزيع والتوصيل','Distribution'),br:'',budget:18000}];
+    }
+    const names=db.costCenters.map(c=>c.name);
+    let i=0;
+    db.docs.filter(d=>d.status==='confirmed'&&(d.type==='invoice'||d.type==='bill'||d.type==='credit'||d.type==='debit'))
+      .forEach(d=>{
+        if(!d.cc){ d.cc=names[i%names.length]; i++; }
+        const j=(db.journals||[]).find(x=>x.id===d.entry);
+        if(j)(j.lines||[]).forEach(l=>{ if(!l.cc)l.cc=d.cc });
+      });
+    /* expense postings get a centre too, so the budget bars mean something */
+    let k=0;
+    (db.journals||[]).forEach(j=>{
+      const hit=(j.lines||[]).some(l=>/^5/.test(String((db.coa.find(a=>a.name===l.acc)||{}).code||'')));
+      if(!hit)return;
+      if((j.lines||[]).some(l=>l.cc))return;
+      (j.lines||[]).forEach(l=>{ if(!l.cc)l.cc=names[k%names.length] });
+      k++;
+    });
+    try{save()}catch(e){}
+    return true;
+  }catch(e){return false}
+}
+[0,400,1500].forEach(ms=>setTimeout(seedDemoCC,ms));
