@@ -12,22 +12,20 @@ function ccReport(){
   const map={};
   const row=k=>map[k]||(map[k]={name:k,rev:0,cost:0,exp:0,budget:0,docs:0});
   (db.costCenters||[]).forEach(c=>{const r=row(c.name);r.budget=+c.budget||0});
-  (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='invoice'||d.type==='credit')).forEach(d=>{
-    const r=row(ccLabel(d));
-    const t=docTotals(d), sign=d.type==='invoice'?1:-1;
-    r.rev+=sign*(+t.untaxed||0);
-    r.cost+=sign*ccDocCost(d);
-    r.docs++;
-  });
-  const expAccs=(db.coa||[]).filter(a=>/^5/.test(String(a.code||''))&&!/5101/.test(String(a.code))).map(a=>a.name);
+  /* read the same ledger the profit and loss reads, so the two screens agree */
+  const byName={}; (db.coa||[]).forEach(a=>{byName[a.name]=a});
+  const COGS=['تكلفة المشتريات','فروق جرد المخزون'];
   (db.journals||[]).forEach(j=>{
     (j.lines||[]).forEach(l=>{
-      if(!l.cc)return;
-      if(expAccs.indexOf(l.acc)<0)return;
-      const r=row(l.cc);
-      r.exp+=(+l.dr||0)-(+l.cr||0);
+      const a=byName[l.acc];
+      if(!a)return;
+      const r=row(l.cc||T('بدون مركز','No cost centre'));
+      if(a.type==='إيرادات')r.rev+=(+l.cr||0)-(+l.dr||0);
+      else if(a.type==='مصروفات'&&COGS.indexOf(a.name)>=0)r.cost+=(+l.dr||0)-(+l.cr||0);
+      else if(a.type==='مصروفات')r.exp+=(+l.dr||0)-(+l.cr||0);
     });
   });
+  (db.docs||[]).filter(d=>d.status==='confirmed').forEach(d=>{row(ccLabel(d)).docs++});
   return Object.keys(map).map(k=>map[k]).map(r=>{
     r.gross=r.rev-r.cost; r.net=r.gross-r.exp;
     r.used=r.budget?Math.round((r.exp/r.budget)*1000)/10:0;
