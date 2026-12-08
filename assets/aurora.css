@@ -544,3 +544,17 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
 .wm-foot .wm{width:74px}
 .side-foot:hover .wm-foot{opacity:.75}
 @media (max-width:640px){ .wm-lockup .wm{width:70px} }
+
+/* ---------- permissions matrix: module → its screens ---------- */
+.perm-tbl tr.perm-open>td{background:rgba(63,224,164,.05)}
+.perm-tbl tr.perm-sub>td{padding:0 14px 14px;background:rgba(0,0,0,.22);border-top:0}
+.perm-screens{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:2px 0 6px}
+.perm-sub-h{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.perm-sub-h b{font-size:12.5px;color:var(--ink)}
+.perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:7px}
+.perm-cell{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.02);font-size:12px;color:var(--muted);cursor:pointer;transition:.14s}
+.perm-cell:hover{border-color:rgba(63,224,164,.3);color:var(--ink-2)}
+.perm-cell.on{color:var(--ink);border-color:rgba(63,224,164,.34);background:rgba(63,224,164,.07)}
+.perm-cell input{width:15px;height:15px;accent-color:var(--brand);flex:0 0 auto}
+.badge.ro-badge{background:var(--warn-soft);color:#ffd9a0}
+@media (max-width:760px){ .perm-grid{grid-template-columns:1fr 1fr} .perm-cell{font-size:11.5px;padding:7px 8px} }

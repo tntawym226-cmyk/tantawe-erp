@@ -39,6 +39,12 @@ function demoData(){
     {code:'PL-3001',name:'مواسير PVC 2 بوصة',grp:'مواسير وسباكة',wh:'المخزن الرئيسي',unit:'متر',cost:22,price:32,qty:1150,min:200},
     {code:'PL-3002',name:'كوع PVC 2 بوصة',grp:'مواسير وسباكة',wh:'مخزن فرع الجيزة',unit:'قطعة',cost:9,price:15,qty:1400,min:250}
   ];
+  /* the stock the company already had is an opening balance, so the
+     inventory account in the ledger matches the stock on the shelves */
+  const openStock=d.items.reduce((x,i)=>x+(+i.qty||0)*(+i.cost||0),0);
+  const invAcc=d.coa.find(a=>a.name==='المخزون'),capAcc=d.coa.find(a=>a.name==='رأس المال');
+  if(invAcc)invAcc.openBal=openStock;
+  if(capAcc)capAcc.openBal=openStock;
   d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',balance:62500},
               {name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',balance:184000},
               {name:'محفظة إلكترونية',type:'خزينة',accNo:'01001234567',balance:8600}];
@@ -75,6 +81,10 @@ function demoData(){
   mk('invoice','معرض الهرم للأدوات الكهربائية',D(9),[['لوحة توزيع 12 خط',6,430],['لمبة LED 12 وات',150,40]],{pay:'آجل',terms:15});
   mk('invoice','شركة الأمل للتجارة والتوزيع',D(5),[['مواسير PVC 2 بوصة',220,32]],{pay:'آجل',terms:30});
   mk('invoice','مكتبة المستقبل',D(2),[['مفتاح كهرباء مزدوج',30,55],['لمبة LED 12 وات',60,40]],{pay:'نقدي',terms:0});
+  mk('invoice','شركة دلتا للتوريدات الطبية',D(38),[['كابل نحاس 2 مم',60,540],['لوحة توزيع 12 خط',40,430]],{pay:'آجل',terms:30});
+  mk('invoice','مؤسسة النور للمقاولات',D(25),[['مواسير PVC 2 بوصة',800,32],['كوع PVC 2 بوصة',600,15]],{pay:'آجل',terms:45});
+  mk('invoice','معرض الهرم للأدوات الكهربائية',D(17),[['لمبة LED 12 وات',500,40],['مفتاح كهرباء مزدوج',300,55]],{pay:'آجل',terms:15});
+  mk('invoice','شركة الأمل للتجارة والتوزيع',D(11),[['طقم مفكات 6 قطع',40,250],['شاكوش 500 جم',60,135]],{pay:'آجل',terms:30});
   /* ---- vendor bills ---- */
   mk('bill','مصنع الشرق للأدوات الكهربائية',D(58),[['كابل نحاس 2 مم',100,420],['لمبة LED 12 وات',600,26]],{terms:30});
   mk('bill','الشركة المصرية للتوريدات العمومية',D(45),[['كوع PVC 2 بوصة',900,9],['مواسير PVC 2 بوصة',600,22]],{terms:0,pay:'نقدي'});

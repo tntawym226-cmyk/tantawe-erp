@@ -116,12 +116,14 @@ function postLedger(d){
     const cost=docCost(d);
     if(cost){add(ACC.inv,cost,0,'إضافة مخزون');add(ACC.cogs,0,cost,'تكلفة المرتجع')}
   }else if(type==='bill'){
-    add(ACC.cogs,t.untaxed,0,'مشتريات');
+    /* perpetual inventory: a purchase is an asset, not an expense.
+       the cost only reaches the P&L when the goods are sold. */
+    add(ACC.inv,t.untaxed,0,'مخزون - '+d.no);
     if(t.tax)add(ACC.vat,t.tax,0,'ضريبة مشتريات');
     add(partnerAcc,0,t.total,'فاتورة '+d.no);
   }else if(type==='debit'){
     add(partnerAcc,t.total,0,'إشعار مدين '+d.no);
-    add(ACC.cogs,0,t.untaxed,'مرتجع مشتريات');
+    add(ACC.inv,0,t.untaxed,'مرتجع مشتريات - '+d.no);
     if(t.tax)add(ACC.vat,0,t.tax,'ضريبة مشتريات');
   }
   db.journals.push(entry);
