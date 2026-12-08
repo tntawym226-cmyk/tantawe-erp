@@ -558,3 +558,10 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
 .perm-cell input{width:15px;height:15px;accent-color:var(--brand);flex:0 0 auto}
 .badge.ro-badge{background:var(--warn-soft);color:#ffd9a0}
 @media (max-width:760px){ .perm-grid{grid-template-columns:1fr 1fr} .perm-cell{font-size:11.5px;padding:7px 8px} }
+
+/* audit detail: three columns must fit a phone without sideways scrolling */
+.audit-diff{width:100%;table-layout:fixed}
+.audit-diff th,.audit-diff td{white-space:normal;word-break:break-word}
+.audit-diff th:first-child,.audit-diff td:first-child{width:34%}
+.audit-diff th:nth-child(2),.audit-diff td:nth-child(2){width:33%}
+.audit-diff{min-width:0 !important}

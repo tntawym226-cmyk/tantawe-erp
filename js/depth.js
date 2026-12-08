@@ -445,7 +445,7 @@ function auditOpen(ts){
       <div class="field"><label>${T('السجل','Record')}</label><div style="font-weight:700" class="mono">${esc2(a.id||'—')}</div></div>
     </div>
     <div style="margin-top:10px"><b style="font-size:12.5px">${T('التغييرات','Changes')}</b>
-      <div class="table-wrap" style="margin-top:6px"><table class="tbl compact"><thead><tr><th>${T('الحقل','Field')}</th><th>${T('قبل','Before')}</th><th>${T('بعد','After')}</th></tr></thead>
+      <div class="table-wrap" style="margin-top:6px"><table class="tbl compact audit-diff"><thead><tr><th>${T('الحقل','Field')}</th><th>${T('قبل','Before')}</th><th>${T('بعد','After')}</th></tr></thead>
       <tbody>${(a.changes||[]).map(c=>`<tr><td class="mono">${esc2(c.k)}</td><td>${esc2(String(c.from??'—'))}</td><td><b>${esc2(String(c.to??'—'))}</b></td></tr>`).join('')
         ||`<tr><td colspan="3" style="color:var(--muted)">${T('مفيش تفاصيل محفوظة للسجل ده','No field detail stored for this entry')}</td></tr>`}</tbody></table></div></div>`,
     {title:T('تفاصيل السجل','Audit entry'),width:620,
