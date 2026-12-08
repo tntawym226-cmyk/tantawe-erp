@@ -181,41 +181,58 @@ function ageSet(s){window.__ageSide=s;render()}
 function statementView(B,tb,side){
   side=side||'sales';
   const st=window.__stmt||(window.__stmt={sales:(db.customers[0]||{}).name||'',purchase:(db.vendors[0]||{}).name||''});
-  const partner=st[side];
+  const partner=st[side], from=st.from||'', to=st.to||'';
   const docs=docsOf(side==='sales'?'invoice':'bill').filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
   const notes=docsOf(side==='sales'?'credit':'debit').filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
   const setts=(side==='sales'?db.collections:db.payments).filter(s=>(side==='sales'?s.cust:s.vnd)===partner);
-  const rows=[];
-  docs.forEach(d=>rows.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:+d.total||0,cr:0}));
-  notes.forEach(d=>rows.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:0,cr:+d.total||0}));
+  const all=[];
+  docs.forEach(d=>all.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:+d.total||0,cr:0}));
+  notes.forEach(d=>all.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:0,cr:+d.total||0}));
   setts.forEach(s=>{
     const amt=+s.amt||0;
-    if(side==='sales')rows.push({dt:s.dt,ref:s.id||s.note||'تحصيل',desc:T('تحصيل','Receipt')+' — '+(s.note||''),dr:0,cr:amt});
-    else rows.push({dt:s.dt,ref:s.id||s.note||'دفعة',desc:T('دفعة','Payment')+' — '+(s.note||''),dr:amt,cr:0});
+    if(side==='sales')all.push({dt:s.dt,ref:s.id||s.note||'تحصيل',desc:T('تحصيل','Receipt')+' — '+(s.note||''),dr:0,cr:amt});
+    else all.push({dt:s.dt,ref:s.id||s.note||'دفعة',desc:T('دفعة','Payment')+' — '+(s.note||''),dr:amt,cr:0});
   });
-  rows.sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
-  let bal=0;
-  rows.forEach(r=>{bal+=(side==='sales'?(r.dr-r.cr):(r.cr-r.dr));r.bal=bal});
-  B.innerHTML=`${pageHead(L(tb.title),T('كشف حساب بالرصيد الجاري مع كل مستند ودفعة.','A statement with a running balance for every document and payment.'),
+  all.sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
+  const sign=side==='sales'?1:-1;
+  const prior=all.filter(r=>from&&String(r.dt)<from);
+  const opening=prior.reduce((x,r)=>x+sign*(r.dr-r.cr),0);
+  const rows=all.filter(r=>(!from||String(r.dt)>=from)&&(!to||String(r.dt)<=to));
+  let bal=opening;
+  rows.forEach(r=>{bal+=sign*(r.dr-r.cr);r.bal=bal});
+  const drT=rows.reduce((x,r)=>x+r.dr,0), crT=rows.reduce((x,r)=>x+r.cr,0);
+  const headRow={dt:from||'',ref:'—',desc:T('رصيد افتتاحي','Opening balance'),dr:0,cr:0,bal:opening,open:true};
+  const show=prior.length?[headRow].concat(rows):rows;
+  B.innerHTML=`${pageHead(L(tb.title),T('كشف حساب بالفترة والرصيد الافتتاحي والرصيد الجاري مع كل مستند ودفعة.','A statement for a period, with the opening balance and a running balance on every document and payment.'),
     `<button class="btn sec" onclick="printStatement('${side}')">${icon('print')} ${T('طباعة','Print')}</button>
      <button class="btn sec" onclick="exportReport('stmt')">${icon('download')} ${T('تصدير','Export')}</button>`,side==='sales'?'users':'truck')}
   <div class="card"><div class="form-grid">
     <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')}</label>
       <select class="select" onchange="stmtSet('${side}',this.value)">${(side==='sales'?db.customers:db.vendors).map(x=>`<option ${x.name===partner?'selected':''}>${esc2(x.name)}</option>`).join('')}</select></div>
-    <div class="field"><label>${T('الرصيد الحالي','Current balance')}</label><div style="font-size:20px;font-weight:900;padding-top:6px">${money2(bal)}</div></div>
-  </div></div>
+    <div class="field"><label>${T('من تاريخ','From')}</label><input type="date" class="inp" value="${from}" onchange="stmtRange('from',this.value)"></div>
+    <div class="field"><label>${T('إلى تاريخ','To')}</label><input type="date" class="inp" value="${to}" onchange="stmtRange('to',this.value)"></div>
+    <div class="field"><label>${T('الرصيد في نهاية الفترة','Balance at the end')}</label>
+      <div style="font-size:20px;font-weight:900;padding-top:4px;color:${bal<0?'var(--bad)':'var(--brand)'}">${money2(bal)}</div></div>
+  </div>
+  <div style="margin-top:10px">${periodChips('stmtPreset',from,to)}</div></div>
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('التاريخ','Date')}</th><th>${T('المستند','Document')}</th><th>${T('البيان','Description')}</th>
-      <th style="text-align:end">${side==='sales'?T('مدين','Debit'):T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
-      <tbody>${rows.map(r=>`<tr><td class="mono">${fmtDate(r.dt)}</td><td class="mono">${esc2(r.ref)}</td><td>${esc2(r.desc)}</td>
+      <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
+      <tbody>${show.map(r=>`<tr${r.open?' style="background:rgba(63,224,164,.06)"':''}><td class="mono">${r.open?(from?fmtDate(from):'—'):fmtDate(r.dt)}</td><td class="mono">${esc2(r.ref)}</td>
+        <td${r.open?' style="font-weight:800"':''}>${esc2(r.desc)}</td>
         <td class="num" style="text-align:end">${r.dr?money2(r.dr):'—'}</td><td class="num" style="text-align:end">${r.cr?money2(r.cr):'—'}</td>
-        <td class="num" style="text-align:end;font-weight:800">${money2(Math.abs(r.bal))}</td></tr>`).join('')
-        ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement for this party'))}</td></tr>`}</tbody></table>
+        <td class="num" style="text-align:end;font-weight:800;color:${r.bal<0?'var(--bad)':'inherit'}">${money2(r.bal)}</td></tr>`).join('')
+        ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب في الفترة','No movement for this party in the period'))}</td></tr>`}
+        ${show.length?`<tr style="font-weight:900"><td colspan="3">${T('إجمالي الفترة','Period total')}</td>
+          <td class="num" style="text-align:end">${money2(drT)}</td><td class="num" style="text-align:end">${money2(crT)}</td>
+          <td class="num" style="text-align:end;color:${bal<0?'var(--bad)':'var(--brand)'}">${money2(bal)}</td></tr>`:''}</tbody></table>
   </div></div>`;
   window.__rep={cols:[T('التاريخ','Date'),T('المستند','Doc'),T('البيان','Description'),T('مدين','Debit'),T('دائن','Credit'),T('الرصيد','Balance')],
-    rows:rows.map(r=>[fmtDate(r.dt),r.ref,r.desc,r.dr,r.cr,r.bal])};
-  window.__stmtRows=rows; window.__stmtPartner=partner; window.__stmtSide=side;
+    rows:show.map(r=>[r.open?(from||''):fmtDate(r.dt),r.ref,r.desc,r.dr,r.cr,r.bal])};
+  window.__stmtRows=show; window.__stmtPartner=partner; window.__stmtSide=side;
 }
+function stmtRange(k,v){const st=window.__stmt||(window.__stmt={});st[k]=v;render()}
+function stmtPreset(from,to){const st=window.__stmt||(window.__stmt={});st.from=from||'';st.to=to||'';render()}
 function stmtSet(side,v){window.__stmt[side]=v;render()}
 function printStatement(side){
   const rows=window.__stmtRows||[],partner=window.__stmtPartner||'';

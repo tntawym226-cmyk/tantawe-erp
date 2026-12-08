@@ -1,0 +1,175 @@
+/* ================= fiscal periods =================
+   Close a month and the books stop accepting anything dated inside it.
+   The check sits in front of every action that writes a dated record:
+   confirming, cancelling, deleting, saving a draft, and settlements.
+   Everything that is blocked is written to the audit trail as an attempt. */
+
+function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
+function periodLocked(dt){const L=lockUntil();return !!(L&&dt&&String(dt).slice(0,10)<=L)}
+function periodGuard(dt,what){
+  if(!periodLocked(dt))return false;
+  toast(T('الفترة مقفولة حتى '+fmtDate(lockUntil())+'، مفيش '+what+' بتاريخ '+fmtDate(dt),
+          'Period closed through '+fmtDate(lockUntil())+'. Cannot '+what+' dated '+fmtDate(dt)),'bad');
+  try{audit('blocked','periods',String(dt).slice(0,10),[{k:'attempt',from:'',to:what}])}catch(e){}
+  return true;
+}
+
+(function(){
+  const wrap=(fn,name)=>{
+    const orig=window[name];
+    window[name]=function(){
+      const id=arguments[0];
+      if(name==='saveSettlement'){
+        const el=$1('#st_date');
+        if(el&&periodGuard(el.value,T('تسجيل دفعة','record a payment')))return;
+        return orig.apply(this,arguments);
+      }
+      if(name==='docSaveDraft'||name==='docConfirmSave'){
+        if(typeof DOC!=='undefined'&&DOC&&periodGuard(DOC.date,T(name==='docSaveDraft'?'حفظ مستند':'ترحيل مستند',name==='docSaveDraft'?'save a document':'post a document')))return;
+        return orig.apply(this,arguments);
+      }
+      const d=(db.docs||[]).find(x=>x.id===id);
+      if(d){
+        const what=name==='confirmDoc'?T('ترحيل مستند','post a document')
+          :name==='cancelDoc'?T('إلغاء مستند','cancel a document')
+          :T('حذف مستند','delete a document');
+        if(periodGuard(d.date,what))return;
+      }
+      return orig.apply(this,arguments);
+    };
+  };
+  ['confirmDoc','cancelDoc','docRemove','docSaveDraft','docConfirmSave','saveSettlement'].forEach(n=>{
+    if(typeof window[n]==='function')wrap(null,n);
+  });
+})();
+
+/* ---------- the screen ---------- */
+function monthKey(d){return String(d).slice(0,7)}
+function lastMonths(n){
+  const out=[],d=new Date();d.setDate(1);
+  for(let i=0;i<n;i++){out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));d.setMonth(d.getMonth()-1)}
+  return out;
+}
+function monthStats(k){
+  const st={docs:0,dr:0,cr:0,rev:0,cost:0,setts:0};
+  (db.journals||[]).forEach(j=>{
+    if(monthKey(j.dt)!==k)return;
+    (j.lines||[]).forEach(l=>{st.dr+=+l.dr||0;st.cr+=+l.cr||0});
+  });
+  (db.docs||[]).forEach(d=>{
+    if(d.status!=='confirmed'||monthKey(d.date)!==k)return;
+    st.docs++;
+    const t=docTotals(d);
+    if(d.type==='invoice'){st.rev+=t.untaxed;st.cost+=docCost(d)}
+    else if(d.type==='credit'){st.rev-=t.untaxed;st.cost-=docCost(d)}
+  });
+  st.setts=(db.collections||[]).filter(s=>monthKey(s.dt)===k).length
+         +(db.payments||[]).filter(s=>monthKey(s.dt)===k).length;
+  return st;
+}
+function monthEnd(k){
+  const [y,m]=k.split('-').map(Number);
+  const d=new Date(y,m,0);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function periodClose(){
+  if(!canDo('acc','edit')){toast(T('مش عندك صلاحية إقفال الفترات','You cannot close periods'),'bad');return}
+  const v=$1('#perUntil').value;
+  if(!v){toast(T('اختار تاريخ الإقفال','Pick the closing date'),'bad');return}
+  const L=lockUntil();
+  if(L&&v<L){toast(T('مش ممكن ترجع القفل لورا. افتح الفترة الأول.','You cannot move the lock backwards. Reopen first.'),'bad');return}
+  const drafts=(db.docs||[]).filter(d=>d.status==='draft'&&String(d.date).slice(0,10)<=v);
+  if(drafts.length){
+    toast(T('فيه '+drafts.length+' مستند مسودة جوه الفترة. رحّلها أو احذفها الأول.','There are '+drafts.length+' drafts inside the period. Post or delete them first.'),'bad');
+    return;
+  }
+  db.settings=db.settings||{};
+  db.settings.lockUntil=v;
+  audit('setting','periods',T('إقفال حتى ','Closed through ')+v,[{k:'lockUntil',from:L||'',to:v}]);
+  save();
+  toast(T('تم إقفال الفترة حتى '+fmtDate(v),'Period closed through '+fmtDate(v)),'ok');
+  render();
+}
+function periodReopen(){
+  if(!canDo('acc','edit')){toast(T('مش عندك صلاحية فتح الفترات','You cannot reopen periods'),'bad');return}
+  const L=lockUntil();
+  if(!L){toast(T('مفيش فترة مقفولة','No period is closed'),'warn');return}
+  db.settings.lockUntil='';
+  audit('setting','periods',T('فتح الفترة','Reopened the period'),[{k:'lockUntil',from:L,to:''}]);
+  save();
+  toast(T('تم فتح الفترة، أي تاريخ بقى مسموح','Period reopened, any date is allowed again'),'warn');
+  render();
+}
+function periodsView(B,tb){
+  const L=lockUntil();
+  const months=lastMonths(8).map(k=>Object.assign({k},monthStats(k)));
+  const draftCount=(db.docs||[]).filter(d=>d.status==='draft').length;
+  const prevEnd=monthEnd(lastMonths(2)[1]);
+  B.innerHTML=`${pageHead(T('الفترات المالية','Fiscal periods'),
+    T('اقفل الشهر بعد ما تراجعه، وبعدها مفيش حد يقدر يرحّل أو يعدّل حاجة جواه. كل محاولة بتتسجل في سجل التعديلات.',
+      'Close a month once you have reviewed it. Nothing can be posted or edited inside a closed period, and every blocked attempt is written to the audit trail.'),
+    L?`<button class="btn sec" onclick="periodReopen()">${icon('refresh')||''} ${T('فتح الفترة','Reopen')}</button>`:'','lock')}
+  <div class="kpis">
+    <div class="kpi"><small>${T('حالة الدفاتر','Books')}</small><b style="color:${L?'var(--bad)':'var(--brand)'};font-size:${L?'19px':'22px'}">${L?fmtDate(L):T('مفتوحة','Open')}</b>
+      <div style="color:var(--muted);font-size:11.5px;margin-top:4px">${L?T('مقفولة حتى التاريخ ده، أي مستند قبله بيترفض','Closed through this date; anything on or before it is refused'):T('كل التواريخ مسموحة','Every date is allowed')}</div></div>
+    <div class="kpi"><small>${T('مسودات معلقة','Drafts waiting')}</small><b>${draftCount}</b>
+      <div style="color:var(--muted);font-size:11.5px;margin-top:4px">${T('لازم تترحّل أو تتشال قبل الإقفال','Post or delete them before closing')}</div></div>
+    <div class="kpi"><small>${T('قيود الفترة','Journals')}</small><b>${(db.journals||[]).filter(j=>!L||String(j.dt).slice(0,10)>L).length}</b>
+      <div style="color:var(--muted);font-size:11.5px;margin-top:4px">${T('قيود في الفترات المفتوحة','Entries in the open periods')}</div></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 10px">${T('إقفال فترة','Close a period')}</h3>
+    <div class="toolbar" style="flex-wrap:wrap;align-items:flex-end">
+      <div class="field" style="max-width:190px"><label>${T('مقفول حتى تاريخ','Closed through')}</label>
+        <input type="date" class="inp" id="perUntil" value="${esc2(L||prevEnd)}"></div>
+      <button class="btn" onclick="periodClose()">${icon('lock')||''} ${T('اقفل الفترة','Close period')}</button>
+      <span class="sp"></span>
+      <span style="color:var(--muted);font-size:11.6px">${T('الإقفال بيمنع الترحيل والتعديل والحذف والدفعات بتاريخ جوه الفترة.','Closing blocks posting, editing, deleting and settlements dated inside the period.')}</span>
+    </div>
+  </div>
+  <div class="card tight"><div class="table-wrap" style="border:0">
+    <table class="tbl"><thead><tr>
+      <th>${T('الشهر','Month')}</th><th>${T('الحالة','Status')}</th><th style="text-align:center">${T('مستندات','Docs')}</th>
+      <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th>
+      <th style="text-align:end">${T('إيرادات','Revenue')}</th><th style="text-align:end">${T('تكلفة المبيعات','Cost of sales')}</th>
+      <th style="text-align:end">${T('صافي الربح','Profit')}</th><th style="text-align:center">${T('دفعات','Settlements')}</th></tr></thead>
+    <tbody>${months.map(m=>{
+      const closed=!!(L&&monthEnd(m.k)<=L);
+      return `<tr><td class="mono">${esc2(m.k)}</td>
+        <td>${badge(T(closed?'مقفول':'مفتوح',closed?'Closed':'Open'),closed?'bad':'ok')}</td>
+        <td class="num" style="text-align:center">${m.docs}</td>
+        <td class="num" style="text-align:end">${money2(m.dr)}</td>
+        <td class="num" style="text-align:end">${money2(m.cr)}</td>
+        <td class="num" style="text-align:end">${money2(m.rev)}</td>
+        <td class="num" style="text-align:end">${money2(m.cost)}</td>
+        <td class="num" style="text-align:end;font-weight:800;color:${m.rev-m.cost>=0?'var(--brand)':'var(--bad)'}">${money2(m.rev-m.cost)}</td>
+        <td class="num" style="text-align:center">${m.setts}</td></tr>`;
+    }).join('')}</tbody></table>
+  </div></div>`;
+  window.__rep={cols:[T('الشهر','Month'),T('الحالة','Status'),T('مستندات','Docs'),T('مدين','Debit'),T('دائن','Credit'),T('إيرادات','Revenue'),T('تكلفة المبيعات','Cost of sales'),T('صافي الربح','Profit'),T('دفعات','Settlements')],
+    rows:months.map(m=>{const closed=!!(L&&monthEnd(m.k)<=L);
+      return [m.k,T(closed?'مقفول':'مفتوح',closed?'Closed':'Open'),m.docs,m.dr,m.cr,m.rev,m.cost,m.rev-m.cost,m.setts]})};
+}
+
+/* add the screen to accounting */
+const __irtClose=installReportTabs;
+installReportTabs=function(){
+  __irtClose();
+  const acc=MODS.find(m=>m.id==='acc'); if(!acc)return;
+  if(acc.tabs.some(t=>t.id==='periods'))return;
+  const at=Math.max(0,acc.tabs.findIndex(t=>t.id==='tb'));
+  acc.tabs.splice(at+1,0,{id:'periods',title:'الفترات المالية',icon:'lock',custom:periodsView});
+};
+
+/* the demo company has last month already closed, so the screen means something */
+function seedDemoPeriod(){
+  try{
+    if(typeof DEMO==='undefined'||!DEMO)return false;
+    if(typeof db==='undefined'||!db||!db.settings)return false;
+    if(db.settings.lockUntil)return true;
+    db.settings.lockUntil=monthEnd(lastMonths(2)[1]);
+    try{save()}catch(e){}
+    return true;
+  }catch(e){return false}
+}
+[0,200,800,2000].forEach(ms=>setTimeout(seedDemoPeriod,ms));
