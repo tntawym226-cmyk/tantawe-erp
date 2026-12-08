@@ -1,0 +1,236 @@
+/* ================= fixed-asset depreciation run =================
+   A month's depreciation is worked out from the asset register (cost less
+   salvage, over the useful life), previewed per asset, and posted as one entry
+   per asset: debit depreciation expense, credit accumulated depreciation. The
+   register keeps the accumulated figure, and the screen shows it against the
+   ledger account of the same name so the two can be compared at a glance. */
+
+const DEP_EXP='مصروف إهلاك الأصول';
+const DEP_ACC='مجمع إهلاك الأصول الثابتة';
+const DEP_PARENT='الأصول الثابتة';
+
+function depEnsureAcc(){
+  db.coa=db.coa||[];
+  if(!db.coa.some(a=>a.name===DEP_ACC))
+    db.coa.push({code:'1201',name:DEP_ACC,type:'أصول',parent:'12',openBal:0});
+  if(!db.coa.some(a=>a.name===DEP_EXP))
+    db.coa.push({code:'5106',name:DEP_EXP,type:'مصروفات',parent:'5',openBal:0});
+  return {exp:DEP_EXP,acc:DEP_ACC};
+}
+
+function depMonthsOf(a){
+  const life=+a.lifeYears||0, rate=+a.rate||0;
+  if(life>0)return Math.round(life*12);
+  if(rate>0)return Math.round(1200/rate);
+  return 60;
+}
+/* the charge for one month, never letting the book value fall below salvage */
+function depMonthly(a){
+  const cost=+a.val||0, salvage=+a.salvage||0, base=Math.max(0,cost-salvage);
+  const m=depMonthsOf(a); if(!m)return 0;
+  const room=base-(+a.accDep||0);
+  return Math.max(0,Math.min(base/m,room));
+}
+function depCurMonth(){return (typeof today==='function'?today():new Date().toISOString().slice(0,10)).slice(0,7)}
+function depMonthLabel(m){
+  const [y,mm]=String(m).split('-');
+  const names=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  return (names[(+mm||1)-1]||mm)+' '+y;
+}
+function depShift(m,delta){
+  const [y,mm]=String(m).split('-').map(Number);
+  const d=new Date(y,(mm-1)+delta,1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+function depLastDay(m){
+  const [y,mm]=String(m).split('-').map(Number);
+  const d=new Date(y,mm,0);
+  return m+'-'+String(d.getDate()).padStart(2,'0');
+}
+function depPostedIn(asset,month){
+  return (db.depreciations||[])
+    .filter(d=>d.asset===asset&&String(d.dt||'').slice(0,7)===month)
+    .reduce((s,d)=>s+(+d.amt||0),0);
+}
+
+/* one row per asset for the chosen month */
+function depRows(month){
+  month=month||depCurMonth();
+  return (db.fixedAssets||[]).map(a=>{
+    const monthly=depMonthly(a);
+    const posted=depPostedIn(a.name,month);
+    const due=Math.round((monthly-posted)*100)/100;
+    const accDep=+a.accDep||0, cost=+a.val||0;
+    return {a:a,cost:cost,monthly:monthly,posted:posted,due:Math.max(0,due),
+      accDep:accDep,book:Math.round((cost-accDep)*100)/100,
+      life:depMonthsOf(a)/12, rate:monthly>0?Math.round((monthly*12/Math.max(1,cost-(+a.salvage||0)))*10000)/100:0,
+      state:posted>0?'posted':(monthly>0?'due':'full')};
+  });
+}
+
+/* post the month: one entry per asset, register and ledger move together */
+function depPost(month){
+  month=month||depCurMonth();
+  if(typeof canDo==='function'&&!canDo('acc','edit')){
+    toast(T('مش عندك صلاحية ترحيل الإهلاك','You cannot post depreciation'),'bad');return 0;
+  }
+  const accs=depEnsureAcc();
+  const dt=depLastDay(month);
+  const rows=depRows(month).filter(r=>r.due>0.5);
+  if(!rows.length){toast(T('مفيش إهلاك مستحق للشهر ده','Nothing due for this month'),'bad');return 0}
+  let n=0;
+  rows.forEach(r=>{
+    const amt=Math.round(r.due*100)/100;
+    const entry={id:'JE-'+((db.journals||[]).length+1),dt:dt,ref:'DEP-'+month,
+      desc:T('إهلاك أصول - ','Depreciation - ')+r.a.name,
+      lines:[{acc:accs.exp,dr:amt,cr:0,desc:T('إهلاك الشهر','Monthly depreciation')},
+             {acc:accs.acc,dr:0,cr:amt,desc:T('إهلاك متراكم','Accumulated depreciation')}]};
+    db.journals=db.journals||[]; db.journals.push(entry);
+    db.depreciations=db.depreciations||[];
+    db.depreciations.push({asset:r.a.name,dt:dt,amt:amt});
+    r.a.accDep=Math.round((( +r.a.accDep||0)+amt)*100)/100;
+    n++;
+  });
+  try{save()}catch(e){}
+  toast(T('تم ترحيل إهلاك '+depMonthLabel(month)+' لـ '+n+' أصل','Posted '+depMonthLabel(month)+' depreciation for '+n+' assets'),'ok');
+  return n;
+}
+
+function depSetMonth(m){window.__depM=m;depRender()}
+function depRender(){
+  const m=window.__depM||depCurMonth();
+  if(typeof go==='function')go('acc','deprun');
+}
+function depPostNow(){depPost(window.__depM||depCurMonth());depRender()}
+
+function depView(B){
+  depEnsureAcc();
+  const month=window.__depM||depCurMonth();
+  const rows=depRows(month);
+  const tot=rows.reduce((s,r)=>{
+    s.cost+=r.cost; s.accDep+=r.accDep; s.book+=r.book;
+    s.monthly+=r.monthly; s.due+=r.due; s.posted+=r.posted;
+    return s;
+  },{cost:0,accDep:0,book:0,monthly:0,due:0,posted:0});
+  const ledgerAcc=accTotalsRange(DEP_ACC,'','');
+  const ledgerAccBal=Math.round((-ledgerAcc.net)*100)/100;   /* a credit balance in an asset-type account */
+  const expMonth=accTotalsRange(DEP_EXP,month+'-01',depLastDay(month));
+  const expPosted=Math.round(expMonth.dr*100)/100;
+  const tieAcc=Math.abs(ledgerAccBal-tot.accDep)<1;
+  const tieMonth=Math.abs(expPosted-tot.posted)<1;
+  const badgeOf=r=>r.state==='posted'?badge(T('مرحّل','Posted'),'ok')
+    :r.state==='full'?badge(T('مُهلك بالكامل','Fully depreciated'),'')
+    :badge(T('مستحق','Due'),'warn');
+  B.innerHTML=`${pageHead(T('تشغيل إهلاك الأصول الثابتة','Fixed-asset depreciation run'),
+    T('قسط الشهر لكل أصل من سجل الأصول: التكلفة ناقص الخردة على العمر الإنتاجي. الترحيل بيعمل قيد لكل أصل مدين مصروف الإهلاك ودائن مجمع الإهلاك، فالسجل والدفاتر بيتحركوا مع بعض.',
+      'The month charge per asset from the register: cost less salvage over the useful life. Posting raises one entry per asset, debiting depreciation expense and crediting accumulated depreciation, so the register and the ledger move together.'),
+    '', 'building')}
+  <div class="kpis k4">
+    <div class="kpi"><small>${T('التكلفة التاريخية','Historical cost')}</small><b>${money2(tot.cost)}</b></div>
+    <div class="kpi"><small>${T('مجمع الإهلاك','Accumulated depreciation')}</small><b>${money2(tot.accDep)}</b></div>
+    <div class="kpi"><small>${T('القيمة الدفترية','Book value')}</small><b>${money2(tot.book)}</b></div>
+    <div class="kpi"><small>${T('إهلاك الشهر','This month charge')}</small><b style="color:${tot.due>0.5?'var(--warn,#f0b429)':'var(--brand)'}">${money2(tot.due>0.5?tot.due:tot.posted)}</b></div>
+  </div>
+  <div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn sec" onclick="depSetMonth('${depShift(month,-1)}')">${icon('arrow')} ${T('الشهر السابق','Previous month')}</button>
+    <b style="min-width:130px;text-align:center">${depMonthLabel(month)}</b>
+    <button class="btn sec" onclick="depSetMonth('${depShift(month,1)}')">${T('الشهر التالي','Next month')} ${icon('arrow')}</button>
+    <span style="flex:1"></span>
+    ${tot.due>0.5?`<button class="btn" onclick="depPostNow()">${icon('check')} ${T('ترحيل إهلاك الشهر','Post the month')} — ${money2(tot.due)}</button>`
+      :`<span class="badge ok">${T('الشهر ده مرحّل بالكامل','This month is fully posted')}</span>`}
+  </div></div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>${T('الكود','Code')}</th><th>${T('الأصل','Asset')}</th>
+        <th style="text-align:end">${T('التكلفة','Cost')}</th>
+        <th style="text-align:end">${T('الخردة','Salvage')}</th>
+        <th style="text-align:center">${T('العمر (سنة)','Life (yrs)')}</th>
+        <th style="text-align:end">${T('القسط الشهري','Monthly charge')}</th>
+        <th style="text-align:end">${T('مجمع الإهلاك','Accumulated')}</th>
+        <th style="text-align:end">${T('القيمة الدفترية','Book value')}</th>
+        <th style="text-align:end">${T('إهلاك الشهر','Month charge')}</th>
+        <th style="text-align:center">${T('الحالة','Status')}</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr>
+        <td style="font-family:monospace;font-size:12px">${esc2(r.a.code||'—')}</td>
+        <td><b>${esc2(r.a.name)}</b>${r.a.dt?`<div style="font-size:11px;color:var(--muted)">${T('شراء','Purchased')} ${esc2(fmtDate?fmtDate(r.a.dt):r.a.dt)}</div>`:''}</td>
+        <td class="num" style="text-align:end">${money2(r.cost)}</td>
+        <td class="num" style="text-align:end;color:var(--muted)">${money2(+r.a.salvage||0)}</td>
+        <td class="num" style="text-align:center">${fmtNum(Math.round(r.life*10)/10)}</td>
+        <td class="num" style="text-align:end">${money2(r.monthly)}</td>
+        <td class="num" style="text-align:end">${money2(r.accDep)}</td>
+        <td class="num" style="text-align:end;font-weight:700">${money2(r.book)}</td>
+        <td class="num" style="text-align:end;font-weight:800;color:${r.state==='posted'?'var(--brand)':r.state==='due'?'var(--warn,#f0b429)':'var(--muted)'}">${money2(r.state==='posted'?r.posted:r.due)}</td>
+        <td style="text-align:center">${badgeOf(r)}</td></tr>`).join('')
+        ||`<tr><td colspan="10">${emptyState(T('مفيش أصول ثابتة مسجلة','No fixed assets registered'))}</td></tr>`}
+      </tbody>
+      <tfoot><tr style="font-weight:800">
+        <td colspan="2">${T('الإجمالي','Total')}</td>
+        <td class="num" style="text-align:end">${money2(tot.cost)}</td>
+        <td></td><td></td>
+        <td class="num" style="text-align:end">${money2(tot.monthly)}</td>
+        <td class="num" style="text-align:end">${money2(tot.accDep)}</td>
+        <td class="num" style="text-align:end">${money2(tot.book)}</td>
+        <td class="num" style="text-align:end">${money2(tot.due>0.5?tot.due:tot.posted)}</td>
+        <td></td></tr></tfoot>
+    </table></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
+      ${T('مجمع الإهلاك على الشاشة (سجل الأصول) ','Accumulated on screen (asset register) ')}<b style="color:${tieAcc?'var(--brand)':'var(--bad)'}">${money2(tot.accDep)}</b>
+      ${T(' · رصيد حساب '+DEP_ACC+' في الدفاتر ',' · ledger balance of '+DEP_ACC+' ')}<b style="color:${tieAcc?'var(--brand)':'var(--bad)'}">${money2(ledgerAccBal)}</b>
+      ${tieAcc?'':`<span style="color:var(--bad)"> — ${T('فيه فرق','the two differ')} ${money2(tot.accDep-ledgerAccBal)}</span>`}<br>
+      ${T('إهلاك '+depMonthLabel(month)+' المرحّل على الشاشة ','Posted for '+depMonthLabel(month)+' on screen ')}<b style="color:${tieMonth?'var(--brand)':'var(--bad)'}">${money2(tot.posted)}</b>
+      ${T(' · مدين حساب '+DEP_EXP+' في نفس الشهر ',' · debit of '+DEP_EXP+' in the same month ')}<b style="color:${tieMonth?'var(--brand)':'var(--bad)'}">${money2(expPosted)}</b>
+      ${tieMonth?'':`<span style="color:var(--bad)"> — ${T('فيه فرق','the two differ')} ${money2(tot.posted-expPosted)}</span>`}
+    </div>
+  </div>`;
+}
+
+/* the demo needs a register with real history: prior months are posted as
+   entries too, so the accumulated figure on the screen is the ledger balance */
+function seedDemoAssets(){
+  try{
+    if(typeof DEMO==='undefined'||!DEMO)return false;
+    if(typeof db==='undefined'||!db)return false;
+    if((db.fixedAssets||[]).length)return true;
+    depEnsureAcc();
+    const spec=[
+      {code:'FA-001',name:'سيارة نقل',dt:'2024-02-15',val:480000,salvage:60000,lifeYears:5,prior:10},
+      {code:'FA-002',name:'معدات مطبخ',dt:'2024-06-10',val:96000,salvage:0,lifeYears:4,prior:6},
+      {code:'FA-003',name:'أجهزة كمبيوتر',dt:'2024-09-01',val:72000,salvage:0,lifeYears:3,prior:4},
+      {code:'FA-004',name:'أثاث مكتبي',dt:'2026-11-20',val:60000,salvage:0,lifeYears:8,prior:0},
+      {code:'FA-005',name:'ماكينة قديمة',dt:'2022-01-10',val:24000,salvage:0,lifeYears:2,prior:24}
+    ];
+    const month=depCurMonth();
+    const prevEnd=depLastDay(depShift(month,-1));
+    db.fixedAssets=[];
+    db.depreciations=db.depreciations||[];
+    spec.forEach(s=>{
+      const a={code:s.code,name:s.name,acc:DEP_PARENT,depAcc:DEP_ACC,wh:'',
+        dt:s.dt,val:s.val,salvage:s.salvage,lifeYears:s.lifeYears,
+        rate:Math.round((100/s.lifeYears)*100)/100,accDep:0};
+      db.fixedAssets.push(a);
+      const m=depMonthly(a);
+      const prior=Math.min(s.prior,Math.round((s.val-s.salvage)/Math.max(1,m)));
+      if(prior>0&&m>0){
+        const amt=Math.round(prior*m*100)/100;
+        db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:prevEnd,ref:'DEP-OPEN',
+          desc:T('إهلاك متراكم - ','Accumulated depreciation - ')+a.name,
+          lines:[{acc:DEP_EXP,dr:amt,cr:0,desc:T('إهلاك سابق','Prior depreciation')},
+                 {acc:DEP_ACC,dr:0,cr:amt,desc:T('إهلاك متراكم','Accumulated depreciation')}]});
+        a.accDep=amt;
+      }
+    });
+    try{save()}catch(e){}
+    return true;
+  }catch(e){return false}
+}
+
+(function(){
+  if(typeof MODS==='undefined')return;
+  const fa=MODS.find(m=>m.id==='acc'); if(!fa||!Array.isArray(fa.tabs))return;
+  if(fa.tabs.some(t=>t.id==='deprun'))return;
+  const at=Math.max(0,fa.tabs.findIndex(t=>t.id==='dep'));
+  fa.tabs.splice(at<0?fa.tabs.length:at,0,{id:'deprun',title:'تشغيل الإهلاك',icon:'chart',custom:depView});
+})();
+
+[0,600,1800].forEach(ms=>setTimeout(seedDemoAssets,ms));
