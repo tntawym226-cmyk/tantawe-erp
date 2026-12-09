@@ -1,6 +1,7 @@
 const K='tantawe_erp_v2',$=s=>document.querySelector(s),today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
+const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toLowerCase();
 const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports'.split(' ');
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
 function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'YYYY-MM-DD',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash'}};
@@ -17,7 +18,7 @@ d.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'a
 d.dynReports=[{name:'أرصدة الأصناف الحالية',sql:'SELECT code, name, wh, qty, cost, price FROM items'},{name:'فواتير المبيعات الآجلة',sql:"SELECT id, dt, cust, item, qty, total FROM salesInvoices WHERE pay = 'آجل'"}];
 return d}
 let db=(()=>{if(DEMO)return demoSeed();try{const p=JSON.parse(localStorage.getItem(K));if(p){const s=seed();return{...s,...p,settings:{...s.settings,...p.settings}}}}catch(e){}return seed()})();
-const save=()=>{if(DEMO)return;try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
+const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+S().currency;
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
@@ -341,7 +342,9 @@ function boot(){
   return;
  }
  accHashCheck();
+ if(CLIENT_SLUG&&cloudReady()&&!brandDone)brandLoad().then(b=>{if(b&&b.name)boot()});
  if(cloudReady()&&sessGet()&&!db.session)db.session='admin';
+ if(cloudReady()&&sessGet())ownerRefresh();
  const reg=!!(db.license&&db.license.profile);
  const localOK=!!(db.license&&db.license.localOnly&&!sessGet());
  const showOb=!reg,showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
@@ -1516,6 +1519,7 @@ function obRender(){
     panel='<div class="ob-form" style="text-align:center"><div style="font-size:52px">🎉</div><h2>'+T.s3t+'</h2><p class="sub">'+T.s3p+'</p>'+
       (OB.msg?'<div class="ob-ok">'+esc(OB.msg)+'</div>':'')+
       '<div class="ob-trial">'+esc(T.left)+': <b>'+s.daysLeft+'</b> / '+TRIAL_DAYS+'</div>'+
+      ((CLIENT_SLUG&&cloudReady())?'<div style="text-align:right;margin-top:12px"><div class="ob-field"><label>كود الدعوة من '+esc(OWN.brandName||'الشركة')+'</label><input id="ob_code" dir="ltr" placeholder="TNTXXXXXX" style="text-transform:uppercase"></div><button class="btn sec" style="padding:11px" onclick="obClaim()">اربط حسابي بالشركة</button></div>':'')+
       '<button class="btn" style="padding:12px" onclick="boot()">'+esc(T.enter)+'</button></div>';
   }
   el.innerHTML=obBrand(lang,steps)+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+panel+'</div></div>';
@@ -1561,6 +1565,165 @@ async function sbFetch(path,o){
   if(!r.ok){const m=(j&&(j.error_description||j.msg||j.message||j.error))||('HTTP '+r.status);const e=new Error(m);e.status=r.status;throw e}
   return j;
 }
+/* ============================================================
+   العملاء: لينك خاص لكل عميل، كود دعوة، ولوحة صاحب النظام.
+   الفصل بين العملاء في قاعدة البيانات نفسها (RLS)، واللينك مجرد باب.
+   ============================================================ */
+const OWN={brand:null,brandName:'',list:null,isOwner:false,support:null,before:null,err:'',msg:'',busy:false,my:null};
+let brandDone=false;
+async function rpc(name,body,token){return sbFetch('/rest/v1/rpc/'+name,{method:'POST',body:body||{},token})}
+async function brandLoad(){
+  if(brandDone||!CLIENT_SLUG||!cloudReady())return OWN.brand;
+  brandDone=true;
+  try{const j=await rpc('client_brand',{s:CLIENT_SLUG});if(j&&j.name){OWN.brand=j;OWN.brandName=j.name;return j}}catch(e){}
+  return null;
+}
+function supNote(msg){
+  const old=document.querySelector('#supNote');if(old)old.remove();
+  const d=document.createElement('div');d.id='supNote';d.textContent=msg;document.body.appendChild(d);
+  setTimeout(()=>{try{d.remove()}catch(e){}},6000);
+}
+function supportBar(){
+  let b=document.querySelector('#supBar');
+  if(!OWN.support){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='supBar';document.body.appendChild(b)}
+  b.innerHTML='<span>👁️ انت بتعدّل بيانات عميل: <b>'+esc(OWN.support.name)+'</b> — كل تعديل بيتحفظ في حسابه وبيتسجل باسمك.</span><button onclick="supExit()">خروج من وضع الدعم</button>';
+}
+function supExit(){
+  OWN.support=null;OWN.before=null;document.body.classList.remove('support');
+  const b=document.querySelector('#supBar');if(b)b.remove();
+  try{const bj=localStorage.getItem('tantawe_support_backup');if(bj){db=JSON.parse(bj);localStorage.removeItem('tantawe_support_backup')}}catch(e){}
+  boot();
+}
+function diffDb(prev,next){
+  const out=[],keys=new Set([...Object.keys(prev||{}),...Object.keys(next||{})]);
+  keys.forEach(k=>{
+    const a=(prev||{})[k],b=(next||{})[k];
+    if(!Array.isArray(a)||!Array.isArray(b)){
+      if(JSON.stringify(a)!==JSON.stringify(b)&&(k==='settings'||k==='license'))out.push({coll:k,before:a,after:b});
+      return;
+    }
+    const ma=new Map(a.filter(x=>x&&x.id!=null).map(x=>[x.id,x])),mb=new Map(b.filter(x=>x&&x.id!=null).map(x=>[x.id,x]));
+    mb.forEach((v,id)=>{const old=ma.get(id);if(!old)out.push({coll:k,id,action:'add',after:v});else if(JSON.stringify(old)!==JSON.stringify(v))out.push({coll:k,id,action:'edit',before:old,after:v})});
+    ma.forEach((v,id)=>{if(!mb.has(id))out.push({coll:k,id,action:'remove',before:v})});
+  });
+  return out.slice(0,60);
+}
+async function pushSupport(s){
+  const sup=OWN.support;
+  if(!sup.updated_at)throw new Error('no-row');
+  const body={data:db,updated_at:new Date().toISOString()};
+  const rows=await sbFetch('/rest/v1/workspaces?client_id=eq.'+encodeURIComponent(sup.id)+'&updated_at=eq.'+encodeURIComponent(sup.updated_at),
+    {method:'PATCH',token:s.access_token,prefer:'return=representation',body});
+  if(!rows||!rows.length)throw new Error('conflict');
+  sup.updated_at=rows[0].updated_at;
+  const changes=diffDb(JSON.parse(OWN.before||'{}'),db);
+  OWN.before=JSON.stringify(db);
+  try{await sbFetch('/rest/v1/admin_log',{method:'POST',token:s.access_token,prefer:'return=minimal',
+    body:{owner_id:s.user.id,client_id:sup.id,action:'edit',changes}})}catch(e){}
+  return true;
+}
+async function ownerRefresh(){
+  const s=await accEnsure();if(!s||!s.user){OWN.isOwner=false;OWN.list=null;return}
+  try{
+    OWN.my=await rpc('my_client',{},s.access_token).catch(()=>null);
+    const am=await rpc('am_owner',{},s.access_token).catch(()=>false);
+    OWN.isOwner=!!am;
+    if(OWN.isOwner){
+      const rows=await sbFetch('/rest/v1/clients?select=id,name,slug,status,invite_code,created_at,workspaces(updated_at)&order=created_at.desc',{token:s.access_token});
+      OWN.list=rows||[];
+    }
+  }catch(e){OWN.err=e.message}
+  ownerTab();
+}
+function ownerTab(){
+  const sys=MODS.find(m=>m.id=='sys');if(!sys)return;
+  const has=sys.tabs.some(t=>t.id=='clients');
+  if(OWN.isOwner&&!has)sys.tabs.push({id:'clients',title:'العملاء',icon:'🏢',custom:clientsView});
+  if(!OWN.isOwner&&has)sys.tabs=sys.tabs.filter(t=>t.id!='clients');
+}
+function clientLink(c){return location.origin+location.pathname+'?c='+encodeURIComponent(c.slug)}
+function clientsView(B){
+  if(!OWN.isOwner){B.innerHTML='<div class="card"><h3>🏢 العملاء</h3><div class="ai-lim" style="margin:0">لوحة العملاء بتظهر لصاحب النظام بس.</div>'+
+    (sessGet()?'<div class="ai-lim" style="margin:8px 0 0">لو انت صاحب النظام: اتأكد إن سطر إيميلك اتشغّل في جدول <b dir="ltr">owners</b> جوه Supabase.</div>':'')+'</div>';return}
+  const rows=OWN.list||[];
+  B.innerHTML='<div class="card"><h3>🏢 عملاؤك</h3>'+
+   '<div class="ai-lim" style="margin:0 0 10px">كل عميل له حساب خاص ولينك خاص. بيانات كل عميل معزولة في قاعدة البيانات، وانت بس اللي تقدر تفتحها للدعم.</div>'+
+   (OWN.err?'<div class="ob-err">'+esc(OWN.err)+'</div>':'')+(OWN.msg?'<div class="ob-ok">'+esc(OWN.msg)+'</div>':'')+
+   (rows.length?rows.map(c=>{const last=(c.workspaces&&c.workspaces[0]&&c.workspaces[0].updated_at)||'';const active=c.status=='active';
+     return '<div class="cbox"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>'+esc(c.name)+'</b><span class="pill '+(active?'on':'off')+'">'+(active?'مفتوح':'موقوف')+'</span></div>'+
+      '<div class="cmuted" dir="ltr">'+esc(clientLink(c))+'</div>'+
+      '<div class="cmuted">كود الدعوة: <b dir="ltr">'+esc(c.invite_code)+'</b>'+(last?' · آخر نشاط: '+esc(String(last).slice(0,10)):' · لسه مافيش حساب')+'</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+
+      '<button class="btn sec" style="padding:7px 12px" onclick="cCopy(\''+c.slug+'\')">انسخ اللينك</button>'+
+      '<button class="btn sec" style="padding:7px 12px" onclick="cOpen(\''+c.id+'\')">افتح بياناته</button>'+
+      '<button class="btn sec" style="padding:7px 12px" onclick="cStatus(\''+c.id+'\',\''+(active?'paused':'active')+'\')">'+(active?'أوقف اللينك':'شغّل اللينك')+'</button>'+
+      '</div></div>'}).join(''):'<div class="cmuted">مافيش عملاء لسه.</div>')+'</div>'+
+   '<div class="card"><h3>➕ عميل جديد</h3>'+
+    '<div class="ob-field"><label>اسم العميل / الشركة</label><input id="cName" placeholder="مثال: شركة النيل للتجارة"></div>'+
+    '<div class="ob-field"><label>اللينك (اختياري)</label><input id="cSlug" dir="ltr" placeholder="nile-trade" style="text-transform:lowercase"></div>'+
+    '<button class="btn" style="padding:11px" onclick="cNew()">اعمل العميل واللينك</button>'+
+    '<div class="ai-lim" style="margin-top:10px">هيتولد كود دعوة تبعته للعميل مع اللينك. العميل يسجّل حسابه ويكتب الكود، فبياناته تبقى معزولة لوحده.</div></div>';
+}
+function cCopy(slug){
+  const url=location.origin+location.pathname+'?c='+encodeURIComponent(slug);
+  const done=()=>{OWN.msg='اتنسخ اللينك';OWN.err='';clientsView(document.querySelector('#body'))};
+  try{navigator.clipboard.writeText(url).then(done,()=>prompt('انسخ اللينك:',url))}catch(e){prompt('انسخ اللينك:',url)}
+}
+async function cNew(){
+  const name=((document.querySelector('#cName')||{}).value||'').trim();
+  let slug=(((document.querySelector('#cSlug')||{}).value||'').trim().toLowerCase());
+  const err=m=>{OWN.err=m;OWN.msg='';clientsView(document.querySelector('#body'))};
+  if(!name)return err('اكتب اسم العميل');
+  if(!slug)slug='client-'+Math.random().toString(36).slice(2,7);
+  if(!/^[a-z0-9][a-z0-9-]{2,40}$/.test(slug))return err('اللينك لازم حروف إنجليزي وأرقام وشرطات، من غير مسافات');
+  const code=('TNT'+Math.random().toString(36).slice(2,8)).toUpperCase();
+  const s=await accEnsure();if(!s||!s.user)return err('سجّل الدخول الأول');
+  try{
+    await sbFetch('/rest/v1/clients',{method:'POST',token:s.access_token,prefer:'return=minimal',
+      body:{owner_id:s.user.id,name,slug,invite_code:code}});
+    OWN.msg='اتعمل العميل: '+name;OWN.err='';
+    await ownerRefresh();clientsView(document.querySelector('#body'));
+  }catch(e){err(/duplicate|unique/i.test(e.message)?'اللينك مستخدم قبل كده — جرّب لينك تاني':'تعذر الإنشاء: '+e.message)}
+}
+async function cStatus(id,status){
+  const s=await accEnsure();if(!s)return;
+  try{await sbFetch('/rest/v1/clients?id=eq.'+encodeURIComponent(id),{method:'PATCH',token:s.access_token,prefer:'return=minimal',body:{status}});
+    OWN.msg=status=='active'?'اللينك اتفعّل':'اللينك اتوقف';OWN.err='';await ownerRefresh();clientsView(document.querySelector('#body'))}
+  catch(e){OWN.err='تعذر التغيير: '+e.message;clientsView(document.querySelector('#body'))}
+}
+async function cOpen(id){
+  const s=await accEnsure();if(!s)return;
+  const c=(OWN.list||[]).find(x=>x.id==id);if(!c)return;
+  const err=m=>{OWN.err=m;OWN.msg='';clientsView(document.querySelector('#body'))};
+  try{
+    const rows=await sbFetch('/rest/v1/workspaces?select=data,updated_at&client_id=eq.'+encodeURIComponent(id),{token:s.access_token});
+    const row=rows&&rows[0];
+    if(!row)return err('العميل لسه ماعملش حساب. ابعتله اللينك والكود، وأول ما يسجّل بياناته تظهر هنا.');
+    try{localStorage.setItem('tantawe_support_backup',JSON.stringify(db))}catch(e){}
+    const base=seed();
+    db=row.data&&Object.keys(row.data).length?{...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'}:{...base,session:'admin'};
+    OWN.support={id:c.id,name:c.name,slug:c.slug,updated_at:row.updated_at};
+    OWN.before=JSON.stringify(db);OWN.err='';OWN.msg='';
+    document.body.classList.add('support');supportBar();
+    go('sys','clients');
+  }catch(e){err('تعذر فتح بيانات العميل: '+e.message)}
+}
+async function claimInvite(){
+  const code=((document.querySelector('#au_code')||{}).value||'').trim().toUpperCase();
+  if(!code){AUTH.err='اكتب كود الدعوة';authRender();return}
+  const s=await accEnsure();if(!s){AUTH.err='سجّل الدخول الأول وبعدها اكتب الكود';authRender();return}
+  try{const r=await rpc('claim_client',{code},s.access_token);OWN.my=r||null;AUTH.err='';AUTH.msg='تم ربط حسابك بـ '+((r&&r.name)||'الشركة')+' ✅';AUTH.view='signin';AUTH.open=false;await accAfterSignIn(false);boot()}
+  catch(e){AUTH.err=/not found/i.test(e.message)?'الكود مش صحيح — اتأكد منه وجرب تاني':'تعذر الربط: '+e.message;authRender()}
+}
+async function obClaim(){
+  const code=((document.querySelector('#ob_code')||{}).value||'').trim().toUpperCase();
+  const s=await accEnsure();
+  if(!s){OB.msg='سجّل الدخول الأول عشان نربط حسابك بالشركة.';obRender();return}
+  if(!code){OB.msg='اكتب الكود اللي وصلك من الشركة.';obRender();return}
+  try{const r=await rpc('claim_client',{code},s.access_token);OWN.my=r;OB.msg='تم ربط حسابك بـ '+((r&&r.name)||'الشركة')+' ✅';obRender()}
+  catch(e){OB.msg=/not found/i.test(e.message)?'الكود مش صح — اتأكد منه وجرب تاني.':'تعذر الربط: '+e.message;obRender()}
+}
 async function accEnsure(){
   const s=sessGet();if(!s)return null;
   if(s.expires_at&&Date.now()<s.expires_at-60000)return s;
@@ -1588,6 +1751,7 @@ async function cloudPull(){
 }
 async function cloudPush(){
   const s=await accEnsure();if(!s||!s.user)return false;
+  if(OWN.support)return await pushSupport(s);
   await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,prefer:'resolution=merge-duplicates,return=minimal',
     body:{user_id:s.user.id,data:db,updated_at:new Date().toISOString()}});
   if(db.license){db.license.syncAt=Date.now();try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
@@ -1596,7 +1760,7 @@ async function cloudPush(){
 function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
   clearTimeout(accTimer);
-  accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(()=>accPaint('error'))},2500);
+  accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(e=>{accPaint('error');if(String(e&&e.message)=='conflict')supNote('البيانات اتغيرت من جهاز تاني — محدش اتحفظ. اعمل تحديث وكرر التعديل.')})},2500);
 }
 async function accAfterSignIn(isNew){
   const s=sessGet();
@@ -1663,7 +1827,7 @@ function authRender(){
   const env=cloudReady()?'':'<div class="ob-trial" style="margin-top:6px">'+esc(T.localnote)+'</div>';
   let body='';
   if(AUTH.view=='signin'){
-    body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">ادخل بحساب نشاطك.</p>'+
+    body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">'+(OWN.brandName?'حساب '+esc(OWN.brandName):'ادخل بحساب نشاطك.')+'</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
       '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
       '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
@@ -1671,7 +1835,14 @@ function authRender(){
       ((db.license&&db.license.profile)?'<div class="ob-alt"><a onclick="accLocalOnly()">متابعة ببيانات هذا الجهاز من غير تسجيل دخول</a></div>':'')+
       '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">'+(lang=='ar'?'جرّب من غير تسجيل — نظام ببيانات جاهزة':'Try it without signing up — a system full of sample data')+'</a></div>'+
       (AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
-      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+env+'</div>';
+      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+
+      '<div class="ob-alt"><a onclick="authShow(\'invite\')">عندك كود دعوة من الشركة؟</a></div>'+env+'</div>';
+  }else if(AUTH.view=='invite'){
+    body='<div class="ob-form"><h2>كود الدعوة</h2><p class="sub">اكتب الكود اللي وصلك من الشركة، ونربط حسابك ببياناتها.</p>'+
+      (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
+      '<div class="ob-field"><label>كود الدعوة</label><input id="au_code" dir="ltr" placeholder="TNTXXXXXX" style="text-transform:uppercase"></div>'+
+      '<button class="btn" style="padding:12px" onclick="claimInvite()">اربط حسابي</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'signin\')">رجوع لتسجيل الدخول</a></div>'+env+'</div>';
   }else if(AUTH.view=='forgot'){
     body='<div class="ob-form"><h2>استعادة كلمة المرور</h2><p class="sub">اكتب بريدك وهنبعتلك لينك تعيّن بيه كلمة مرور جديدة.</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
@@ -1764,6 +1935,7 @@ function accSettingsView(B){
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
    (sess?'<button class="btn sec" onclick="accSignOut()">تسجيل الخروج</button>':(cloudReady()?'<button class="btn" onclick="authShow(\'signin\')">تسجيل الدخول</button>':''))+
    '<button class="btn sec" onclick="exportBk()">تصدير نسخة من بياناتي</button></div>'+
+   (OWN.my?'<div class="lic-kv" style="margin-top:8px"><small>الشركة</small><b>'+esc(OWN.my.name||'')+'</b></div>':'')+
    '<div class="ai-lim" style="margin-top:10px">'+(cloudReady()?'بياناتك بتتحفظ في هذا المتصفح وبتتزامن مع حسابك، فنفس النشاط يفتح من اللابتوب والموبايل.':'بياناتك بتتحفظ على هذا الجهاز. الدخول من أي جهاز (لابتوب أو موبايل) هيتفعّل في التحديث الجاي، وبياناتك الحالية هتترفع لحسابك وقتها من غير ما تفقد حاجة.')+'</div></div>'+
    '<div class="card"><h3>🏢 بيانات النشاط المسجّلة</h3><div class="lic-grid">'+
    [['اسم الشركة',p.company],['المسؤول',p.person],['الموبايل',p.phone],['البريد',p.email],['النشاط',p.activity],['المدينة',p.city],['عدد المستخدمين',p.users],['تاريخ التسجيل',String(p.createdAt||'').slice(0,10)]]
