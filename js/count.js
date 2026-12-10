@@ -1,0 +1,223 @@
+/* ================= stock count sheet =================
+   A count is a sheet, not one line at a time: you enter what you actually found
+   for every item, the sheet shows the variance and what it is worth, and posting
+   it moves the stock, writes the movement trail and raises one variance entry
+   against فروق جرد المخزون. The note under the sheet puts the value on screen
+   next to the ledger, so the two can be compared instead of assumed. */
+
+const SC_ACC='فروق جرد المخزون';
+function scAcc(){
+  if(typeof ensureAcc==='function')return ensureAcc(SC_ACC,'مصروفات','5','5107');
+  db.coa=db.coa||[];
+  if(!db.coa.some(a=>a.name===SC_ACC))db.coa.push({code:'5107',name:SC_ACC,type:'مصروفات',parent:'5',openBal:0});
+  return SC_ACC;
+}
+function scSheet(){
+  if(!window.__scSheet)window.__scSheet={dt:(typeof today==='function'?today():''),note:'',counted:{}};
+  return window.__scSheet;
+}
+function scCost(it){return +it.cost||+it.price||0}
+function scRows(){
+  const s=scSheet();
+  return (db.items||[]).map(it=>{
+    const sys=+it.qty||0;
+    const has=Object.prototype.hasOwnProperty.call(s.counted,it.name)&&s.counted[it.name]!=='';
+    const counted=has?(+s.counted[it.name]||0):null;
+    const diff=has?counted-sys:0;
+    const cost=scCost(it);
+    return {it:it,sys:sys,has:has,counted:counted,diff:diff,cost:cost,val:diff*cost};
+  });
+}
+function scTotals(){
+  const rows=scRows();
+  return rows.reduce((s,r)=>{
+    if(!r.has)return s;
+    s.lines++;
+    if(r.diff<0){s.short+=Math.abs(r.diff);s.shortVal+=Math.abs(r.val)}
+    if(r.diff>0){s.over+=r.diff;s.overVal+=r.val}
+    s.net+=r.val;
+    return s;
+  },{lines:0,short:0,over:0,shortVal:0,overVal:0,net:0});
+}
+function scSet(i,v){
+  const it=(db.items||[])[i]; if(!it)return;
+  const s=scSheet();
+  if(v==='')delete s.counted[it.name]; else s.counted[it.name]=v;
+  render();
+}
+function scSetDate(v){scSheet().dt=v}
+function scSetNote(v){scSheet().note=v}
+function scClear(){window.__scSheet={dt:today(),note:'',counted:{}};render()}
+function scFillAll(){
+  const s=scSheet();
+  (db.items||[]).forEach(it=>{s.counted[it.name]=String(+it.qty||0)});
+  render();
+}
+/* post the whole sheet: stock, movement trail, one variance entry */
+function scPost(){
+  const s=scSheet();
+  const rows=scRows().filter(r=>r.has&&Math.abs(r.diff)>0.0001);
+  if(!rows.length){toast(T('مفيش فروق في الجرد ده','This count shows no differences'),'warn');return 0}
+  if(typeof canDo==='function'&&!canDo('inv','edit')&&!canDo('acc','edit')){
+    toast(T('مش عندك صلاحية ترحيل الجرد','You cannot post a stock count'),'bad');return 0;
+  }
+  const acc=scAcc();
+  const dt=s.dt||today();
+  const ref='SC-'+((db.adjustments||[]).length+1);
+  const t=scTotals();
+  db.adjustments=db.adjustments||[];
+  rows.forEach(r=>{
+    db.adjustments.push({id:'ADJ-'+((db.adjustments||[]).length+1),dt:dt,item:r.it.name,qty:r.counted,
+      reason:s.note||T('جرد فعلي','Physical count')});
+    if(typeof stockPostMove==='function')
+      stockPostMove({dt:dt,type:T('تسوية جرد','Stock count'),item:r.it.name,wh:r.it.wh,
+        qty:Math.abs(r.diff),dir:r.diff>0?1:-1,ref:ref,unitCost:r.cost,note:s.note||''});
+    r.it.qty=r.counted;
+  });
+  const lines=[];
+  const shortVal=Math.round(t.shortVal*100)/100, overVal=Math.round(t.overVal*100)/100;
+  if(shortVal)lines.push({acc:acc,dr:shortVal,cr:0,desc:T('عجز جرد','Count shortage')},
+                         {acc:ACC.inv,dr:0,cr:shortVal,desc:T('عجز جرد','Count shortage')});
+  if(overVal)lines.push({acc:ACC.inv,dr:overVal,cr:0,desc:T('زيادة جرد','Count surplus')},
+                        {acc:acc,dr:0,cr:overVal,desc:T('زيادة جرد','Count surplus')});
+  const entry=postJE(dt,ref,T('تسوية جرد مخزون','Stock count adjustment')+' - '+ref,lines);
+  if(typeof log==='function')log(T('ترحيل جرد ','Posted stock count ')+ref);
+  try{save()}catch(e){}
+  window.__scLast={ref:ref,entry:entry.id,net:Math.round(t.net*100)/100,lines:rows.length,dt:dt};
+  window.__scSheet={dt:today(),note:'',counted:{}};
+  toast(T('تم ترحيل الجرد: ','Stock count posted: ')+rows.length+' '+T('صنف','items'),'ok');
+  render();
+  return rows.length;
+}
+/* what this screen's own count entries have posted to the variance account */
+function scPostedNet(){
+  let n=0;
+  (db.journals||[]).forEach(j=>{
+    if(!/^SC-/.test(String(j.ref||'')))return;
+    (j.lines||[]).forEach(l=>{if(l.acc===SC_ACC)n+=(+l.dr||0)-(+l.cr||0)});
+  });
+  return Math.round(n*100)/100;
+}
+function scLedgerVar(){
+  const acc=scAcc();
+  const r=accTotalsRange(acc,'','');
+  /* an expense account: a debit balance is a net shortage, a credit is a surplus */
+  return Math.round(r.net*100)/100;
+}
+function scStockValue(){
+  return Math.round((db.items||[]).reduce((s,i)=>s+(+i.qty||0)*scCost(i),0)*100)/100;
+}
+function scInvAccount(){
+  return Math.round(accTotalsRange(ACC.inv,'','').net*100)/100;
+}
+function stockCountSheetView(B){
+  const s=scSheet();
+  const rows=scRows();
+  const t=scTotals();
+  const stockVal=scStockValue(), invAcc=scInvAccount();
+  const stockTie=Math.abs(stockVal-invAcc)<1;
+  const varLedger=scLedgerVar();
+  const last=window.__scLast;
+  const adjCount=(db.adjustments||[]).length;
+  B.innerHTML=`${pageHead(T('الجرد وتسوية المخزون','Stock count & adjustment'),
+    T('اكتب اللي لقيته فعلاً في المخزن لكل صنف. الشاشة بتحسب الفرق وقيمته، والترحيل بيحرّك المخزون ويسجّل الحركة ويرحّل قيد الفروق على حساب فروق جرد المخزون.',
+      'Enter what you actually found for each item. The sheet works out the difference and what it is worth; posting moves the stock, records the movement and raises the variance entry against the stock count adjustment account.'),
+    '', 'check')}
+  <div class="kpis k4">
+    <div class="kpi"><small>${T('أصناف اتجردت','Items counted')}</small><b>${fmtNum(t.lines,0)} ${T('من','of')} ${fmtNum(rows.length,0)}</b></div>
+    <div class="kpi"><small>${T('عجز','Shortage')}</small><b style="color:${t.shortVal>0.5?'var(--bad)':'var(--brand)'}">${money2(t.shortVal)}</b></div>
+    <div class="kpi"><small>${T('زيادة','Surplus')}</small><b style="color:${t.overVal>0.5?'var(--brand)':'var(--muted)'}">${money2(t.overVal)}</b></div>
+    <div class="kpi"><small>${T('صافي فرق الجرد','Net variance')}</small><b style="color:${Math.abs(t.net)>0.5?(t.net<0?'var(--bad)':'var(--brand)'):'var(--muted)'}">${money2(t.net)}</b></div>
+  </div>
+  <div class="card"><div class="form-grid">
+    <div class="field"><label>${T('تاريخ الجرد','Count date')}</label><input class="inp" type="date" value="${esc2(s.dt)}" onchange="scSetDate(this.value)"></div>
+    <div class="field"><label>${T('ملاحظة','Note')}</label><input class="inp" value="${esc2(s.note)}" placeholder="${T('تالف، فقد، خطأ تسجيل…','Damage, loss, counting error…')}" onchange="scSetNote(this.value)"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scFillAll()">${T('املا الكل بالرصيد المسجّل','Fill with recorded quantities')}</button></div>
+    <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scClear()">${T('شيل الجرد','Clear the sheet')}</button></div>
+    <div class="field"><label>&nbsp;</label><button class="btn" onclick="scPost()">${icon('check')} ${T('ترحيل الجرد','Post the count')}</button></div>
+  </div></div>
+  <div class="card">
+    <div class="table-wrap mtbl-wrap">
+      <table class="tbl mtbl"><thead><tr>
+        <th>${T('الصنف','Product')}</th>
+        <th style="text-align:center">${T('المسجّل','Recorded')}</th>
+        <th style="text-align:center">${T('الفعلي','Counted')}</th>
+        <th style="text-align:center">${T('الفرق','Variance')}</th>
+        <th style="text-align:end">${T('التكلفة','Unit cost')}</th>
+        <th style="text-align:end">${T('قيمة الفرق','Variance value')}</th></tr></thead>
+      <tbody>${rows.map((r,i)=>`<tr>
+        <td><b>${esc2(r.it.name)}</b></td>
+        <td class="num" style="text-align:center">${fmtNum(r.sys)}</td>
+        <td style="text-align:center"><input class="inp" style="max-width:96px;text-align:center;padding:5px 7px" type="number" step="any" value="${r.has?r.counted:''}" placeholder="—" onchange="scSet(${i},this.value)"></td>
+        <td class="num" style="text-align:center;color:${r.diff<-0.0001?'var(--bad)':r.diff>0.0001?'var(--brand)':'var(--muted)'}">${r.has&&r.diff?fmtNum(r.diff):'—'}</td>
+        <td class="num" style="text-align:end;color:var(--muted)">${money2(r.cost)}</td>
+        <td class="num" style="text-align:end;font-weight:700;color:${r.val<-0.5?'var(--bad)':r.val>0.5?'var(--brand)':'var(--muted)'}">${r.has&&Math.abs(r.val)>0.005?money2(r.val):'—'}</td></tr>`).join('')
+        ||`<tr><td colspan="6">${emptyState(T('مفيش أصناف','No products'))}</td></tr>`}
+      </tbody>
+      <tfoot><tr style="font-weight:800">
+        <td colspan="3">${T('الإجمالي','Total')}</td>
+        <td class="num" style="text-align:center">${fmtNum(t.over-t.short)}</td>
+        <td></td>
+        <td class="num" style="text-align:end">${money2(t.net)}</td></tr></tfoot>
+    </table></div>
+    <div class="mtbl-hint">⇠ ${T('اسحب الجدول تشوف التكلفة وقيمة الفرق','Swipe the table for unit cost and variance value')}</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
+      ${Math.abs(t.net)>0.5?`${T('صافي فرق الجرد على الشاشة ','Net variance on the sheet ')}<b style="color:var(--brand)">${money2(t.net)}</b>
+      ${T(' (',' (')}${t.net>0?T('زيادة','surplus'):T('عجز','shortage')}${T(') بيتحسب على حساب '+SC_ACC+': العجز مدين والزيادة دائن. رصيد الحساب دلوقتي ','): the account is debited for a shortage and credited for a surplus. Its balance is now ')}<b>${money2(varLedger)}</b>
+      ${T(' ويبقى ',' and becomes ')}<b>${money2(varLedger-t.net)}</b>${T(' بعد الترحيل',' once posted')}<br>`:''}
+      ${T('قيود الجرد اللي رحّلتها الشاشة (موجب = عجز) ','Count entries this screen posted (positive = shortage) ')}<b style="color:var(--brand)">${money2(scPostedNet())}</b>
+      ${T(' · رصيد حساب '+SC_ACC+' في الدفاتر ',' · ledger balance of '+SC_ACC+' ')}<b style="color:var(--brand)">${money2(varLedger)}</b>
+      ${Math.abs(varLedger-scPostedNet())<1?T(' (كلهم من الشاشة)',' (all of it came from this screen)')
+        :T(' · الفرق ',' · the rest, ')+money2(varLedger-scPostedNet())+T(' جاي من تسويات مخزون اتسجلت من برّه الشاشة',' came from stock adjustments recorded outside this screen')}
+      <br>${T('قيمة المخزون من الأصناف ','Stock value from the items ')}<b style="color:${stockTie?'var(--brand)':'var(--bad)'}">${money2(stockVal)}</b>
+      ${T(' · رصيد حساب المخزون في الدفاتر ',' · inventory account in the ledger ')}<b style="color:${stockTie?'var(--brand)':'var(--bad)'}">${money2(invAcc)}</b>
+      ${stockTie?'':`<span style="color:var(--bad)"> — ${T('فيه فرق','the two differ')} ${money2(stockVal-invAcc)}</span>`}
+      ${last?`<br>${T('آخر جرد مرحّل: ','Last posted count: ')}<b>${esc2(last.ref)}</b> · ${T('صافي ','net ')}<b>${money2(last.net)}</b> · ${T('قيد ','entry ')}<b>${esc2(last.entry)}</b>`:''}
+    </div>
+  </div>
+  <div class="card tight">
+    <div class="card-h" style="padding:14px 18px 0"><h3>${T('تسويات سابقة','Past adjustments')}</h3><span class="sp"></span><span class="badge">${adjCount}</span></div>
+    <div class="table-wrap" style="border:0;border-radius:0"><table class="tbl compact"><thead><tr>
+      <th>${T('الرقم','No.')}</th><th>${T('التاريخ','Date')}</th><th>${T('الصنف','Product')}</th>
+      <th style="text-align:end">${T('الرصيد بعد الجرد','Counted')}</th><th>${T('السبب','Reason')}</th></tr></thead><tbody>
+      ${(db.adjustments||[]).slice().reverse().slice(0,12).map(a=>`<tr><td class="mono">${esc2(a.id||'')}</td><td class="mono">${fmtDate(a.dt)}</td>
+        <td>${esc2(a.item||'')}</td><td class="num" style="text-align:end">${fmtNum(a.qty,0)}</td><td>${esc2(a.reason||'—')}</td></tr>`).join('')
+        ||`<tr><td colspan="5">${emptyState(T('لا تسويات بعد','No adjustments yet'))}</td></tr>`}
+    </tbody></table></div>
+  </div>`;
+}
+
+/* the demo opens on a count already in progress: two items short, one over */
+function seedDemoCount(){
+  try{
+    if(typeof DEMO==='undefined'||!DEMO)return false;
+    if(typeof db==='undefined'||!db||!Array.isArray(db.items))return false;
+    if(window.__scSeeded)return true;
+    const s=scSheet();
+    if(Object.keys(s.counted||{}).length)return true;
+    const picks=(db.items||[]).filter(i=>(+i.qty||0)>20).slice(0,6);
+    if(picks.length<4)return false;
+    picks.forEach((it,i)=>{
+      const q=+it.qty||0;
+      if(i===1)s.counted[it.name]=String(Math.max(0,q-2));
+      else if(i===2)s.counted[it.name]=String(Math.max(0,q-5));
+      else if(i===3)s.counted[it.name]=String(q+4);
+      else s.counted[it.name]=String(q);
+    });
+    window.__scSeeded=true;
+    return true;
+  }catch(e){return false}
+}
+
+(function(){
+  if(typeof installStockTabs!=='function')return;
+  const __ist=installStockTabs;
+  installStockTabs=function(){
+    __ist();
+    const m=MODS.find(x=>x.id==='inv'); if(!m)return;
+    const t=m.tabs.find(x=>x.id==='adj');
+    if(t)t.custom=stockCountSheetView;
+  };
+})();
+
+[0,800,2000].forEach(ms=>setTimeout(seedDemoCount,ms));
