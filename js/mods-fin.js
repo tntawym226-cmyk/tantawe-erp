@@ -747,6 +747,18 @@ function finDemo(){
       {id:'EXP-2',dt:finDay(-2),emp:emps[1]||'',type:'دعاية وإعلان',amt:2400,note:'بوسترات معرض',state:'بانتظار الاعتماد'},
       {id:'EXP-3',dt:finDay(-9),emp:emps[2]||'',type:'صيانة وتشغيل',amt:1200,note:'صيانة سيارة التوزيع',state:'مدفوع'}
     ];
+    /* a paid claim has to be in the books: expense recognised, money out */
+    (db.expenseClaims||[]).filter(c=>c.state==='مدفوع').forEach(c=>{
+      if((db.journals||[]).some(j=>j.ref===c.id))return;
+      const acc2=ensureAcc(c.type||'مصاريف عمومية وإدارية','مصروفات','5','5103');
+      const ch2=defaultChannel();
+      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:c.dt||today(),ref:c.id,
+        desc:T('مطالبة مصروف','Expense claim')+' - '+(c.emp||''),
+        lines:[{acc:acc2,dr:+c.amt||0,cr:0,desc:c.note||c.type||''},
+               {acc:ch2,dr:0,cr:+c.amt||0,desc:T('صرف من الخزينة','Paid from cash')}]});
+      const chn=(db.channels||[]).find(x=>x.name===ch2);
+      if(chn)chn.balance=(+chn.balance||0)-(+c.amt||0);
+    });
   }
   if(!(db.bankStatements||[]).length){
     const bank=((db.channels||[]).find(c=>c.type==='بنك')||{}).name||((db.channels||[])[0]||{}).name||'';
