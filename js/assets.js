@@ -56,7 +56,7 @@ function depPostedIn(asset,month){
 /* one row per asset for the chosen month */
 function depRows(month){
   month=month||depCurMonth();
-  return (db.fixedAssets||[]).map(a=>{
+  return (db.fixedAssets||[]).filter(a=>!a.disposed).map(a=>{
     const monthly=depMonthly(a);
     const posted=depPostedIn(a.name,month);
     const due=Math.round((monthly-posted)*100)/100;
@@ -199,7 +199,8 @@ function seedDemoAssets(){
       {code:'FA-002',name:'معدات مطبخ',dt:'2024-06-10',val:96000,salvage:0,lifeYears:4,prior:6},
       {code:'FA-003',name:'أجهزة كمبيوتر',dt:'2024-09-01',val:72000,salvage:0,lifeYears:3,prior:4},
       {code:'FA-004',name:'أثاث مكتبي',dt:'2026-11-20',val:60000,salvage:0,lifeYears:8,prior:0},
-      {code:'FA-005',name:'ماكينة قديمة',dt:'2022-01-10',val:24000,salvage:0,lifeYears:2,prior:24}
+      {code:'FA-005',name:'ماكينة قديمة',dt:'2022-01-10',val:24000,salvage:0,lifeYears:2,prior:24},
+      {code:'FA-006',name:'سيارة مبيعات قديمة',dt:'2021-03-01',val:180000,salvage:0,lifeYears:5,prior:50}
     ];
     const month=depCurMonth();
     const prevEnd=depLastDay(depShift(month,-1));
@@ -221,6 +222,15 @@ function seedDemoAssets(){
         a.accDep=amt;
       }
     });
+    /* the register has to be on the books: an opening entry puts the assets in
+       against capital, so the asset account and the register agree from the start */
+    const gross=db.fixedAssets.reduce((s,a)=>s+(+a.val||0),0);
+    if(gross>0&&!db.journals.some(j=>String(j.ref||'')==='FA-OPEN')){
+      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:'2022-01-01',ref:'FA-OPEN',
+        desc:T('أصول ثابتة افتتاحية','Opening fixed assets'),
+        lines:[{acc:DEP_PARENT,dr:gross,cr:0,desc:T('أصول ثابتة','Fixed assets')},
+               {acc:'رأس المال',dr:0,cr:gross,desc:T('رصيد افتتاحي','Opening balance')}]});
+    }
     try{save()}catch(e){}
     return true;
   }catch(e){return false}
