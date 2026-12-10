@@ -756,15 +756,32 @@ function finDemo(){
       {dt:finDay(-2),bank,desc:'مصاريف بنكية',amt:180,dir:'صادر',matched:'مطابق'}
     ];
   }
+  /* an unallocated receipt and payment for the reconciliation screen - posted to
+     the ledger like any other receipt, so the customer and supplier accounts are
+     not quietly short by the amount of the money that actually moved */
   if(!(db.collections||[]).some(c=>!(c.alloc||[]).length)){
     db.collections=db.collections||[];
-    db.collections.push({id:'RCPT-1007',dt:finDay(-1),cust:(custs[0]||''),chan:defaultChannel(),
-      amt:9500,note:'تحويل بنكي 91234',alloc:[]});
+    const r={id:'RCPT-1007',dt:finDay(-1),cust:(custs[0]||''),chan:defaultChannel(),
+      amt:9500,note:'تحويل بنكي 91234',alloc:[]};
+    db.collections.push(r);
+    const ch=(db.channels||[]).find(x=>x.name===r.chan);
+    if(ch)ch.balance=(+ch.balance||0)+(+r.amt||0);
+    if(!(db.journals||[]).some(j=>j.ref===r.id))
+      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:r.dt,ref:r.id,
+        desc:T('تحصيل من ','Receipt from ')+r.cust,
+        lines:[{acc:r.chan,dr:r.amt,cr:0},{acc:ACC.ar,dr:0,cr:r.amt}]});
   }
   if(!(db.payments||[]).some(c=>!(c.alloc||[]).length)){
     db.payments=db.payments||[];
-    db.payments.push({id:'PAY-1004',dt:finDay(-2),vnd:(vnds[0]||''),chan:defaultChannel(),
-      amt:6000,note:'دفعة مقدمة',alloc:[]});
+    const pay={id:'PAY-1004',dt:finDay(-2),vnd:(vnds[0]||''),chan:defaultChannel(),
+      amt:6000,note:'دفعة مقدمة',alloc:[]};
+    db.payments.push(pay);
+    const ch2=(db.channels||[]).find(x=>x.name===pay.chan);
+    if(ch2)ch2.balance=(+ch2.balance||0)-(+pay.amt||0);
+    if(!(db.journals||[]).some(j=>j.ref===pay.id))
+      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:pay.dt,ref:pay.id,
+        desc:T('دفعة إلى ','Payment to ')+pay.vnd,
+        lines:[{acc:ACC.ap,dr:pay.amt,cr:0},{acc:pay.chan,dr:0,cr:pay.amt}]});
   }
   (db.leaves||[]).forEach((l,i)=>{ if(!l.st)l.st=(i<2?'معتمد':i===2?'مرفوض':'معلّق') });
   if(!(db.chatter||[]).length){
