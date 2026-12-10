@@ -112,14 +112,17 @@ function hrMarkToday(){
 /* ---------------- payroll run ---------------- */
 function hrPayrollView(B){
   const month=HR.month||hrMonthKey();
-  const posted=hrPayrollExists(month);
-  const lines=hrEmps().map(e=>hrLine(e,month));
+  const postedRun=(db.payrolls||[]).find(p=>p.month===month);
+  const posted=!!postedRun;
+  /* a posted run is a document: it shows what was posted, not a live recalculation
+     of today's attendance and advances, which would drift from its own entry */
+  const lines=postedRun?(postedRun.lines||[]):hrEmps().map(e=>hrLine(e,month));
   const tot=lines.reduce((s,l)=>({basic:s.basic+l.basic,absence:s.absence+l.absence,advance:s.advance+l.advance,
     bonus:s.bonus+l.bonus,net:s.net+l.net}),{basic:0,absence:0,advance:0,bonus:0,net:0});
   B.innerHTML=`
   <div class="page-head"><div class="ph-t">
     <h1><span class="em">${icon('coins')}</span> ${T('مسير الرواتب','Payroll run')}</h1>
-    <p>${T('الراتب الأساسي ناقص خصم الغياب والسلف. الترحيل بيعمل قيد واحد متوازن: مصروف الرواتب مقابل السلف والنقدية.','Basic salary less absence and advances. Posting writes one balanced entry: salaries expense against advances and cash.')}</p>
+    <p>${T('الراتب الأساسي ناقص خصم الغياب والسلف. الترحيل بيسجل استحقاق: مصروف الرواتب المكتسبة مقابل السلف ورواتب مستحقة، والصرف بعد كده بينزّل المستحق ويطلع من الخزينة.','Basic salary less absence and advances. Posting records an accrual: the salary earned as expense against advances and a payroll payable; paying it later clears that payable against cash.')}</p>
   </div><div class="ph-a">
     <button class="btn sec" onclick="go('hr','reg')">${T('سجل الحضور','Attendance')}</button>
     <button class="btn sec" onclick="window.print()">${icon('print')} ${T('طباعة','Print')}</button>
@@ -137,7 +140,7 @@ function hrPayrollView(B){
 
   <div class="card tight">
     <div class="card-h" style="padding:14px 18px 0"><h3>${esc2(hrMonthLabel(month))}</h3><span class="sp"></span>
-      ${posted?'':`<button class="btn green" onclick="hrPostPayroll()">${icon('check')} ${T('ترحيل ودفع المسير','Post & pay payroll')}</button>`}</div>
+      ${posted?'':`<button class="btn green" onclick="hrPostPayroll()">${icon('check')} ${T('ترحيل المسير (استحقاق)','Post payroll (accrual)')}</button>`}</div>
     <div class="table-wrap" style="border:0;border-radius:0">
       <table class="tbl"><thead><tr>
         <th>${T('الموظف','Employee')}</th><th>${T('القسم','Department')}</th>
@@ -165,13 +168,33 @@ function hrPayrollView(B){
     <div class="card-h" style="padding:14px 18px 0"><h3>${T('المسيرات المرحّلة','Posted runs')}</h3><span class="sp"></span><span class="badge">${(db.payrolls||[]).length}</span></div>
     <div class="table-wrap" style="border:0;border-radius:0"><table class="tbl compact"><thead><tr>
       <th>${T('الرقم','No.')}</th><th>${T('الشهر','Month')}</th><th>${T('الموظفون','Employees')}</th>
-      <th style="text-align:end">${T('الصافي','Net')}</th><th>${T('القيد','Entry')}</th></tr></thead><tbody>
-      ${(db.payrolls||[]).slice().reverse().map(p=>`<tr><td class="mono">${esc2(p.id)}</td>
+      <th style="text-align:end">${T('الصافي','Net')}</th><th>${T('القيد','Entry')}</th>
+      <th style="text-align:center">${T('الصرف','Paid')}</th><th style="text-align:center">${T('تنفيذ','Action')}</th></tr></thead><tbody>
+      ${(db.payrolls||[]).slice().reverse().map(p=>{const i=(db.payrolls||[]).indexOf(p);const paid=hrRunPaid(p);return `<tr><td class="mono">${esc2(p.id)}</td>
         <td>${esc2(hrMonthLabel(p.month))}</td><td>${fmtNum((p.lines||[]).length,0)}</td>
-        <td class="num" style="text-align:end">${money2(p.total)}</td><td class="mono">${esc2(p.entry||'—')}</td></tr>`).join('')
-        ||`<tr><td colspan="5"><div class="empty"><div class="e-ic">${icon('coins')}</div><b>${T('لا مسيرات بعد','No payroll posted yet')}</b></div></td></tr>`}
+        <td class="num" style="text-align:end">${money2(p.total)}</td><td class="mono">${esc2(p.entry||'—')}</td>
+        <td style="text-align:center">${paid?badge(T('مصروف','Paid'),'ok'):badge(T('مستحق','Owed'),'warn')}</td>
+        <td style="text-align:center">${paid?`<span style="font-size:11px;color:var(--muted)">${esc2(p.paidEntry||'')}</span>`:`<button class="btn sec" onclick="hrPayRun(${i})">${T('صرف','Pay')}</button>`}</td></tr>`}).join('')
+        ||`<tr><td colspan="7"><div class="empty"><div class="e-ic">${icon('coins')}</div><b>${T('لا مسيرات بعد','No payroll posted yet')}</b></div></td></tr>`}
     </tbody></table></div>
+    <div style="font-size:12px;color:var(--muted);padding:0 18px 14px;line-height:1.7">
+      ${(()=>{const unpaid=(db.payrolls||[]).filter(p=>!hrRunPaid(p));
+        const due=Math.round(unpaid.reduce((x,p)=>x+(+p.total||0),0)*100)/100;
+        const led=Math.round((-accTotalsRange(hrPayAcc(),'','').net)*100)/100;
+        const tie=Math.abs(due-led)<1;
+        return `${T('صافي مسيرات لسه ما اتصرفتش ','Net on runs not yet paid ')}<b style="color:${tie?'var(--brand)':'var(--bad)'}">${money2(due)}</b>${T(' · حساب '+hrPayAcc()+' في الدفاتر ',' · '+hrPayAcc()+' in the ledger ')}<b style="color:${tie?'var(--brand)':'var(--bad)'}">${money2(led)}</b>${tie?'':`<span style="color:var(--bad)"> — ${T('فيه فرق','the two differ')} ${money2(due-led)}</span>`}`})()}
+      <br>${T('مصروف الرواتب في الدفاتر هو اللي الموظفين استحقوه، مش اللي اتصرف: خصم الغياب بينزّل المصروف، والسلف بتتسدد من مستحقها، والباقي بيفضل مستحق لحد الصرف.',
+        'The salary expense in the ledger is what staff earned, not what was paid: an absence deduction lowers the expense, advances settle against their own receivable, and the rest stays a payable until it is paid.')}
+    </div>
   </div>`;
+}
+function hrSalAcc(){ return ensureAcc('الرواتب والأجور','مصروفات','5','5102') }
+function hrAdvAcc(){ return ensureAcc('سلف الموظفين','أصول','11','1106') }
+function hrPayAcc(){ return ensureAcc('رواتب مستحقة','التزامات','2','2107') }
+function hrRunPaid(p){ return p&&(p.paid===true||(p.paid===undefined&&!!p.paidFrom)) }
+function hrMonthEnd(month){
+  const y=+String(month).slice(0,4), m=+String(month).slice(5,7);
+  const d=new Date(y,m,0); return d.toISOString().slice(0,10);
 }
 function hrPostPayroll(){
   if(!guardWrite('create'))return;
@@ -179,27 +202,48 @@ function hrPostPayroll(){
   if(hrPayrollExists(month)){toast(T('المسير مرحّل بالفعل','This month is already posted'),'warn');return}
   const lines=hrEmps().map(e=>hrLine(e,month));
   if(!lines.length){toast(T('لا موظفين','No employees'),'bad');return}
-  const tot=lines.reduce((s,l)=>({basic:s.basic+l.basic,absence:s.absence+l.absence,advance:s.advance+l.advance,net:s.net+l.net}),
-    {basic:0,absence:0,advance:0,net:0});
+  const tot=lines.reduce((s,l)=>({basic:s.basic+l.basic,absence:s.absence+l.absence,advance:s.advance+l.advance,
+    bonus:s.bonus+(l.bonus||0),net:s.net+l.net}),{basic:0,absence:0,advance:0,bonus:0,net:0});
   const id='PR-'+((db.payrolls||[]).length+1);
-  const ch=defaultChannel();
-  const advAcc=ensureAcc('سلف الموظفين','أصول','11','1106');
-  const salAcc=ensureAcc('الرواتب والأجور','مصروفات','5','5102');
-  const je=postJE(today(),id,T('مسير رواتب','Payroll run')+' '+hrMonthLabel(month),[
-    {acc:salAcc,dr:tot.basic,cr:0,desc:T('رواتب الشهر','Monthly salaries')},
-    {acc:advAcc,dr:0,cr:tot.advance,desc:T('خصم سلف','Advance deductions')},
-    {acc:ch,dr:0,cr:+(tot.basic-tot.advance).toFixed(2),desc:T('صافي مدفوع','Net paid')}
+  const dt=hrMonthEnd(month);
+  const earned=+(tot.basic-tot.absence+tot.bonus).toFixed(2);
+  /* accrued, not paid: the expense is the salary the staff earned this month,
+     the advance deduction settles what they already took, and the rest becomes
+     a payable until the money actually leaves the bank. */
+  const je=postJE(dt,id,T('مسير رواتب','Payroll run')+' '+hrMonthLabel(month),[
+    {acc:hrSalAcc(),dr:earned,cr:0,desc:T('رواتب الشهر المكتسبة','Salary earned this month')},
+    {acc:hrAdvAcc(),dr:0,cr:+tot.advance.toFixed(2),desc:T('خصم سلف','Advance deductions')},
+    {acc:hrPayAcc(),dr:0,cr:+tot.net.toFixed(2),desc:T('صافي مستحق للموظفين','Net owed to staff')}
   ]);
-  const chan=(db.channels||[]).find(c=>c.name===ch);
-  if(chan)chan.balance=(+chan.balance||0)-(tot.basic-tot.advance);
   db.payrolls=db.payrolls||[];
-  db.payrolls.push({id,month,total:+(tot.basic-tot.advance).toFixed(2),lines,entry:je.id,
-    dt:today(),paidFrom:ch});
+  db.payrolls.push({id,month,total:+tot.net.toFixed(2),earned,advance:+tot.advance.toFixed(2),
+    lines,entry:je.id,dt,paid:false,paidEntry:'',paidFrom:''});
   /* the advances this run settled are marked so they are not deducted twice */
   (db.advances||[]).forEach(a=>{ if(a.emp&&!a.paidIn&&lines.some(l=>l.emp===a.emp))a.paidIn=id });
-  log('ترحيل مسير رواتب '+hrMonthLabel(month)+' بصافي '+tot.net);
-  save();render();
-  toast(T('تم ترحيل المسير وقيده','Payroll posted with its entry'),'ok');
+  if(typeof log==='function')log(T('ترحيل مسير رواتب ','Posted payroll ')+hrMonthLabel(month)+' · '+money2(tot.net));
+  try{save()}catch(e){}
+  toast(T('تم ترحيل المسير كاستحقاق ','Payroll accrued ')+money2(tot.net),'ok');
+  render();
+  return true;
+}
+function hrPayRun(i,chName){
+  if(!guardWrite('create'))return false;
+  const p=(db.payrolls||[])[i];
+  if(!p||hrRunPaid(p))return false;
+  const ch=chName||defaultChannel();
+  const amt=+p.total||0;
+  if(!(amt>0))return false;
+  const je=postJE(today(),p.id+'-PAY',T('صرف رواتب','Payroll paid')+' '+hrMonthLabel(p.month),[
+    {acc:hrPayAcc(),dr:amt,cr:0,desc:T('سداد مستحق الرواتب','Payroll payable settled')},
+    {acc:ch,dr:0,cr:amt,desc:T('صرف من الخزينة','Paid from cash')}]);
+  const chan=(db.channels||[]).find(c=>c.name===ch);
+  if(chan)chan.balance=(+chan.balance||0)-amt;
+  p.paid=true; p.paidEntry=je.id; p.paidFrom=ch; p.paidAt=today();
+  if(typeof log==='function')log(T('صرف مسير رواتب ','Paid payroll ')+p.id+' · '+money2(amt));
+  try{save()}catch(e){}
+  toast(T('تم صرف الرواتب ','Payroll paid ')+money2(amt),'ok');
+  render();
+  return true;
 }
 
 /* ---------------- install ---------------- */
@@ -222,3 +266,21 @@ function installHrTabs(){
   })}catch(e){}
   if(!window.HR)window.HR={month:hrMonthKey()};
 }
+
+/* the demo needs one posted payroll run, accrued and not yet paid, so the
+   payroll screen shows both the run and the payable it leaves behind */
+function seedDemoPayroll(){
+  try{
+    if(typeof DEMO==='undefined'||!DEMO)return false;
+    if(typeof db==='undefined'||!db)return false;
+    if((db.payrolls||[]).length)return true;
+    if(!hrEmps().length)return false;
+    const cur=hrMonthKey();
+    const y=+cur.slice(0,4), m=+cur.slice(5,7);
+    const d=new Date(y,m-2,1);
+    const prev=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    HR.month=prev;
+    return hrPostPayroll()!==false;
+  }catch(e){return false}
+}
+[1200,2400].forEach(ms=>setTimeout(seedDemoPayroll,ms));
