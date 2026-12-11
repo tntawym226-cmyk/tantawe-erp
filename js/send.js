@@ -50,14 +50,27 @@ async function htmlPdfBlob(html){
     await new Promise(r=>{frame.onload=r;frame.srcdoc=html});
     await new Promise(r=>setTimeout(r,350));
     const doc=frame.contentDocument;
-    const canvas=await html2canvas(doc.body,{backgroundColor:'#ffffff',scale:2,useCORS:true,
-      windowWidth:820,windowHeight:Math.max(1160,doc.body.scrollHeight)});
-    const url=canvas.toDataURL('image/jpeg',0.92);
+    /* html-to-image hands the page to the browser itself (SVG foreignObject), so
+       Arabic is shaped by the same text engine that prints it; the other
+       rasteriser drew bold Arabic words without their spaces */
+    let url='';
+    if(window.htmlToImage&&window.htmlToImage.toJpeg){
+      const box=doc.body;
+      url=await window.htmlToImage.toJpeg(box,{quality:0.92,pixelRatio:2,backgroundColor:'#ffffff',
+        width:820,height:Math.max(1160,box.scrollHeight)});
+    }else{
+      const canvas=await html2canvas(doc.body,{backgroundColor:'#ffffff',scale:2,useCORS:true,
+        windowWidth:820,windowHeight:Math.max(1160,doc.body.scrollHeight)});
+      url=canvas.toDataURL('image/jpeg',0.92);
+    }
+    const probe=new Image();
+    await new Promise((res,rej)=>{probe.onload=res;probe.onerror=rej;probe.src=url});
+    const wPx=probe.naturalWidth||820, hPx=probe.naturalHeight||1160;
     const b64=url.split(',')[1];
     const bin=atob(b64);
     const bytes=new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-    const pdf=jpegToPdf(bytes,canvas.width,canvas.height);
+    const pdf=jpegToPdf(bytes,wPx,hPx);
     return new Blob([pdf],{type:'application/pdf'});
   }finally{ frame.remove() }
 }

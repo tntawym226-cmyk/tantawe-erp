@@ -203,6 +203,11 @@ function docPreview(d){
       <div class="field"><label>${T('الحالة','Status')}</label><div>${docStatusBadge(d)}</div></div>
       <div class="field"><label>${T('الإجمالي','Total')}</label><div class="num">${money2(d.total)}</div></div>
     </div>
+    <div class="mob-tot">
+      <div><span>${T('الإجمالي قبل الضريبة','Subtotal')}</span><b>${money2(t.untaxed)}</b></div>
+      <div><span>${T('الضريبة','Tax')}</span><b>${money2(t.tax)}</b></div>
+      <div class="big"><span>${T('الإجمالي','Total')}</span><b>${money2(t.total)}</b></div>
+    </div>
     <div class="table-wrap" style="margin-top:14px">
       <table class="tbl compact"><thead><tr><th>${T('الصنف','Product')}</th><th>${T('الكمية','Qty')}</th><th>${T('السعر','Price')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
       <tbody>${(d.lines||[]).map(l=>`<tr><td>${esc2(l.item)}</td><td class="num">${fmtNum(l.qty,0)}</td><td class="num">${money2(l.price)}</td><td class="num" style="text-align:end">${money2(l._total||((l.qty*l.price)))}</td></tr>`).join('')}</tbody>
