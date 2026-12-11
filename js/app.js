@@ -35,7 +35,7 @@ const MODS=[
  X('je','القيود اليومية','📒','journals',[d('dt','التاريخ'),r('dr','الحساب المدين',CO),r('cr','الحساب الدائن',CO),r('cc','مركز التكلفة','costCenters.name'),n('amt','المبلغ'),t('desc','البيان')],{pf:'docPrefix'}),
  X('ev','سندات الصرف (المصروفات)','💸','expVouchers',[d('dt','التاريخ'),r('expType','نوع المصروف',EXT),r('chan','الخزينة / البنك المصروف منه',CH),n('amt','المبلغ المصروف'),t('desc','البيان / السبب')],{num:1,pf:'docPrefix'}),
  X('rv','سندات القبض (الإيرادات)','💰','revVouchers',[d('dt','التاريخ'),r('revType','نوع الإيراد',RVT),r('chan','الخزينة / البنك المودع فيه',CH),n('amt','المبلغ المحصل'),t('desc','البيان / المصدر')],{num:1,pf:'docPrefix'}),
- X('ch','الخزائن والبنوك','🏦','channels',[t('name','الاسم'),s('type','النوع',['خزينة','بنك']),t('accNo','رقم الحساب / IBAN'),n('balance','الرصيد الافتتاحي')]),
+ X('ch','الخزائن والبنوك','🏦','channels',[t('name','الاسم'),s('type','النوع',['خزينة','بنك']),t('accNo','رقم الحساب / IBAN'),n('balance','الرصيد الحالي')]),
  X('tr','التحويلات المالية','🔁','transfers',[r('from','من',CH),r('to','إلى',CH),d('dt','التاريخ'),n('amt','المبلغ')]),
  X('rec','التسويات البنكية','🏛️','reconciles',[r('bank','البنك',CH),d('dt','التاريخ'),n('stmt','رصيد كشف البنك'),t('note','ملاحظات')]),
  X('cc','مراكز التكلفة','🪙','costCenters',[t('name','المركز'),r('br','الفرع','branches.name'),n('bud','الموازنة')]),
@@ -86,7 +86,7 @@ const MODS=[
  X('pay','سندات الدفع','💳','payments',[d('dt','التاريخ'),r('vnd','المورد',VN),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / التحويل')],{num:1,pf:'docPrefix'}),
  {id:'vs',title:'كشف حسابات الموردين',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','الرصيد'],rows:db.vendors.map(x=>{const a=sum(db.purInvoices.filter(i=>i.vnd==x.name),'total'),b=sum(db.payments.filter(i=>i.vnd==x.name),'amt');return[x.name,money(a),money(b),money(a-b)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
- X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الافتتاحي',0),n('min','حد الطلب',0)],{feat:1}),
+ X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
  {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(i.cost||i.price),money(i.qty*(i.cost||i.price)),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
