@@ -48,8 +48,11 @@ function docView(B,tb){
   if(st.to)rows=rows.filter(d=>d.date<=st.to);
   const q=(st.q||'').toLowerCase();
   if(q)rows=rows.filter(d=>(String(d.no)+' '+d.partner+' '+(d.lines||[]).map(l=>l.item).join(' ')).toLowerCase().includes(q));
-  const totalAll=rows.reduce((s,d)=>s+(+d.total||0),0);
-  const openAll=rows.reduce((s,d)=>s+Math.max(0,(+d.total||0)-docPaid(d)),0);
+  /* a voided document keeps its number and its row, but it is out of the
+     totals and out of what the party still owes */
+  const live=d=>d.status!=='cancelled';
+  const totalAll=rows.filter(live).reduce((s,d)=>s+(+d.total||0),0);
+  const openAll=rows.filter(live).reduce((s,d)=>s+Math.max(0,(+d.total||0)-docPaid(d)),0);
 
   B.innerHTML=`
   ${pageHead(docLab(type),T('مستند بسطور متعددة، ضريبة تلقائية، وترحيل على المخزون والحسابات عند التأكيد.','Multi-line documents, automatic tax, and posting to stock and the ledger on confirm.'),
@@ -75,7 +78,7 @@ function docView(B,tb){
           <th style="text-align:end">${T('المسدد','Paid')}</th><th style="text-align:end">${T('المتبقي','Open')}</th><th></th>
         </tr></thead>
         <tbody>${rows.map(d=>{
-          const open=Math.max(0,(+d.total||0)-docPaid(d));
+          const open=d.status==='cancelled'?0:Math.max(0,(+d.total||0)-docPaid(d));
           return `<tr>
             <td class="mono"><b>${esc2(d.no)}</b></td>
             <td class="mono">${fmtDate(d.date)}</td>
