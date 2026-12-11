@@ -105,7 +105,7 @@ const RARE_TABS={
   cmp:['fy','pd','cur','ug'],
   crm:['lost'],
   rep:['dyn','bal'],
-  sys:['stypes','company','sacc','ssales','spur','sinv','sui','shr','stax','sprint','ssec','sloc','logs','bk','cfields']
+  sys:['stypes','company','sinv','sui','shr','stax','sprint','ssec','sloc','logs','bk','cfields']
 };
 const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',shop:'box2',
   crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};

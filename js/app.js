@@ -151,7 +151,11 @@ const SET=[
 {id:'ssec',title:'الأمان',icon:'🔐',f:[n('sessionMin','مدة الجلسة (دقيقة)'),n('minPwd','أقل طول لكلمة المرور')]},
 {id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[s('lang','اللغة',['العربية (RTL)']),t('tz','المنطقة الزمنية'),s('dateFmt','صيغة التاريخ',['YYYY-MM-DD','DD/MM/YYYY'])]}];
 function b(k,l){return{k,l,t:'b'}}
-SET.forEach(g=>MODS[MODS.length-1].tabs.push({id:g.id,title:g.title,icon:g.icon,settings:g.id}));
+/* كل مجموعة إعدادات ليها باب واحد. المجموعات اللي ليها شاشة جوه الموديول
+   بتاعها (المبيعات، المشتريات، الحسابات) متتكررش في الإعدادات، عشان
+   العميل ما يقفش قدام نفس الشاشة مرتين بأسماء مختلفة. */
+const SETTINGS_OWNED_ELSEWHERE=['sacc','ssales','spur'];
+SET.forEach(g=>{if(SETTINGS_OWNED_ELSEWHERE.includes(g.id))return;MODS[MODS.length-1].tabs.push({id:g.id,title:g.title,icon:g.icon,settings:g.id})});
 MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 
@@ -1172,7 +1176,7 @@ function aiRunTool(name,args){
     case 'list_notes':return {count:(db.aiNotes||[]).length,notes:(db.aiNotes||[]).slice(0,20)};
     case 'find_screen':{
       const hits=(typeof guideFind==='function')?guideFind(String(args.query||'')):[];
-      if(hits.length)aiSay('<h4>📍 '+esc(hits[0].mName)+' › '+esc(hits[0].title)+'</h4><div class="ai-lim">'+esc(hits[0].desc)+'</div>'+guideCard(hits.slice(0,2)),'sys');
+      if(hits.length){const shown=hits.slice(0,2);aiSay((shown.length>1?'<div class="ai-lim">في أكتر من شاشة قريبة — اختار اللي تناسبك:</div>':'')+guideCard(shown),'sys')}
       return {found:hits.length,screens:hits.map(h=>({module:h.mName,module_id:h.m,screen:h.title,screen_id:h.t,entity:h.coll,what:h.desc}))};
     }
     default:throw new Error('أداة غير معروفة: '+name);
@@ -1507,8 +1511,8 @@ function aiGuideAnswer(text){
   if(!/فين|ازاي|إزاي|أين|اين|طريقه|طريقة|اوصل|أوصل|شرح|يعني|ايه هو|إيه هو|ايه هي|إيه هي|ما هو|مكان|منهج|دليل/.test(text))return false;
   const hits=(typeof guideFind==='function')?guideFind(text):[];
   if(!hits.length)return false;
-  const top=hits[0];
-  aiSay('<h4>📍 '+esc(top.mName)+' › '+esc(top.title)+'</h4><div class="ai-lim">'+esc(top.desc)+'</div>'+guideCard(hits.slice(0,2)),'sys');
+  const top=hits[0],shown=hits.slice(0,2);
+  aiSay((shown.length>1?'<div class="ai-lim">في أكتر من شاشة قريبة — اختار اللي تناسبك:</div>':'')+guideCard(shown),'sys');
   aiChatPush('model','الشاشة: '+top.mName+' › '+top.title+' — '+top.desc);
   return true;
 }
