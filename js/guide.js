@@ -195,9 +195,23 @@ function guidePath(coll){
   }
   return null;
 }
+let GUIDE_TITLE=null;
+function guideTitleIndex(){
+  if(GUIDE_TITLE)return GUIDE_TITLE;
+  GUIDE_TITLE={};
+  Object.keys(GUIDE_DESC).forEach(k=>{
+    const v=GUIDE_DESC[k],i=v.indexOf(':');
+    if(i>0)GUIDE_TITLE[guideNorm(v.slice(0,i))]=v;
+  });
+  return GUIDE_TITLE;
+}
 function guideDesc(p){
   if(!p)return '';
-  return GUIDE_DESC[p.m+'/'+p.t]||GUIDE_DESC[p.coll]||('شاشة '+p.title+' جوه '+p.mName);
+  const direct=GUIDE_DESC[p.m+'/'+p.t]||GUIDE_DESC[p.coll];
+  if(direct)return direct;
+  const byTitle=guideTitleIndex()[guideNorm(p.title)];
+  if(byTitle)return byTitle;
+  return 'شاشة '+p.title+' جوه '+p.mName;
 }
 function guideFind(q){
   const n=guideNorm(q),out=[],seen={};
