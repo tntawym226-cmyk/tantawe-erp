@@ -19,6 +19,11 @@ const ACC_EN={
   'الإيرادات':'Revenue','إيرادات المبيعات':'Sales revenue','إيرادات متنوعة وأرباح أخرى':'Other income',
   'المصروفات':'Expenses','تكلفة المشتريات':'Cost of purchases','الرواتب والأجور':'Salaries and wages',
   'مصاريف عمومية وإدارية':'General and administrative','مصاريف إيجار وصيانة':'Rent and maintenance',
+  'بضاعة مستلمة غير مفوترة':'Goods received not invoiced','دفعات مقدمة من العملاء':'Customer advances',
+  'موردو أصول ثابتة':'Asset suppliers','رواتب مستحقة':'Salaries payable','سلف الموظفين':'Employee advances',
+  'أرباح التخلص من أصول ثابتة':'Gain on asset disposal','صيانة وتشغيل':'Maintenance and operations',
+  'خسائر التخلص من أصول ثابتة':'Loss on asset disposal','مصروف إهلاك الأصول':'Depreciation expense',
+  'إيرادات متنوعة وأرباح أخرى':'Other income','ضريبة القيمة المضافة':'VAT','بضاعة مستلمة غير مفوترة ':'Goods received not invoiced',
   'مصروف الإهلاك':'Depreciation expense','فروق جرد المخزون':'Stock count differences'
 };
 

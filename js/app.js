@@ -406,14 +406,14 @@ function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
  crumb.innerHTML='<a onclick="go()">الرئيسية</a>'+(m?` › <a onclick="go('${m.id}')">${m.name}</a>`:'')+(tb?' › '+tb.title:'');
  if(!m)return home();if(!tb)return modHome(m);
- const strip=`<div class="strip">${m.tabs.map(x=>`<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${x.icon} ${x.title}</button>`).join('')}</div>`;
+ const strip=`<div class="strip">${m.tabs.map(x=>`<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${iconOf(x.icon)} ${x.title}</button>`).join('')}</div>`;
  main.innerHTML=strip+'<div id="body"></div>';const B=$('#body');
  if(tb.custom)tb.custom(B);else if(tb.settings)setView(B,tb);else if(tb.rep)repView(B,tb);else crudView(B,tb);
  initCombos();licPaint()}
 /* the home screen lives in ui.js; the old copy here built its figures from
    line lists and has been removed so it cannot be re-exposed */
 
-function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${m.icon}</div></div><div class="tiles" style="--c:${m.color}">${m.tabs.map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${x.icon}</span><b>${x.title}</b></button>`).join('')}</div>`}
+function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${iconOf(m.icon)}</div></div><div class="tiles" style="--c:${m.color}">${m.tabs.map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${iconOf(x.icon)}</span><b>${x.title}</b></button>`).join('')}</div>`}
 
 /* ---------- قائمة منسدلة بحثية فورية ---------- */
 function initCombos(){
@@ -449,12 +449,12 @@ function initCombos(){
 
 function inp(f,tb,prefix='f_',valOverride){
   const id=prefix+f.k,v=valOverride!==undefined?valOverride:(f.t=='d'?today():(f.v??''));
-  if(f.t=='s')return`<div><label>${f.l}</label><select id="${id}" class="inp">${f.o.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select></div>`;
-  if(f.t=='r')return`<div><label>${f.l}</label><div class="cmb" data-ref="${f.o}"><input id="${id}" class="inp cmb-inp" value="${esc(v)}" placeholder="اضغط أو اكتب للبحث..." autocomplete="off"><div class="cmb-list hidden"></div></div>${f.k=='item'?`<div id="hint_${id}" class="hint"></div>`:''}</div>`;
-  if(f.t=='n')return`<div><label>${f.l}</label><input id="${id}" type="number" step="any" class="inp" value="${esc(v)}"></div>`;
-  if(f.t=='c')return`<div><label>${f.l}</label><input id="${id}" type="number" class="inp" readonly style="font-weight:900;color:var(--b)" value="${esc(v||0)}"></div>`;
-  if(f.t=='b')return`<div><label>${f.l}</label><label class="chk"><input type="checkbox" id="${id}" ${v?'checked':''}><span style="font-size:11.5px;color:#64748b">مُفعّل</span></label></div>`;
-  return`<div><label>${f.l}</label><input id="${id}" type="${f.t=='d'?'date':'text'}" class="inp" value="${esc(v)}"></div>`;
+  if(f.t=='s')return`<div><label>${L(f.l)}</label><select id="${id}" class="inp">${f.o.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select></div>`;
+  if(f.t=='r')return`<div><label>${L(f.l)}</label><div class="cmb" data-ref="${f.o}"><input id="${id}" class="inp cmb-inp" value="${esc(v)}" placeholder="اضغط أو اكتب للبحث..." autocomplete="off"><div class="cmb-list hidden"></div></div>${f.k=='item'?`<div id="hint_${id}" class="hint"></div>`:''}</div>`;
+  if(f.t=='n')return`<div><label>${L(f.l)}</label><input id="${id}" type="number" step="any" class="inp" value="${esc(v)}"></div>`;
+  if(f.t=='c')return`<div><label>${L(f.l)}</label><input id="${id}" type="number" class="inp" readonly style="font-weight:900;color:var(--b)" value="${esc(v||0)}"></div>`;
+  if(f.t=='b')return`<div><label>${L(f.l)}</label><label class="chk"><input type="checkbox" id="${id}" ${v?'checked':''}><span style="font-size:11.5px;color:#64748b">${T('مُفعّل','on')}</span></label></div>`;
+  return`<div><label>${L(f.l)}</label><input id="${id}" type="${f.t=='d'?'date':'text'}" class="inp" value="${esc(v)}"></div>`;
 }
 
 /* ---------- استدعاء السجلات والربط بين الدورات ---------- */
@@ -492,8 +492,8 @@ function doImportRow(tbId,srcColl,idx){
 function crudView(B,tb){
   const rows=db[tb.coll],fs=tb.fields.concat(cfFormFields(tb.coll));
   const impBtn=tb.importFrom?`<button type="button" class="btn green" style="margin-bottom:10px" onclick="openImportModal(findTab('${tb.id}'))">${esc(tb.importLabel)}</button>`:'';
-  B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${tb.icon} ${tb.title}</h3>${impBtn}</div><form id="frm" class="grid">${fs.map(f=>inp(f,tb)).join('')}<button class="btn">حفظ</button></form></div>
-  <div class="card"><div style="display:flex;gap:10px;margin-bottom:12px"><input id="q" class="inp" style="max-width:260px" placeholder="🔍 بحث..."><span style="flex:1"></span><button class="btn sec" onclick="printList('${tb.id}')">🖨️ طباعة القائمة</button></div><div class="tw"><table><thead><tr>${tb.num?'<th>الرقم</th>':''}${fs.map(f=>`<th>${f.l}</th>`).join('')}${tb.coll=='fixedAssets'?'<th>صافي القيمة</th>':''}<th></th></tr></thead><tbody id="tbd"></tbody></table></div></div>`;
+  B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${iconOf(tb.icon)} ${tb.title}</h3>${impBtn}</div><form id="frm" class="grid">${fs.map(f=>inp(f,tb)).join('')}<button class="btn">حفظ</button></form></div>
+  <div class="card"><div style="display:flex;gap:10px;margin-bottom:12px"><input id="q" class="inp" style="max-width:260px" placeholder="🔍 بحث..."><span style="flex:1"></span><button class="btn sec" onclick="printList('${tb.id}')">🖨️ طباعة القائمة</button></div><div class="tw"><table><thead><tr>${tb.num?'<th>الرقم</th>':''}${fs.map(f=>`<th>${L(f.l)}</th>`).join('')}${tb.coll=='fixedAssets'?'<th>صافي القيمة</th>':''}<th></th></tr></thead><tbody id="tbd"></tbody></table></div></div>`;
   const frm=$('#frm');
   if(tb.calc)frm.oninput=()=>{const g=k=>+$('#f_'+k)?.value||0;$('#f_total').value=+(g('qty')*g('price')*(1-g('disc')/100)*(1+(tb.tax?(+S().taxRate||0)/100:0))).toFixed(2)};
   const it=$('#f_item');
@@ -542,7 +542,7 @@ function crudView(B,tb){
 }
 
 function delRow(id,i){if(confirm('حذف هذا السجل؟')){const tb=findTab(id);db[tb.coll].splice(i,1);log('حذف من '+tb.title);save();render()}}
-function repView(B,tb){const R=tb.rep();B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between"><h3>${tb.icon} ${tb.title}</h3><button class="btn sec" onclick="printHtml('${tb.title}',$('#rt').outerHTML)">🖨️ طباعة</button></div><div class="tw"><table id="rt"><thead><tr>${R.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div></div>`}
+function repView(B,tb){const R=tb.rep();B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between"><h3>${iconOf(tb.icon)} ${tb.title}</h3><button class="btn sec" onclick="printHtml('${tb.title}',$('#rt').outerHTML)">🖨️ طباعة</button></div><div class="tw"><table id="rt"><thead><tr>${R.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div></div>`}
 
 function setView(B,tb){
   const g=SET.find(x=>x.id==tb.settings);
@@ -565,7 +565,7 @@ function setView(B,tb){
   }else{
     body='<div class="grid">'+g.f.map(cell).join('')+'</div>';
   }
-  B.innerHTML=`<div class="card"><h3>${g.icon} ${g.title}</h3><form id="sf">${body}<div class="set-actions"><button class="btn">حفظ الإعدادات</button></div></form></div>`;
+  B.innerHTML=`<div class="card"><h3>${iconOf(g.icon)} ${g.title}</h3><form id="sf">${body}<div class="set-actions"><button class="btn">حفظ الإعدادات</button></div></form></div>`;
   $('#sf').onsubmit=e=>{e.preventDefault();g.f.forEach(f=>{const el=$('#s_'+f.k);S()[f.k]=f.t=='b'?el.checked:f.t=='n'?+el.value:el.value});log('تعديل '+g.title);save();cname.textContent=S().name;alert('تم حفظ الإعدادات وتطبيقها')};
 }
 
@@ -670,7 +670,7 @@ function coaView(B){
     return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(typeof accLabel==='function'?accLabel(a):a.name)} <button class="link-btn" style="opacity:.6" onclick="accSetEn('${esc(a.code)}')" title="${T('الاسم بالإنجليزية','English name')}">EN</button> <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
   };
   const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent));
-  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>الاسم بالإنجليزية</label><input id="c_en" class="inp"></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
+  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>الاسم بالإنجليزية</label><input id="c_en" class="inp"></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(typeof accLabel==='function'?accLabel(a):a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
   $('#c_par').onchange=()=>{
     const par=db.coa.find(x=>x.code==$('#c_par').value);
     if(par)$('#c_type').value=par.type;
@@ -800,7 +800,7 @@ function printDoc(tb,row,chainCall){
   printHtml(tb.title+(row.id?' رقم '+row.id:''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
 }
 function printRow(id,i){const tb=findTab(id);printDoc(tb,db[tb.coll][i])}
-function printList(id){const tb=findTab(id),pf=tb.fields.concat(cfAllFields(tb.coll));printHtml(tb.title,`<table><tr>${pf.map(f=>`<th>${f.l}</th>`).join('')}</tr>${db[tb.coll].map(r=>`<tr>${pf.map(f=>`<td>${f.custom?cfCell(f,r[f.k]):esc(r[f.k])}</td>`).join('')}</tr>`).join('')}</table>`)}
+function printList(id){const tb=findTab(id),pf=tb.fields.concat(cfAllFields(tb.coll));printHtml(tb.title,`<table><tr>${pf.map(f=>`<th>${L(f.l)}</th>`).join('')}</tr>${db[tb.coll].map(r=>`<tr>${pf.map(f=>`<td>${f.custom?cfCell(f,r[f.k]):esc(r[f.k])}</td>`).join('')}</tr>`).join('')}</table>`)}
 
 function askPrint(tb,row){
   const m=$('#modal');
@@ -878,7 +878,7 @@ function cfAdminView(B){
   const list=cfFor(cur);
   B.innerHTML=`<div class="card"><h3>🧩 الحقول المخصصة — أضف حقلاً لأي شاشة بدون كود</h3>
    <div class="grid" style="margin-bottom:12px">
-     <div><label>الشاشة</label><select id="cf_ent" class="inp">${ents.map(e=>`<option value="${esc(e.coll)}" ${e.coll==cur?'selected':''}>${e.icon} ${esc(e.label)}</option>`).join('')}</select></div>
+     <div><label>الشاشة</label><select id="cf_ent" class="inp">${ents.map(e=>`<option value="${esc(e.coll)}" ${e.coll==cur?'selected':''}>${iconOf(e.icon)} ${esc(e.label)}</option>`).join('')}</select></div>
    </div>
    <form id="cf_add" class="grid">
      <div><label>اسم الحقل</label><input id="cf_label" class="inp" placeholder="مثال: الرقم الضريبي" required></div>
@@ -888,7 +888,7 @@ function cfAdminView(B){
      <label class="chk"><input type="checkbox" id="cf_list" checked> يظهر في الجدول</label>
      <button class="btn">➕ إضافة الحقل</button>
    </form></div>
-   <div class="card"><h3>الحقول المسجلة في: ${esc((ents.find(e=>e.coll==cur)||{}).label||cur)}</h3>
+   <div class="card"><h3>${T('الحقول المسجلة في','Fields registered in')}: ${esc(L((ents.find(e=>e.coll==cur)||{}).label||cur))}</h3>
    <div class="tw"><table><thead><tr><th>اسم الحقل</th><th>النوع</th><th>في النموذج</th><th>في الجدول</th><th>التحكم</th></tr></thead><tbody>
    ${list.map(f=>`<tr><td><b>${esc(f.label)}</b></td><td>${CF_TYPES[f.type]||f.type}${f.type=='select'?' — '+esc((f.options||[]).join(' / ')):''}</td><td>${f.showInForm!==false?'✅':'—'}</td><td>${f.showInList!==false?'✅':'—'}</td>
    <td class="act"><button title="تعديل الاسم" onclick="cfRename('${esc(f.coll)}','${esc(f.id)}')">✏️</button><button title="إظهار/إخفاء" onclick="cfToggle('${esc(f.coll)}','${esc(f.id)}')">👁️</button><button title="حذف" onclick="cfRemove('${esc(f.coll)}','${esc(f.id)}')">🗑️</button></td></tr>`).join('')||`<tr><td colspan="5" class="empty">لا توجد حقول مخصصة في هذه الشاشة بعد</td></tr>`}
@@ -1361,7 +1361,7 @@ function aiRunDiag(quiet){
   if(!f.length){aiSay('✅ فحصت النظام: لا توجد مشاكل واضحة في البيانات الحالية.','ok');return f}
   aiSay('<h4>🔍 الفحص: '+f.length+' ملاحظة</h4><div class="ai-lim">كل إصلاح يحتاج ضغطك عليه، وأي تغيير مالي يظهر بقيمته القديمة والجديدة قبل التنفيذ.</div>','sys');
   f.forEach((d,idx)=>{
-    let html='<h4>'+d.icon+' '+esc(d.title)+(d.n?' <span class="ai-tag">'+d.n+'</span>':'')+'</h4>';
+    let html='<h4>'+iconOf(d.icon)+' '+esc(d.title)+(d.n?' <span class="ai-tag">'+d.n+'</span>':'')+'</h4>';
     if(d.rows&&d.rows.length){
       html+='<table class="ai-tbl"><thead><tr>'+d.cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
       if(d.more)html+='<div class="ai-lim">+ '+d.more+' سجل آخر</div>';
@@ -1427,7 +1427,7 @@ function aiShowLog(){
 function aiFieldForm(){
   const ents=cfEntities();
   aiSay('<h4>🧩 إضافة حقل لشاشة</h4>'+
-   '<div class="ai-field"><label>الشاشة</label><select id="af_ent">'+ents.map(e=>'<option value="'+esc(e.coll)+'">'+e.icon+' '+esc(e.label)+'</option>').join('')+'</select></div>'+
+   '<div class="ai-field"><label>الشاشة</label><select id="af_ent">'+ents.map(e=>'<option value="'+esc(e.coll)+'">'+iconOf(e.icon)+' '+esc(e.label)+'</option>').join('')+'</select></div>'+
    '<div class="ai-field"><label>اسم الحقل</label><input id="af_label" placeholder="مثال: الرقم الضريبي"></div>'+
    '<div class="ai-row2"><div class="ai-field"><label>النوع</label><select id="af_type">'+Object.keys(CF_TYPES).map(k=>'<option value="'+k+'">'+CF_TYPES[k]+'</option>').join('')+'</select></div>'+
    '<div class="ai-field"><label>خيارات (للقائمة)</label><input id="af_opts" placeholder="أ, ب, ج"></div></div>'+

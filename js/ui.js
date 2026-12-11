@@ -44,6 +44,12 @@ function icon(name,cls){
   const p=ICONS[name]||ICONS.box;
   return `<svg class="ic-svg ${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 }
+function iconOf(v){
+  if(!v)return '';
+  if(ICONS[v])return icon(v,'sm');
+  if(/^[a-z0-9_-]+$/.test(String(v)))return '';   /* unknown icon key: show nothing, never the key */
+  return String(v);                               /* emoji or inline markup passes through */
+}
 const MOD_ICON={acc:'book',sales:'cart',pur:'truck',inv:'box',hr:'users',cmp:'building',rep:'chart',sys:'settings'};
 function moduleIcon(id){return MOD_ICON[id]||'box'}
 
@@ -245,7 +251,7 @@ function render(){
 function home(){
   if(typeof dashHome==='function')return dashHome();
   const main=$1('#main');
-  main.innerHTML=`<div class="apps">${MODS.filter(m=>can(m.id)).map(m=>`<button class="app" style="--c:${m.color}" onclick="go('${m.id}')"><div class="ic">${m.icon}</div><b>${esc2(L(m.name))}</b></button>`).join('')}</div>`;
+  main.innerHTML=`<div class="apps">${MODS.filter(m=>can(m.id)).map(m=>`<button class="app" style="--c:${m.color}" onclick="go('${m.id}')"><div class="ic">${iconOf(m.icon)}</div><b>${esc2(L(m.name))}</b></button>`).join('')}</div>`;
 }
 
 function modHome(m){

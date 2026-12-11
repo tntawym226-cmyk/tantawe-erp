@@ -170,7 +170,7 @@ function openRecordForm(tbId,index){
   const rec=isEdit?(db[tb.coll][index]||{}):{};
   const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   openModal(`<form id="recForm" class="form-grid">${fs.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')}</form>`,
-   {title:`${tb.icon} ${esc2(L(tb.title))} — ${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
+   {title:`${iconOf(tb.icon)} ${esc2(L(tb.title))} — ${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
             <button class="btn" id="recSave">${T('حفظ','Save')}</button>`,
     after:m=>{
@@ -239,7 +239,7 @@ function recordDetails(tbId,index){
   const fs=(tb.fields||[]).concat(typeof cfAllFields==='function'?cfAllFields(tb.coll):[]);
   openModal(`<div class="form-grid">${fs.map(f=>`
     <div class="field"><label>${esc2(fLabel(f))}</label><div style="font-weight:700;font-size:13px">${esc2(cellText(f,rec)||'—')}</div></div>`).join('')}</div>`,
-   {title:`${tb.icon} ${esc2(rec.id||rec.name||L(tb.title))}`,width:680,
+   {title:`${iconOf(tb.icon)} ${esc2(rec.id||rec.name||L(tb.title))}`,width:680,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
             <button class="btn sec" onclick="closeModal();printRow('${tbId}',${index})">🖨️ ${T('طباعة','Print')}</button>
             ${TRANSACTIONAL.has(tb.coll)?'':`<button class="btn" onclick="closeModal();openRecordForm('${tbId}',${index})">✏️ ${T('تعديل','Edit')}</button>`}`});
