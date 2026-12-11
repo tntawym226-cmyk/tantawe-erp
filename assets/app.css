@@ -197,8 +197,19 @@ body.support{padding-top:38px}
 }
 
 /* ===== مجموعات الإعدادات: عنوان لكل قسم وسطر شرح تحت كل خانة ===== */
-.set-group{margin-bottom:16px}
-.set-group h4{margin:0 0 8px;font-size:12.4px;font-weight:800;color:var(--muted);letter-spacing:.02em}
-.set-cell{display:flex;flex-direction:column;gap:5px}
-.set-hint{font-size:11.2px;line-height:1.7;color:var(--muted)}
-.set-actions{display:flex;justify-content:flex-end;margin-top:6px}
+.set-group{margin-bottom:18px}
+.set-group h4{margin:0 0 10px;font-size:12.4px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+/* شبكة ثابتة عمودين: كل خانة بنفس العرض ونفس الارتفاع، والشرح بيلف جوه خانته */
+.set-group .grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px 18px}
+.set-cell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.set-cell>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.set-cell>div>label{display:block;font-size:12.2px;font-weight:700}
+.set-cell .inp,.set-cell select,.set-cell .cmb{width:100%;box-sizing:border-box}
+.set-cell .inp,.set-cell select{height:42px}
+.set-cell .chk{min-height:42px;box-sizing:border-box}
+.set-hint{font-size:11.2px;line-height:1.7;color:var(--muted);min-height:2.7em}
+.set-actions{display:flex;justify-content:flex-end;margin-top:8px}
+@media (max-width:700px){
+  .set-group .grid{grid-template-columns:1fr}
+  .set-hint{min-height:0}
+}
