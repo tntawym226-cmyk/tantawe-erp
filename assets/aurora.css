@@ -624,3 +624,28 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
   /* the same three figures are already above the table; do not say it twice */
   .modal .m-b tfoot{display:none}
 }
+
+/* ---------------- top bar: nothing clips at phone width ----------------
+   The search field is the only thing that gives way. The wordmark keeps its
+   full width, the menu button and the account chip never shrink, and nothing
+   is pushed past the screen edge. */
+@media (max-width:900px){
+  .topbar{flex-wrap:nowrap;overflow:visible}
+  .topbar .wm-lockup{flex:0 0 auto;margin-inline-start:0}
+  .topbar .wm-lockup .wm{width:70px;flex:0 0 auto}
+  .topbar #menuBtn,.topbar .user-chip{flex:0 0 auto}
+  .topbar .user-chip{min-width:40px;justify-content:center}
+  .topbar .user-chip .avatar{flex:0 0 auto}
+  .topbar .gsearch{flex:1 1 0%;width:auto;min-width:0}
+  .topbar .gsearch input{min-width:0}
+  .topbar .sp{display:none}
+}
+@media (max-width:360px){
+  .topbar .wm-lockup .wm{width:58px}
+  .topbar .gsearch{gap:6px;padding:0 8px}
+}
+@media (max-width:900px){
+  /* the closed drawer is parked outside the screen; without this the page can
+     be dragged sideways on a narrow phone */
+  html,body{overflow-x:hidden}
+}
