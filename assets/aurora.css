@@ -596,3 +596,16 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
   .mtbl-hint{display:flex;align-items:center;gap:6px;justify-content:flex-start;
              font-size:11.5px;color:var(--muted);margin:7px 2px 0;letter-spacing:.1px}
 }
+
+/* ---------- small screens: a tall modal keeps its actions reachable -------
+   On a phone the document preview grew taller than the screen and pushed
+   its buttons (print, send) below the fold, where nobody could tap them.
+   The overlay scrolls and the action row stays pinned to the bottom. */
+@media (max-width:640px){
+  .modal{display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:10px 8px 88px}
+  .modal>div{width:100%;max-height:none;display:flex;flex-direction:column}
+  .modal .m-b{overflow:visible}
+  .modal .m-f{position:sticky;bottom:0;z-index:3;background:rgba(8,18,16,.97);
+    border-radius:0 0 18px 18px;padding-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+  .modal .m-f .btn,.modal .m-f a.btn{flex:1 1 auto;min-width:0;white-space:nowrap}
+}
