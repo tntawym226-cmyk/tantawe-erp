@@ -987,16 +987,35 @@ function aiDiag(){
   return out;
 }
 function aiSalesSummary(from,to){
-  const inv=db.salesInvoices.filter(r=>{const dt=String(r.dt||'');return (!from||dt>=from)&&(!to||dt<=to)});
-  const total=sum(inv,'total'),tax=+S().taxRate||0;
+  const inRange=dt=>{const d=String(dt||'');return (!from||d>=from)&&(!to||d<=to)};
+  const q2=x=>Math.round((+x||0)*100)/100;
+  /* revenue, returns and collections come from what was posted, so this answer
+     matches the income statement instead of a parallel line-list total */
+  const posted=(name)=>{
+    try{ return q2(-accTotalsRange(name,from||'',''||to||'').net) }catch(e){ return 0 }
+  };
+  const rev=posted('إيرادات المبيعات');
+  const docs=(typeof docsOf==='function')?docsOf('invoice').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&inRange(d.date)):[];
+  const cn=(typeof docsOf==='function')?docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&inRange(d.date)):[];
+  const returns=q2(cn.reduce((s,d)=>s+(+d.total||0),0));
+  const collected=q2((db.collections||[]).filter(c=>inRange(c.dt)).reduce((s,c)=>s+(+c.amt||0),0));
   const byItem={},byCust={};
-  inv.forEach(r=>{byItem[r.item]=(byItem[r.item]||0)+(+r.total||0);byCust[r.cust]=(byCust[r.cust]||0)+(+r.total||0)});
-  const topItem=Object.entries(byItem).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const topCust=Object.entries(byCust).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const rets=db.salesReturns.filter(r=>{const dt=String(r.dt||'');return (!from||dt>=from)&&(!to||dt<=to)});
-  const cols=sum(db.collections.filter(r=>{const dt=String(r.dt||'');return (!from||dt>=from)&&(!to||dt<=to)}),'amt');
-  return {from:from||'البداية',to:to||'اليوم',invoices:inv.length,revenue:total,taxRate:tax,returns:sum(rets,'total'),collected:cols,
-    avgInvoice:inv.length?+(total/inv.length).toFixed(2):0,topItems:topItem,topCustomers:topCust,currency:S().currency};
+  docs.forEach(d=>(d.lines||[]).forEach(l=>{
+    const v=(+l.qty||0)*(+l.price||0)*(1-(+l.disc||0)/100);
+    if(l.item)byItem[l.item]=(byItem[l.item]||0)+v;
+  }));
+  docs.forEach(d=>{byCust[d.partner]=(byCust[d.partner]||0)+(+d.total||0)});
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>[k,q2(v)]);
+  /* revenue is already net of the credit notes, because the notes reversed the
+     revenue account when they posted; subtracting them again would count the
+     same return twice, so they are reported beside it, not taken off it */
+  return {from:from||T('البداية','the start'),to:to||T('اليوم','today'),
+    invoices:docs.length,revenue:rev,returns:returns,netRevenue:rev,
+    returnsNote:T('الإيراد صافي بعد المرتجعات؛ المرتجعات معروضة للعلم.','Revenue is already net of returns; returns are shown for information.'),
+    taxRate:+S().taxRate||0,collected:collected,
+    avgInvoice:docs.length?q2(rev/docs.length):0,
+    topItems:top(byItem),topCustomers:top(byCust),currency:S().currency,
+    source:T('من القيود المرحّلة','From posted entries')};
 }
 /* ============================================================
    طبقة الأدوات التي يستدعيها الموديل على بيانات النظام
@@ -1092,11 +1111,16 @@ function aiRunTool(name,args){
          cost recorded is reported separately rather than priced at retail. */
       const noCost=db.items.filter(i=>(+i.qty||0)>0&&!((+i.cost||0)>0)).length;
       const atCost=db.items.reduce((s,i)=>s+(+i.qty||0)*((+i.cost||0)>0?(+i.cost||0):0),0);
-      return {sales:sum(db.salesInvoices,'total'),purchases:sum(db.purInvoices,'total'),cash:sum(db.channels,'balance'),
+      /* sales and purchases are what the books posted, not what a line list says:
+         the income statement and the assistant must never disagree */
+      const revPosted=(typeof accTotalsRange==='function')?Math.round(-accTotalsRange('إيرادات المبيعات','','').net*100)/100:sum(db.salesInvoices,'total');
+      const purPosted=(typeof accTotalsRange==='function')?Math.round(accTotalsRange('تكلفة المشتريات','','').net*100)/100:sum(db.purInvoices,'total');
+      const invCount=(typeof docsOf==='function')?docsOf('invoice').filter(d=>d.status!=='draft'&&d.status!=='cancelled').length:db.salesInvoices.length;
+      return {sales:revPosted,purchases:purPosted,cash:sum(db.channels,'balance'),
         stockValueAtCost:Math.round(atCost*100)/100,stockItemsWithoutCost:noCost,
         stockValueNote:noCost?T('قيمة المخزون بالتكلفة؛ '+noCost+' صنف من غير تكلفة مسجلة مش داخل الحساب.','Stock value at cost; '+noCost+' item(s) have no cost recorded and are not included.'):T('قيمة المخزون بالتكلفة','Stock value at cost'),
         customers:db.customers.length,items:db.items.length,
-        vendors:db.vendors.length,invoices:db.salesInvoices.length,
+        vendors:db.vendors.length,invoices:invCount,
         lowStock:db.items.filter(i=>(+i.qty||0)<=(+i.min||+S().lowStock||0)).length,currency:S().currency};
     }
     case 'list_entities':return Object.values(E).map(e=>({entity:e.coll,label:e.label}));
