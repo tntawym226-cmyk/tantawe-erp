@@ -1,0 +1,16 @@
+# nothing that carries a credential is ever committed, on any branch
+*.session
+*.session.json
+testsess*.json
+*_test_*.html
+test-*.local.*
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+ghcred.sh
+# local build and tool leftovers
+node_modules/
+.DS_Store
