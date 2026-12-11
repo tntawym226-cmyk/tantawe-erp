@@ -103,14 +103,26 @@ function monthsBack(n){
 const inMonth=(dt,key)=>String(dt||'').slice(0,7)===key;
 
 /* sales/purchase by month */
+/* both charts read the posted entries, so returns, asset purchases, payroll and
+   transfers are in the picture instead of missing from it */
 function monthlyTotals(n){
   const ms=monthsBack(n||6);
+  if(typeof lfByMonth==='function'){
+    const f=lfByMonth(n||6);
+    return {labels:f.labels,sales:f.sales,purch:f.purch,keys:f.keys};
+  }
   const sales=ms.map(x=>sum(db.salesInvoices.filter(r=>inMonth(r.dt,x.key)),'total'));
   const purch=ms.map(x=>sum(db.purInvoices.filter(r=>inMonth(r.dt,x.key)),'total'));
   return {labels:ms.map(x=>x.label),sales,purch,keys:ms.map(x=>x.key)};
 }
 function cashByMonth(n){
   const ms=monthsBack(n||6);
+  if(typeof lfCashFlow==='function'){
+    const rows=lfCashFlow('','').rows;
+    const inn=ms.map(x=>Math.round(rows.filter(r=>lfMonth(r.dt)===x.key&&r.amt>0).reduce((s,r)=>s+r.amt,0)*100)/100);
+    const out=ms.map(x=>Math.round(-rows.filter(r=>lfMonth(r.dt)===x.key&&r.amt<0).reduce((s,r)=>s+r.amt,0)*100)/100);
+    return {labels:ms.map(x=>x.label),inn,out};
+  }
   const inn=ms.map(x=>sum(db.collections.filter(r=>inMonth(r.dt,x.key)),'amt')+sum(db.revVouchers.filter(r=>inMonth(r.dt,x.key)),'amt'));
   const out=ms.map(x=>sum(db.payments.filter(r=>inMonth(r.dt,x.key)),'amt')+sum(db.expVouchers.filter(r=>inMonth(r.dt,x.key)),'amt'));
   return {labels:ms.map(x=>x.label),inn,out};
@@ -139,19 +151,38 @@ function partnerOutstanding(cust){
   });
   return {rows,credit:free};
 }
+/* the donut under the receivables KPI must agree with the KPI itself, so it is
+   built from the same open documents and netted the same way: credit notes come
+   off the newest amounts first, exactly as the aging report does */
 function agingBuckets(){
   const buckets=[0,0,0,0]; // 0-30,31-60,61-90,90+
-  const now=new Date();
-  db.customers.forEach(c=>{
-    const {rows}=partnerOutstanding(c.name);
-    rows.forEach(r=>{
-      if(r.open<=0.5)return;
-      const days=Math.floor((now-new Date(r.inv.dt))/86400000);
-      const ix=days<=30?0:days<=60?1:days<=90?2:3;
-      buckets[ix]+=r.open;
+  try{
+    const now=new Date();
+    const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='sales');
+    const notes={};
+    docsOf('credit').forEach(n=>{if(n.status==='draft'||n.status==='cancelled')return;
+      notes[n.partner]=(notes[n.partner]||0)+(+n.total||0)});
+    const per={};
+    rows.forEach(r=>{const p=r.doc.partner;per[p]=per[p]||[];per[p].push(r)});
+    Object.keys(per).forEach(p=>{
+      let off=notes[p]||0;
+      per[p].sort((a,b)=>String(b.doc.date).localeCompare(String(a.doc.date))).forEach(r=>{
+        let open=r.open;
+        if(off>0){const take=Math.min(open,off);open-=take;off-=take}
+        if(open<=0.5)return;
+        const days=Math.floor((now-new Date(r.doc.due||r.doc.date))/86400000);
+        const ix=days<=30?0:days<=60?1:days<=90?2:3;
+        buckets[ix]+=open;
+      });
     });
-  });
-  return buckets;
+    return buckets.map(b=>Math.round(b*100)/100);
+  }catch(e){
+    const b=[0,0,0,0];
+    db.customers.forEach(c=>{const {rows}=partnerOutstanding(c.name);
+      rows.forEach(r=>{if(r.open<=0.5)return;const days=Math.floor((new Date()-new Date(r.inv.dt))/86400000);
+        b[days<=30?0:days<=60?1:days<=90?2:3]+=r.open})});
+    return b;
+  }
 }
 function payablesBuckets(){
   const buckets=[0,0,0,0],now=new Date();
@@ -172,19 +203,44 @@ function payablesBuckets(){
   return buckets;
 }
 function cashTotal(){return sum(db.channels,'balance')}
-function stockValue(){return db.items.reduce((s,i)=>s+(+i.qty||0)*(+(i.cost||i.price)||0),0)}
-function receivablesTotal(){return agingBuckets().reduce((a,b)=>a+b,0)}
-function payablesTotal(){return payablesBuckets().reduce((a,b)=>a+b,0)}
+/* cost only: a stock figure that falls back to the selling price overstates what
+   the owner owns, and he feels robbed the day he sells it. Items with no cost
+   are counted and said out loud rather than priced at retail. */
+function stockValue(){return (typeof lfStockAtCost==='function'?lfStockAtCost().value:db.items.reduce((s,i)=>s+(+i.qty||0)*(+(i.cost||0)),0))}
+function stockNoCost(){return (typeof lfStockAtCost==='function'?lfStockAtCost().noCost:0)}
+/* the dashboard reads the same documents the statements read: an invoice paid
+   at the counter is not owed, and a credit note reduces what is left. The
+   legacy per-line collections it used to sum carry no returns, which is how the
+   dashboard ended up telling a different story from the statement. */
+function receivablesTotal(){
+  try{
+    const open=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='sales').reduce((s,r)=>s+r.open,0);
+    const notes=docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
+    return Math.max(0,Math.round((open-notes)*100)/100);
+  }catch(e){return agingBuckets().reduce((a,b)=>a+b,0)}
+}
+function payablesTotal(){
+  try{
+    const open=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='purchase').reduce((s,r)=>s+r.open,0);
+    const notes=docsOf('debit').filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
+    return Math.max(0,Math.round((open-notes)*100)/100);
+  }catch(e){return payablesBuckets().reduce((a,b)=>a+b,0)}
+}
 
 /* ---------- the dashboard ---------- */
 function dashHome(){
   const main=$1('#main');
   const mt=monthlyTotals(6), cf=cashByMonth(6);
   const thisKey=monthsBack(1)[0].key, prevKey=monthsBack(2)[0].key;
-  const salesNow=sum(db.salesInvoices.filter(r=>inMonth(r.dt,thisKey)),'total');
-  const salesPrev=sum(db.salesInvoices.filter(r=>inMonth(r.dt,prevKey)),'total');
-  const purNow=sum(db.purInvoices.filter(r=>inMonth(r.dt,thisKey)),'total');
-  const purPrev=sum(db.purInvoices.filter(r=>inMonth(r.dt,prevKey)),'total');
+  /* the same figures the income statement and the charts show: revenue net of
+     VAT and of returns, purchases net of debit notes and of VAT. The old numbers
+     were VAT-inclusive invoice totals with returns left out. */
+  const byM=(typeof lfByMonth==='function')?lfByMonth(24):null;
+  const atM=(arr,key)=>{if(!byM)return null;const i=byM.keys.indexOf(key);return i<0?0:arr[i]};
+  const salesNow=(byM?(atM(byM.sales,thisKey)||0):sum(db.salesInvoices.filter(r=>inMonth(r.dt,thisKey)),'total'));
+  const salesPrev=(byM?(atM(byM.sales,prevKey)||0):sum(db.salesInvoices.filter(r=>inMonth(r.dt,prevKey)),'total'));
+  const purNow=(byM?(atM(byM.purch,thisKey)||0):sum(db.purInvoices.filter(r=>inMonth(r.dt,thisKey)),'total'));
+  const purPrev=(byM?(atM(byM.purch,prevKey)||0):sum(db.purInvoices.filter(r=>inMonth(r.dt,prevKey)),'total'));
   const delta=(a,b)=>b>0?((a-b)/b*100):(a>0?100:0);
   const dS=delta(salesNow,salesPrev), dP=delta(purNow,purPrev);
   const recv=receivablesTotal(), pay=payablesTotal();

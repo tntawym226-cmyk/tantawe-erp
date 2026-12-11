@@ -80,9 +80,9 @@ function advanceView(B){
   const ledAdv=Math.round((-accTotalsRange(ADV_ACC,'','').net)*100)/100;
   const ledApplied=(function(){
     let n=0;
-    (db.journals||[]).forEach(j=>{
-      if(!/-APP$/.test(String(j.ref||'')))return;
-      (j.lines||[]).forEach(l=>{if(l.acc===ADV_ACC)n+=(+l.dr||0)});
+    (typeof lfRows==='function'?lfRows():[]).forEach(l=>{
+      if(!/-APP$/.test(String(l.ref||'')))return;
+      if(l.acc===ADV_ACC)n+=(+l.dr||0);
     });
     return Math.round(n*100)/100;
   })();

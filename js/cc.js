@@ -15,15 +15,15 @@ function ccReport(){
   /* read the same ledger the profit and loss reads, so the two screens agree */
   const byName={}; (db.coa||[]).forEach(a=>{byName[a.name]=a});
   const COGS=['تكلفة المشتريات','فروق جرد المخزون'];
-  (db.journals||[]).forEach(j=>{
-    (j.lines||[]).forEach(l=>{
-      const a=byName[l.acc];
-      if(!a)return;
-      const r=row(l.cc||T('بدون مركز','No cost centre'));
-      if(a.type==='إيرادات')r.rev+=(+l.cr||0)-(+l.dr||0);
-      else if(a.type==='مصروفات'&&COGS.indexOf(a.name)>=0)r.cost+=(+l.dr||0)-(+l.cr||0);
-      else if(a.type==='مصروفات')r.exp+=(+l.dr||0)-(+l.cr||0);
-    });
+  /* every posted line, in both shapes: an expense paid from a till is a voucher
+     and used to be invisible here, so a branch that spent money looked profitable */
+  (typeof lfRows==='function'?lfRows():[]).forEach(l=>{
+    const a=byName[l.acc];
+    if(!a)return;
+    const r=row(l.cc||T('بدون مركز','No cost centre'));
+    if(a.type==='إيرادات')r.rev+=(+l.cr||0)-(+l.dr||0);
+    else if(a.type==='مصروفات'&&COGS.indexOf(a.name)>=0)r.cost+=(+l.dr||0)-(+l.cr||0);
+    else if(a.type==='مصروفات')r.exp+=(+l.dr||0)-(+l.cr||0);
   });
   (db.docs||[]).filter(d=>d.status==='confirmed').forEach(d=>{row(ccLabel(d)).docs++});
   return Object.keys(map).map(k=>map[k]).map(r=>{

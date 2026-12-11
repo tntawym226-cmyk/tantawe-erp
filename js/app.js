@@ -35,7 +35,7 @@ const MODS=[
  X('je','القيود اليومية','📒','journals',[d('dt','التاريخ'),r('dr','الحساب المدين',CO),r('cr','الحساب الدائن',CO),r('cc','مركز التكلفة','costCenters.name'),n('amt','المبلغ'),t('desc','البيان')],{pf:'docPrefix'}),
  X('ev','سندات الصرف (المصروفات)','💸','expVouchers',[d('dt','التاريخ'),r('expType','نوع المصروف',EXT),r('chan','الخزينة / البنك المصروف منه',CH),n('amt','المبلغ المصروف'),t('desc','البيان / السبب')],{num:1,pf:'docPrefix'}),
  X('rv','سندات القبض (الإيرادات)','💰','revVouchers',[d('dt','التاريخ'),r('revType','نوع الإيراد',RVT),r('chan','الخزينة / البنك المودع فيه',CH),n('amt','المبلغ المحصل'),t('desc','البيان / المصدر')],{num:1,pf:'docPrefix'}),
- X('ch','الخزائن والبنوك','🏦','channels',[t('name','الاسم'),s('type','النوع',['خزينة','بنك']),t('accNo','رقم الحساب / IBAN'),n('balance','الرصيد الافتتاحي')]),
+ X('ch','الخزائن والبنوك','🏦','channels',[t('name','الاسم'),s('type','النوع',['خزينة','بنك']),t('accNo','رقم الحساب / IBAN'),n('balance','الرصيد الحالي')]),
  X('tr','التحويلات المالية','🔁','transfers',[r('from','من',CH),r('to','إلى',CH),d('dt','التاريخ'),n('amt','المبلغ')]),
  X('rec','التسويات البنكية','🏛️','reconciles',[r('bank','البنك',CH),d('dt','التاريخ'),n('stmt','رصيد كشف البنك'),t('note','ملاحظات')]),
  X('cc','مراكز التكلفة','🪙','costCenters',[t('name','المركز'),r('br','الفرع','branches.name'),n('bud','الموازنة')]),
@@ -55,7 +55,7 @@ const MODS=[
  X('dep','إهلاك الأصول','📉','depreciations',[r('asset','الأصل',FA),d('dt','التاريخ'),n('amt','قيمة الإهلاك')]),
  X('tax','الضرائب','％','taxes',[t('name','نوع الضريبة'),n('rate','النسبة %'),n('amt','المبلغ')]),
  {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:closingView},
- {id:'ledger',title:'الأستاذ العام',icon:'📋',rep:()=>({cols:['التاريخ','الحساب','البيان','مدين','دائن'],rows:db.journals.flatMap(j=>[[j.dt,j.dr,j.desc,money(j.amt),'-'],[j.dt,j.cr,j.desc,'-',money(j.amt)]])})},
+ {id:'ledger',title:'الأستاذ العام',icon:'📋'},
  {id:'tb',title:'ميزان المراجعة',icon:'⚖️',rep:trial},
  {id:'is',title:'قائمة الدخل',icon:'📊',rep:()=>{
    const sales=sum(db.salesInvoices,'total'),pur=sum(db.purInvoices,'total'),salaries=sum(db.payrolls,'total');
@@ -64,7 +64,17 @@ const MODS=[
    return{cols:['البند','المبلغ'],rows:[['إجمالي إيرادات المبيعات',money(sales)],['إيرادات متنوعة أخرى (سندات القبض)',money(revV)],['إجمالي الإيرادات',money(totRev)],['تكلفة المشتريات',money(pur)],['الرواتب والأجور',money(salaries)],['مصروفات عمومية وتشغيلية (سندات الصرف)',money(expV)],['إجمالي المصروفات',money(totExp)],['صافي الربح / الخسارة',money(totRev-totExp)]]}
  }},
  {id:'bs',title:'قائمة المركز المالي',icon:'🧾',rep:()=>{const cash=sum(db.channels,'balance'),st=db.items.reduce((x,i)=>x+i.qty*i.price,0),fx=(db.fixedAssets||[]).filter(x=>!x.disposed).reduce((s2,x)=>s2+(+x.val||0)-(+x.accDep||0),0),cus=sum(db.salesInvoices.filter(x=>x.pay=='آجل'),'total')-sum(db.collections,'amt'),ven=sum(db.purInvoices,'total')-sum(db.payments,'amt');return{cols:['البند','المبلغ'],rows:[['النقدية والبنوك',money(cash)],['المخزون',money(st)],['الأصول الثابتة (بالصافي)',money(fx)],['العملاء',money(cus)],['إجمالي الأصول',money(cash+st+fx+cus)],['الموردون',money(ven)]]}}},
- {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{const i=sum(db.collections,'amt')+sum(db.revVouchers,'amt'),o=sum(db.payments,'amt')+sum(db.expVouchers,'amt');return{cols:['البند','المبلغ'],rows:[['التدفقات الداخلة (تحصيل وإيرادات)',money(i)],['التدفقات الخارجة (دفع ومصروفات)',money(o)],['صافي التدفق النقدي',money(i-o)]]}}}]},
+ {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{
+   if(typeof lfCashFlow==='function'){
+     const f=lfCashFlow('','');
+     const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
+     Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
+       if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
+     });
+     return{cols:['البند','المبلغ'],rows};
+   }
+   const i2=sum(db.collections,'amt')+sum(db.revVouchers,'amt'),o2=sum(db.payments,'amt')+sum(db.expVouchers,'amt');
+   return{cols:['البند','المبلغ'],rows:[['التدفقات الداخلة (تحصيل وإيرادات)',money(i2)],['التدفقات الخارجة (دفع ومصروفات)',money(o2)],['صافي التدفق النقدي',money(i2-o2)]]}}}]},
 {id:'sales',name:'المبيعات',icon:'🛒',color:'#0891b2',sub:'العملاء، الفواتير والتحصيل',tabs:[
  X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),n('limit','حد الائتمان',0),r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)]),
  X('sq','عروض الأسعار','📄','quotes',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1}),
@@ -86,7 +96,7 @@ const MODS=[
  X('pay','سندات الدفع','💳','payments',[d('dt','التاريخ'),r('vnd','المورد',VN),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / التحويل')],{num:1,pf:'docPrefix'}),
  {id:'vs',title:'كشف حسابات الموردين',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','الرصيد'],rows:db.vendors.map(x=>{const a=sum(db.purInvoices.filter(i=>i.vnd==x.name),'total'),b=sum(db.payments.filter(i=>i.vnd==x.name),'amt');return[x.name,money(a),money(b),money(a-b)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
- X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الافتتاحي',0),n('min','حد الطلب',0)],{feat:1}),
+ X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
  {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(i.cost||i.price),money(i.qty*(i.cost||i.price)),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
@@ -189,7 +199,7 @@ const H={
    if(S().creditCheck&&r.pay=='آجل'){
      const cu=db.customers.find(x=>x.name==r.cust);
      if(cu&&cu.limit>0){
-       const bal=sum(db.salesInvoices.filter(i=>i.cust==r.cust&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==r.cust),'amt');
+       const bal=(typeof lfPartyOpen==='function')?lfPartyOpen(r.cust,'sales'):sum(db.salesInvoices.filter(i=>i.cust==r.cust&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==r.cust),'amt');
        if(bal+r.total>cu.limit){alert('تجاوز حد الائتمان للعميل');return false}
      }
    }
@@ -231,8 +241,17 @@ const H={
 
 function accTotals(acc){
   const kids=db.coa.filter(x=>x.parent==acc.code);
-  let dr=sum(db.journals.filter(j=>j.dr==acc.name),'amt')+(['أصول','مصروفات'].includes(acc.type)?+acc.openBal||0:0);
-  let cr=sum(db.journals.filter(j=>j.cr==acc.name),'amt')+(['أصول','مصروفات'].includes(acc.type)?0:+acc.openBal||0);
+  /* read every posted line, not only the older flat voucher shape: an invoice
+     writes lines[], and this used to miss all of them */
+  let dr=0,cr=0;
+  if(typeof lfRows==='function'){
+    lfRows().forEach(r=>{ if(r.acc!==acc.name)return; dr+=+r.dr||0; cr+=+r.cr||0 });
+  }else{
+    dr=sum(db.journals.filter(j=>j.dr==acc.name),'amt');
+    cr=sum(db.journals.filter(j=>j.cr==acc.name),'amt');
+  }
+  dr+=(['أصول','مصروفات'].includes(acc.type)?+acc.openBal||0:0);
+  cr+=(['أصول','مصروفات'].includes(acc.type)?0:+acc.openBal||0);
   kids.forEach(k=>{const kt=accTotals(k);dr+=kt.dr;cr+=kt.cr});
   return {dr,cr};
 }
@@ -367,9 +386,9 @@ function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==vi
  main.innerHTML=strip+'<div id="body"></div>';const B=$('#body');
  if(tb.custom)tb.custom(B);else if(tb.settings)setView(B,tb);else if(tb.rep)repView(B,tb);else crudView(B,tb);
  initCombos();licPaint()}
-function home(){const p=perms(),low=db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).length;
- main.innerHTML=`<div class="kpis"><div class="kpi"><small>إجمالي المبيعات</small><b>${money(sum(db.salesInvoices,'total'))}</b></div><div class="kpi"><small>إجمالي المشتريات</small><b>${money(sum(db.purInvoices,'total'))}</b></div><div class="kpi"><small>النقدية والبنوك</small><b>${money(sum(db.channels,'balance'))}</b></div><div class="kpi"><small>قيمة المخزون</small><b>${money(db.items.reduce((x,i)=>x+i.qty*i.price,0))}</b></div>${S().lowAlert&&low?`<div class="kpi" style="border-color:#f59e0b"><small>أصناف تحت حد الطلب</small><b>⚠ ${low}</b></div>`:''}</div>
- <div class="apps">${MODS.filter(m=>p.includes(m.id)).map(m=>`<button class="app" style="--c:${m.color};border:1px solid var(--bd)" onclick="go('${m.id}')"><div class="ic">${m.icon}</div><b>${m.name}</b><small>${m.tabs.length} قسم</small></button>`).join('')}</div>`}
+/* the home screen lives in ui.js; the old copy here built its figures from
+   line lists and has been removed so it cannot be re-exposed */
+
 function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${m.icon}</div></div><div class="tiles" style="--c:${m.color}">${m.tabs.map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${x.icon}</span><b>${x.title}</b></button>`).join('')}</div>`}
 
 /* ---------- قائمة منسدلة بحثية فورية ---------- */
@@ -606,10 +625,10 @@ function coaView(B){
   const kids=p=>db.coa.filter(a=>a.parent==p);
   const node=(a,l)=>{
     const t=accTotals(a),bal=t.dr-t.cr;
-    return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(a.name)} <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
+    return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(typeof accLabel==='function'?accLabel(a):a.name)} <button class="link-btn" style="opacity:.6" onclick="accSetEn('${esc(a.code)}')" title="${T('الاسم بالإنجليزية','English name')}">EN</button> <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
   };
   const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent));
-  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
+  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>الاسم بالإنجليزية</label><input id="c_en" class="inp"></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
   $('#c_par').onchange=()=>{
     const par=db.coa.find(x=>x.code==$('#c_par').value);
     if(par)$('#c_type').value=par.type;
@@ -619,10 +638,34 @@ function coaView(B){
     if(db.coa.some(a=>a.code==c_code.value)){alert('الكود مستخدم من قبل');return}
     if(db.coa.some(a=>a.name==c_name.value.trim())){alert('اسم الحساب موجود بالفعل');return}
     const row={code:c_code.value.trim(),name:c_name.value.trim(),type:c_type.value,parent:c_par.value,openBal:+c_bal.value||0};
+    const enEl=document.getElementById('c_en'); if(enEl&&enEl.value.trim())row.en=enEl.value.trim();
     db.coa.push(row);log('إضافة حساب '+row.code+' - '+row.name);save();render();
   };
 }
-function delCoa(code){if(confirm('حذف الحساب؟')){db.coa=db.coa.filter(a=>a.code!=code);save();render()}}
+/* An account that has movements or children is not a delete: the entries stay
+   where they are, the account disappears from the tree, and a screen quietly
+   reports a different number while the trial balance still balances. */
+function accHasMoves(a){
+  const nm=a&&a.name; if(!nm)return false;
+  const hit=l=>(+l.dr||0)!==0||(+l.cr||0)!==0;
+  try{ if((ledgerFlat()||[]).some(r=>r.acc===nm&&hit(r)))return true }catch(e){}
+  try{ if((db.journals||[]).some(j=>(j.lines||[]).some(l=>l.acc===nm&&hit(l))))return true }catch(e){}
+  try{ if(+a.openBal)return true }catch(e){}
+  return false;
+}
+function delCoa(code){
+  const a=(db.coa||[]).find(x=>x.code==code); if(!a)return;
+  if((db.coa||[]).some(x=>String(x.parent||'')===String(code))){
+    toast(T('الحساب عليه حسابات فرعية — احذفها أو انقلها الأول.','This account has sub-accounts. Delete or move them first.'),'bad');
+    return;
+  }
+  if(accHasMoves(a)){
+    toast(T('الحساب عليه حركة — مقدرش أحذفه. سيب الحساب، أو صفّره بقيد تسوية.','This account has movements, so it cannot be deleted. Keep it, or clear it with an adjusting entry.'),'bad');
+    return;
+  }
+  if(!confirm(T('حذف الحساب؟','Delete the account?')))return;
+  db.coa=db.coa.filter(x=>x.code!=code);save();render();
+}
 
 /* ---------- التقارير الديناميكية ---------- */
 function runDynamicSql(sql){
@@ -893,7 +936,7 @@ function aiDiag(){
   if(negCh.length)out.push({key:'negch',icon:'🏦',sev:'bad',title:'خزائن أو بنوك برصيد سالب',n:negCh.length,
     cols:['الخزينة / البنك','الرصيد'],rows:negCh.map(c=>[c.name,aiFmtNum(c.balance)]),more:0,
     acts:[{t:'فتح شاشة الخزائن',f:()=>go('acc','ch')}]});
-  const over=db.customers.map(c=>{const a=sum(db.salesInvoices.filter(i=>i.cust==c.name&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==c.name),'amt')-sum(db.creditNotes.filter(i=>i.cust==c.name),'amt');return{c,bal:a}}).filter(x=>x.c.limit>0&&x.bal>x.c.limit);
+  const over=db.customers.map(c=>{const a=(typeof lfPartyOpen==='function')?lfPartyOpen(c.name,'sales'):sum(db.salesInvoices.filter(i=>i.cust==c.name&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==c.name),'amt')-sum(db.creditNotes.filter(i=>i.cust==c.name),'amt');return{c,bal:a}}).filter(x=>x.c.limit>0&&x.bal>x.c.limit);
   if(over.length)out.push({key:'credit',icon:'💳',sev:'warn',title:'عملاء تجاوزوا حد الائتمان',n:over.length,
     cols:['العميل','الرصيد المستحق','حد الائتمان'],rows:over.slice(0,8).map(x=>[x.c.name,aiFmtNum(x.bal),aiFmtNum(x.c.limit)]),more:Math.max(0,over.length-8),
     acts:[{t:'فتح شاشة العملاء',f:()=>go('sales','cu')}]});
@@ -1002,8 +1045,15 @@ function aiRunTool(name,args){
   const E=aiEnts();
   switch(name){
     case 'business_overview':{
+      /* stock is what it cost, not what it would sell for: an owner acting on a
+         retail-valued stock figure overstates what he owns. Anything with no
+         cost recorded is reported separately rather than priced at retail. */
+      const noCost=db.items.filter(i=>(+i.qty||0)>0&&!((+i.cost||0)>0)).length;
+      const atCost=db.items.reduce((s,i)=>s+(+i.qty||0)*((+i.cost||0)>0?(+i.cost||0):0),0);
       return {sales:sum(db.salesInvoices,'total'),purchases:sum(db.purInvoices,'total'),cash:sum(db.channels,'balance'),
-        stockValue:db.items.reduce((s,i)=>s+(+i.qty||0)*(+i.price||0),0),customers:db.customers.length,items:db.items.length,
+        stockValueAtCost:Math.round(atCost*100)/100,stockItemsWithoutCost:noCost,
+        stockValueNote:noCost?T('قيمة المخزون بالتكلفة؛ '+noCost+' صنف من غير تكلفة مسجلة مش داخل الحساب.','Stock value at cost; '+noCost+' item(s) have no cost recorded and are not included.'):T('قيمة المخزون بالتكلفة','Stock value at cost'),
+        customers:db.customers.length,items:db.items.length,
         vendors:db.vendors.length,invoices:db.salesInvoices.length,
         lowStock:db.items.filter(i=>(+i.qty||0)<=(+i.min||+S().lowStock||0)).length,currency:S().currency};
     }

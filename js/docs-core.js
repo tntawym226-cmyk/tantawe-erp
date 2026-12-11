@@ -147,6 +147,26 @@ function confirmDoc(id){
     d.moves=postStock(d,cfg.stock).map(m=>m.id);
   }
   if(cfg.ledger)d.entry=postLedger(d).id;
+  /* a sale paid at the counter is money in the box the same moment it is
+     invoiced: without this the customer is left owing a sale they already paid,
+     the cash box never moves, and the cash-flow report never sees it */
+  if(d.type==='invoice'&&d.pay&&d.pay!=='آجل'){
+    const want=/بنك|تحويل/.test(d.pay)?/بنك|جاري/:/خزينة|نقد/;
+    const ch=(db.channels||[]).find(c=>want.test(c.name))||(db.channels||[])[0];
+    if(ch){
+      db.collections=db.collections||[];
+      const rec={dt:d.date,cust:d.partner,chan:ch.name,amt:+t.total||0,
+        note:T('دفع فوري','Paid at once')+' '+d.no,alloc:[{doc:d.id,amt:+t.total||0}],
+        id:'RCPT-'+((db.collections||[]).length+1)};
+      db.collections.push(rec);
+      ch.balance=(+ch.balance||0)+(+t.total||0);
+      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:rec.id,
+        desc:T('تحصيل فوري من ','Collected at once from ')+d.partner,
+        lines:[{acc:ch.name,dr:+t.total||0,cr:0,desc:T('تحصيل','Receipt')},
+               {acc:ACC.ar,dr:0,cr:+t.total||0,desc:T('سداد فاتورة','Invoice settled')}]});
+      d.paid=+t.total||0;
+    }
+  }
   d.status='confirmed';d.untaxed=t.untaxed;d.taxTotal=t.tax;d.total=t.total;
   d.confirmedAt=new Date().toISOString();
   audit('post','docs',d.no,[{k:'status',from:'draft',to:'confirmed'}]);

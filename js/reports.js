@@ -12,7 +12,7 @@ function ledgerFlat(){
   const out=[];
   (db.journals||[]).forEach(j=>{
     jeLines(j).forEach(l=>{
-      out.push({dt:j.dt,ref:j.ref||j.id||'',desc:l.desc||j.desc||'',acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,entry:j.id});
+      out.push({dt:j.dt,ref:j.ref||j.id||'',desc:l.desc||j.desc||'',acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,entry:j.id,cc:l.cc||j.cc||''});
     });
   });
   return out;
@@ -57,14 +57,14 @@ function trialBalanceView(B,tb){
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الكود','Code')}</th><th>${T('الحساب','Account')}</th><th>${T('النوع','Type')}</th>
       <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
-      <tbody>${rows.map(r=>`<tr><td class="mono">${esc2(r.a.code)}</td><td>${esc2(L(r.a.name))}</td><td><span class="badge">${esc2(L(r.a.type))}</span></td>
+      <tbody>${rows.map(r=>`<tr><td class="mono">${esc2(r.a.code)}</td><td>${esc2(typeof accLabel==='function'?accLabel(r.a):L(r.a.name))}</td><td><span class="badge">${esc2(L(r.a.type))}</span></td>
         <td class="num" style="text-align:end">${r.dr?fmtNum(r.dr):'—'}</td><td class="num" style="text-align:end">${r.cr?fmtNum(r.cr):'—'}</td>
         <td class="num" style="text-align:end;font-weight:800">${fmtNum(Math.abs(r.net))} ${r.net>=0?T('مدين','Dr'):T('دائن','Cr')}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا حركة في الفترة','No movement in this period'))}</td></tr>`}</tbody>
       <tfoot><tr><td colspan="3">${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${fmtNum(totDr)}</td>
         <td class="num" style="text-align:end">${fmtNum(totCr)}</td><td class="num" style="text-align:end">${Math.abs(totDr-totCr)<0.01?badge(T('متوازن','Balanced'),'ok'):badge(T('غير متوازن','Not balanced'),'bad')}</td></tr></tfoot>
     </table></div></div>`;
-  window.__rep={cols:[T('الكود','Code'),T('الحساب','Account'),T('مدين','Debit'),T('دائن','Credit')],rows:rows.map(r=>[r.a.code,r.a.name,r.dr,r.cr])};
+  window.__rep={cols:[T('الكود','Code'),T('الحساب','Account'),T('مدين','Debit'),T('دائن','Credit')],rows:rows.map(r=>[r.a.code,(typeof accLabel==='function'?accLabel(r.a):r.a.name),r.dr,r.cr])};
 }
 function tbSet(k,v){window.__tbRange[k]=v;render()}
 
@@ -108,10 +108,10 @@ function pnlView(B,tb){
   ${rangeBar('pnlSum',st.from,st.to,'pnlSet')}
   <div class="grid2">
     <div class="card tight"><div class="card-h"><h3>${T('الإيرادات','Revenue')}</h3></div>
-      <table class="tbl"><tbody>${rev.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">${T('لا إيرادات','No revenue')}</td></tr>`}</tbody>
+      <table class="tbl"><tbody>${rev.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(typeof accLabel==='function'?accLabel(x.a):L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">${T('لا إيرادات','No revenue')}</td></tr>`}</tbody>
       <tfoot><tr><td>${T('إجمالي الإيرادات','Total revenue')}</td><td class="num" style="text-align:end">${money2(tr)}</td></tr></tfoot></table></div>
     <div class="card tight"><div class="card-h"><h3>${T('المصروفات','Expenses')}</h3></div>
-      <table class="tbl"><tbody>${exp.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">${T('لا مصروفات','No expenses')}</td></tr>`}</tbody>
+      <table class="tbl"><tbody>${exp.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(typeof accLabel==='function'?accLabel(x.a):L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">${T('لا مصروفات','No expenses')}</td></tr>`}</tbody>
       <tfoot><tr><td>${T('إجمالي المصروفات','Total expenses')}</td><td class="num" style="text-align:end">${money2(te)}</td></tr></tfoot></table></div>
   </div>
   <div class="card" style="display:flex;align-items:center;gap:14px">
@@ -119,7 +119,7 @@ function pnlView(B,tb){
       <div style="font-size:26px;font-weight:900;color:${tr-te>=0?'var(--ok)':'var(--bad)'}">${money2(tr-te)}</div></div>
     <div class="badge ${tr-te>=0?'ok':'bad'}">${tr-te>=0?T('ربح','Profit'):T('خسارة','Loss')}</div>
   </div>`;
-  window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...rev.map(x=>[x.a.name,x.v]),...exp.map(x=>[x.a.name,x.v]),['صافي الربح',tr-te]]};
+  window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...rev.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...exp.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),['صافي الربح',tr-te]]};
 }
 function pnlSet(k,v){window.__pnl[k]=v;render()}
 function bsView(B,tb){
@@ -130,7 +130,7 @@ function bsView(B,tb){
   const pl=(()=>{const rev=accByType('إيرادات').filter(a=>a.parent).reduce((s,a)=>s-accTotalsRange(a.name,'',st.to).net,0);
     const exp=accByType('مصروفات').filter(a=>a.parent).reduce((s,a)=>s+accTotalsRange(a.name,'',st.to).net,0);return rev-exp})();
   const blk=(title,arr,total,cls)=>`<div class="card tight"><div class="card-h"><h3>${title}</h3></div>
-    <table class="tbl"><tbody>${arr.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">—</td></tr>`}</tbody>
+    <table class="tbl"><tbody>${arr.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(typeof accLabel==='function'?accLabel(x.a):L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">—</td></tr>`}</tbody>
     <tfoot><tr><td>${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${money2(total)}</td></tr></tfoot></table></div>`;
   B.innerHTML=`${pageHead(L(tb.title),T('أصول والتزامات وحقوق ملكية من الأستاذ، مع ربح الفترة.','Assets, liabilities and equity from the ledger, including the period result.'),'','building')}
   ${rangeBar('bsSum',null,st.to,'bsSet').replace('name="from"','name="from"')}
@@ -141,13 +141,21 @@ function bsView(B,tb){
     <div><small style="color:var(--muted);font-weight:800">${T('الالتزامات + الملكية','Liabilities + equity')}</small><div style="font-size:20px;font-weight:900">${money2(tl+te+pl)}</div></div>
     <div style="margin-inline-start:auto;align-self:center">${Math.abs(ta-(tl+te+pl))<1?badge(T('متوازن','Balanced'),'ok'):badge(T('فرق: ','Difference: ')+money2(ta-(tl+te+pl)),'warn')}</div>
   </div>`;
-  window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...assets.map(x=>[x.a.name,x.v]),...liab.map(x=>[x.a.name,x.v]),...eq.map(x=>[x.a.name,x.v])]};
+  window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...assets.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...liab.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...eq.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v])]};
 }
 function bsSet(k,v){window.__bsR[k]=v;render()}
 
 /* ---------------- aging ---------------- */
 function agingView(B,tb){
   const side=(window.__ageSide||'sales');
+  /* credit notes are not a payment on a document, they are a reduction of what
+     the customer owes, so they are netted off here; a sale paid at the counter
+     never enters the list at all because it has no open amount */
+  const notesOff={};
+  (side==='sales'?docsOf('credit'):docsOf('debit')).forEach(n=>{
+    if(n.status==='draft'||n.status==='cancelled')return;
+    notesOff[n.partner]=(notesOff[n.partner]||0)+(+n.total||0);
+  });
   const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side===side);
   const buckets=[[0,30],[31,60],[61,90],[91,99999]];
   const byPartner={};
@@ -157,6 +165,15 @@ function agingView(B,tb){
     const p=r.doc.partner;
     byPartner[p]=byPartner[p]||{p,total:0,b:[0,0,0,0]};
     byPartner[p].total+=r.open; byPartner[p].b[b<0?0:b]+=r.open;
+  });
+  Object.keys(byPartner).forEach(p=>{
+    const off=notesOff[p]||0; if(!off)return;
+    const x=byPartner[p];
+    /* take it off the newest bucket first, the way an accountant would */
+    let left=off;
+    for(let i=0;i<x.b.length&&left>0;i++){const take=Math.min(x.b[i],left);x.b[i]-=take;left-=take}
+    x.total=Math.max(0,x.total-off);
+    if(x.total<0.5)delete byPartner[p];
   });
   const list=Object.values(byPartner).sort((a,b)=>b.total-a.total);
   const colT=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.b[i],0));
@@ -245,11 +262,19 @@ function vatView(B,tb){
   const st=window.__vat||(window.__vat={from:'',to:''});
   const inv=docsOf('invoice').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
   const bills=docsOf('bill').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
-  const outV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
-  const inV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
+  /* a sales return gives back output VAT, a purchase return takes back input
+     VAT; leaving them out overstates what the shop owes the tax office */
+  const notes=docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
+  const debits=docsOf('debit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
+  const outV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
+            -notes.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
+  const inV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
+            -debits.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
   const byMonth={};
   inv.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out+=(+d.taxTotal||0)});
   bills.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in+=(+d.taxTotal||0)});
+  notes.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out-=(+d.taxTotal||0)});
+  debits.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in-=(+d.taxTotal||0)});
   B.innerHTML=`${pageHead(L(tb.title),T('ضريبة المخرجات ناقص ضريبة المدخلات عن الفترة.','Output VAT minus input VAT for the period.'),'','shield')}
   ${rangeBar('vatSum',st.from,st.to,'vatSet')}
   <div class="kpis">
