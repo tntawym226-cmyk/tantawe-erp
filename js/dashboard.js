@@ -173,8 +173,24 @@ function payablesBuckets(){
 }
 function cashTotal(){return sum(db.channels,'balance')}
 function stockValue(){return db.items.reduce((s,i)=>s+(+i.qty||0)*(+(i.cost||i.price)||0),0)}
-function receivablesTotal(){return agingBuckets().reduce((a,b)=>a+b,0)}
-function payablesTotal(){return payablesBuckets().reduce((a,b)=>a+b,0)}
+/* the dashboard reads the same documents the statements read: an invoice paid
+   at the counter is not owed, and a credit note reduces what is left. The
+   legacy per-line collections it used to sum carry no returns, which is how the
+   dashboard ended up telling a different story from the statement. */
+function receivablesTotal(){
+  try{
+    const open=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='sales').reduce((s,r)=>s+r.open,0);
+    const notes=docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
+    return Math.max(0,Math.round((open-notes)*100)/100);
+  }catch(e){return agingBuckets().reduce((a,b)=>a+b,0)}
+}
+function payablesTotal(){
+  try{
+    const open=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='purchase').reduce((s,r)=>s+r.open,0);
+    const notes=docsOf('debit').filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
+    return Math.max(0,Math.round((open-notes)*100)/100);
+  }catch(e){return payablesBuckets().reduce((a,b)=>a+b,0)}
+}
 
 /* ---------- the dashboard ---------- */
 function dashHome(){
