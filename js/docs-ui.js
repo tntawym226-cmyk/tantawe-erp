@@ -214,6 +214,7 @@ function docPreview(d){
      footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
        ${d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
        <button class="btn sec" onclick="closeModal();docPrint('${d.id}')">${icon('print')} ${T('طباعة','Print')}</button>
+       <button class="btn sec" onclick="docSend('${d.id}')">📤 ${T('إرسال','Send')}</button>
        ${d.status==='confirmed'?docNextTypes(d.type).map(n=>`<button class="btn dark" onclick="closeModal();docFrom('${d.id}','${n.type}')">${icon('arrow')} ${n.label}</button>`).join(''):''}
        ${d.status==='confirmed'?`<button class="btn red" onclick="closeModal();cancelDoc('${d.id}')">${T('إلغاء المستند','Cancel document')}</button>`:''}`});
 }

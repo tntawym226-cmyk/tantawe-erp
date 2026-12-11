@@ -102,6 +102,9 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
 .sign{display:flex;gap:30px;margin-top:36px}
 .sign div{flex:1;border-top:1px solid #94a3b8;padding-top:6px;text-align:center;font-size:10.5px;color:#475569}
 .foot{margin-top:22px;border-top:1px solid #dbe4f0;padding-top:8px;font-size:10px;color:#64748b;display:flex;justify-content:space-between;gap:10px}
+.qr{display:flex;align-items:center;gap:12px;margin-top:16px;border:1px solid #dbe4f0;border-radius:8px;padding:8px 10px;background:#f8fafd}
+.qr-t{font-size:10px;color:#3c4a60;line-height:1.7}
+.qr-t b{display:block;font-size:10.5px;color:#0d1727}
 .badge{display:inline-block;padding:1px 8px;border-radius:99px;background:#eef2f8;font-size:9.5px;font-weight:800;color:#475569}
 </style></head><body>
 <div class="head">
@@ -128,6 +131,7 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
     ${d.due?`<div class="kv"><span>${T('الاستحقاق','Due')}</span><b>${fmtDate(d.due)}</b></div>`:''}
     ${d.ref?`<div class="kv"><span>${T('المرجع','Reference')}</span><b>${esc2(d.ref)}</b></div>`:''}
     ${d.warehouse?`<div class="kv"><span>${T('المخزن','Warehouse')}</span><b>${esc2(d.warehouse)}</b></div>`:''}
+    ${d.uuid?`<div class="kv"><span>${T('كود المستند','Document ID')}</span><b style="font-size:9.5px;letter-spacing:.02em">${esc2(d.uuid)}</b></div>`:''}
   </div>
 </div>
 <table class="lines">
@@ -149,6 +153,16 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
 </div>
 <div class="words">${esc2(amountWords(t.total))}</div>
 ${d.notes?`<div class="notes"><b>${T('ملاحظات','Notes')}:</b> ${esc2(d.notes)}</div>`:''}
+${(function(){
+  let url=''; try{ url=docQrUrl(d,150) }catch(e){}
+  if(!url)return '';
+  const t2=(function(){try{return docTotals(d)}catch(e){return {total:0,tax:0}}})();
+  let iso=''; try{iso=new Date(d.confirmedAt||d.date||Date.now()).toISOString()}catch(e){iso=d.date||''}
+  return '<div class="qr"><img src="'+url+'" alt="QR" style="width:92px;height:92px;display:block">'+
+    '<div class="qr-t"><b>'+T('كود الفاتورة الإلكترونية','Electronic invoice code')+'</b>'+
+    '<div>'+esc2(st.legal||st.name||'')+' · '+T('رقم ضريبي','Tax no.')+' '+esc2(st.taxNo||'—')+'</div>'+
+    '<div>'+esc2(iso)+' · '+T('إجمالي','Total')+' '+fmtNum(t2.total)+' · '+T('ضريبة','VAT')+' '+fmtNum(t2.tax)+'</div></div></div>';
+})()}
 <div class="sign"><div>${T('المستلم','Received by')}</div><div>${T('المحاسب','Accountant')}</div><div>${T('المدير','Manager')}</div></div>
 <div class="foot"><span>${esc2(st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${esc2(d.no)}</span></div>
 </body></html>`;
@@ -166,7 +180,8 @@ function docPreviewHtml(id){
   openModal(`<iframe srcdoc="${esc2(html)}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>`,
     {title:T('معاينة المطبوع','Print preview'),width:820,
      footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
-             <button class="btn" onclick="closeModal();docPrint('${id}')">${icon('print')} ${T('طباعة / PDF','Print / PDF')}</button>`});
+             <button class="btn" onclick="closeModal();docPrint('${id}')">${icon('print')} ${T('طباعة / PDF','Print / PDF')}</button>
+             <button class="btn sec" onclick="docSend('${id}')">${T('إرسال','Send')}</button>`});
 }
 
 /* ---------------- settlements (receipts & payments) ---------------- */

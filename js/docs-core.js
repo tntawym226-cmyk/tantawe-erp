@@ -169,6 +169,9 @@ function confirmDoc(id){
   }
   d.status='confirmed';d.untaxed=t.untaxed;d.taxTotal=t.tax;d.total=t.total;
   d.confirmedAt=new Date().toISOString();
+  /* a stable id per document: the Tax Authority identifies a submitted invoice
+     by a UUID, so it is minted here and travels with the document */
+  if(!d.uuid){try{d.uuid=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2))}catch(e){d.uuid=String(Date.now())}}
   audit('post','docs',d.no,[{k:'status',from:'draft',to:'confirmed'}]);
   legacySync();save();
   toast(T('تم تأكيد المستند وترحيله','Document confirmed and posted'),'ok');

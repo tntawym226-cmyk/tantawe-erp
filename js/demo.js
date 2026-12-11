@@ -143,7 +143,9 @@ function demoPostAll(){
     const cfg=DOCS[d.type];
     if(cfg.stock)d.moves=postStock(d,cfg.stock).map(m=>m.id);
     if(cfg.ledger)d.entry=postLedger(d).id;
-    d.status='confirmed';delete d._auto;
+    d.status='confirmed';
+    if(!d.uuid)d.uuid=(function(){try{return crypto.randomUUID()}catch(e){return String(Date.now())+'-'+Math.random().toString(16).slice(2)}})();
+    delete d._auto;
   });
   /* allocate the demo settlements to the oldest open documents */
   const alloc=(list,partnerKey,side)=>{

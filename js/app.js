@@ -82,7 +82,7 @@ const MODS=[
  X('si','فواتير المبيعات','🧮','salesInvoices',[...docF('cust',CU),s('pay','طريقة الدفع',['آجل','نقدي','تحويل بنكي'])],{num:1,pf:'sinvPrefix',calc:1,tax:1,sale:1,feat:1,importFrom:'salesOrders',importLabel:'📥 استدعاء أمر بيع'}),
  X('sr','مرتجعات المبيعات','↩️','salesReturns',[d('dt','التاريخ'),r('cust','العميل',CU),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'salesInvoices',importLabel:'📥 استدعاء فاتورة مبيعات'}),
  X('cn','إشعارات الخصم','🏷️','creditNotes',[d('dt','التاريخ'),r('cust','العميل',CU),n('amt','القيمة'),t('reason','السبب')],{num:1,pf:'docPrefix'}),
- X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
+ X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),r('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
  X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('name','المندوب'),t('phone','الهاتف'),n('comm','العمولة %')]),
  {id:'cs',title:'كشف حسابات العملاء',icon:'📑',rep:()=>({cols:['العميل','المبيعات الآجلة','التحصيل','إشعارات الخصم','الرصيد'],rows:db.customers.map(x=>{const a=sum(db.salesInvoices.filter(i=>i.cust==x.name&&i.pay=='آجل'),'total'),b=sum(db.collections.filter(i=>i.cust==x.name),'amt'),k=sum(db.creditNotes.filter(i=>i.cust==x.name),'amt');return[x.name,money(a),money(b),money(k),money(a-b-k)]})})}]},
