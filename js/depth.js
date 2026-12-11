@@ -286,6 +286,25 @@ agingView=function(B,tb){
     byPartner[p].total+=r.open; byPartner[p].b[b<0?0:b]+=r.open;
     detail.push({p,no:r.doc.no,dt:r.doc.date,due:r.doc.due||r.doc.date,days,open:r.open});
   });
+  /* a credit note is not a payment on a document: it reduces what the party
+     owes, so it is netted off here or the shop chases money nobody owes */
+  const notesOff={};
+  (side==='sales'?docsOf('credit'):docsOf('debit')).forEach(n=>{
+    if(n.status==='draft'||n.status==='cancelled')return;
+    notesOff[n.partner]=(notesOff[n.partner]||0)+(+n.total||0);
+  });
+  Object.keys(byPartner).forEach(p=>{
+    let off=notesOff[p]||0; if(!off)return;
+    const x=byPartner[p]; let left=off;
+    for(let i=0;i<x.b.length&&left>0;i++){const take=Math.min(x.b[i],left);x.b[i]-=take;left-=take}
+    x.total=Math.max(0,x.total-off);
+    if(x.total<0.5)delete byPartner[p];
+    let rem=off;
+    detail.filter(d=>d.p===p).sort((a,b)=>String(b.dt).localeCompare(String(a.dt))).forEach(d=>{
+      if(rem<=0)return; const take=Math.min(d.open,rem); d.open=+(d.open-take).toFixed(2); rem-=take;
+    });
+  });
+  for(let i=detail.length-1;i>=0;i--){if(detail[i].open<=0.5)detail.splice(i,1)}
   const list=Object.values(byPartner).sort((a,b)=>b.total-a.total);
   const colT=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.b[i],0));
   detail.sort((a,b)=>b.days-a.days);

@@ -148,6 +148,14 @@ function bsSet(k,v){window.__bsR[k]=v;render()}
 /* ---------------- aging ---------------- */
 function agingView(B,tb){
   const side=(window.__ageSide||'sales');
+  /* credit notes are not a payment on a document, they are a reduction of what
+     the customer owes, so they are netted off here; a sale paid at the counter
+     never enters the list at all because it has no open amount */
+  const notesOff={};
+  (side==='sales'?docsOf('credit'):docsOf('debit')).forEach(n=>{
+    if(n.status==='draft'||n.status==='cancelled')return;
+    notesOff[n.partner]=(notesOff[n.partner]||0)+(+n.total||0);
+  });
   const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side===side);
   const buckets=[[0,30],[31,60],[61,90],[91,99999]];
   const byPartner={};
@@ -157,6 +165,15 @@ function agingView(B,tb){
     const p=r.doc.partner;
     byPartner[p]=byPartner[p]||{p,total:0,b:[0,0,0,0]};
     byPartner[p].total+=r.open; byPartner[p].b[b<0?0:b]+=r.open;
+  });
+  Object.keys(byPartner).forEach(p=>{
+    const off=notesOff[p]||0; if(!off)return;
+    const x=byPartner[p];
+    /* take it off the newest bucket first, the way an accountant would */
+    let left=off;
+    for(let i=0;i<x.b.length&&left>0;i++){const take=Math.min(x.b[i],left);x.b[i]-=take;left-=take}
+    x.total=Math.max(0,x.total-off);
+    if(x.total<0.5)delete byPartner[p];
   });
   const list=Object.values(byPartner).sort((a,b)=>b.total-a.total);
   const colT=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.b[i],0));
@@ -245,11 +262,19 @@ function vatView(B,tb){
   const st=window.__vat||(window.__vat={from:'',to:''});
   const inv=docsOf('invoice').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
   const bills=docsOf('bill').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
-  const outV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
-  const inV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
+  /* a sales return gives back output VAT, a purchase return takes back input
+     VAT; leaving them out overstates what the shop owes the tax office */
+  const notes=docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
+  const debits=docsOf('debit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
+  const outV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
+            -notes.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
+  const inV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
+            -debits.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
   const byMonth={};
   inv.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out+=(+d.taxTotal||0)});
   bills.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in+=(+d.taxTotal||0)});
+  notes.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out-=(+d.taxTotal||0)});
+  debits.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in-=(+d.taxTotal||0)});
   B.innerHTML=`${pageHead(L(tb.title),T('ضريبة المخرجات ناقص ضريبة المدخلات عن الفترة.','Output VAT minus input VAT for the period.'),'','shield')}
   ${rangeBar('vatSum',st.from,st.to,'vatSet')}
   <div class="kpis">
