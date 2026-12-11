@@ -92,6 +92,10 @@ function scPost(){
 /* what this screen's own count entries have posted to the variance account */
 function scPostedNet(){
   let n=0;
+  if(typeof lfRows==='function'){
+    (lfRows()).forEach(l=>{ if(l.acc===scAcc())n+=(+l.dr||0)-(+l.cr||0); });
+    return Math.round(n*100)/100;
+  }
   (db.journals||[]).forEach(j=>{
     if(!/^SC-/.test(String(j.ref||'')))return;
     (j.lines||[]).forEach(l=>{if(l.acc===SC_ACC)n+=(+l.dr||0)-(+l.cr||0)});

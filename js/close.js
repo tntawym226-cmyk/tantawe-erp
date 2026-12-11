@@ -52,9 +52,9 @@ function lastMonths(n){
 }
 function monthStats(k){
   const st={docs:0,dr:0,cr:0,rev:0,cost:0,setts:0};
-  (db.journals||[]).forEach(j=>{
-    if(monthKey(j.dt)!==k)return;
-    (j.lines||[]).forEach(l=>{st.dr+=+l.dr||0;st.cr+=+l.cr||0});
+  (typeof lfRows==='function'?lfRows():[]).forEach(l=>{
+    if(monthKey(l.dt)!==k)return;
+    st.dr+=+l.dr||0; st.cr+=+l.cr||0;
   });
   (db.docs||[]).forEach(d=>{
     if(d.status!=='confirmed'||monthKey(d.date)!==k)return;
