@@ -140,7 +140,7 @@ const SET=[
 {id:'stypes',title:'أنواع المصروفات والإيرادات',icon:'🏷️',f:[],customSettings:typesSettingsView},
 {id:'company',title:'بيانات الشركة',icon:'🏢',f:[t('name','الاسم التجاري'),t('legal','الاسم القانوني'),t('taxNo','الرقم الضريبي'),t('crNo','السجل التجاري'),t('addr','العنوان'),t('phone','الهاتف'),t('email','البريد الإلكتروني'),t('baseCur','العملة الأساسية')]},
 {id:'sacc',title:'إعدادات الحسابات',icon:'🧮',f:[r('revAcc','حساب الإيرادات الافتراضي',CO),r('expAcc','حساب المصروفات الافتراضي',CO),b('autoJournal','قيد تلقائي مع الفواتير'),t('fyStart','بداية السنة المالية (شهر)')]},
-{id:'ssales',title:'إعدادات المبيعات والمستندات',icon:'🛒',f:[s('salesPay','طريقة الدفع الافتراضية',['آجل','نقدي','تحويل بنكي']),n('maxDisc','أقصى خصم مسموح %'),b('lockPrice','منع تعديل سعر البيع'),b('creditCheck','منع البيع عند تجاوز حد الائتمان'),b('autoInvMove','توليد إذن المخزن (صرف/إضافة) تلقائياً مع الفاتورة')]},
+{id:'ssales',title:'إعدادات المبيعات',icon:'🛒',f:[s('salesPay','طريقة الدفع الافتراضية',['آجل','نقدي','تحويل بنكي']),n('maxDisc','أقصى خصم مسموح %'),b('lockPrice','منع تعديل سعر البيع'),b('creditCheck','منع البيع عند تجاوز حد الائتمان'),b('autoInvMove','توليد إذن المخزن (صرف/إضافة) تلقائياً مع الفاتورة')]},
 {id:'spur',title:'إعدادات المشتريات',icon:'📦',f:[r('purWh','المخزن الافتراضي',WH),b('purStock','إضافة الكمية للمخزون تلقائياً')]},
 {id:'sinv',title:'إعدادات المخازن',icon:'🏬',f:[b('allowNeg','السماح بالبيع بالسالب'),b('trackMoves','تسجيل حركة الأصناف'),n('lowStock','حد التنبيه الافتراضي للمخزون'),b('lowAlert','تنبيه عند نقص الأصناف')]},
 {id:'sui',title:'التحكم في العرض والأعمدة',icon:'👁️',f:[b('showDiscCol','إظهار عمود الخصم في الجدول والطباعة'),b('showTaxCol','إظهار قيمة الضريبة منفصلة')]},
@@ -156,6 +156,26 @@ function b(k,l){return{k,l,t:'b'}}
    العميل ما يقفش قدام نفس الشاشة مرتين بأسماء مختلفة. */
 const SETTINGS_OWNED_ELSEWHERE=['sacc','ssales','spur'];
 SET.forEach(g=>{if(SETTINGS_OWNED_ELSEWHERE.includes(g.id))return;MODS[MODS.length-1].tabs.push({id:g.id,title:g.title,icon:g.icon,settings:g.id})});
+
+/* ---------- شكل مجموعات الإعدادات: عنوان لكل قسم وسطر يشرح كل خانة ---------- */
+const SET_GROUPS={
+  ssales:[{title:'الدفع والخصم',keys:['salesPay','maxDisc']},{title:'حماية البيع',keys:['lockPrice','creditCheck']},{title:'المخزون',keys:['autoInvMove']}],
+  spur:[{title:'المخزن',keys:['purWh']},{title:'المخزون',keys:['purStock']}],
+  sacc:[{title:'الحسابات الافتراضية',keys:['revAcc','expAcc']},{title:'القيد والسنة المالية',keys:['autoJournal','fyStart']}]
+};
+const SET_HINTS={
+  salesPay:'الطريقة اللي تتحط تلقائياً في أي فاتورة جديدة، وتقدر تغيّرها في الفاتورة نفسها',
+  maxDisc:'أي خصم أكبر من النسبة دي النظام يرفضه. سيبها فاضية لو مفيش حد للخصم',
+  lockPrice:'يمنع تعديل سعر الصنف جوه الفاتورة، فالسعر ييجي من شاشة الأصناف بس',
+  creditCheck:'يمنع إتمام البيع لو العميل عدّى حد الائتمان المسجّل باسمه',
+  autoInvMove:'بيعمل إذن صرف أو إضافة مخزن مع كل فاتورة، فالمخزون يتحرك لوحده',
+  purWh:'المخزن اللي بضاعة الشراء تدخله افتراضياً',
+  purStock:'لو قافلها، فاتورة الشراء تتسجل محاسبياً من غير ما تزوّد رصيد الصنف',
+  revAcc:'الحساب اللي إيراد الفواتير يترحّل عليه في القيد التلقائي',
+  expAcc:'الحساب اللي المصروفات تترحّل عليه في القيد التلقائي',
+  autoJournal:'لو قافلها، الفواتير مش بتعمل قيد تلقائي وهتحتاج تسجّل القيود بنفسك',
+  fyStart:'الشهر اللي السنة المالية تبدأ منه'
+};
 MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 
@@ -527,7 +547,25 @@ function repView(B,tb){const R=tb.rep();B.innerHTML=`<div class="card"><div styl
 function setView(B,tb){
   const g=SET.find(x=>x.id==tb.settings);
   if(g.customSettings){g.customSettings(B);return}
-  B.innerHTML=`<div class="card"><h3>${g.icon} ${g.title}</h3><form id="sf" class="grid">${g.f.map(f=>f.t=='b'?`<label class="chk"><input type="checkbox" id="s_${f.k}" ${S()[f.k]?'checked':''}>${f.l}</label>`:inp(f,tb,'s_',S()[f.k]??'')).join('')}<button class="btn">حفظ الإعدادات</button></form></div>`;
+  const hint=k=>SET_HINTS[k]?'<div class="set-hint">'+SET_HINTS[k]+'</div>':'';
+  const cell=f=>{
+    if(f.t=='b')return '<div class="set-cell"><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'>'+esc(f.l)+'</label>'+hint(f.k)+'</div>';
+    return '<div class="set-cell">'+inp(f,tb,'s_',S()[f.k]??'').replace(/<\/div>\s*$/,'')+hint(f.k)+'</div>';
+  };
+  let body='';
+  if(SET_GROUPS[g.id]){
+    const used={};
+    body=SET_GROUPS[g.id].map(gr=>{
+      const fs=g.f.filter(f=>gr.keys.indexOf(f.k)>=0);
+      fs.forEach(f=>{used[f.k]=1});
+      return fs.length?'<div class="set-group"><h4>'+gr.title+'</h4><div class="grid">'+fs.map(cell).join('')+'</div></div>':'';
+    }).join('');
+    const rest=g.f.filter(f=>!used[f.k]);
+    if(rest.length)body+='<div class="set-group"><h4>عام</h4><div class="grid">'+rest.map(cell).join('')+'</div></div>';
+  }else{
+    body='<div class="grid">'+g.f.map(cell).join('')+'</div>';
+  }
+  B.innerHTML=`<div class="card"><h3>${g.icon} ${g.title}</h3><form id="sf">${body}<div class="set-actions"><button class="btn">حفظ الإعدادات</button></div></form></div>`;
   $('#sf').onsubmit=e=>{e.preventDefault();g.f.forEach(f=>{const el=$('#s_'+f.k);S()[f.k]=f.t=='b'?el.checked:f.t=='n'?+el.value:el.value});log('تعديل '+g.title);save();cname.textContent=S().name;alert('تم حفظ الإعدادات وتطبيقها')};
 }
 
