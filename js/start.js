@@ -25,6 +25,9 @@
   try{applyTabDiet()}catch(e){console.error('diet',e)}
   try{if(!DEMO)shopProcessPending()}catch(e){console.error('shopPending',e)}
   }catch(e){console.error('install',e)}
+  /* every module's demo seeder runs once, after the screens are installed and
+     before the first paint, so the tour opens on final numbers */
+  try{if(DEMO&&typeof runDemoSeeders==='function')runDemoSeeders()}catch(e){console.error('seed',e)}
   try{boot()}catch(e){
     console.error(e);
     var m=document.getElementById('main');

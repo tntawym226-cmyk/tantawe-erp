@@ -164,4 +164,4 @@ function seedDemoRecon(){
     return true;
   }catch(e){return false}
 }
-[0,300,1200].forEach(ms=>setTimeout(seedDemoRecon,ms));
+demoRegister('recon',seedDemoRecon);

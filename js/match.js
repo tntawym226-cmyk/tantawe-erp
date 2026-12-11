@@ -253,4 +253,4 @@ function seedDemoMatch(){
     return true;
   }catch(e){return false}
 }
-[0,500,1600].forEach(ms=>setTimeout(seedDemoMatch,ms));
+demoRegister('match',seedDemoMatch);

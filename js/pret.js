@@ -187,4 +187,4 @@ function seedDemoPret(){
   };
 })();
 
-[0,700,1900].forEach(ms=>setTimeout(seedDemoPret,ms));
+demoRegister('pret',seedDemoPret);

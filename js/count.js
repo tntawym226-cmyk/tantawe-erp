@@ -224,4 +224,4 @@ function seedDemoCount(){
   };
 })();
 
-[0,800,2000].forEach(ms=>setTimeout(seedDemoCount,ms));
+demoRegister('count',seedDemoCount);

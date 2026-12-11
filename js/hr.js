@@ -283,4 +283,4 @@ function seedDemoPayroll(){
     return hrPostPayroll()!==false;
   }catch(e){return false}
 }
-[1200,2400].forEach(ms=>setTimeout(seedDemoPayroll,ms));
+demoRegister('payroll',seedDemoPayroll);

@@ -244,4 +244,4 @@ function seedDemoAssets(){
   fa.tabs.splice(at<0?fa.tabs.length:at,0,{id:'deprun',title:'تشغيل الإهلاك',icon:'chart',custom:depView});
 })();
 
-[0,600,1800].forEach(ms=>setTimeout(seedDemoAssets,ms));
+demoRegister('assets',seedDemoAssets);

@@ -182,4 +182,4 @@ function seedDemoDisposal(){
   };
 })();
 
-[900,2200,3600].forEach(ms=>setTimeout(seedDemoDisposal,ms));
+demoRegister('disposal',seedDemoDisposal);

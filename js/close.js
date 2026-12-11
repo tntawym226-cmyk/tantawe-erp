@@ -172,4 +172,4 @@ function seedDemoPeriod(){
     return true;
   }catch(e){return false}
 }
-[0,200,800,2000].forEach(ms=>setTimeout(seedDemoPeriod,ms));
+demoRegister('period',seedDemoPeriod);

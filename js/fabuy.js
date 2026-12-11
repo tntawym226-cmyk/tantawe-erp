@@ -165,4 +165,4 @@ function seedDemoFabuy(){
     return true;
   }catch(e){return false}
 }
-[900,2000].forEach(ms=>setTimeout(seedDemoFabuy,ms));
+demoRegister('fabuy',seedDemoFabuy);

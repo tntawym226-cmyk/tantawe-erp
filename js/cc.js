@@ -120,4 +120,4 @@ function seedDemoCC(){
     return true;
   }catch(e){return false}
 }
-[0,400,1500].forEach(ms=>setTimeout(seedDemoCC,ms));
+demoRegister('cc',seedDemoCC);

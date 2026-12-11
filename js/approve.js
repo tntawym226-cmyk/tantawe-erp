@@ -173,4 +173,4 @@ function seedDemoApproval(){
     return true;
   }catch(e){return false}
 }
-[0,300,1200].forEach(ms=>setTimeout(seedDemoApproval,ms));
+demoRegister('approval',seedDemoApproval);
