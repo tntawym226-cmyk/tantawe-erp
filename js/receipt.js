@@ -36,6 +36,7 @@ function recHtml(id){
     try{ return qrDataUrl(etaQrText({seller:st.legal||st.name||'',taxNo:st.taxNo||'',timestamp:iso,
       total:amt.toFixed(2),vat:'0.00'}),150) }catch(e){ return '' }
   })();
+  const codeLine = r.uuid ? ('<div class="kv"><span>'+T('كود السند','Voucher code')+'</span><b style="font-size:9.5px">'+esc2(r.uuid)+'</b></div>') : '';
   const settled = d ? ('<div class="kv"><span>'+T('الفاتورة المسددة','Invoice settled')+'</span><b>'+esc2(d.no)+'</b></div>'+
     '<div class="kv"><span>'+T('إجمالي الفاتورة','Invoice total')+'</span><b>'+fmtNum(d.total)+'</b></div>'+
     '<div class="kv"><span>'+T('المتبقي على الفاتورة','Left on the invoice')+'</span><b>'+(after!=null?fmtNum(after):'—')+'</b></div>') : '';
@@ -50,6 +51,7 @@ function recHtml(id){
   'body{margin:0;color:#0f1a2b;font-size:12px;line-height:1.7}'+
   '.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:2px solid #0d1727;padding-bottom:12px}'+
   '.co b{font-size:17px;display:block}.co small{color:#5b6b83;display:block;font-size:10.5px}'+
+  '.doc-t{flex:0 0 auto;white-space:nowrap}'+
   '.doc-t h1{margin:0;font-size:19px;color:#15803d}.doc-t .no{font-size:13px;font-weight:800}'+
   '.meta{display:flex;gap:14px;margin:16px 0;flex-wrap:wrap}'+
   '.box{flex:1;min-width:210px;border:1px solid #dbe4f0;border-radius:8px;padding:9px 11px;background:#f8fafd}'+
@@ -72,8 +74,8 @@ function recHtml(id){
   '<div class="kv"><span>'+T('طريقة التحصيل','Method')+'</span><b>'+esc2(recMethod(r))+'</b></div>'+
   (r.note?'<div class="kv"><span>'+T('مرجع','Reference')+'</span><b>'+esc2(r.note)+'</b></div>':'')+'</div>'+
   '<div class="box"><h4>'+T('بيانات السند','Voucher')+'</h4>'+
-  '<div class="kv"><span>'+T('التاريخ','Date')+'</span><b>'+fmtDate(r.dt)+'</b></div>'+
-  '<div class="kv"><span>'+T('الخزينة / البنك','Cash / bank')+'</span><b>'+esc2(r.chan||'—')+'</b></div>'+settled+'</div></div>'+
+  '<div class="kv"><span>'+T('التاريخ','Date')+'</span><b>'+docDate(r.dt)+'</b></div>'+
+  '<div class="kv"><span>'+T('الخزينة / البنك','Cash / bank')+'</span><b>'+esc2(r.chan||'—')+'</b></div>'+codeLine+settled+'</div></div>'+
   '<div class="amt"><span>'+T('المبلغ المحصل','Amount received')+'</span><b>'+fmtNum(amt)+' '+esc2(st.currency||'')+'</b></div>'+
   '<div class="words">'+esc2(amountWords(amt))+'</div>'+qrBlock+
   '<div class="sign"><div>'+T('المستلم','Received by')+'</div><div>'+T('المحاسب','Accountant')+'</div><div>'+T('العميل','Customer')+'</div></div>'+
@@ -152,6 +154,7 @@ async function recSend(id){
         const r=list[(index==null||index<0)?list.length-1:index];
         if(r&&!r.no)r.no='RCPT-'+String(list.length).padStart(4,'0');
         if(r&&!r.method)r.method=T('نقدي','Cash');
+        if(r&&!r.uuid){try{r.uuid=(crypto.randomUUID?crypto.randomUUID():String(Date.now()))}catch(e){r.uuid=String(Date.now())}}
         save();render();
       }
     }catch(e){}

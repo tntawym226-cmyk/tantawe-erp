@@ -198,10 +198,9 @@ function docPreview(d){
   const t=docTotals(d);
   openModal(`
     <div class="form-grid">
-      <div class="field"><label>${T('الطرف','Party')}</label><div style="font-weight:800">${esc2(d.partner)}</div></div>
+      <div class="field"><label>${(DOCS[d.type]||{}).side==='purchase'?T('المورد','Supplier'):T('العميل','Customer')}</label><div style="font-weight:800">${esc2(d.partner)}</div></div>
       <div class="field"><label>${T('التاريخ','Date')}</label><div class="mono">${fmtDate(d.date)}</div></div>
       <div class="field"><label>${T('الحالة','Status')}</label><div>${docStatusBadge(d)}</div></div>
-      <div class="field"><label>${T('الإجمالي','Total')}</label><div class="num">${money2(d.total)}</div></div>
     </div>
     <div class="mob-tot">
       <div><span>${T('الإجمالي قبل الضريبة','Subtotal')}</span><b>${money2(t.untaxed)}</b></div>

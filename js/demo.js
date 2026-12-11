@@ -161,6 +161,7 @@ function demoPostAll(){
       });
     });
   };
+  (db.collections||[]).forEach(r=>{ if(!r.uuid){ try{r.uuid=crypto.randomUUID()}catch(e){r.uuid=String(Date.now())} } });
   alloc('collections','cust','sales');
   alloc('payments','vnd','purchase');
   /* expenses and receipts post straight to the ledger */

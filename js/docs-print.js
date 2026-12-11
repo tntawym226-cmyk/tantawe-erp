@@ -66,6 +66,16 @@ function amountWords(v){
 }
 
 /* ---------------- print ---------------- */
+const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const EN_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+/* a document handed to a customer says 10 أكتوبر 2026, not 2026-10-10 */
+function docDate(v){
+  const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!m)return String(v||'');
+  const d=+m[3], mo=+m[2]-1, y=+m[1];
+  if(mo<0||mo>11)return String(v||'');
+  return LANG==='en' ? (d+' '+EN_MONTHS[mo]+' '+y) : (d+' '+AR_MONTHS[mo]+' '+y);
+}
 function docHtml(id){
   const d=(db.docs||[]).find(x=>x.id===id); if(!d)return '';
   const t=docTotals(d);
@@ -83,6 +93,7 @@ body{margin:0;color:#0f1a2b;font-size:12px;line-height:1.65}
 .co b{font-size:17px;display:block}
 .co small{color:#5b6b83;display:block;font-size:10.5px}
 .doc-t{text-align:${LANG==='en'?'right':'left'}}
+.doc-t{flex:0 0 auto;white-space:nowrap}
 .doc-t h1{margin:0;font-size:19px;color:#1d4ed8}
 .doc-t .no{font-size:13px;font-weight:800;letter-spacing:.02em}
 .meta{display:flex;gap:14px;margin:14px 0;flex-wrap:wrap}
@@ -127,8 +138,8 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
     <div class="kv"><span>${partner.taxNo?T('الرقم الضريبي','Tax no.')+': '+esc2(partner.taxNo):''}</span></div>
   </div>
   <div class="box"><h4>${T('بيانات المستند','Document')}</h4>
-    <div class="kv"><span>${T('التاريخ','Date')}</span><b>${fmtDate(d.date)}</b></div>
-    ${d.due?`<div class="kv"><span>${T('الاستحقاق','Due')}</span><b>${fmtDate(d.due)}</b></div>`:''}
+    <div class="kv"><span>${T('التاريخ','Date')}</span><b>${docDate(d.date)}</b></div>
+    ${d.due?`<div class="kv"><span>${T('الاستحقاق','Due')}</span><b>${docDate(d.due)}</b></div>`:''}
     ${d.ref?`<div class="kv"><span>${T('المرجع','Reference')}</span><b>${esc2(d.ref)}</b></div>`:''}
     ${d.warehouse?`<div class="kv"><span>${T('المخزن','Warehouse')}</span><b>${esc2(d.warehouse)}</b></div>`:''}
     ${d.uuid?`<div class="kv"><span>${T('كود المستند','Document ID')}</span><b style="font-size:9.5px;letter-spacing:.02em">${esc2(d.uuid)}</b></div>`:''}
