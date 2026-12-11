@@ -103,14 +103,26 @@ function monthsBack(n){
 const inMonth=(dt,key)=>String(dt||'').slice(0,7)===key;
 
 /* sales/purchase by month */
+/* both charts read the posted entries, so returns, asset purchases, payroll and
+   transfers are in the picture instead of missing from it */
 function monthlyTotals(n){
   const ms=monthsBack(n||6);
+  if(typeof lfByMonth==='function'){
+    const f=lfByMonth(n||6);
+    return {labels:f.labels,sales:f.sales,purch:f.purch,keys:f.keys};
+  }
   const sales=ms.map(x=>sum(db.salesInvoices.filter(r=>inMonth(r.dt,x.key)),'total'));
   const purch=ms.map(x=>sum(db.purInvoices.filter(r=>inMonth(r.dt,x.key)),'total'));
   return {labels:ms.map(x=>x.label),sales,purch,keys:ms.map(x=>x.key)};
 }
 function cashByMonth(n){
   const ms=monthsBack(n||6);
+  if(typeof lfCashFlow==='function'){
+    const rows=lfCashFlow('','').rows;
+    const inn=ms.map(x=>Math.round(rows.filter(r=>lfMonth(r.dt)===x.key&&r.amt>0).reduce((s,r)=>s+r.amt,0)*100)/100);
+    const out=ms.map(x=>Math.round(-rows.filter(r=>lfMonth(r.dt)===x.key&&r.amt<0).reduce((s,r)=>s+r.amt,0)*100)/100);
+    return {labels:ms.map(x=>x.label),inn,out};
+  }
   const inn=ms.map(x=>sum(db.collections.filter(r=>inMonth(r.dt,x.key)),'amt')+sum(db.revVouchers.filter(r=>inMonth(r.dt,x.key)),'amt'));
   const out=ms.map(x=>sum(db.payments.filter(r=>inMonth(r.dt,x.key)),'amt')+sum(db.expVouchers.filter(r=>inMonth(r.dt,x.key)),'amt'));
   return {labels:ms.map(x=>x.label),inn,out};
@@ -191,7 +203,11 @@ function payablesBuckets(){
   return buckets;
 }
 function cashTotal(){return sum(db.channels,'balance')}
-function stockValue(){return db.items.reduce((s,i)=>s+(+i.qty||0)*(+(i.cost||i.price)||0),0)}
+/* cost only: a stock figure that falls back to the selling price overstates what
+   the owner owns, and he feels robbed the day he sells it. Items with no cost
+   are counted and said out loud rather than priced at retail. */
+function stockValue(){return (typeof lfStockAtCost==='function'?lfStockAtCost().value:db.items.reduce((s,i)=>s+(+i.qty||0)*(+(i.cost||0)),0))}
+function stockNoCost(){return (typeof lfStockAtCost==='function'?lfStockAtCost().noCost:0)}
 /* the dashboard reads the same documents the statements read: an invoice paid
    at the counter is not owed, and a credit note reduces what is left. The
    legacy per-line collections it used to sum carry no returns, which is how the
@@ -216,10 +232,15 @@ function dashHome(){
   const main=$1('#main');
   const mt=monthlyTotals(6), cf=cashByMonth(6);
   const thisKey=monthsBack(1)[0].key, prevKey=monthsBack(2)[0].key;
-  const salesNow=sum(db.salesInvoices.filter(r=>inMonth(r.dt,thisKey)),'total');
-  const salesPrev=sum(db.salesInvoices.filter(r=>inMonth(r.dt,prevKey)),'total');
-  const purNow=sum(db.purInvoices.filter(r=>inMonth(r.dt,thisKey)),'total');
-  const purPrev=sum(db.purInvoices.filter(r=>inMonth(r.dt,prevKey)),'total');
+  /* the same figures the income statement and the charts show: revenue net of
+     VAT and of returns, purchases net of debit notes and of VAT. The old numbers
+     were VAT-inclusive invoice totals with returns left out. */
+  const byM=(typeof lfByMonth==='function')?lfByMonth(24):null;
+  const atM=(arr,key)=>{if(!byM)return null;const i=byM.keys.indexOf(key);return i<0?0:arr[i]};
+  const salesNow=(byM?(atM(byM.sales,thisKey)||0):sum(db.salesInvoices.filter(r=>inMonth(r.dt,thisKey)),'total'));
+  const salesPrev=(byM?(atM(byM.sales,prevKey)||0):sum(db.salesInvoices.filter(r=>inMonth(r.dt,prevKey)),'total'));
+  const purNow=(byM?(atM(byM.purch,thisKey)||0):sum(db.purInvoices.filter(r=>inMonth(r.dt,thisKey)),'total'));
+  const purPrev=(byM?(atM(byM.purch,prevKey)||0):sum(db.purInvoices.filter(r=>inMonth(r.dt,prevKey)),'total'));
   const delta=(a,b)=>b>0?((a-b)/b*100):(a>0?100:0);
   const dS=delta(salesNow,salesPrev), dP=delta(purNow,purPrev);
   const recv=receivablesTotal(), pay=payablesTotal();

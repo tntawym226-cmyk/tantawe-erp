@@ -64,7 +64,17 @@ const MODS=[
    return{cols:['البند','المبلغ'],rows:[['إجمالي إيرادات المبيعات',money(sales)],['إيرادات متنوعة أخرى (سندات القبض)',money(revV)],['إجمالي الإيرادات',money(totRev)],['تكلفة المشتريات',money(pur)],['الرواتب والأجور',money(salaries)],['مصروفات عمومية وتشغيلية (سندات الصرف)',money(expV)],['إجمالي المصروفات',money(totExp)],['صافي الربح / الخسارة',money(totRev-totExp)]]}
  }},
  {id:'bs',title:'قائمة المركز المالي',icon:'🧾',rep:()=>{const cash=sum(db.channels,'balance'),st=db.items.reduce((x,i)=>x+i.qty*i.price,0),fx=(db.fixedAssets||[]).filter(x=>!x.disposed).reduce((s2,x)=>s2+(+x.val||0)-(+x.accDep||0),0),cus=sum(db.salesInvoices.filter(x=>x.pay=='آجل'),'total')-sum(db.collections,'amt'),ven=sum(db.purInvoices,'total')-sum(db.payments,'amt');return{cols:['البند','المبلغ'],rows:[['النقدية والبنوك',money(cash)],['المخزون',money(st)],['الأصول الثابتة (بالصافي)',money(fx)],['العملاء',money(cus)],['إجمالي الأصول',money(cash+st+fx+cus)],['الموردون',money(ven)]]}}},
- {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{const i=sum(db.collections,'amt')+sum(db.revVouchers,'amt'),o=sum(db.payments,'amt')+sum(db.expVouchers,'amt');return{cols:['البند','المبلغ'],rows:[['التدفقات الداخلة (تحصيل وإيرادات)',money(i)],['التدفقات الخارجة (دفع ومصروفات)',money(o)],['صافي التدفق النقدي',money(i-o)]]}}}]},
+ {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{
+   if(typeof lfCashFlow==='function'){
+     const f=lfCashFlow('','');
+     const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
+     Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
+       if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
+     });
+     return{cols:['البند','المبلغ'],rows};
+   }
+   const i2=sum(db.collections,'amt')+sum(db.revVouchers,'amt'),o2=sum(db.payments,'amt')+sum(db.expVouchers,'amt');
+   return{cols:['البند','المبلغ'],rows:[['التدفقات الداخلة (تحصيل وإيرادات)',money(i2)],['التدفقات الخارجة (دفع ومصروفات)',money(o2)],['صافي التدفق النقدي',money(i2-o2)]]}}}]},
 {id:'sales',name:'المبيعات',icon:'🛒',color:'#0891b2',sub:'العملاء، الفواتير والتحصيل',tabs:[
  X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),n('limit','حد الائتمان',0),r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)]),
  X('sq','عروض الأسعار','📄','quotes',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1}),
@@ -189,7 +199,7 @@ const H={
    if(S().creditCheck&&r.pay=='آجل'){
      const cu=db.customers.find(x=>x.name==r.cust);
      if(cu&&cu.limit>0){
-       const bal=sum(db.salesInvoices.filter(i=>i.cust==r.cust&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==r.cust),'amt');
+       const bal=(typeof lfPartyOpen==='function')?lfPartyOpen(r.cust,'sales'):sum(db.salesInvoices.filter(i=>i.cust==r.cust&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==r.cust),'amt');
        if(bal+r.total>cu.limit){alert('تجاوز حد الائتمان للعميل');return false}
      }
    }
@@ -893,7 +903,7 @@ function aiDiag(){
   if(negCh.length)out.push({key:'negch',icon:'🏦',sev:'bad',title:'خزائن أو بنوك برصيد سالب',n:negCh.length,
     cols:['الخزينة / البنك','الرصيد'],rows:negCh.map(c=>[c.name,aiFmtNum(c.balance)]),more:0,
     acts:[{t:'فتح شاشة الخزائن',f:()=>go('acc','ch')}]});
-  const over=db.customers.map(c=>{const a=sum(db.salesInvoices.filter(i=>i.cust==c.name&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==c.name),'amt')-sum(db.creditNotes.filter(i=>i.cust==c.name),'amt');return{c,bal:a}}).filter(x=>x.c.limit>0&&x.bal>x.c.limit);
+  const over=db.customers.map(c=>{const a=(typeof lfPartyOpen==='function')?lfPartyOpen(c.name,'sales'):sum(db.salesInvoices.filter(i=>i.cust==c.name&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==c.name),'amt')-sum(db.creditNotes.filter(i=>i.cust==c.name),'amt');return{c,bal:a}}).filter(x=>x.c.limit>0&&x.bal>x.c.limit);
   if(over.length)out.push({key:'credit',icon:'💳',sev:'warn',title:'عملاء تجاوزوا حد الائتمان',n:over.length,
     cols:['العميل','الرصيد المستحق','حد الائتمان'],rows:over.slice(0,8).map(x=>[x.c.name,aiFmtNum(x.bal),aiFmtNum(x.c.limit)]),more:Math.max(0,over.length-8),
     acts:[{t:'فتح شاشة العملاء',f:()=>go('sales','cu')}]});
