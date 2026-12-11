@@ -241,8 +241,17 @@ const H={
 
 function accTotals(acc){
   const kids=db.coa.filter(x=>x.parent==acc.code);
-  let dr=sum(db.journals.filter(j=>j.dr==acc.name),'amt')+(['أصول','مصروفات'].includes(acc.type)?+acc.openBal||0:0);
-  let cr=sum(db.journals.filter(j=>j.cr==acc.name),'amt')+(['أصول','مصروفات'].includes(acc.type)?0:+acc.openBal||0);
+  /* read every posted line, not only the older flat voucher shape: an invoice
+     writes lines[], and this used to miss all of them */
+  let dr=0,cr=0;
+  if(typeof lfRows==='function'){
+    lfRows().forEach(r=>{ if(r.acc!==acc.name)return; dr+=+r.dr||0; cr+=+r.cr||0 });
+  }else{
+    dr=sum(db.journals.filter(j=>j.dr==acc.name),'amt');
+    cr=sum(db.journals.filter(j=>j.cr==acc.name),'amt');
+  }
+  dr+=(['أصول','مصروفات'].includes(acc.type)?+acc.openBal||0:0);
+  cr+=(['أصول','مصروفات'].includes(acc.type)?0:+acc.openBal||0);
   kids.forEach(k=>{const kt=accTotals(k);dr+=kt.dr;cr+=kt.cr});
   return {dr,cr};
 }
