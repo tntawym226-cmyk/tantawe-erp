@@ -136,7 +136,7 @@ body.demo{padding-bottom:54px}
  .top .logo{min-width:0;flex:0 1 auto}
  .top .logo span{display:block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
  .top .logo i{width:28px;height:28px;font-size:13px}
- .top #who{display:none}
+ /* the account chip keeps its initial on a phone: the name hides, the avatar stays */
  .top button{padding:5px 9px;font-size:11.5px}
  .lic-badge{font-size:10.5px;padding:4px 7px}
  body.demo .top button[onclick*="demoExit"]{display:none}
