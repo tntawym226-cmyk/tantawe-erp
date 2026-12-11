@@ -71,7 +71,7 @@ function docView(B,tb){
       </div>
     </div>
     <div class="table-wrap" style="border:0;border-radius:0">
-      <table class="tbl">
+      <table class="tbl doclist">
         <thead><tr>
           <th>${T('الرقم','Number')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th>
           <th>${T('الحالة','Status')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th>

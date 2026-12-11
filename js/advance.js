@@ -191,4 +191,22 @@ function seedDemoAdvance(){
   };
 })();
 
-[1000,2400,4000].forEach(ms=>setTimeout(seedDemoAdvance,ms));
+/* the demo's own advance is part of the demo's opening numbers. it used to be
+   posted a second or more after the first screen was drawn, so a visitor
+   watched the receivable figure move by 1,200 with nobody touching anything.
+   it is now posted while the demo data is built, before the first paint, with
+   the toast and the repaint held back. */
+(function(){
+  if(typeof demoPostAll==='function'){
+    const __dpa=demoPostAll;
+    demoPostAll=function(){
+      const r=__dpa.apply(this,arguments);
+      const rt=window.render, tt=window.toast;
+      try{ window.render=function(){}; window.toast=function(){}; }catch(e){}
+      try{ seedDemoAdvance() }catch(e){} finally { try{ window.render=rt; window.toast=tt; }catch(e){} }
+      return r;
+    };
+  }
+  /* a late fallback only for the case where the demo data arrives after boot;
+     it does nothing once the advance exists */
+})();

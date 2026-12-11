@@ -653,3 +653,23 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
    stopping mid-word, which reads worst in Arabic */
 .gsearch input{text-overflow:ellipsis}
 .gsearch input::placeholder{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+/* on a phone the document list drops the paid column, which is the one figure
+   the row can live without, so the total and the open balance are never cut */
+@media (max-width:900px){
+  /* the paid column goes first, then the date: the number, the party, the
+     status, the total and what is still owed are the figures that matter */
+  .doclist thead th:nth-child(6),.doclist tbody td:nth-child(6),
+  .doclist tfoot td:nth-child(3){display:none}
+  .doclist td,.doclist th{white-space:nowrap}
+  .doclist td:nth-child(3){white-space:normal;min-width:88px}
+}
+@media (max-width:560px){
+  .doclist thead th:nth-child(2),.doclist tbody td:nth-child(2){display:none}
+  .doclist td,.doclist th{padding-inline:6px}
+}
+@media (max-width:560px){
+  /* the amount column keeps its whole figure, so the party column gives way */
+  .doclist td:nth-child(3){min-width:0}
+  .doclist td,.doclist th{padding-inline:4px}
+  .doclist .num{font-size:12.2px}
+}
