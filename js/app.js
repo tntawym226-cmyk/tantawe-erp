@@ -978,6 +978,7 @@ function aiNoteSave(text){
 const AI_DECLS=[
  {name:'business_overview',description:'ملخص أرقام النظام: المبيعات، المشتريات، النقدية، قيمة المخزون، عدد العملاء والأصناف.',parameters:{type:'OBJECT',properties:{}}},
  {name:'list_entities',description:'قائمة شاشات النظام (الجداول) المتاحة مع معرّف كل شاشة واسمها.',parameters:{type:'OBJECT',properties:{}}},
+ {name:'find_screen',description:'يجيب الشاشة الصح لأي سؤال «فين أسجّل/أعمل كذا». يرجع اسم الموديول والشاشة ووظيفتها ومعرّفها.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'سؤال المستخدم بالعربي كما هو'}},required:['query']}},
  {name:'get_entity_schema',description:'حقول شاشة معينة وأنواعها، وأيها مالي. استخدمها قبل الإضافة أو التعديل.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING',description:'معرّف الشاشة مثل items أو customers أو salesInvoices'}},required:['entity']}},
  {name:'list_records',description:'قراءة سجلات شاشة معينة، مع بحث نصي اختياري.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},search:{type:'STRING'},limit:{type:'NUMBER'}},required:['entity']}},
  {name:'get_record',description:'قراءة سجل واحد بالمعرّف أو برقم الصف.',parameters:{type:'OBJECT',properties:{entity:{type:'STRING'},id:{type:'STRING'}},required:['entity','id']}},
@@ -1055,11 +1056,11 @@ function aiRunTool(name,args){
       const e=E[args.entity];if(!e)throw new Error('شاشة غير معروفة: '+args.entity);
       let vals={};try{vals=typeof args.values_json==='string'?JSON.parse(args.values_json):(args.values_json||{})}catch(err){throw new Error('values_json ليس JSON صالح')}
       const probe=aiCoerce(e,vals);
-      const moneyKeys=Object.keys(probe).filter(k=>isMoneyKey(k)&&(+probe[k]||probe[k]));
+      const moneyKeys=Object.keys(probe).filter(k=>(isMoneyKey(k)||k==='qty')&&(+probe[k]||probe[k]));
       if(moneyKeys.length){
         const changes=moneyKeys.map(k=>({label:(e.fields.find(f=>f.k==k)||{}).l||k,old:'—',new:probe[k]}));
         const pid=aiPropose('إضافة سجل في '+e.label+' فيه قيم مالية','راجع القيم المالية قبل التأكيد. لن يُحفظ شيء قبل ضغط تأكيد.',changes,()=>{
-          const row=aiCreateRow(args.entity,vals);save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
+          const row=aiMutate('إضافة في '+e.label,()=>aiCreateRow(args.entity,vals));save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
           aiLogAdd('إضافة','إضافة سجل في '+e.label,JSON.stringify(vals).slice(0,300));render();
         });
         return {status:'pending_user_confirmation',proposal_id:pid,note:'لم يُحفظ بعد. عُرضت القيم على المستخدم للتأكيد.'};
@@ -1073,9 +1074,9 @@ function aiRunTool(name,args){
       let vals={};try{vals=typeof args.values_json==='string'?JSON.parse(args.values_json):(args.values_json||{})}catch(err){throw new Error('values_json ليس JSON صالح')}
       const r=aiApplyUpdate(args.entity,args.id,vals);
       if(!r.changes.length)return {status:'no_change',note:'القيم مطابقة بالفعل'};
-      const money=r.changes.filter(c=>c.money);
+      const money=r.changes.filter(c=>c.money||c.k==='qty');
       const doApply=()=>{
-        r.changes.forEach(c=>{r.hit.row[c.k]=r.row[c.k]});
+        aiMutate('تعديل في '+e.label+' '+(r.hit.row.id||''),()=>{r.changes.forEach(c=>{r.hit.row[c.k]=r.row[c.k]})});
         save();log('المساعد: تعديل في '+e.label+' '+(r.hit.row.id||''));
         aiLogAdd('تعديل','تعديل في '+e.label+' '+(r.hit.row.id||''),r.changes.map(c=>c.label+': '+c.old+' ← '+c.new).join(' | '));
         render();
@@ -1097,7 +1098,7 @@ function aiRunTool(name,args){
       return {status:'pending_user_confirmation',proposal_id:pid,note:'لم يُحذف بعد.'};
     }
     case 'add_custom_field':{
-      const f=cfAdd({coll:args.entity,label:args.label,type:args.type,options:args.options,showInForm:args.show_in_form!==false,showInList:args.show_in_list!==false});
+      const f=aiMutate('إضافة حقل "'+args.label+'"',()=>cfAdd({coll:args.entity,label:args.label,type:args.type,options:args.options,showInForm:args.show_in_form!==false,showInList:args.show_in_list!==false}));
       const ent=E[args.entity];
       log('المساعد: إضافة حقل مخصص "'+f.label+'" في '+(ent?ent.label:args.entity));
       aiLogAdd('حقل مخصص','إضافة حقل "'+f.label+'" في '+(ent?ent.label:args.entity),'النوع: '+f.type);
@@ -1119,13 +1120,19 @@ function aiRunTool(name,args){
     }
     case 'save_note':aiNoteSave(args.text);return {status:'saved'};
     case 'list_notes':return {count:(db.aiNotes||[]).length,notes:(db.aiNotes||[]).slice(0,20)};
+    case 'find_screen':{
+      const hits=(typeof guideFind==='function')?guideFind(String(args.query||'')):[];
+      if(hits.length)aiSay('<h4>📍 '+esc(hits[0].mName)+' › '+esc(hits[0].title)+'</h4><div class="ai-lim">'+esc(hits[0].desc)+'</div>'+guideCard(hits.slice(0,2)),'sys');
+      return {found:hits.length,screens:hits.map(h=>({module:h.mName,module_id:h.m,screen:h.title,screen_id:h.t,entity:h.coll,what:h.desc}))};
+    }
     default:throw new Error('أداة غير معروفة: '+name);
   }
 }
 /* ============================================================
    الواجهة: اللوحة، المحادثة، المقترحات، الإعدادات
    ============================================================ */
-const AI={hist:[],busy:false,props:{},diag:null,off:false,init:false};
+const AI={hist:[],busy:false,props:{},diag:null,off:false,init:false,undo:[]};
+const AI_UNDO_STORE='tantawe_ai_undo';
 const AI_KEY_STORE='tantawe_gemini_key';
 const aiKey=()=>{try{return localStorage.getItem(AI_KEY_STORE)||''}catch(e){return ''}};
 const aiSetKey=k=>{try{k?localStorage.setItem(AI_KEY_STORE,k):localStorage.removeItem(AI_KEY_STORE)}catch(e){}};
@@ -1150,7 +1157,13 @@ function aiSay(html,cls){
 function aiBusy(on){AI.busy=on;const btn=$('#aiSend');if(btn){btn.disabled=!!on;btn.textContent=on?'…':'إرسال'}}
 function aiOpen(){
   $('#aiPanel').classList.remove('hidden');
-  if(!AI.init){AI.init=true;aiChipsRender();aiWelcome()}
+  if(!AI.init){
+    AI.init=true;aiChipsRender();
+    const had=aiChatRender();
+    try{const j=JSON.parse(localStorage.getItem(AI_UNDO_STORE)||'null');if(j&&j.snap&&!AI.undo.length)AI.undo.push(j)}catch(e){}
+    if(!had)aiWelcome();
+    else aiSay('<div class="ai-lim">كمّل من حيث وقفت. اكتب سؤالك، أو اضغط 🧹 لمحادثة جديدة.</div>');
+  }
   aiModeUpdate();
   const b=$('#aiBody');if(b)b.scrollTop=b.scrollHeight;
   setTimeout(()=>{const t=$('#aiText');if(t&&window.innerWidth>520)t.focus()},200);
@@ -1159,6 +1172,50 @@ function aiClose(){$('#aiPanel').classList.add('hidden')}
 function aiModeUpdate(){
   const el=$('#aiMode');if(!el)return;
   el.textContent=AI.off?'وضع محلي — كل حاجة على جهازك':(!aiConsent()?'وضع محلي — بياناتك على جهازك':(aiKey()?'الوضع الذكي مفعّل — البيانات بتتبعت لجوجل':'الوضع الذكي متاح — ضيف مفتاحك'));
+}
+/* ---------- التراجع: كل تغيير بيتسجّل وله طريق رجوع ---------- */
+function aiMutate(label,fn){
+  const snap=JSON.stringify(db);
+  const out=fn();
+  AI.undo.push({label,snap,ts:Date.now()});
+  if(AI.undo.length>12)AI.undo.shift();
+  try{if(snap.length<2000000)localStorage.setItem(AI_UNDO_STORE,JSON.stringify({label,snap,ts:Date.now()}))}catch(e){}
+  aiSay('🔧 '+esc(label)+'<div class="ai-actions"><button class="ai-btn" onclick="aiUndo()">↩️ تراجع</button></div>','ok');
+  return out;
+}
+function aiUndo(){
+  let u=AI.undo.pop();
+  if(!u){
+    try{const j=JSON.parse(localStorage.getItem(AI_UNDO_STORE)||'null');if(j&&j.snap)u=j}catch(e){}
+  }
+  if(!u){aiSay('مفيش تغيير أتراجع عنه دلوقتي.','sys');return}
+  try{
+    const sess=db.session;
+    db=JSON.parse(u.snap);db.session=sess;
+    save();log('المساعد: تراجع عن '+u.label);render();
+    try{localStorage.removeItem(AI_UNDO_STORE)}catch(e){}
+    aiSay('↩️ رجعت الحالة قبل: '+esc(u.label),'ok');
+    aiChatPush('model','↩️ تراجع عن: '+u.label);
+  }catch(e){aiSay('تعذر التراجع: '+esc(e.message||e),'err')}
+}
+/* ---------- المحادثة المحفوظة ---------- */
+function aiChatPush(role,text){
+  if(!Array.isArray(db.aiChat))db.aiChat=[];
+  db.aiChat.push({role,text:String(text||''),ts:Date.now()});
+  db.aiChat=db.aiChat.slice(-60);
+  try{save()}catch(e){}
+}
+function aiChatRender(){
+  const b=$('#aiBody');if(!b)return;b.innerHTML='';
+  const h=(db.aiChat||[]).slice(-30);
+  if(!h.length)return false;
+  h.forEach(m=>aiSay(m.role==='user'?'<b>أنت:</b> '+esc(m.text):aiFmt(m.text),m.role==='user'?'me':''));
+  return true;
+}
+function aiNewChat(){
+  db.aiChat=[];AI.hist=[];try{save()}catch(e){}
+  const b=$('#aiBody');if(b)b.innerHTML='';
+  AI.init=false;aiOpen();
 }
 /* ---------- المقترحات والتأكيد ---------- */
 function aiPropose(title,note,changes,apply){
@@ -1170,10 +1227,10 @@ function aiPropose(title,note,changes,apply){
 }
 function aiApply(id){
   const p=AI.props[id];if(!p){aiSay('انتهت صلاحية هذا المقترح.','err');return}
-  try{p.apply()}catch(e){aiSay('تعذر التنفيذ: '+esc(e.message||e),'err');return}
+  try{aiMutate(p.title,p.apply)}catch(e){aiSay('تعذر التنفيذ: '+esc(e.message||e),'err');return}
   delete AI.props[id];
   const el=document.getElementById('prop_'+id);
-  if(el){el.className='ai-msg ok';el.innerHTML='✅ تم التنفيذ: '+esc(p.title)+'<div class="ai-lim">'+new Date().toLocaleString('ar-EG')+' — مسجّل في سجل التغييرات</div>'}
+  if(el){el.className='ai-msg ok';el.innerHTML='✅ تم التنفيذ: '+esc(p.title)+'<div class="ai-lim">'+new Date().toLocaleString('ar-EG')+' — مسجّل في سجل التغييرات</div><div class="ai-actions"><button class="ai-btn" onclick="aiUndo()">↩️ تراجع</button></div>'}
   aiModeUpdate();
 }
 function aiCancel(id){
@@ -1280,11 +1337,10 @@ function aiSettings(){
    '<div style="margin-top:6px">الوضع المحلي (الافتراضي) بيسيب كل حاجة على جهازك: نفس الفحص، ونفس الإصلاحات بضغطة، ونفس الحقول المخصصة، ونفس تأكيد أي تغيير في الفلوس — ومن غير أي إرسال لأي حد.</div>'+
    '<div class="ai-actions">'+(on?'<button class="ai-btn red" onclick="aiConsentOff()">⛔ إيقاف الوضع الذكي والرجوع للمحلي</button>':'<button class="ai-btn grn" onclick="aiConsentOn()">✅ أوافق — فعّل الوضع الذكي</button>')+'</div></div>';
   const keyBox=on
-   ? '<div class="ai-field" style="margin-top:10px"><label>مفتاح Google Gemini (مجاني)</label><input id="ai_key_inp" type="password" autocomplete="off" placeholder="'+(has?'مفتاح محفوظ — اكتب مفتاحاً جديداً لتغييره':'الصق المفتاح هنا')+'"></div>'+
-     '<div class="ai-field"><label>الموديل</label><input id="ai_model_inp" value="'+esc(S().aiModel||'gemini-2.5-flash')+'"></div>'+
-     '<div class="ai-actions"><button class="ai-btn pri" onclick="aiSaveKey()">حفظ</button><button class="ai-btn" onclick="aiPing()">اختبار الاتصال</button>'+(has?'<button class="ai-btn red" onclick="aiClearKey()">مسح المفتاح</button>':'')+'</div>'+
-     '<div class="ai-lim" style="margin-top:8px">المفتاح يُخزَّن في متصفحك (localStorage) فقط، ولا يُكتب في الكود ولا يُرسل لأي جهة غير Google. '+
-     'لو مش عندك مفتاح: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a>، سجّل بحساب Google، اضغط Create API key، وانسخ المفتاح هنا. مجاني بالكامل ضمن حدود الاستخدام.</div>'
+   ? '<div class="ai-key"><div><b>١.</b> افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وسجّل بحساب Google، واضغط <b>Create API key</b> وانسخه.</div>'+
+     '<div style="margin-top:4px"><b>٢.</b> الصقه هنا واضغط حفظ. مجاني، وبيتخزن في متصفحك بس.</div></div>'+
+     '<div class="ai-field" style="margin-top:8px"><input id="ai_key_inp" type="password" autocomplete="off" placeholder="'+(has?'مفتاح محفوظ — الصق مفتاحاً جديداً لتغييره':'الصق المفتاح هنا')+'"></div>'+
+     '<div class="ai-actions"><button class="ai-btn pri" onclick="aiSaveKey()">حفظ</button><button class="ai-btn" onclick="aiPing()">اختبار الاتصال</button>'+(has?'<button class="ai-btn red" onclick="aiClearKey()">مسح المفتاح</button>':'')+'</div>'
    : '<div class="ai-field" style="margin-top:10px"><label>مفتاح Google Gemini (مقفول)</label><input type="password" disabled placeholder="🔒 مقفول — لازم توافق على التحذير الأول" style="background:#f1f5f9;color:#94a3b8;cursor:not-allowed"></div>'+
      '<div class="ai-lim">مفيش أي بيانات بتخرج من جهازك دلوقتي، والحقل ده هيتفتح بس بعد ما توافق بنفسك على الوضع الذكي من الزرار اللي فوق.</div>';
   AI.setNode=aiSay('<h4>⚙️ إعدادات المساعد</h4>'+warn+keyBox+
@@ -1302,8 +1358,7 @@ function aiConsentOff(){
 }
 function aiSaveKey(){
   if(!aiConsent()){aiSay('الحقل مقفول: لازم توافق على تحذير الوضع الذكي الأول. الوضع المحلي شغال ومحتفظ بكل حاجة على جهازك.','err');return}
-  const v=($('#ai_key_inp').value||'').trim(),m=($('#ai_model_inp').value||'').trim();
-  if(m){S().aiModel=m;save()}
+  const v=($('#ai_key_inp').value||'').trim();
   if(v){if(v.length<20){aiSay('المفتاح قصير جداً — مفتاح Gemini عادة أطول من كذا. راجع النسخ.','err');return}aiSetKey(v);AI.off=false;aiSay('✅ تم حفظ المفتاح في متصفحك.','ok');aiModeUpdate();aiSay('اكتب طلبك دلوقتي، أو اضغط «اختبار الاتصال» للتأكد.','sys')}
   else aiSay('تم حفظ الإعدادات.','ok');
 }
@@ -1333,6 +1388,11 @@ function aiSystem(){
   '7) البيانات محفوظة في متصفح المستخدم فقط — لا تدّعي أنك ترى بيانات أجهزة أو فروع أخرى.\n'+
   '8) لا تذكر مفاتيح API ولا تفاصيل تقنية عن الطلبات.\n'+
   'شاشات النظام (المعرّف والاسم): '+ents+'.\n'+
+  '9) أي سؤال «فين أسجّل/أعمل كذا»: استخدم find_screen، وارجع باسم الموديول والشاشة وخطوة واحدة، وقول له يفتحها من الزرار. لو مفيش شاشة مناسبة قول كده صريح.\n'+
+  '10) جاوب بلغة المستخدم: لو كتب عربي جاوب عربي، لو كتب إنجليزي جاوب إنجليزي.\n'+
+  '11) ممنوع تخترع رقم أو سجل أو شاشة. لو مش عندك المعلومة قول «مش عندي الرقم ده» ووجّهه للشاشة اللي فيها الرقم.\n'+
+  '12) كل تغيير بتعمله بيتسجّل وبيظهر للمستخدم بسطر وطريق رجوع — قول عملت ايه في سطر واحد.\n'+
+  'دليل شاشات النظام (الموديول: الشاشات ووظيفتها):\n'+guidePrompt()+'\n'+
   'تاريخ اليوم: '+today()+'.';
 }
 async function aiRequest(key,contents,tools,plain){
@@ -1360,6 +1420,9 @@ async function aiRequest(key,contents,tools,plain){
 async function aiAsk(text){
   if(!aiSmartOn()||AI.off){aiLocal(text);return}
   const key=aiKey();
+  aiSay('<b>أنت:</b> '+esc(text),'me');
+  aiChatPush('user',text);
+  aiSay('<span class="ai-typing">…بفكر</span>','sys');
   AI.hist.push({role:'user',parts:[{text}]});
   aiBusy(true);
   try{
@@ -1383,13 +1446,24 @@ async function aiAsk(text){
         AI.hist.push({role:'user',parts:res});
         continue;
       }
-      if(out){AI.hist.push({role:'model',parts});aiSay(aiFmt(out));return}
+      if(out){AI.hist.push({role:'model',parts});aiTypingOff();aiSay(aiFmt(out));aiChatPush('model',out);return}
       break;
     }
     aiSay('الموديل مارجعش إجابة واضحة. جرّب صياغة أبسط، أو استخدم «فحص سريع».','sys');
   }catch(e){aiError(e)}finally{aiBusy(false);aiModeUpdate()}
 }
+function aiTypingOff(){document.querySelectorAll('.ai-typing').forEach(t=>{const m=t.closest('.ai-msg');if(m)m.remove()})}
+function aiGuideAnswer(text){
+  if(!/فين|ازاي|إزاي|أين|اين|طريقه|طريقة|اوصل|أوصل|شرح|يعني|ايه هو|إيه هو|ما هو|مكان|منهج|دليل/.test(text))return false;
+  const hits=(typeof guideFind==='function')?guideFind(text):[];
+  if(!hits.length)return false;
+  const top=hits[0];
+  aiSay('<h4>📍 '+esc(top.mName)+' › '+esc(top.title)+'</h4><div class="ai-lim">'+esc(top.desc)+'</div>'+guideCard(hits.slice(0,2)),'sys');
+  aiChatPush('model','الشاشة: '+top.mName+' › '+top.title+' — '+top.desc);
+  return true;
+}
 function aiError(e,quiet){
+  aiTypingOff();
   const st=e&&e.status;
   let msg='';
   if(st==400||st==403)msg='المفتاح مرفوض من Google. اتأكد إنك نسخته كامل وإن Gemini API مفعّل على المشروع، أو اعمل مفتاح جديد من AI Studio.';
@@ -1406,6 +1480,8 @@ function aiError(e,quiet){
 /* ---------- الوضع المحلي (بدون AI) ---------- */
 function aiLocal(text){
   aiSay('<b>أنت:</b> '+esc(text),'me');
+  aiChatPush('user',text);
+  if(aiGuideAnswer(text))return;
   if(/فحص|مشكل|دقق|اختبر|راجع/.test(text)){aiRunDiag();return}
   if(/حد الطلب|ناقص|قليل/.test(text)){aiChipLow();return}
   if(/مكرر/.test(text)){aiChipDup();return}
@@ -1414,7 +1490,7 @@ function aiLocal(text){
   if(/حقل/.test(text)){aiFieldForm();return}
   if(/ملاحظ/.test(text)){aiNotesView();return}
   if(/سجل|عملت ايه|غيّرت/.test(text)){aiShowLog();return}
-  aiSay('دلوقتي أنا في الوضع المحلي، فنفّذ الفحص والإصلاحات الجاهزة فقط. للأسئلة الحرة (زي «ليه مبيعات الشهر أقل؟» أو «ضيف صنف اسمه كذا بسعر كذا») محتاج مفتاح Gemini المجاني — من ⚙️ الإعدادات، دقيقة واحدة.',"sys");
+  aiSay('أنا في الوضع المحلي: أعرف كل شاشة في النظام وأقدر أقولك فين تعمل أي حاجة وأفتحهالك، وأعمل الفحص والإصلاحات بضغطة. الأسئلة الحرة على أرقامك (زي «ليه مبيعات الشهر أقل؟») محتاجة مفتاح Gemini المجاني — من ⚙️ الإعدادات، دقيقتين.',"sys");
   aiRunDiag();
 }
 function aiNoKeyCard(){
@@ -1425,7 +1501,7 @@ function aiNoKeyCard(){
   aiSay('<h4>الوضع الذكي مفعّل — ناقص المفتاح</h4>وافقت على الوضع الذكي، فاضل تحط مفتاح Gemini المجاني: افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:900">Google AI Studio</a> → سجّل بحساب Google → Create API key → انسخ المفتاح → الصقه في الإعدادات. لحد ما تحط المفتاح، كل حاجة شغالة محلياً.<div class="ai-actions"><button class="ai-btn pri" onclick="aiSettings()">⚙️ إضافة المفتاح</button><button class="ai-btn" onclick="aiRunDiag()">🔍 الفحص المحلي</button></div>','sys');
 }
 function aiWelcome(){
-  aiSay('<h4>أهلاً يا محمد 👋</h4>أنا المساعد جوه النظام: أقرأ بياناتك، أفحصها، أضيف سجلات، أضيف حقول لأي شاشة، وأحفظ ملاحظاتك.<br><br><b>الحدود بصراحة:</b><div class="ai-lim">• البيانات محفوظة في هذا المتصفح فقط — أنا أرى اللي في المتصفح ده ومش شايف أي جهاز تاني.<br>• المفتاح المجاني من Gemini له حد للطلبات (في الدقيقة وفي اليوم). لو خلص أو فشل الاتصال هعمل بالوضع المحلي بنفس الفحص.<br>• المفتاح بيتخزن في متصفحك بس، ومش بيتبعت لحد غير Google، ومش موجود في الكود.<br>• أي تغيير في فلوس (سعر/مبلغ/إجمالي/رصيد/دفعة) بيتعرض عليك بالقيمة القديمة والجديدة، ومش بيتنفذ غير لما تضغط تأكيد.</div>');
+  aiSay('<h4>أهلاً يا محمد 👋</h4>أسألني «فين أسجّل مرتجع مشتريات؟» أو «الفاتورة كذا كميةها غلط» — أعرف كل شاشة في النظام، وأقدر أقرأ بياناتك وأصلّحها، وكل تغيير بيتعرض عليك وله زرار تراجع.<br><br><b>الحدود بصراحة:</b><div class="ai-lim">• البيانات محفوظة في هذا المتصفح فقط — أنا أرى اللي في المتصفح ده ومش شايف أي جهاز تاني.<br>• المفتاح المجاني من Gemini له حد للطلبات (في الدقيقة وفي اليوم). لو خلص أو فشل الاتصال هعمل بالوضع المحلي بنفس الفحص.<br>• المفتاح بيتخزن في متصفحك بس، ومش بيتبعت لحد غير Google، ومش موجود في الكود.<br>• أي تغيير في فلوس (سعر/مبلغ/إجمالي/رصيد/دفعة) بيتعرض عليك بالقيمة القديمة والجديدة، ومش بيتنفذ غير لما تضغط تأكيد.</div>');
   if(!aiSmartOn())aiNoKeyCard();
   aiModeUpdate();
   aiRunDiag();
