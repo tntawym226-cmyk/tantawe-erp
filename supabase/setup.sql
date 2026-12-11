@@ -13,6 +13,14 @@
 --     claim_client; absent.
 --   * a delete policy on workspaces -> today a customer cannot erase their
 --     own cloud copy, which is a promise we make on the signup screen.
+--   * workspaces.summary          -> the owner console lists every customer
+--     and what they have without opening (and downloading) their books.
+--
+-- Section 6 closes the holes that would make the isolation only a promise:
+--   owners had no row level security, so any signed-in user could add their
+--   own email to it and become the system owner; workspaces had no policies
+--   for the owner, so the console could not open a customer at all; and a
+--   customer could re-point their own row at another customer's books.
 -- ============================================================
 
 -- 0) who is the system owner -------------------------------------------------
@@ -117,6 +125,9 @@ begin
   select * into c from public.clients
     where invite_code = upper(trim(code)) and status = 'active' limit 1;
   if c.id is null then raise exception 'not found'; end if;
+  -- this function is the only place allowed to set workspaces.client_id;
+  -- the guard trigger in section 6 reads this flag
+  perform set_config('tantawe.claiming', '1', true);
   insert into public.workspaces (user_id, client_id, data)
     values (auth.uid(), c.id, '{}'::jsonb)
     on conflict (user_id) do update set client_id = excluded.client_id;
@@ -173,7 +184,107 @@ drop policy if exists workspaces_own_delete on public.workspaces;
 create policy workspaces_own_delete on public.workspaces
   for delete to authenticated using (user_id = auth.uid());
 
--- 6) self-check: every row should say ok -----------------------------------
+-- 6) the isolation itself: RLS on the tables that carry the data -----------
+--
+-- 6a) owners: nobody in the app may read or write this table. am_owner() is
+--     security definer and runs as the table owner, so it still works.
+--     Without this, any signed-in user could insert their own email here and
+--     become the system owner, which is the whole console.
+alter table public.owners enable row level security;
+revoke all on public.owners from anon, authenticated;
+
+-- 6b) workspaces: one row per user; a customer sees only their own row, the
+--     owner sees every row while supporting a customer.
+alter table public.workspaces enable row level security;
+create unique index if not exists workspaces_user_uniq on public.workspaces(user_id);
+
+drop policy if exists workspaces_own_read   on public.workspaces;
+drop policy if exists workspaces_own_write  on public.workspaces;
+drop policy if exists workspaces_own_insert on public.workspaces;
+drop policy if exists workspaces_own_update on public.workspaces;
+
+create policy workspaces_own_read on public.workspaces
+  for select to authenticated
+  using (user_id = auth.uid() or public.am_owner());
+
+create policy workspaces_own_insert on public.workspaces
+  for insert to authenticated
+  with check (user_id = auth.uid() or public.am_owner());
+
+create policy workspaces_own_update on public.workspaces
+  for update to authenticated
+  using (user_id = auth.uid() or public.am_owner())
+  with check (user_id = auth.uid() or public.am_owner());
+
+-- 6c) a customer must not be able to point their row at another customer's
+--     books: the console opens a customer by client_id, so a row that could
+--     move its client_id could be made to look like someone else's.
+--     Only claim_client() may set it (it raises the flag above).
+create or replace function public.workspaces_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(current_setting('tantawe.claiming', true), '') = '1' or public.am_owner() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.client_id is not null then
+      raise exception 'client_id is set by claim_client() only';
+    end if;
+  else
+    if new.user_id is distinct from old.user_id then
+      raise exception 'workspaces.user_id is fixed';
+    end if;
+    if new.client_id is distinct from old.client_id then
+      raise exception 'client_id is set by claim_client() only';
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists workspaces_guard_trg on public.workspaces;
+create trigger workspaces_guard_trg
+  before insert or update on public.workspaces
+  for each row execute function public.workspaces_guard();
+
+-- 6d) admin_log is the record of who read and who changed a customer's data.
+--     It is append-only: a customer may add their own entries and read them,
+--     nobody may edit or delete one afterwards, and an entry may not be
+--     attached to a customer that is not yours.
+drop policy if exists admin_log_owner on public.admin_log;
+drop policy if exists admin_log_read  on public.admin_log;
+drop policy if exists admin_log_write on public.admin_log;
+
+create policy admin_log_read on public.admin_log
+  for select to authenticated
+  using (
+    owner_id = auth.uid()
+    or public.am_owner()
+    -- the customer can see, on their own screen, every time we opened
+    -- or changed their books: support, not interference
+    or client_id = (select (public.my_client()).id)
+  );
+
+create policy admin_log_write on public.admin_log
+  for insert to authenticated
+  with check (
+    public.am_owner()
+    or (
+      owner_id = auth.uid()
+      and (
+        client_id is null
+        or exists (select 1 from public.clients c
+                   where c.id = client_id and c.owner_id = auth.uid())
+      )
+    )
+  );
+
+revoke update, delete on public.admin_log from anon, authenticated;
+
+-- 6e) what each customer has, so the console lists it without pulling every
+--     customer's whole book: the app writes this on every sync.
+alter table public.workspaces add column if not exists summary jsonb;
+
+-- 7) self-check: every row should say ok -----------------------------------
 select 'clients'        as item, (to_regclass('public.clients')        is not null) as ok
 union all select 'owners',        (to_regclass('public.owners')         is not null)
 union all select 'admin_log',     (to_regclass('public.admin_log')      is not null)
@@ -185,4 +296,16 @@ union all select 'workspaces.client_id',
 union all select 'am_owner',      exists (select 1 from pg_proc where proname='am_owner')
 union all select 'my_client',     exists (select 1 from pg_proc where proname='my_client')
 union all select 'client_brand',  exists (select 1 from pg_proc where proname='client_brand')
-union all select 'claim_client',  exists (select 1 from pg_proc where proname='claim_client');
+union all select 'claim_client',  exists (select 1 from pg_proc where proname='claim_client')
+union all select 'owners locked',      (select relrowsecurity from pg_class where oid='public.owners'::regclass)
+union all select 'workspaces locked',  (select relrowsecurity from pg_class where oid='public.workspaces'::regclass)
+union all select 'workspaces policies',
+  (select count(*) >= 4 from pg_policies where schemaname='public' and tablename='workspaces')
+union all select 'workspaces guard',   exists (select 1 from pg_trigger where tgname='workspaces_guard_trg')
+union all select 'admin_log append-only',
+  not exists (select 1 from information_schema.role_table_grants
+              where table_schema='public' and table_name='admin_log'
+                and grantee in ('anon','authenticated') and privilege_type in ('UPDATE','DELETE'))
+union all select 'workspaces.summary',
+  exists (select 1 from information_schema.columns
+          where table_schema='public' and table_name='workspaces' and column_name='summary');
