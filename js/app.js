@@ -1060,12 +1060,12 @@ function aiRunTool(name,args){
       if(moneyKeys.length){
         const changes=moneyKeys.map(k=>({label:(e.fields.find(f=>f.k==k)||{}).l||k,old:'—',new:probe[k]}));
         const pid=aiPropose('إضافة سجل في '+e.label+' فيه قيم مالية','راجع القيم المالية قبل التأكيد. لن يُحفظ شيء قبل ضغط تأكيد.',changes,()=>{
-          const row=aiMutate('إضافة في '+e.label,()=>aiCreateRow(args.entity,vals));save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
+          const row=aiCreateRow(args.entity,vals);save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
           aiLogAdd('إضافة','إضافة سجل في '+e.label,JSON.stringify(vals).slice(0,300));render();
         });
         return {status:'pending_user_confirmation',proposal_id:pid,note:'لم يُحفظ بعد. عُرضت القيم على المستخدم للتأكيد.'};
       }
-      const row=aiCreateRow(args.entity,vals);save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
+      const row=aiMutate('إضافة في '+e.label,()=>aiCreateRow(args.entity,vals));save();log('المساعد: إضافة في '+e.label+(row.id?' '+row.id:''));
       aiLogAdd('إضافة','إضافة سجل في '+e.label,JSON.stringify(vals).slice(0,300));render();
       return {status:'created',entity:args.entity,record:row};
     }
@@ -1076,7 +1076,7 @@ function aiRunTool(name,args){
       if(!r.changes.length)return {status:'no_change',note:'القيم مطابقة بالفعل'};
       const money=r.changes.filter(c=>c.money||c.k==='qty');
       const doApply=()=>{
-        aiMutate('تعديل في '+e.label+' '+(r.hit.row.id||''),()=>{r.changes.forEach(c=>{r.hit.row[c.k]=r.row[c.k]})});
+        r.changes.forEach(c=>{r.hit.row[c.k]=r.row[c.k]});
         save();log('المساعد: تعديل في '+e.label+' '+(r.hit.row.id||''));
         aiLogAdd('تعديل','تعديل في '+e.label+' '+(r.hit.row.id||''),r.changes.map(c=>c.label+': '+c.old+' ← '+c.new).join(' | '));
         render();
@@ -1085,7 +1085,7 @@ function aiRunTool(name,args){
         const pid=aiPropose('تعديل قيم مالية في '+e.label,'السجل: '+(r.hit.row.id||('صف '+(r.hit.index+1)))+'. راجع الفرق قبل التأكيد.',r.changes,doApply);
         return {status:'pending_user_confirmation',proposal_id:pid,changes:r.changes,note:'لم يُطبَّق بعد.'};
       }
-      doApply();
+      aiMutate('تعديل في '+e.label+' '+(r.hit.row.id||''),doApply);
       return {status:'updated',changes:r.changes};
     }
     case 'delete_record':{
