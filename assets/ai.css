@@ -1,0 +1,41 @@
+/* ============================================================
+   المساعد: ألوان مقروءة على الثيم الداكن، ولوحة كاملة على الموبايل
+   (يُحمَّل بعد aurora.css فالأولوية له)
+   ============================================================ */
+#aiPanel{background:linear-gradient(180deg,#0c1a17,#071210);border:1px solid rgba(255,255,255,.12);color:#e9f2ef}
+.ai-head{background:linear-gradient(120deg,#07120f,#0b241c 60%,#0e3326)}
+.ai-head .t{color:#fff}
+.ai-head .t small{color:#9fe3c9}
+.ai-body{background:#0a1512}
+.ai-msg{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e9f2ef}
+.ai-msg.me{background:rgba(63,224,164,.16);color:#eafff7;border:1px solid rgba(63,224,164,.28)}
+.ai-msg.sys{background:rgba(63,224,164,.10);border-color:rgba(63,224,164,.28);color:#c9f7e6}
+.ai-msg.ok{background:rgba(63,224,164,.14);border-color:rgba(63,224,164,.32);color:#d8ffee}
+.ai-msg.err{background:rgba(255,128,114,.14);border-color:rgba(255,128,114,.32);color:#ffd9d3}
+.ai-msg h4{color:#fff}
+.ai-btn{background:rgba(255,255,255,.10);color:#e9f2ef;border:1px solid rgba(255,255,255,.16)}
+.ai-btn.pri{background:linear-gradient(180deg,#f8683a,#f0511f);color:#fff;border-color:transparent}
+.ai-btn.grn{background:#0b7a4b;color:#fff}
+.ai-btn.red{background:#b81f14;color:#fff}
+.ai-chip{background:rgba(255,255,255,.08);color:#dfe9e5;border:1px solid rgba(255,255,255,.12)}
+.ai-input{background:#0a1512;border-top:1px solid rgba(255,255,255,.08)}
+.ai-input textarea{background:rgba(255,255,255,.06);color:#e9f2ef;border:1px solid rgba(255,255,255,.14)}
+.ai-guide{background:rgba(255,255,255,.05);border:1px solid rgba(63,224,164,.28)}
+.ai-guide b{color:#8bf7d2}
+.ai-key{background:rgba(63,224,164,.08);border:1px solid rgba(63,224,164,.28);color:#cfeee3}
+.ai-key a{color:#8bf7d2}
+.ai-lim{color:#9fb3ac}
+.ai-tbl th{background:rgba(255,255,255,.10);color:#fff}
+.ai-tbl td{color:#e9f2ef;border-color:rgba(255,255,255,.08)}
+.ai-tbl tr:nth-child(even) td{background:rgba(255,255,255,.03)}
+.ai-prop{background:rgba(255,194,102,.10);border:1px solid rgba(255,194,102,.38);color:#ffe3b8}
+.ai-prop .ph{color:#ffd9a0}
+.ai-chg{background:rgba(0,0,0,.28);border-color:rgba(255,194,102,.28)}
+.ai-chg>span:first-child{color:#ffd9a0}
+.ai-chg .old{color:#ff9b8f}
+.ai-chg .new{color:#8bf7d2}
+.ai-warn{background:rgba(255,194,102,.10);color:#ffe3b8;border:1px solid rgba(255,194,102,.38)}
+.ai-logrow{color:#cfd9d5}
+@media (max-width:560px){
+  #aiPanel{left:0;right:0;bottom:0;top:0;width:100%;height:100%;border-radius:0;border:0;z-index:90}
+}
