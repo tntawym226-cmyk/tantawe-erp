@@ -200,15 +200,26 @@ const GUIDE_TASKS=[
   {k:['حركة صنف','حركة الأصناف'],m:'inv',t:'mv'},
   {k:['طلب من المتجر','طلبات العملاء من الموقع'],m:'shop',t:'sorders'},
   {k:['شعار','لوجو','الهوية'],m:'sys',t:'brand'},
-  {k:['اللغة','التوقيت','تغيير اللغة'],m:'sys',t:'sloc'}
+  {k:['اللغة','التوقيت','تغيير اللغة'],m:'sys',t:'sloc'},
+  {k:['أطبع فاتورة','طباعة فاتورة','أطبع الفاتورة'],m:'sales',t:'si'},
+  {k:['الطباعة','إعدادات الطباعة','أطبع','طبع'],m:'sys',t:'sprint'}
 ];
 function guideNorm(s){
   return String(s||'').toLowerCase()
     .replace(/[\u064B-\u0652\u0640]/g,'')
-    .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[أإآ]/g,'ا').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').replace(/ة/g,'ه')
     .replace(/[؟،؛٪«»]/g,' ')
     .replace(/[^\w\u0600-\u06FF ]/g,' ')
     .replace(/\s+/g,' ').trim();
+}
+/* كلمة بعد شيل «ال» — عشان «الطباعة» تتقابل مع «طباعة» من غير ما
+   «إشعار» تتقابل مع «شعار» (المشكلة كانت في المطابقة بجزء من الكلمة). */
+function guideTokens(s){
+  return guideNorm(s).split(' ').filter(Boolean).map(w=>(w.length>3&&w.indexOf('ال')===0)?w.slice(2):w);
+}
+function guideHasAll(qtoks,kw){
+  const kt=guideTokens(kw);
+  return kt.length>0&&kt.every(t=>qtoks.indexOf(t)>=0);
 }
 function guideTabPath(mid,tid){
   const m=(MODS||[]).find(mo=>mo.id===mid);if(!m)return null;
@@ -241,25 +252,28 @@ function guideDesc(p){
   return 'شاشة '+p.title+' جوه '+p.mName;
 }
 function guideFind(q){
-  const n=guideNorm(q),out=[],seen={};
+  const n=guideNorm(q),qt=guideTokens(q),out=[],seen={};
   const push=p=>{if(!p)return;const key=p.m+'/'+p.t;if(seen[key])return;seen[key]=1;out.push({...p,desc:guideDesc(p)})};
   const kw=[];
   GUIDE_TASKS.forEach(t=>{
     let best=0;
-    t.k.forEach(k=>{const kk=guideNorm(k);if(kk&&n.includes(kk)&&kk.length>best)best=kk.length});
+    t.k.forEach(k=>{if(guideHasAll(qt,k)){const len=guideTokens(k).length;if(len>best)best=len}});
     if(best)kw.push({t,best});
   });
   kw.sort((a,b)=>b.best-a.best).forEach(x=>push(guideTabPath(x.t.m,x.t.t)));
-  if(out.length<3){
-    const words=n.split(' ').filter(w=>w.length>2);
-    const scored=[];
-    (MODS||[]).forEach(m=>(m.tabs||[]).forEach(t=>{
-      const p={m:m.id,mName:m.name,t:t.id,title:t.title,coll:t.coll||null};
-      const hay=guideNorm(m.name+' '+t.title+' '+guideDesc(p));
-      let score=0;words.forEach(w=>{if(hay.includes(w))score+=2;else if(hay.includes(w.slice(0,Math.max(3,w.length-2))))score+=1});
-      if(score>=3)scored.push({p,score});
-    }));
-    scored.sort((a,b)=>b.score-a.score).forEach(x=>{if(out.length<4)push(x.p)});
+  if(!kw.length){
+    const words=qt.filter(w=>w.length>2);
+    if(words.length){
+      const scored=[];
+      (MODS||[]).forEach(m=>(m.tabs||[]).forEach(t=>{
+        const p={m:m.id,mName:m.name,t:t.id,title:t.title,coll:t.coll||null};
+        const hay=guideTokens(m.name+' '+t.title+' '+guideDesc(p));
+        const hit=words.filter(w=>hay.indexOf(w)>=0).length;
+        const need=Math.min(2,words.length);
+        if(hit>=need)scored.push({p,score:hit/words.length});
+      }));
+      scored.sort((a,b)=>b.score-a.score).forEach(x=>{if(out.length<4)push(x.p)});
+    }
   }
   return out.slice(0,4);
 }
