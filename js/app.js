@@ -550,7 +550,7 @@ function setView(B,tb){
   const hint=k=>SET_HINTS[k]?'<div class="set-hint">'+SET_HINTS[k]+'</div>':'';
   const cell=f=>{
     if(f.t=='b')return '<div class="set-cell"><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'>'+esc(f.l)+'</label>'+hint(f.k)+'</div>';
-    return '<div class="set-cell">'+inp(f,tb,'s_',S()[f.k]??'').replace(/<\/div>\s*$/,'')+hint(f.k)+'</div>';
+    return '<div class="set-cell">'+inp(f,tb,'s_',S()[f.k]??'')+hint(f.k)+'</div>';
   };
   let body='';
   if(SET_GROUPS[g.id]){
