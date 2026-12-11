@@ -135,7 +135,7 @@ function consoleView(B){
     <div id="csNew" class="hidden" style="border:1px dashed var(--bd);border-radius:12px;padding:12px;margin-bottom:12px">
       <div class="ob-field"><label>${T('اسم العميل / الشركة','Customer / company name')}</label><input id="cName" class="inp" placeholder="${T('مثال: شركة النيل للتجارة','e.g. Nile Trading')}"></div>
       <div class="ob-field"><label>${T('اللينك (اختياري)','Link (optional)')}</label><input id="cSlug" class="inp" dir="ltr" placeholder="nile-trade"></div>
-      <button class="btn" onclick="csNew()">${T('اعمل العميل واللينك','Create the customer and link')}</button>
+      <button class="btn" onclick="cNew()">${T('اعمل العميل واللينك','Create the customer and link')}</button>
       <div class="ai-lim" style="margin-top:8px">${T('هيتولد كود دعوة تبعته للعميل مع اللينك. العميل يسجّل حسابه ويكتب الكود، فبياناته تبقى معزولة لوحده.','An invite code is generated to send with the link. The customer signs up and enters the code, so their books stay isolated.')}</div>
     </div>
     <div id="csList">${shown.length?shown.map(csCard).join(''):`<div class="cmuted">${CONSOLE.err?`<button class="btn sec" onclick="consoleLoad()">${T('جرّب تاني','Try again')}</button>`:T('مافيش عملاء لسه. ابدأ بعميل جديد.','No customers yet. Start with a new one.')}</div>`}</div>
@@ -202,6 +202,10 @@ async function cStatus(id,status){
     CONSOLE.msg=status==='active'?T('اللينك اتفعّل','Link opened'):T('اللينك اتوقف','Link paused');CONSOLE.err='';
     await consoleLoad();consolePaint();
   }catch(e){CONSOLE.err=T('تعذر التغيير: ','Could not change: ')+e.message;consolePaint()}
+}
+async function cLog(id){
+  await cOpen(id);
+  if(OWN.support)csTab('log');
 }
 function cCopy(slug){
   const url=location.origin+location.pathname+'?c='+encodeURIComponent(slug);

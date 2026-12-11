@@ -247,9 +247,10 @@ create trigger workspaces_guard_trg
   for each row execute function public.workspaces_guard();
 
 -- 6d) admin_log is the record of who read and who changed a customer's data.
---     It is append-only: a customer may add their own entries and read them,
---     nobody may edit or delete one afterwards, and an entry may not be
---     attached to a customer that is not yours.
+--     Only the owner account may write to it: a log a customer could add to
+--     is a log we cannot show anyone as proof. It is append-only: nobody may
+--     edit or delete an entry afterwards, and a customer may read the entries
+--     about their own books.
 drop policy if exists admin_log_owner on public.admin_log;
 drop policy if exists admin_log_read  on public.admin_log;
 drop policy if exists admin_log_write on public.admin_log;
@@ -266,17 +267,7 @@ create policy admin_log_read on public.admin_log
 
 create policy admin_log_write on public.admin_log
   for insert to authenticated
-  with check (
-    public.am_owner()
-    or (
-      owner_id = auth.uid()
-      and (
-        client_id is null
-        or exists (select 1 from public.clients c
-                   where c.id = client_id and c.owner_id = auth.uid())
-      )
-    )
-  );
+  with check (public.am_owner());
 
 revoke update, delete on public.admin_log from anon, authenticated;
 
