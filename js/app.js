@@ -1001,8 +1001,15 @@ function aiRunTool(name,args){
   const E=aiEnts();
   switch(name){
     case 'business_overview':{
+      /* stock is what it cost, not what it would sell for: an owner acting on a
+         retail-valued stock figure overstates what he owns. Anything with no
+         cost recorded is reported separately rather than priced at retail. */
+      const noCost=db.items.filter(i=>(+i.qty||0)>0&&!((+i.cost||0)>0)).length;
+      const atCost=db.items.reduce((s,i)=>s+(+i.qty||0)*((+i.cost||0)>0?(+i.cost||0):0),0);
       return {sales:sum(db.salesInvoices,'total'),purchases:sum(db.purInvoices,'total'),cash:sum(db.channels,'balance'),
-        stockValue:db.items.reduce((s,i)=>s+(+i.qty||0)*(+i.price||0),0),customers:db.customers.length,items:db.items.length,
+        stockValueAtCost:Math.round(atCost*100)/100,stockItemsWithoutCost:noCost,
+        stockValueNote:noCost?T('قيمة المخزون بالتكلفة؛ '+noCost+' صنف من غير تكلفة مسجلة مش داخل الحساب.','Stock value at cost; '+noCost+' item(s) have no cost recorded and are not included.'):T('قيمة المخزون بالتكلفة','Stock value at cost'),
+        customers:db.customers.length,items:db.items.length,
         vendors:db.vendors.length,invoices:db.salesInvoices.length,
         lowStock:db.items.filter(i=>(+i.qty||0)<=(+i.min||+S().lowStock||0)).length,currency:S().currency};
     }
