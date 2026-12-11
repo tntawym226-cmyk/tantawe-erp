@@ -139,19 +139,38 @@ function partnerOutstanding(cust){
   });
   return {rows,credit:free};
 }
+/* the donut under the receivables KPI must agree with the KPI itself, so it is
+   built from the same open documents and netted the same way: credit notes come
+   off the newest amounts first, exactly as the aging report does */
 function agingBuckets(){
   const buckets=[0,0,0,0]; // 0-30,31-60,61-90,90+
-  const now=new Date();
-  db.customers.forEach(c=>{
-    const {rows}=partnerOutstanding(c.name);
-    rows.forEach(r=>{
-      if(r.open<=0.5)return;
-      const days=Math.floor((now-new Date(r.inv.dt))/86400000);
-      const ix=days<=30?0:days<=60?1:days<=90?2:3;
-      buckets[ix]+=r.open;
+  try{
+    const now=new Date();
+    const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='sales');
+    const notes={};
+    docsOf('credit').forEach(n=>{if(n.status==='draft'||n.status==='cancelled')return;
+      notes[n.partner]=(notes[n.partner]||0)+(+n.total||0)});
+    const per={};
+    rows.forEach(r=>{const p=r.doc.partner;per[p]=per[p]||[];per[p].push(r)});
+    Object.keys(per).forEach(p=>{
+      let off=notes[p]||0;
+      per[p].sort((a,b)=>String(b.doc.date).localeCompare(String(a.doc.date))).forEach(r=>{
+        let open=r.open;
+        if(off>0){const take=Math.min(open,off);open-=take;off-=take}
+        if(open<=0.5)return;
+        const days=Math.floor((now-new Date(r.doc.due||r.doc.date))/86400000);
+        const ix=days<=30?0:days<=60?1:days<=90?2:3;
+        buckets[ix]+=open;
+      });
     });
-  });
-  return buckets;
+    return buckets.map(b=>Math.round(b*100)/100);
+  }catch(e){
+    const b=[0,0,0,0];
+    db.customers.forEach(c=>{const {rows}=partnerOutstanding(c.name);
+      rows.forEach(r=>{if(r.open<=0.5)return;const days=Math.floor((new Date()-new Date(r.inv.dt))/86400000);
+        b[days<=30?0:days<=60?1:days<=90?2:3]+=r.open})});
+    return b;
+  }
 }
 function payablesBuckets(){
   const buckets=[0,0,0,0],now=new Date();
