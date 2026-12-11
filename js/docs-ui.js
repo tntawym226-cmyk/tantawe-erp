@@ -113,9 +113,63 @@ function docExport(type){
   const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,d.status,d.total,docPaid(d)]);
   exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid')],rows);
 }
+/* money that has already moved is not a delete: removing a settled document
+   leaves the cash in the box and the partner carrying a credit with nothing
+   behind it, which is the thing customers ring up about. Two named choices. */
+function docDropAllocs(id){
+  ['collections','payments'].forEach(k=>(db[k]||[]).forEach(s=>{
+    if(Array.isArray(s.alloc))s.alloc=s.alloc.filter(a=>a.doc!==id);
+  }));
+}
+function docCancelKeepCredit(id){
+  const d=db.docs.find(x=>x.id===id); if(!d)return;
+  const paid=Math.round((+docPaid(d)||0)*100)/100;
+  cancelDoc(id);
+  docDropAllocs(id);
+  db.docs=db.docs.filter(x=>x.id!==id);
+  legacySync();save();render();
+  toast(T('اتلغى المستند، والتحصيل فضل رصيد للطرف: ','Cancelled. The money stays as a credit for the partner: ')+money(paid),'ok');
+}
+function docCancelWithRefund(id){
+  const d=db.docs.find(x=>x.id===id); if(!d)return;
+  const paid=Math.round((+docPaid(d)||0)*100)/100;
+  const isSale=((DOCS[d.type]||{}).side||'sales')==='sales';
+  const accName=isSale?ACC.ar:ACC.ap;
+  const box=(db.channels||[])[0];
+  cancelDoc(id);
+  docDropAllocs(id);
+  db.docs=db.docs.filter(x=>x.id!==id);
+  if(paid>0.01&&box){
+    box.balance=(+box.balance||0)+(isSale?-paid:paid);
+    db.journals=db.journals||[];
+    db.journals.push({id:'REF-'+Date.now(),dt:today(),ref:'REFUND',
+      desc:(isSale?T('استرداد للعميل ','Refund to '):T('استرداد من المورد ','Refund from '))+d.partner+' — '+d.no,
+      lines:isSale
+        ?[{acc:accName,dr:paid,cr:0,desc:T('إلغاء ','Cancel ')+d.no},{acc:box.name,dr:0,cr:paid,desc:T('استرداد','Refund')}]
+        :[{acc:box.name,dr:paid,cr:0,desc:T('استرداد','Refund')},{acc:accName,dr:0,cr:paid,desc:T('إلغاء ','Cancel ')+d.no}]});
+  }
+  legacySync();save();render();
+  toast(T('اتلغى المستند واتردت النقدية: ','Cancelled, and the cash refunded: ')+money(paid),'ok');
+}
 function docRemove(id){
   if(!guardWrite('delete'))return;
   const d=db.docs.find(x=>x.id===id); if(!d)return;
+  const paid=Math.round((typeof docPaid==='function'?docPaid(d):0)*100)/100;
+  if(d.status==='confirmed'&&paid>0.01){
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      ${T('على المستند','On')} <b>${esc2(d.no)}</b> ${T('مبلغ محصّل','money has been collected')}: <b>${money(paid)}</b>.<br>
+      ${T('لو اتحذف على طول، الفلوس تفضل في الخزينة والطرف يبقى ليه رصيد من غير مستند. اختار مصير الفلوس:','Deleting it straight away leaves that money in the box and the partner with a credit and no document behind it. Choose what happens to the money:')}
+      </div>`,
+      {title:T('المستند عليه تحصيل','Money collected on this document'),width:560,
+       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+               <button class="btn sec" id="rdCredit">${T('إلغاء وترك رصيد للطرف','Cancel, leave a partner credit')}</button>
+               <button class="btn red" id="rdRefund">${T('إلغاء واسترداد النقدية','Cancel, refund the cash')}</button>`,
+       after:m=>{
+         m.querySelector('#rdCredit').onclick=()=>{closeModal();docCancelKeepCredit(id)};
+         m.querySelector('#rdRefund').onclick=()=>{closeModal();docCancelWithRefund(id)};
+       }});
+    return;
+  }
   confirmDialog(T('حذف مستند','Delete document'),`${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟`,()=>{
     if(d.status==='confirmed')cancelDoc(id);
     db.docs=db.docs.filter(x=>x.id!==id);legacySync();save();render();toast(T('تم الحذف','Deleted'),'ok');

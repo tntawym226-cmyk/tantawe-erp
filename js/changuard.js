@@ -39,8 +39,11 @@ function chanRepair(){
     db.channels.forEach(c=>{
       const name=String((c&&c.name)||'').trim();
       if(!name)return;
-      if(!chanAcc(name)){chanMakeAcc(name);fixed.push(name)}
-      if(!c.acc){const a=chanAcc(name); if(a&&a.name){c.acc=a.name;changed=true}}
+      const had=!!chanAcc(name);
+      if(!had){chanMakeAcc(name);fixed.push(name)}
+      /* link the box only to an account that already existed, so money already
+         posted from this box keeps reporting where it always did */
+      if(!c.acc&&had){const a=chanAcc(name); if(a&&a.name){c.acc=a.name;changed=true}}
     });
     if(fixed.length||changed){
       try{save()}catch(e){}
