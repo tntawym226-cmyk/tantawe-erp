@@ -642,7 +642,30 @@ function coaView(B){
     db.coa.push(row);log('إضافة حساب '+row.code+' - '+row.name);save();render();
   };
 }
-function delCoa(code){if(confirm('حذف الحساب؟')){db.coa=db.coa.filter(a=>a.code!=code);save();render()}}
+/* An account that has movements or children is not a delete: the entries stay
+   where they are, the account disappears from the tree, and a screen quietly
+   reports a different number while the trial balance still balances. */
+function accHasMoves(a){
+  const nm=a&&a.name; if(!nm)return false;
+  const hit=l=>(+l.dr||0)!==0||(+l.cr||0)!==0;
+  try{ if((ledgerFlat()||[]).some(r=>r.acc===nm&&hit(r)))return true }catch(e){}
+  try{ if((db.journals||[]).some(j=>(j.lines||[]).some(l=>l.acc===nm&&hit(l))))return true }catch(e){}
+  try{ if(+a.openBal)return true }catch(e){}
+  return false;
+}
+function delCoa(code){
+  const a=(db.coa||[]).find(x=>x.code==code); if(!a)return;
+  if((db.coa||[]).some(x=>String(x.parent||'')===String(code))){
+    toast(T('الحساب عليه حسابات فرعية — احذفها أو انقلها الأول.','This account has sub-accounts. Delete or move them first.'),'bad');
+    return;
+  }
+  if(accHasMoves(a)){
+    toast(T('الحساب عليه حركة — مقدرش أحذفه. سيب الحساب، أو صفّره بقيد تسوية.','This account has movements, so it cannot be deleted. Keep it, or clear it with an adjusting entry.'),'bad');
+    return;
+  }
+  if(!confirm(T('حذف الحساب؟','Delete the account?')))return;
+  db.coa=db.coa.filter(x=>x.code!=code);save();render();
+}
 
 /* ---------- التقارير الديناميكية ---------- */
 function runDynamicSql(sql){
