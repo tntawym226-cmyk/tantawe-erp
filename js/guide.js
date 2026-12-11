@@ -159,7 +159,21 @@ const GUIDE_TASKS=[
   {k:['المتجر','لينك المتجر','طلبات المتجر'],m:'shop',t:'store'},
   {k:['عميل محتمل','فرص بيع'],m:'crm',t:'leads'},
   {k:['سجل العمليات','مين عمل ايه'],m:'sys',t:'logs'},
-  {k:['فرع','فروع'],m:'cmp',t:'br'}
+  {k:['فرع','فروع'],m:'cmp',t:'br'},
+  {k:['مطابقة بنكية','مطابقة البنك','تسوية البنك','كشف البنك'],m:'acc',t:'rec'},
+  {k:['مطابقة المدفوعات','أسدد فاتورة','تسديد فاتورة'],m:'acc',t:'match'},
+  {k:['مطالبة مصروف','مطالبات','مصروف ليا'],m:'acc',t:'expc'},
+  {k:['اعتماد','موافقة','طلبات معلقة'],m:'acc',t:'approvals'},
+  {k:['قسيمة راتب','كشف راتب'],m:'hr',t:'slip'},
+  {k:['تشغيل الرواتب','أصرف الرواتب'],m:'hr',t:'run'},
+  {k:['إقفال الفترة','قفل الشهر'],m:'acc',t:'periods'},
+  {k:['التخلص من أصل','أبيع أصل'],m:'acc',t:'disp'},
+  {k:['شراء أصل'],m:'acc',t:'fabuy'},
+  {k:['أرصدة المخزون','رصيد الصنف في المخزن'],m:'inv',t:'bal'},
+  {k:['حركة صنف','حركة الأصناف'],m:'inv',t:'mv'},
+  {k:['طلب من المتجر','طلبات العملاء من الموقع'],m:'shop',t:'sorders'},
+  {k:['شعار','لوجو','الهوية'],m:'sys',t:'brand'},
+  {k:['اللغة','التوقيت','تغيير اللغة'],m:'sys',t:'sloc'}
 ];
 function guideNorm(s){
   return String(s||'').toLowerCase()
@@ -188,9 +202,13 @@ function guideDesc(p){
 function guideFind(q){
   const n=guideNorm(q),out=[],seen={};
   const push=p=>{if(!p)return;const key=p.m+'/'+p.t;if(seen[key])return;seen[key]=1;out.push({...p,desc:guideDesc(p)})};
+  const kw=[];
   GUIDE_TASKS.forEach(t=>{
-    if(t.k.some(k=>n.includes(guideNorm(k))))push(guideTabPath(t.m,t.t));
+    let best=0;
+    t.k.forEach(k=>{const kk=guideNorm(k);if(kk&&n.includes(kk)&&kk.length>best)best=kk.length});
+    if(best)kw.push({t,best});
   });
+  kw.sort((a,b)=>b.best-a.best).forEach(x=>push(guideTabPath(x.t.m,x.t.t)));
   if(out.length<3){
     const words=n.split(' ').filter(w=>w.length>2);
     const scored=[];
@@ -198,7 +216,7 @@ function guideFind(q){
       const p={m:m.id,mName:m.name,t:t.id,title:t.title,coll:t.coll||null};
       const hay=guideNorm(m.name+' '+t.title+' '+guideDesc(p));
       let score=0;words.forEach(w=>{if(hay.includes(w))score+=2;else if(hay.includes(w.slice(0,Math.max(3,w.length-2))))score+=1});
-      if(score>=4)scored.push({p,score});
+      if(score>=3)scored.push({p,score});
     }));
     scored.sort((a,b)=>b.score-a.score).forEach(x=>{if(out.length<4)push(x.p)});
   }

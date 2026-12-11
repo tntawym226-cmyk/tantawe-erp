@@ -1454,7 +1454,7 @@ async function aiAsk(text){
 }
 function aiTypingOff(){document.querySelectorAll('.ai-typing').forEach(t=>{const m=t.closest('.ai-msg');if(m)m.remove()})}
 function aiGuideAnswer(text){
-  if(!/فين|ازاي|إزاي|أين|اين|طريقه|طريقة|اوصل|أوصل|شرح|يعني|ايه هو|إيه هو|ما هو|مكان|منهج|دليل/.test(text))return false;
+  if(!/فين|ازاي|إزاي|أين|اين|طريقه|طريقة|اوصل|أوصل|شرح|يعني|ايه هو|إيه هو|ايه هي|إيه هي|ما هو|مكان|منهج|دليل/.test(text))return false;
   const hits=(typeof guideFind==='function')?guideFind(text):[];
   if(!hits.length)return false;
   const top=hits[0];
