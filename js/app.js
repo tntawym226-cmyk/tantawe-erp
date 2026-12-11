@@ -55,7 +55,7 @@ const MODS=[
  X('dep','إهلاك الأصول','📉','depreciations',[r('asset','الأصل',FA),d('dt','التاريخ'),n('amt','قيمة الإهلاك')]),
  X('tax','الضرائب','％','taxes',[t('name','نوع الضريبة'),n('rate','النسبة %'),n('amt','المبلغ')]),
  {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:closingView},
- {id:'ledger',title:'الأستاذ العام',icon:'📋',rep:()=>({cols:['التاريخ','الحساب','البيان','مدين','دائن'],rows:db.journals.flatMap(j=>[[j.dt,j.dr,j.desc,money(j.amt),'-'],[j.dt,j.cr,j.desc,'-',money(j.amt)]])})},
+ {id:'ledger',title:'الأستاذ العام',icon:'📋'},
  {id:'tb',title:'ميزان المراجعة',icon:'⚖️',rep:trial},
  {id:'is',title:'قائمة الدخل',icon:'📊',rep:()=>{
    const sales=sum(db.salesInvoices,'total'),pur=sum(db.purInvoices,'total'),salaries=sum(db.payrolls,'total');
@@ -625,10 +625,10 @@ function coaView(B){
   const kids=p=>db.coa.filter(a=>a.parent==p);
   const node=(a,l)=>{
     const t=accTotals(a),bal=t.dr-t.cr;
-    return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(a.name)} <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
+    return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(typeof accLabel==='function'?accLabel(a):a.name)} <button class="link-btn" style="opacity:.6" onclick="accSetEn('${esc(a.code)}')" title="${T('الاسم بالإنجليزية','English name')}">EN</button> <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
   };
   const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent));
-  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
+  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>الاسم بالإنجليزية</label><input id="c_en" class="inp"></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
   $('#c_par').onchange=()=>{
     const par=db.coa.find(x=>x.code==$('#c_par').value);
     if(par)$('#c_type').value=par.type;
@@ -638,6 +638,7 @@ function coaView(B){
     if(db.coa.some(a=>a.code==c_code.value)){alert('الكود مستخدم من قبل');return}
     if(db.coa.some(a=>a.name==c_name.value.trim())){alert('اسم الحساب موجود بالفعل');return}
     const row={code:c_code.value.trim(),name:c_name.value.trim(),type:c_type.value,parent:c_par.value,openBal:+c_bal.value||0};
+    const enEl=document.getElementById('c_en'); if(enEl&&enEl.value.trim())row.en=enEl.value.trim();
     db.coa.push(row);log('إضافة حساب '+row.code+' - '+row.name);save();render();
   };
 }
