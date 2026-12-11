@@ -56,13 +56,27 @@ function enWords(n){
   if(rest)parts.push(enGroup(rest));
   return parts.join(' ');
 }
+const CUR_EN_NAME={'EGP':'Egyptian pounds','USD':'US dollars','SAR':'Saudi riyals','EUR':'euros','AED':'UAE dirhams','KWD':'Kuwaiti dinars','SDG':'Sudanese pounds'};
+const CUR_AR_MONEY={'EGP':'جنيهاً مصرياً','USD':'دولاراً أمريكياً','SAR':'ريالاً سعودياً','EUR':'يورو','AED':'درهماً إماراتياً','KWD':'ديناراً كويتياً','SDG':'جنيهاً سودانياً'};
+/* كود العملة من الاسم المخزَّن، عشان الكلام يتكتب بلغة المستند مش بلغة البيانات */
+function curCode(){
+  let raw='';
+  try{raw=String(S().baseCur||S().currency||'')}catch(e){}
+  const m=raw.match(/\(([A-Za-z]{3})\)/);
+  if(m)return m[1].toUpperCase();
+  const map={'ج.م':'EGP','ر.س':'SAR','د.إ':'AED','د.ك':'KWD','ج.س':'SDG','$':'USD','€':'EUR'};
+  return map[raw.trim()]||(raw.trim()||'EGP');
+}
 function amountWords(v){
   const whole=Math.floor(Math.abs(+v||0)),cents=Math.round((Math.abs(+v||0)-whole)*100);
-  const cur=(()=>{try{return S().baseCur||S().currency||''}catch(e){return ''}})();
+  const code=curCode();
   if(LANG==='en'){
-    return enWords(whole)+' '+(cur||'EGP')+(cents?' and '+enWords(cents)+' piastres':'')+' only';
+    const name=CUR_EN_NAME[code]||code;
+    const sub=code==='EGP'||code==='SDG'?'piastres':'cents';
+    return enWords(whole)+' '+name+(cents?' and '+enWords(cents)+' '+sub:'')+' only';
   }
-  return arWords(whole)+' '+(cur?cur.split('(')[0].trim():'جنيهاً')+(cents?' و'+arWords(cents)+' قرشاً':'')+' فقط لا غير';
+  const name=CUR_AR_MONEY[code]||'جنيهاً';
+  return arWords(whole)+' '+name+(cents?' و'+arWords(cents)+' قرشاً':'')+' فقط لا غير';
 }
 
 /* ---------------- print ---------------- */
@@ -145,7 +159,7 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
   <div class="r"><span>${T('الإجمالي قبل الضريبة','Subtotal')}</span><b>${fmtNum(t.untaxed)}</b></div>
   ${t.disc?`<div class="r"><span>${T('الخصم','Discount')}</span><b>- ${fmtNum(t.disc)}</b></div>`:''}
   <div class="r"><span>${T('ضريبة القيمة المضافة','VAT')} (${fmtNum(st.taxRate||0,0)}%)</span><b>${fmtNum(t.tax)}</b></div>
-  <div class="r big"><span>${T('الإجمالي','Total')}</span><b>${fmtNum(t.total)} ${esc2(st.currency||'')}</b></div>
+  <div class="r big"><span>${T('الإجمالي','Total')}</span><b>${fmtNum(t.total)} ${esc2(curSym())}</b></div>
 </div>
 <div class="words">${esc2(amountWords(t.total))}</div>
 ${d.notes?`<div class="notes"><b>${T('ملاحظات','Notes')}:</b> ${esc2(d.notes)}</div>`:''}
