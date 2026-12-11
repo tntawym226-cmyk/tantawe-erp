@@ -649,3 +649,7 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
      be dragged sideways on a narrow phone */
   html,body{overflow-x:hidden}
 }
+/* a placeholder that does not fit fades out with an ellipsis instead of
+   stopping mid-word, which reads worst in Arabic */
+.gsearch input{text-overflow:ellipsis}
+.gsearch input::placeholder{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
