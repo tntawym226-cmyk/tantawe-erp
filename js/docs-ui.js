@@ -89,7 +89,7 @@ function docView(B,tb){
               ${docChainButtons(d)}
               <button title="${T('فتح','Open')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
               <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
-              <button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>
+              ${d.status==='draft'?`<button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>`:d.status==='confirmed'?`<button title="${T('إلغاء المستند','Void document')}" onclick="voidDoc('${d.id}')">${icon('close')}</button>`:''}
             </td></tr>`}).join('')||`<tr><td colspan="8">${emptyState(T('لا مستندات','No documents'),'',
               `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>`)}</td></tr>`}
         </tbody>
@@ -154,26 +154,45 @@ function docCancelWithRefund(id){
 function docRemove(id){
   if(!guardWrite('delete'))return;
   const d=db.docs.find(x=>x.id===id); if(!d)return;
-  const paid=Math.round((typeof docPaid==='function'?docPaid(d):0)*100)/100;
-  if(d.status==='confirmed'&&paid>0.01){
-    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
-      ${T('على المستند','On')} <b>${esc2(d.no)}</b> ${T('مبلغ محصّل','money has been collected')}: <b>${money(paid)}</b>.<br>
-      ${T('لو اتحذف على طول، الفلوس تفضل في الخزينة والطرف يبقى ليه رصيد من غير مستند. اختار مصير الفلوس:','Deleting it straight away leaves that money in the box and the partner with a credit and no document behind it. Choose what happens to the money:')}
-      </div>`,
-      {title:T('المستند عليه تحصيل','Money collected on this document'),width:560,
-       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
-               <button class="btn sec" id="rdCredit">${T('إلغاء وترك رصيد للطرف','Cancel, leave a partner credit')}</button>
-               <button class="btn red" id="rdRefund">${T('إلغاء واسترداد النقدية','Cancel, refund the cash')}</button>`,
-       after:m=>{
-         m.querySelector('#rdCredit').onclick=()=>{closeModal();docCancelKeepCredit(id)};
-         m.querySelector('#rdRefund').onclick=()=>{closeModal();docCancelWithRefund(id)};
-       }});
+  /* a confirmed document is never hard-deleted: its number is already in a
+     sequence and may already be in a customer's hands. it is voided instead. */
+  if(d.status==='confirmed'){voidDoc(id);return}
+  if(d.status==='cancelled'){
+    toast(T('المستند ملغي، وبيبقى في السجل برقمه','This document is cancelled and stays in the register with its number'),'warn');
     return;
   }
-  confirmDialog(T('حذف مستند','Delete document'),`${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟`,()=>{
-    if(d.status==='confirmed')cancelDoc(id);
+  confirmDialog(T('حذف مسودة','Delete draft'),`${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟ ${T('المسودة لم تُرحّل، فمفيش قيود تتعكس.','A draft was never posted, so no entries are reversed.')}`,()=>{
     db.docs=db.docs.filter(x=>x.id!==id);legacySync();save();render();toast(T('تم الحذف','Deleted'),'ok');
   },T('حذف','Delete'),'danger');
+}
+
+/* voiding keeps the document and its number, takes it out of the totals and the
+   party balance, and reverses what it posted. money already collected against it
+   means a credit note, not a void. */
+function voidDoc(id){
+  if(!guardWrite('delete'))return;
+  const d=db.docs.find(x=>x.id===id); if(!d)return;
+  if(d.status==='cancelled'){toast(T('المستند ملغي بالفعل','This document is already cancelled'),'warn');return}
+  if(d.status!=='confirmed'){toast(T('المسودة تتحذف، مش تتلغي','A draft is deleted, not voided'),'warn');return}
+  const paid=Math.round((+docPaid(d)||0)*100)/100;
+  if(paid>0.5){
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      ${T('على المستند','On')} <b>${esc2(d.no)}</b> ${T('مبلغ محصّل','money has been collected')}: <b>${money(paid)}</b>.<br>
+      ${T('المستند اللي عليه تحصيل ميتلغيش: اعمل إشعار دائن (مرتجع) بالمبلغ ده، وهو اللي بيعكس القيود ويرجّع رصيد العميل.','A document with money against it is not voided: issue a credit note for that amount, which reverses the entries and gives the customer the balance back.')}
+      </div>`,
+      {title:T('مينفعش يتلغي','Cannot be voided'),width:560,
+       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+               <button class="btn" onclick="closeModal();docFrom('${d.id}','${(DOCS[d.type]||{}).side==='purchases'?'debit':'credit'}')">${T('إشعار دائن على المستند','Credit note for it')}</button>`});
+    return;
+  }
+  confirmDialog(T('إلغاء المستند','Void document'),
+    `${T('إلغاء','Void')} <b>${esc2(d.no)}</b>؟<br>${T('المستند يبقى في السجل برقمه، ويخرج من الإجماليات ومن رصيد الطرف، وقيوده تتعكس.','The document stays in the register with its number, leaves the totals and the party balance, and its entries are reversed.')}`,
+    ()=>{
+      cancelDoc(id);
+      const v=db.docs.find(x=>x.id===id);
+      if(v){v.voidedAt=new Date().toISOString();save()}
+      render();
+    },T('إلغاء','Void'),'danger');
 }
 
 /* ---------------- editor ---------------- */
@@ -270,7 +289,7 @@ function docPaint(){
         ${d.lines.map((l,i)=>`<tr>
           <td class="mono">${i+1}</td>
           <td><input class="inp" list="dl_items" value="${esc2(l.item)}" onchange="docPickItem(${i},this.value)" style="min-width:160px">
-            <datalist id="dl_items">${(db.items||[]).map(x=>`<option value="${esc2(x.name)}"></option>`).join('')}</datalist></td>
+            <datalist id="dl_items">${(db.items||[]).filter(x=>!x.archived).map(x=>`<option value="${esc2(x.name)}"></option>`).join('')}</datalist></td>
           <td><input type="number" step="any" class="inp" value="${l.qty}" oninput="docLine(${i},'qty',this.value)"></td>
           <td><input type="number" step="any" class="inp" value="${l.price}" oninput="docLine(${i},'price',this.value)"></td>
           <td><input type="number" step="any" class="inp" value="${l.disc||0}" oninput="docLine(${i},'disc',this.value)"></td>

@@ -234,7 +234,7 @@ function shopCopyLink(){
 }
 function shopCatalogue(){
   const cfg=shopCfg(), ov=cfg.items||{};
-  return (db.items||[]).filter(i=>{const o=ov[i.name];return !o||o.on!==false}).map(i=>{
+  return (db.items||[]).filter(i=>!i.archived&&(()=>{const o=ov[i.name];return !o||o.on!==false})()).map(i=>{
     const o=ov[i.name]||{};return {...i,price:o.price!=null?+o.price:+i.price||0,desc:o.desc||'',badge:o.badge||''};
   });
 }

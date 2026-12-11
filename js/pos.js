@@ -142,7 +142,7 @@ function posTillView(B){
   const cfg=posCfg(), s=posOpen();
   const groups=[...new Set((db.items||[]).map(i=>i.grp||'عام'))];
   const q=(POS.q||'').trim().toLowerCase();
-  let items=(db.items||[]).filter(i=>!POS.grp||(i.grp||'عام')===POS.grp);
+  let items=(db.items||[]).filter(i=>!i.archived&&(!POS.grp||(i.grp||'عام')===POS.grp));
   if(q)items=items.filter(i=>JSON.stringify(i).toLowerCase().includes(q));
   const t=posTotals();
   B.innerHTML=`

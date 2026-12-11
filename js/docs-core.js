@@ -179,6 +179,7 @@ function confirmDoc(id){
 }
 function cancelDoc(id){
   const d=(db.docs||[]).find(x=>x.id===id); if(!d)return;
+  if(d.status==='cancelled'){toast(T('المستند ملغي بالفعل','This document is already cancelled'),'warn');return}
   if(d.status==='confirmed'){
     const cfg=DOCS[d.type];
     if(cfg.stock)(d.lines||[]).forEach(l=>{const it=(db.items||[]).find(x=>x.name===l.item);if(it)it.qty=(+it.qty||0)-(+l.qty||0)*cfg.stock});

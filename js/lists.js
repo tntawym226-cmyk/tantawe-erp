@@ -222,9 +222,60 @@ function saveRecordForm(tbId,index){
   toast(T('تم الحفظ','Saved'),'ok');
   if(S().askPrint&&tb.num&&typeof askPrint==='function')askPrint(tb,row);
 }
+/* where a product's stock actually sits, warehouse by warehouse */
+function itemStockWhere(rec){
+  const by={};
+  (db.invMoves||[]).forEach(m=>{ if(m.item!==rec.name)return;
+    const d=(+m.dir===-1?-1:1)*(+m.qty||0); by[m.wh||'—']=(by[m.wh||'—']||0)+d; });
+  const rows=Object.keys(by).map(w=>[w,Math.round(by[w]*100)/100]).filter(r=>Math.abs(r[1])>0.0001);
+  if(!rows.length&&Math.abs(+rec.qty||0)>0.0001)return [[rec.wh||(db.warehouses&&db.warehouses[0]&&db.warehouses[0].name)||'—',Math.round((+rec.qty||0)*100)/100]];
+  return rows;
+}
+/* deleting a record the books still point at leaves a balance with nobody
+   attached to it. say exactly what blocks it, and for a product offer the
+   honest alternative: archive it. */
+function deleteBlocked(tb,rec){
+  if(tb.coll==='customers'||tb.coll==='vendors'){
+    const side=tb.coll==='customers'?'sales':'purchases';
+    const open=(typeof lfPartyOpen==='function')?lfPartyOpen(rec.name,side):null;
+    if(open!==null&&open>0.5){
+      const who=tb.coll==='customers'?T('العميل','Customer'):T('المورد','Supplier');
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${who} <b>${esc2(rec.name)}</b> ${T('عليه رصيد مفتوح','still has an open balance')}: <b>${money(open)}</b>.<br>
+        ${T('لو اتحذف، الرصيد ده يفضل في الدفاتر من غير طرف. اقفل المستندات المفتوحة أو اعمل إشعار دائن الأول، وبعدها يتحذف.','Deleting it leaves that balance on the books with nobody attached to it. Settle the open documents or issue a credit note first, then it can go.')}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:560,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      return true;
+    }
+  }
+  if(tb.coll==='items'){
+    const qty=Math.round((+rec.qty||0)*100)/100;
+    const where=itemStockWhere(rec);
+    if(qty>0.0001||where.length){
+      const parts=where.map(r=>`${fmtNum(r[1],0)} ${esc2(rec.unit||'')} ${T('في','in')} ${esc2(r[0])}`).join('، ');
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${T('الصنف','Product')} <b>${esc2(rec.name)}</b> ${T('فيه رصيد','still has stock')}: <b>${parts||fmtNum(qty,0)+' '+esc2(rec.unit||'')}</b>.<br>
+        ${T('لو مش هتشتريه تاني، أرشفه: يختفي من الفواتير الجديدة ويفضل على القديمة، والرصيد يفضل في الدفاتر.','If you will not buy it again, archive it: it stops appearing on new invoices, stays on the old ones, and the stock stays on the books.')}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:600,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+                <button class="btn" onclick="closeModal();archiveItem('${esc2(rec.name)}',true)">${T('أرشفة الصنف','Archive the product')}</button>`});
+      return true;
+    }
+  }
+  return false;
+}
+function archiveItem(name,on){
+  const it=(db.items||[]).find(x=>x.name===name); if(!it)return;
+  if(on)it.archived=true; else delete it.archived;
+  audit(on?'archive':'unarchive','items',name,[{k:'archived',from:on?'':'1',to:on?'1':''}]);
+  save();render();
+  toast(on?T('اتأرشف: مش هيظهر في الفواتير الجديدة','Archived: it no longer appears on new invoices')
+        :T('رجع للأصناف الشغالة','Back on the active products'),'ok');
+}
 function deleteRecord(tbId,index){
   if(!guardWrite('delete'))return;
   const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
+  if(deleteBlocked(tb,rec))return;
   confirmDialog(T('حذف سجل','Delete record'),
     `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${TRANSACTIONAL.has(tb.coll)?T('لن يتم عكس القيود المرتبطة به.','Related entries will not be reversed.'):''}`,
     ()=>{
@@ -242,6 +293,7 @@ function recordDetails(tbId,index){
    {title:`${iconOf(tb.icon)} ${esc2(rec.id||rec.name||L(tb.title))}`,width:680,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
             <button class="btn sec" onclick="closeModal();printRow('${tbId}',${index})">🖨️ ${T('طباعة','Print')}</button>
+            ${tb.coll==='items'?`<button class="btn sec" onclick="closeModal();archiveItem('${esc2(rec.name)}',${rec.archived?'false':'true'})">${rec.archived?T('إرجاع للأصناف الشغالة','Back on the active products'):T('أرشفة الصنف','Archive the product')}</button>`:''}
             ${TRANSACTIONAL.has(tb.coll)?'':`<button class="btn" onclick="closeModal();openRecordForm('${tbId}',${index})">✏️ ${T('تعديل','Edit')}</button>`}`});
 }
 function listFocus(coll,index){
