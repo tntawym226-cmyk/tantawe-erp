@@ -386,9 +386,9 @@ function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==vi
  main.innerHTML=strip+'<div id="body"></div>';const B=$('#body');
  if(tb.custom)tb.custom(B);else if(tb.settings)setView(B,tb);else if(tb.rep)repView(B,tb);else crudView(B,tb);
  initCombos();licPaint()}
-function home(){const p=perms(),low=db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).length;
- main.innerHTML=`<div class="kpis"><div class="kpi"><small>إجمالي المبيعات</small><b>${money(sum(db.salesInvoices,'total'))}</b></div><div class="kpi"><small>إجمالي المشتريات</small><b>${money(sum(db.purInvoices,'total'))}</b></div><div class="kpi"><small>النقدية والبنوك</small><b>${money(sum(db.channels,'balance'))}</b></div><div class="kpi"><small>قيمة المخزون</small><b>${money(db.items.reduce((x,i)=>x+i.qty*i.price,0))}</b></div>${S().lowAlert&&low?`<div class="kpi" style="border-color:#f59e0b"><small>أصناف تحت حد الطلب</small><b>⚠ ${low}</b></div>`:''}</div>
- <div class="apps">${MODS.filter(m=>p.includes(m.id)).map(m=>`<button class="app" style="--c:${m.color};border:1px solid var(--bd)" onclick="go('${m.id}')"><div class="ic">${m.icon}</div><b>${m.name}</b><small>${m.tabs.length} قسم</small></button>`).join('')}</div>`}
+/* the home screen lives in ui.js; the old copy here built its figures from
+   line lists and has been removed so it cannot be re-exposed */
+
 function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${m.icon}</div></div><div class="tiles" style="--c:${m.color}">${m.tabs.map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${x.icon}</span><b>${x.title}</b></button>`).join('')}</div>`}
 
 /* ---------- قائمة منسدلة بحثية فورية ---------- */
