@@ -608,4 +608,7 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
   .modal .m-f{position:sticky;bottom:0;z-index:3;background:rgba(8,18,16,.97);
     border-radius:0 0 18px 18px;padding-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
   .modal .m-f .btn,.modal .m-f a.btn{flex:1 1 auto;min-width:0;white-space:nowrap}
+  /* a print preview is 70vh by default, which on a phone leaves no room for
+     the buttons under it; give it half the screen so print and send are on it */
+  .modal .m-b iframe{height:50vh!important}
 }
