@@ -1677,7 +1677,7 @@ const obLang=()=>{try{return localStorage.getItem('tantawe_ob_lang')||'ar'}catch
 function obSetLang(l){try{localStorage.setItem('tantawe_ob_lang',l)}catch(e){}obRender();authRender()}
 function obBrand(lang,steps){const T=OB_TXT[lang];
  const chips=(lang=='ar'?['الحسابات','المبيعات','المشتريات','المخازن','التقارير']:['Accounting','Sales','Purchases','Inventory','Reports']);
- return '<div class="ob-brand"><div class="brand-top"><span class="brand-mark">T</span><span style="font-weight:800;font-size:14px;letter-spacing:.06em">TANTAWE ERP</span></div>'+
+ return '<div class="ob-brand"><div class="brand-top"><span style="font-weight:800;font-size:14px;letter-spacing:.06em">TANTAWE ERP</span></div>'+
    '<div><h1>'+T.s1t+'</h1><p>'+T.s1p+'</p><div class="chips">'+chips.map(c=>'<span>'+esc(c)+'</span>').join('')+'</div></div>'+
    '<div class="ob-steps">'+(steps||'')+'</div></div>'}
 function obLangBar(lang){return '<div class="ob-lang"><button class="'+(lang=='ar'?'on':'')+'" onclick="obSetLang(\'ar\')">العربية</button><button class="'+(lang=='en'?'on':'')+'" onclick="obSetLang(\'en\')">English</button></div>'}
