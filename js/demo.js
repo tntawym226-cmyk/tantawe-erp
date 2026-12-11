@@ -45,9 +45,11 @@ function demoData(){
   const invAcc=d.coa.find(a=>a.name==='المخزون'),capAcc=d.coa.find(a=>a.name==='رأس المال');
   if(invAcc)invAcc.openBal=openStock;
   if(capAcc)capAcc.openBal=openStock;
-  d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',balance:62500},
-              {name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',balance:184000},
-              {name:'محفظة إلكترونية',type:'خزينة',accNo:'01001234567',balance:8600}];
+  /* each box names the ledger account it posts to, so the demo shows the link
+     instead of a blank column — a blank there reads as "not wired up" */
+  d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',acc:'الخزينة',balance:62500},
+              {name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',acc:'البنوك',balance:184000},
+              {name:'محفظة إلكترونية',type:'خزينة',accNo:'01001234567',acc:'الخزينة',balance:8600}];
   /* the money already sitting in the boxes and the bank is opening too, so the
      cash and bank accounts in the ledger are not born in the red */
   const cashOpen=d.channels.filter(c=>c.type==='خزينة').reduce((x,c)=>x+(+c.balance||0),0);

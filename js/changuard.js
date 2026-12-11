@@ -35,13 +35,14 @@ function chanRepair(){
   try{
     if(typeof db==='undefined'||!db||!Array.isArray(db.channels))return 0;
     if(typeof DEMO!=='undefined'&&DEMO)return 0;
-    const fixed=[];
+    const fixed=[]; let changed=false;
     db.channels.forEach(c=>{
       const name=String((c&&c.name)||'').trim();
       if(!name)return;
       if(!chanAcc(name)){chanMakeAcc(name);fixed.push(name)}
+      if(!c.acc){const a=chanAcc(name); if(a&&a.name){c.acc=a.name;changed=true}}
     });
-    if(fixed.length){
+    if(fixed.length||changed){
       try{save()}catch(e){}
       if(typeof log==='function')log(T('اتعمل حساب للخزائن: ','Accounts created for: ')+fixed.join('، '));
       setTimeout(()=>{
@@ -73,6 +74,15 @@ function chanRepair(){
           return false;
         }
         if(!acc)chanMakeAcc(name);
+        /* the box names its account, so the screen can show the link instead of
+           a blank where the proof should be */
+        const out=__save.apply(this,arguments);
+        try{
+          const rec=(db.channels||[]).find(c=>c.name===name);
+          const a=chanAcc(name);
+          if(rec&&a&&a.name&&rec.acc!==a.name){rec.acc=a.name;save();render()}
+        }catch(e){}
+        return out;
       }
     }catch(e){}
     return __save.apply(this,arguments);

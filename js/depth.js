@@ -640,9 +640,9 @@ confirmDoc=function(id){
 function installChannelAccounts(){
   const acc=MODS.find(m=>m.id==='acc'); if(!acc)return;
   const tab=acc.tabs.find(t=>t.id==='ch'); if(!tab||!tab.fields)return;
+  (db.channels||[]).forEach(c=>{if(!c.acc||!(db.coa||[]).some(a=>a.name===c.acc))c.acc=channelAcc(c.name)});
   if(tab.fields.some(f=>f.k==='acc'))return;
   tab.fields.splice(2,0,{k:'acc',l:'الحساب المحاسبي في الدليل',t:'r',o:CO});
-  (db.channels||[]).forEach(c=>{if(!c.acc)c.acc=channelAcc(c.name)});
 }
 
 /* the demo company arrives with a history, so the audit screen is not empty */
