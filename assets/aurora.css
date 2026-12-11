@@ -673,3 +673,54 @@ body.nav-collapsed #nav .nav-item .lb{display:none}
   .doclist td,.doclist th{padding-inline:4px}
   .doclist .num{font-size:12.2px}
 }
+/* ---------------- a phone list shows the name and the figure it is for ----
+   the rest is one tap away inside the record, so nothing is cut and nothing
+   has to be swiped into view */
+@media (max-width:560px){
+  [data-tab="cu"] th:not(.c-name):not(.c-phone):not(.c-bal):not(.act),
+  [data-tab="cu"] td:not(.c-name):not(.c-phone):not(.c-bal):not(.act),
+  [data-tab="it"] th:not(.c-name):not(.c-qty):not(.c-price):not(.c-cost):not(.act),
+  [data-tab="it"] td:not(.c-name):not(.c-qty):not(.c-price):not(.c-cost):not(.act){display:none}
+  [data-tab] td,[data-tab] th{padding-inline:5px}
+  [data-tab] td.c-name{white-space:normal;min-width:70px}
+  [data-tab] .num{white-space:nowrap;font-size:12.2px}
+}
+/* the 640 floor exists so a wide table scrolls instead of crushing. a list that
+   has already chosen its phone columns does not need it, and keeping it would
+   push the chosen columns off the screen again */
+@media (max-width:700px){
+  .table-wrap > table.tbl[data-tab],.tw > table.tbl[data-tab],
+  .table-wrap > table.doclist,.tw > table.doclist{min-width:0}
+}
+@media (max-width:560px){
+  /* the cost is the owner's own business and the first thing to give way */
+  [data-tab="it"] th.c-cost,[data-tab="it"] td.c-cost{display:none}
+  [data-tab] th:last-child{width:76px}
+  [data-tab] td.act{padding-inline:2px}
+  [data-tab] td.act button{padding:2px 2px;margin:0}
+  [data-tab] td.act .ic-svg{width:14px;height:14px}
+}
+@media (max-width:560px){
+  [data-tab="cu"] td.c-name,[data-tab="cu"] th.c-name{min-width:0}
+  [data-tab="cu"] td.act button:nth-child(3){display:none}  /* print is one tap away in the record */
+  [data-tab] th:last-child{width:66px}
+}
+/* a statement on a phone: the document, what moved it and where the balance
+   stands. the date and the description are one tap away inside the document */
+@media (max-width:560px){
+  table.stmt th.s-date,table.stmt td.s-date,
+  table.stmt th.s-desc,table.stmt td.s-desc{display:none}
+  table.stmt td,table.stmt th{padding-inline:4px}
+  table.stmt .num{white-space:nowrap;font-size:11.8px}
+}
+@media (max-width:560px){
+  /* a statement line on a phone keeps the document and where the balance
+     stands after it; the line's own debit and credit are one tap away */
+  table.stmt th.s-dr,table.stmt td.s-dr,
+  table.stmt th.s-cr,table.stmt td.s-cr{display:none}
+  table.stmt td,table.stmt th{padding-inline:6px}
+  table.stmt .num{font-size:12.2px}
+}
+@media (max-width:560px){
+  table.stmt{width:100%!important;max-width:100%}
+}

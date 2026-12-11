@@ -85,11 +85,11 @@ function glView(B,tb){
       <span class="sp"></span><button class="btn sec sm" onclick="exportReport('gl')">${icon('download')} ${T('تصدير','Export')}</button>
     </div></div>
     <div class="table-wrap" style="border:0">
-      <table class="tbl"><thead><tr><th>${T('التاريخ','Date')}</th><th>${T('المستند','Document')}</th><th>${T('البيان','Description')}</th>
-        <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
-        <tbody>${rows.map(r=>`<tr><td class="mono">${fmtDate(r.dt)}</td><td class="mono">${esc2(r.ref)}</td><td>${esc2(r.desc)}</td>
-          <td class="num" style="text-align:end">${r.dr?fmtNum(r.dr):'—'}</td><td class="num" style="text-align:end">${r.cr?fmtNum(r.cr):'—'}</td>
-          <td class="num" style="text-align:end;font-weight:700">${fmtNum(Math.abs(r.bal))}</td></tr>`).join('')
+      <table class="tbl stmt" data-tab="stmt"><thead><tr><th class="s-date">${T('التاريخ','Date')}</th><th class="s-doc">${T('المستند','Document')}</th><th class="s-desc">${T('البيان','Description')}</th>
+        <th class="s-dr" style="text-align:end">${T('مدين','Debit')}</th><th class="s-cr" style="text-align:end">${T('دائن','Credit')}</th><th class="s-bal" style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
+        <tbody>${rows.map(r=>`<tr><td class="mono s-date">${fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td><td class="s-desc">${esc2(r.desc)}</td>
+          <td class="num s-dr" style="text-align:end">${r.dr?fmtNum(r.dr):'—'}</td><td class="num s-cr" style="text-align:end">${r.cr?fmtNum(r.cr):'—'}</td>
+          <td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(r.bal))}</td></tr>`).join('')
           ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement on this account'))}</td></tr>`}</tbody></table>
     </div>
   </div>`;
@@ -233,12 +233,12 @@ function statementView(B,tb,side){
   </div>
   <div style="margin-top:10px">${periodChips('stmtPreset',from,to)}</div></div>
   <div class="card tight"><div class="table-wrap" style="border:0">
-    <table class="tbl"><thead><tr><th>${T('التاريخ','Date')}</th><th>${T('المستند','Document')}</th><th>${T('البيان','Description')}</th>
-      <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
-      <tbody>${show.map(r=>`<tr${r.open?' style="background:rgba(63,224,164,.06)"':''}><td class="mono">${r.open?(from?fmtDate(from):'—'):fmtDate(r.dt)}</td><td class="mono">${esc2(r.ref)}</td>
-        <td${r.open?' style="font-weight:800"':''}>${esc2(r.desc)}</td>
-        <td class="num" style="text-align:end">${r.dr?money2(r.dr):'—'}</td><td class="num" style="text-align:end">${r.cr?money2(r.cr):'—'}</td>
-        <td class="num" style="text-align:end;font-weight:800;color:${r.bal<0?'var(--bad)':'inherit'}">${money2(r.bal)}</td></tr>`).join('')
+    <table class="tbl stmt" data-tab="stmt"><thead><tr><th class="s-date">${T('التاريخ','Date')}</th><th class="s-doc">${T('المستند','Document')}</th><th class="s-desc">${T('البيان','Description')}</th>
+      <th class="s-dr" style="text-align:end">${T('مدين','Debit')}</th><th class="s-cr" style="text-align:end">${T('دائن','Credit')}</th><th class="s-bal" style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
+      <tbody>${show.map(r=>`<tr${r.open?' style="background:rgba(63,224,164,.06)"':''}><td class="mono s-date">${r.open?(from?fmtDate(from):'—'):fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td>
+        <td class="s-desc"${r.open?' style="font-weight:800"':''}>${esc2(r.desc)}</td>
+        <td class="num s-dr" style="text-align:end">${r.dr?money2(r.dr):'—'}</td><td class="num s-cr" style="text-align:end">${r.cr?money2(r.cr):'—'}</td>
+        <td class="num s-bal" style="text-align:end;font-weight:800;color:${r.bal<0?'var(--bad)':'inherit'}">${money2(r.bal)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب في الفترة','No movement for this party in the period'))}</td></tr>`}
         ${show.length?`<tr style="font-weight:900"><td colspan="3">${T('إجمالي الفترة','Period total')}</td>
           <td class="num" style="text-align:end">${money2(drT)}</td><td class="num" style="text-align:end">${money2(crT)}</td>

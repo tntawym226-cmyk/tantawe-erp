@@ -84,9 +84,10 @@ function crudView(B,tb){
       </div>
     </div>
     <div class="table-wrap" style="border:0;border-radius:0">
-      <table class="tbl" id="lt_${tb.id}">
+      <table class="tbl" id="lt_${tb.id}" data-tab="${tb.id}">
         <thead><tr>${(tb.num?`<th class="sortable" onclick="listSort('${tb.id}','__id')">${T('الرقم','No.')}<span class="sarrow">▾</span></th>`:'')}
-          ${cols.map(f=>`<th class="sortable" onclick="listSort('${tb.id}','${f.k}')">${esc2(fLabel(f))}<span class="sarrow">▾</span></th>`).join('')}
+          ${cols.map(f=>`<th class="sortable c-${f.k}" onclick="listSort('${tb.id}','${f.k}')">${esc2(fLabel(f))}<span class="sarrow">▾</span></th>`).join('')}
+          ${coll==='customers'?`<th class="c-bal" style="text-align:end">${T('المستحق','Owed')}</th>`:''}
           ${coll=='fixedAssets'?`<th>${T('صافي القيمة','Net value')}</th>`:''}
           <th style="width:110px"></th></tr></thead>
         <tbody id="lb_${tb.id}"></tbody>
@@ -131,8 +132,9 @@ function drawList(tb){
       ${cols.map(f=>{
         const txt=cellText(f,r);
         const money=/total|amt|price|cost|balance|val|sal|bud|limit|wage|net|stmt|accDep/i.test(f.k);
-        return `<td class="${money?'num':''}">${esc2(txt)}</td>`;
+        return `<td class="c-${f.k} ${money?'num':''}">${esc2(txt)}</td>`;
       }).join('')}
+      ${tb.coll==='customers'?`<td class="c-bal num" style="text-align:end">${money2(typeof lfPartyOpen==='function'?(lfPartyOpen(r.name,'sales')||0):0)}</td>`:''}
       ${tb.coll=='fixedAssets'?`<td class="num">${money2((+r.val||0)-(+r.accDep||0))}</td>`:''}
       <td class="act">
         <button title="${T('تفاصيل','Details')}" onclick="recordDetails('${tb.id}',${i})">${icon('eye')}</button>
