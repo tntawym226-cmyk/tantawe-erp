@@ -46,10 +46,14 @@
     return d;
   }
 
+  const day=86400000;
   const CLIENTS=[
-    {id:'aaaaaaaa-0000-4000-8000-000000000001',owner_id:OWNER.id,name:'شركة النيل للتجارة والتوريدات',slug:'nile-trade',status:'active',invite_code:'TNTNILE1',created_at:iso(now-42*86400000)},
-    {id:'aaaaaaaa-0000-4000-8000-000000000002',owner_id:OWNER.id,name:'مؤسسة الدلتا للمقاولات',slug:'delta-build',status:'active',invite_code:'TNTDLTA2',created_at:iso(now-18*86400000)},
-    {id:'aaaaaaaa-0000-4000-8000-000000000003',owner_id:OWNER.id,name:'كافيه الفلفل',slug:'felfel-cafe',status:'paused',invite_code:'TNTFLFL3',created_at:iso(now-3*86400000)}
+    {id:'aaaaaaaa-0000-4000-8000-000000000001',owner_id:OWNER.id,name:'شركة النيل للتجارة والتوريدات',slug:'nile-trade',status:'active',invite_code:'TNTNILE1',created_at:iso(now-42*day),
+      sub_state:'active',sub_ends_at:iso(now+200*day),sub_activated_at:iso(now-10*day),sub_activated_by:OWNER.id},
+    {id:'aaaaaaaa-0000-4000-8000-000000000002',owner_id:OWNER.id,name:'مؤسسة الدلتا للمقاولات',slug:'delta-build',status:'active',invite_code:'TNTDLTA2',created_at:iso(now-18*day),
+      sub_state:'trial',sub_ends_at:iso(now+3*day),sub_activated_at:null,sub_activated_by:null},
+    {id:'aaaaaaaa-0000-4000-8000-000000000003',owner_id:OWNER.id,name:'كافيه الفلفل',slug:'felfel-cafe',status:'paused',invite_code:'TNTFLFL3',created_at:iso(now-3*day),
+      sub_state:'active',sub_ends_at:iso(now-5*day),sub_activated_at:iso(now-370*day),sub_activated_by:OWNER.id}
   ];
   const WORKSPACES=[
     {user_id:'bbbbbbbb-0000-4000-8000-000000000001',client_id:CLIENTS[0].id,data:books(1,'شركة النيل للتجارة والتوريدات','محمد تنتوي'),updated_at:iso(now-2*3600000),summary:null},
@@ -116,7 +120,25 @@
     if(/^\/rest\/v1\/rpc\//.test(path)){
       const name=path.split('/').pop();
       if(name==='am_owner')return true;
-      if(name==='my_client')return null;
+      if(name==='my_client'){
+        /* test hook: ?as=<slug> يعرّف الإيميل ده كعميل معيّن */
+        const as=new URLSearchParams(location.search).get('as');
+        return as?(CLIENTS.find(c=>c.slug===as)||null):null;
+      }
+      if(name==='sub_active')return true;
+      if(name==='client_activate'){
+        const c=CLIENTS.find(x=>x.id===(o.body||{}).cid);
+        if(!c)throw Object.assign(new Error('client not found'),{status:400});
+        const months=+((o.body||{}).months||12);
+        const base=Math.max(c.sub_ends_at?new Date(c.sub_ends_at).getTime():Date.now(),Date.now());
+        const from=new Date(base);
+        c.sub_state='active';c.sub_ends_at=new Date(base+months*30*86400000).toISOString();
+        c.sub_activated_at=iso(Date.now());c.sub_activated_by=OWNER.id;
+        LOG.push({id:logSeq++,owner_id:OWNER.id,client_id:c.id,action:'subscription',
+          changes:{kind:'subscription',state:'active',months,from:from.toISOString().slice(0,10),to:c.sub_ends_at.slice(0,10),by:OWNER.email},
+          created_at:iso(Date.now())});
+        return c;
+      }
       if(name==='claim_client')return CLIENTS[0];
       if(name==='client_brand')return {name:CLIENTS[0].name,slug:CLIENTS[0].slug,status:'active'};
       return null;

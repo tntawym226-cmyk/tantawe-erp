@@ -62,7 +62,14 @@ async function consoleLoad(){
     OWN.isOwner=!!am;
     try{ownerTab();paintNav()}catch(e){}
     if(!OWN.isOwner){CONSOLE.loaded=true;return}
-    const clients=await sbFetch('/rest/v1/clients?select=id,name,slug,status,invite_code,created_at&order=created_at.desc',{token:s.access_token});
+    const cols='id,name,slug,status,invite_code,created_at,sub_state,sub_ends_at,sub_activated_at,sub_activated_by';
+    let clients;
+    try{
+      clients=await sbFetch('/rest/v1/clients?select='+cols+'&order=created_at.desc',{token:s.access_token});
+    }catch(e){
+      /* الأعمدة لسه مش موجودة لو لسه مشغّلش ملف الإعداد */
+      clients=await sbFetch('/rest/v1/clients?select=id,name,slug,status,invite_code,created_at&order=created_at.desc',{token:s.access_token});
+    }
     let ws=[];
     try{
       ws=await sbFetch('/rest/v1/workspaces?select=client_id,user_id,updated_at,summary',{token:s.access_token});
@@ -143,8 +150,13 @@ function consoleView(B){
 }
 function csCard(r){
   const c=r.c,sum=r.sum,active=c.status==='active';
+  const sub=subCompute(c);
   const left=sum&&sum.trialEnd?csTrialLeft(sum.trialEnd):null;
-  const trial=left===null?'':(left>0?`<span class="pill on">${T('تجربة','Trial')} ${left} ${T('يوم','d')}</span>`:`<span class="pill off">${T('التجربة خلصت','Trial ended')}</span>`);
+  const trial=sub.state==='none'
+    ? (left===null?'':(left>0?`<span class="pill on">${T('تجربة','Trial')} ${left} ${T('يوم','d')}</span>`:`<span class="pill off">${T('التجربة خلصت','Trial ended')}</span>`))
+    : `${subPill(sub.state)}${sub.daysLeft!=null?`<span class="pill">${sub.daysLeft} ${T('يوم باقي','days left')}</span>`:''}`;
+  const when=sub.activatedAt?`<div class="cmuted">${T('اتفعّل','Activated')}: <b>${esc2(csStamp(sub.activatedAt))}</b>${sub.activatedBy?` · ${T('بواسطة','by')} <b>${esc2(subActivatedByLabel(sub.activatedBy))}</b>`:''} · ${T('ينتهي','ends')} <b>${esc2(csDate(sub.ends))}</b></div>`
+    : (sub.ends?`<div class="cmuted">${T('ينتهي','Ends')}: <b>${esc2(csDate(sub.ends))}</b></div>`:'');
   const what=sum?`<div class="cmuted" style="margin-top:6px">
       ${T('أصناف','Products')} <b>${sum.items||0}</b> · ${T('عملاء','Customers')} <b>${sum.customers||0}</b> ·
       ${T('فواتير بيع','Sales invoices')} <b>${sum.invoices||0}</b> · ${T('مشتريات','Purchases')} <b>${sum.purchases||0}</b> ·
@@ -159,12 +171,30 @@ function csCard(r){
     <div class="cmuted" dir="ltr">${esc2(clientLink(c))}</div>
     <div class="cmuted">${T('اشترك في','Signed up')}: <b>${csDate(c.created_at)}</b> · ${T('آخر نشاط','Last activity')}: <b>${r.last?csDate(r.last):'—'}</b> · ${T('حسابات','Accounts')}: <b>${r.users}</b> · ${T('كود الدعوة','Invite code')}: <b dir="ltr">${esc2(c.invite_code)}</b></div>
     ${what}
+    ${when}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">
       <button class="btn sec" style="padding:7px 12px" onclick="cCopy('${esc2(c.slug)}')">${T('انسخ اللينك','Copy link')}</button>
       <button class="btn sec" style="padding:7px 12px" onclick="cOpen('${esc2(c.id)}')">${T('افتح بياناته','Open their books')}</button>
+      <button class="btn" style="padding:7px 12px" onclick="csActivate('${esc2(c.id)}','${sub.state}')">${sub.state==='active'?T('تمديد ١٢ شهر','Extend 12 months'):T('تفعيل ١٢ شهر','Activate 12 months')}</button>
       <button class="btn sec" style="padding:7px 12px" onclick="cStatus('${esc2(c.id)}','${active?'paused':'active'}')">${active?T('أوقف اللينك','Pause link'):T('شغّل اللينك','Open link')}</button>
       <button class="btn sec" style="padding:7px 12px" onclick="cLog('${esc2(c.id)}')">${T('السجل','Log')}</button>
     </div></div>`;
+}
+function subActivatedByLabel(uid){
+  try{
+    const s=sessGet();
+    if(s&&s.user&&s.user.id===uid)return T('أنت','you');
+  }catch(e){}
+  return String(uid||'').slice(0,8)+'…';
+}
+async function csActivate(id,state){
+  const msg=state==='active'
+    ? T('تمديد ١٢ شهر إضافية من تاريخ الانتهاء الحالي؟','Extend by another 12 months from the current end date?')
+    : T('تفعيل ١٢ شهر من تاريخ النهاردة؟','Activate 12 months starting today?');
+  if(!confirm(msg))return;
+  const ok=await subActivate(id,12);
+  await consoleLoad();consolePaint();
+  if(ok)toast(T('اتفعّل الاشتراك ✅','Subscription activated ✅'),'ok');
 }
 function csFilter(v){
   CONSOLE.q=v||'';
@@ -226,7 +256,7 @@ async function cOpen(id){
     const base=seed();
     const data=w.data&&Object.keys(w.data).length?w.data:{};
     db={...base,...data,settings:{...base.settings,...(data.settings||{})},session:'admin'};
-    OWN.support={id:row.c.id,name:row.c.name,slug:row.c.slug,user_id:w.user_id,updated_at:w.updated_at};
+    OWN.support={id:row.c.id,name:row.c.name,slug:row.c.slug,user_id:w.user_id,updated_at:w.updated_at,sub:subCompute(row.c)};
     OWN.before=JSON.stringify(db);
     CONSOLE.tab='over';CONSOLE.fix=null;CONSOLE.log=null;CONSOLE.sqlRes=null;CONSOLE.undo=[];CONSOLE.err='';CONSOLE.msg='';
     document.body.classList.add('support');supportBar();
@@ -304,6 +334,7 @@ function csOverview(sum,left){
     <div class="card"><h3>${T('حالة الحساب','Account state')}</h3>
       <table class="tbl"><tbody>
         ${row(T('اللينك','Link'),`<span dir="ltr">${esc2(sup.slug)}</span>`)}
+        ${row(T('الاشتراك','Subscription'),subPill((sup.sub||{}).state||'none')+(sup.sub&&sup.sub.daysLeft!=null?` <span class="cmuted">${sup.sub.daysLeft} ${T('يوم باقي','days left')}</span>`:'')+(sup.sub&&sup.sub.ends?` <span class="cmuted">· ${T('ينتهي','ends')} ${esc2(csDate(sup.sub.ends))}</span>`:''))}
         ${row(T('آخر تعديل','Last change'),sup.updated_at?csDate(sup.updated_at):'—')}
         ${row(T('التجربة','Trial'),sum.trialEnd?(left>0?left+' '+T('يوم متبقي','days left'):T('خلصت','ended')):'—')}
         ${row(T('تنتهي في','Ends on'),sum.trialEnd?csDate(sum.trialEnd):'—')}

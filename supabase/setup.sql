@@ -15,6 +15,8 @@
 --     own cloud copy, which is a promise we make on the signup screen.
 --   * workspaces.summary          -> the owner console lists every customer
 --     and what they have without opening (and downloading) their books.
+--   * clients.sub_*               -> the subscription: trial, active, expired,
+--     the end date and who activated it. See section 7.
 --
 -- Section 6 closes the holes that would make the isolation only a promise:
 --   owners had no row level security, so any signed-in user could add their
@@ -275,7 +277,81 @@ revoke update, delete on public.admin_log from anon, authenticated;
 --     customer's whole book: the app writes this on every sync.
 alter table public.workspaces add column if not exists summary jsonb;
 
--- 7) self-check: every row should say ok -----------------------------------
+-- 7) the subscription: trial, active, expired ---------------------------------
+--
+-- Each customer is sold a year at a time. The state lives on their client row,
+-- only the owner account can change it, and it is changed through one function
+-- so the change is always written to admin_log as well.
+--
+-- The rule on expiry is deliberate: nothing is deleted and nothing is hidden.
+-- The customer reads and exports everything they have; they cannot add new
+-- documents until it is renewed. The database enforces it on the write, not
+-- only the screen.
+alter table public.clients add column if not exists sub_state text not null default 'trial';
+alter table public.clients add column if not exists sub_ends_at timestamptz default (now() + interval '15 days');
+alter table public.clients add column if not exists sub_activated_at timestamptz;
+alter table public.clients add column if not exists sub_activated_by uuid references auth.users(id) on delete set null;
+
+-- is the signed-in user's subscription running right now?
+-- true when they are not attached to a client at all: a standalone install is
+-- on its own trial and is not ours to switch off.
+create or replace function public.sub_active()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select (c.sub_ends_at is null or c.sub_ends_at > now()) and c.sub_state in ('trial','active')
+    from public.clients c
+    join public.workspaces w on w.client_id = c.id
+    where w.user_id = auth.uid()
+    limit 1
+  ), true);
+$$;
+grant execute on function public.sub_active() to authenticated;
+
+-- activate or extend. Months are counted from the current end date when the
+-- subscription is still running, so paying early never loses days.
+create or replace function public.client_activate(cid uuid, months int default 12)
+returns public.clients language plpgsql security definer set search_path = public as $$
+  declare c public.clients; base timestamptz; m int; from_d timestamptz;
+begin
+  if not public.am_owner() then raise exception 'not the owner'; end if;
+  m := coalesce(nullif(months,0), 12);
+  if m < 1 or m > 60 then raise exception 'months out of range'; end if;
+  select * into c from public.clients where id = cid;
+  if c.id is null then raise exception 'client not found'; end if;
+
+  base := greatest(coalesce(c.sub_ends_at, now()), now());
+  from_d := base;
+  update public.clients
+     set sub_state = 'active',
+         sub_ends_at = base + (m || ' months')::interval,
+         sub_activated_at = now(),
+         sub_activated_by = auth.uid()
+   where id = cid
+  returning * into c;
+
+  insert into public.admin_log (owner_id, client_id, action, changes)
+  values (auth.uid(), cid, 'subscription', jsonb_build_object(
+    'kind','subscription', 'state','active', 'months', m,
+    'from', to_char(from_d,'YYYY-MM-DD'), 'to', to_char(c.sub_ends_at,'YYYY-MM-DD'),
+    'by', (select email from auth.users where id = auth.uid())));
+
+  return c;
+end $$;
+grant execute on function public.client_activate(uuid,int) to authenticated;
+
+-- the write side of the same rule: an expired customer can read everything and
+-- export everything, but the database refuses a write to their books until it
+-- is renewed. The owner is never blocked.
+drop policy if exists workspaces_own_update on public.workspaces;
+create policy workspaces_own_update on public.workspaces
+  for update to authenticated
+  using (user_id = auth.uid() or public.am_owner())
+  with check (
+    public.am_owner()
+    or (user_id = auth.uid() and public.sub_active())
+  );
+
+-- 8) self-check: every row should say ok -----------------------------------
 select 'clients'        as item, (to_regclass('public.clients')        is not null) as ok
 union all select 'owners',        (to_regclass('public.owners')         is not null)
 union all select 'admin_log',     (to_regclass('public.admin_log')      is not null)
@@ -299,4 +375,12 @@ union all select 'admin_log append-only',
                 and grantee in ('anon','authenticated') and privilege_type in ('UPDATE','DELETE'))
 union all select 'workspaces.summary',
   exists (select 1 from information_schema.columns
-          where table_schema='public' and table_name='workspaces' and column_name='summary');
+          where table_schema='public' and table_name='workspaces' and column_name='summary')
+union all select 'clients.sub_state',
+  exists (select 1 from information_schema.columns
+          where table_schema='public' and table_name='clients' and column_name='sub_state')
+union all select 'clients.sub_ends_at',
+  exists (select 1 from information_schema.columns
+          where table_schema='public' and table_name='clients' and column_name='sub_ends_at')
+union all select 'sub_active',    exists (select 1 from pg_proc where proname='sub_active')
+union all select 'client_activate', exists (select 1 from pg_proc where proname='client_activate');
