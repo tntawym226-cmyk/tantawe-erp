@@ -4,28 +4,38 @@
    per customer, and a write gate that never takes the data away.
    ============================================================ */
 const SUB={client:null,sub:null,loaded:false,err:'',busy:false,guard:false};
+/* سبعة أيام سماح بعد تاريخ الانتهاء: العميل يكمّل شغله ويقفل اللي فاتحه،
+   وبعدهم يبقى للقراءة والتصدير بس. */
+const GRACE_DAYS=7;
 
 /* ---------- الحالة ---------- */
 function subCompute(c){
-  if(!c)return {state:'none',ends:'',daysLeft:null,activatedAt:'',activatedBy:''};
+  if(!c)return {state:'none',ends:'',daysLeft:null,graceLeft:null,activatedAt:'',activatedBy:''};
   const raw=String(c.sub_state||'trial');
   const end=c.sub_ends_at?new Date(c.sub_ends_at):null;
-  const live=!end||isNaN(end)||end.getTime()>Date.now();
-  const state=!live?'expired':(raw==='active'?'active':'trial');
-  const daysLeft=end&&!isNaN(end)?Math.max(0,Math.ceil((end.getTime()-Date.now())/86400000)):null;
+  const has=end&&!isNaN(end);
+  const nowMs=Date.now();
+  const graceEnd=has?end.getTime()+GRACE_DAYS*86400000:null;
+  let state;
+  if(!has||end.getTime()>nowMs)state=(raw==='active'?'active':'trial');
+  else if(nowMs<=graceEnd)state='grace';
+  else state='expired';
+  const daysLeft=has?Math.max(0,Math.ceil((end.getTime()-nowMs)/86400000)):null;
+  const graceLeft=(state==='grace')?Math.max(0,Math.ceil((graceEnd-nowMs)/86400000)):null;
   return {
     state,
-    ends:end&&!isNaN(end)?end.toISOString().slice(0,10):'',
+    ends:has?end.toISOString().slice(0,10):'',
     daysLeft,
+    graceLeft,
     activatedAt:c.sub_activated_at?String(c.sub_activated_at):'',
     activatedBy:c.sub_activated_by||''
   };
 }
 function subStateLabel(s){
-  return s==='active'?T('ساري','Active'):s==='expired'?T('منتهي','Expired'):s==='trial'?T('تجربة','Trial'):T('مش مربوط','Not linked');
+  return s==='active'?T('ساري','Active'):s==='grace'?T('سماح','Grace'):s==='expired'?T('منتهي','Expired'):s==='trial'?T('تجربة','Trial'):T('مش مربوط','Not linked');
 }
 function subPill(s){
-  const kind=s==='active'?'on':s==='expired'?'off':'';
+  const kind=s==='active'?'on':(s==='expired'?'off':(s==='grace'?'warn':''));
   return `<span class="pill ${kind}">${esc2(subStateLabel(s))}</span>`;
 }
 
@@ -63,6 +73,11 @@ function subPaint(){
         b.textContent='✅ '+T('مشترك','Subscribed')+(sub.daysLeft!=null?' — '+sub.daysLeft+' '+T('يوم','days'):'');
         b.title=T('الاشتراك ساري حتى ','Active until ')+(sub.ends||'—');
         b.onclick=()=>subInfo();
+      }else if(sub.state==='grace'){
+        b.className='lic-badge warn';
+        b.textContent='⏳ '+T('سماح','Grace')+(sub.graceLeft!=null?' — '+sub.graceLeft+' '+T('يوم','days'):'');
+        b.title=T('الاشتراك خلص وفاضل أيام سماح','The subscription has ended and the grace days are running');
+        b.onclick=()=>subInfo();
       }else if(sub.state==='expired'){
         b.className='lic-badge warn';
         b.textContent='⛔ '+T('الاشتراك خلص','Subscription ended');
@@ -77,14 +92,21 @@ function subBanner(){
   if(!main)return;
   const old=document.querySelector('#subNote');
   const sub=subCurrent();
-  if(sub.state!=='expired'){if(old)old.remove();return}
+  if(sub.state!=='expired'&&sub.state!=='grace'){if(old)old.remove();return}
   if(old)return;
   const d=document.createElement('div');
   d.id='subNote';d.className='lic-note';
   d.style.borderColor='#b45309';
-  d.innerHTML=`⛔ <b>${T('الاشتراك خلص.','Your subscription has ended.')}</b> `+
-    T('بياناتك كلها موجودة زي ما هي، وتقدر تقراها وتصدّرها في أي وقت، بس مش هينفع تضيف مستندات جديدة لحد ما تجدد.','Everything you have is still here: you can read it and export it any time. You just cannot add new documents until it is renewed.')+
-    ` <button class="btn sec" style="padding:6px 12px" onclick="subInfo()">${T('التجديد','Renew')}</button>`;
+  if(sub.state==='grace'){
+    const n=sub.graceLeft==null?GRACE_DAYS:sub.graceLeft;
+    d.innerHTML=`⏳ <b>${T('الاشتراك خلص.','Your subscription has ended.')}</b> `+
+      T('فاضل '+n+' يوم تقدر تشتغل فيهم عادي وتخلّص أي مستندات مفتوحة. بعد كده بياناتك كلها تفضل موجودة وتقدر تقراها وتصدّرها، بس مش هينفع تضيف مستندات جديدة لحد ما تجدد.','You have '+n+' days left to keep working normally and finish anything you have open. After that everything you have stays here and you can read and export it, but you cannot add new documents until you renew.')+
+      ` <button class="btn sec" style="padding:6px 12px" onclick="subInfo()">${T('التجديد','Renew')}</button>`;
+  }else{
+    d.innerHTML=`⛔ <b>${T('الاشتراك خلص.','Your subscription has ended.')}</b> `+
+      T('بياناتك كلها موجودة زي ما هي، وتقدر تقراها وتصدّرها في أي وقت، بس مش هينفع تضيف مستندات جديدة لحد ما تجدد.','Everything you have is still here: you can read it and export it any time. You just cannot add new documents until it is renewed.')+
+      ` <button class="btn sec" style="padding:6px 12px" onclick="subInfo()">${T('التجديد','Renew')}</button>`;
+  }
   main.insertBefore(d,main.firstChild);
 }
 function subInfo(){
@@ -97,9 +119,10 @@ function subInfo(){
     <table class="tbl"><tbody>
       ${row(T('الحالة','State'),subPill(sub.state))}
       ${row(T('ينتهي في','Ends on'),sub.ends?esc2(csDate(sub.ends)):'—')}
-      ${sub.daysLeft!=null?row(T('باقي','Days left'),sub.daysLeft+' '+T('يوم','days')):''}
+      ${sub.state==='grace'?row(T('أيام السماح الباقية','Grace days left'),(sub.graceLeft==null?GRACE_DAYS:sub.graceLeft)+' '+T('يوم','days')):''}
+      ${sub.state!=='grace'&&sub.daysLeft!=null?row(T('باقي','Days left'),sub.daysLeft+' '+T('يوم','days')):''}
     </tbody></table>
-    <div class="ai-lim" style="margin:12px 0">${T('للتجديد تواصل معنا. مفيش حاجة بتتمسح لما الاشتراك يخلص — بياناتك تفضل زي ما هي وتقدر تصدّرها.','To renew, get in touch with us. Nothing is deleted when a subscription ends: your data stays exactly as it is and you can export it.')}</div>
+    <div class="ai-lim" style="margin:12px 0">${T('بعد انتهاء الاشتراك فيه ٧ أيام تقدر تشتغل فيهم عادي. بعدهم بياناتك تفضل زي ما هي وتقدر تقراها وتصدّرها. للتجديد تواصل معنا.','After the end date there are seven days in which you can keep working normally. After that your data stays exactly as it is and you can read and export it. To renew, get in touch with us.')}</div>
     <div class="r"><button class="btn" onclick="document.querySelector('#modal').classList.add('hidden')">${T('تمام','Close')}</button></div></div>`;
   m.classList.remove('hidden');
 }

@@ -295,10 +295,18 @@ alter table public.clients add column if not exists sub_activated_by uuid refere
 -- is the signed-in user's subscription running right now?
 -- true when they are not attached to a client at all: a standalone install is
 -- on its own trial and is not ours to switch off.
+-- is the signed-in user's subscription running right now?
+-- Seven days of grace after the end date: a shop owner whose subscription lapses
+-- with an invoice half entered keeps working for a week instead of being locked
+-- out mid-sale. After the seventh day the write is refused and they read and
+-- export only. A standalone install (no client) is always true: it is on its own
+-- trial and is not ours to switch off.
 create or replace function public.sub_active()
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((
-    select (c.sub_ends_at is null or c.sub_ends_at > now()) and c.sub_state in ('trial','active')
+    select (c.sub_ends_at is null
+            or c.sub_ends_at > now() - interval '7 days')
+           and c.sub_state in ('trial','active')
     from public.clients c
     join public.workspaces w on w.client_id = c.id
     where w.user_id = auth.uid()

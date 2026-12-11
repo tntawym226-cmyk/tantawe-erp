@@ -53,7 +53,9 @@
     {id:'aaaaaaaa-0000-4000-8000-000000000002',owner_id:OWNER.id,name:'مؤسسة الدلتا للمقاولات',slug:'delta-build',status:'active',invite_code:'TNTDLTA2',created_at:iso(now-18*day),
       sub_state:'trial',sub_ends_at:iso(now+3*day),sub_activated_at:null,sub_activated_by:null},
     {id:'aaaaaaaa-0000-4000-8000-000000000003',owner_id:OWNER.id,name:'كافيه الفلفل',slug:'felfel-cafe',status:'paused',invite_code:'TNTFLFL3',created_at:iso(now-3*day),
-      sub_state:'active',sub_ends_at:iso(now-5*day),sub_activated_at:iso(now-370*day),sub_activated_by:OWNER.id}
+      sub_state:'active',sub_ends_at:iso(now-5*day),sub_activated_at:iso(now-370*day),sub_activated_by:OWNER.id},
+    {id:'aaaaaaaa-0000-4000-8000-000000000004',owner_id:OWNER.id,name:'مطعم البحر',slug:'sea-resto',status:'active',invite_code:'TNTSEA04',created_at:iso(now-400*day),
+      sub_state:'active',sub_ends_at:iso(now-40*day),sub_activated_at:iso(now-410*day),sub_activated_by:OWNER.id}
   ];
   const WORKSPACES=[
     {user_id:'bbbbbbbb-0000-4000-8000-000000000001',client_id:CLIENTS[0].id,data:books(1,'شركة النيل للتجارة والتوريدات','محمد تنتوي'),updated_at:iso(now-2*3600000),summary:null},
