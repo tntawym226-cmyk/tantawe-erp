@@ -199,7 +199,7 @@ function docPreview(d){
   openModal(`
     <div class="form-grid">
       <div class="field"><label>${(DOCS[d.type]||{}).side==='purchase'?T('المورد','Supplier'):T('العميل','Customer')}</label><div style="font-weight:800">${esc2(d.partner)}</div></div>
-      <div class="field"><label>${T('التاريخ','Date')}</label><div class="mono">${fmtDate(d.date)}</div></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><div class="mono">${typeof docDate==='function'?docDate(d.date):fmtDate(d.date)}</div></div>
       <div class="field"><label>${T('الحالة','Status')}</label><div>${docStatusBadge(d)}</div></div>
     </div>
     <div class="mob-tot">
