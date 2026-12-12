@@ -184,7 +184,9 @@ function lfPartyOpen(partner,side){
     const notes=(typeof docsOf==='function'?docsOf(noteType):[])
       .filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled')
       .reduce((s,d)=>s+(+d.total||0),0);
-    return Math.max(0,lfR2(open-notes-lfAdvancesApplied(partner)-lfUnallocated(partner,side)));
+    /* not clamped at zero: a party who has paid more than they owe carries a
+       debit balance, and hiding it would break the tie to the control account */
+    return lfR2(open-notes-lfAdvancesApplied(partner)-lfUnallocated(partner,side));
   }catch(e){return null}
 }
 function lfTotalOpen(side){
@@ -199,7 +201,7 @@ function lfTotalOpen(side){
     const key=side==='sales'?'cust':'vnd';
     const free=((side==='sales'?db.collections:db.payments)||[])
       .reduce((s,x)=>s+((+x.amt||0)-(x.alloc||[]).reduce((y,a)=>y+(+a.amt||0),0)),0);
-    return Math.max(0,lfR2(open-notes-adv-free));
+    return lfR2(open-notes-adv-free);
   }catch(e){return null}
 }
 
