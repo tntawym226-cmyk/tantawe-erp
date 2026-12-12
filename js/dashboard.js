@@ -240,13 +240,16 @@ function dashHome(){
   const recv=receivablesTotal(), pay=payablesTotal();
   const ag=agingBuckets();
   const low=db.items.filter(i=>(+i.qty||0)<=(+i.min||+S().lowStock||0));
-  const overdue=db.salesInvoices.filter(i=>{
-    const {rows}=partnerOutstanding(i.cust);
-    const row=rows.find(r=>r.inv.id===i.id);
-    if(!row||row.open<=0.5)return false;
-    const days=(new Date()-new Date(i.dt))/86400000;
-    return days>(+i.terms||30);
-  }).length;
+  /* open invoices past their due date, counted once per document */
+  const overdue=(()=>{
+    try{
+      const now=new Date();
+      return settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='sales').filter(r=>{
+        const due=r.doc.due||r.doc.date; /* the due date already includes the terms */
+        return (now-new Date(due))/86400000>0;
+      }).length;
+    }catch(e){return 0}
+  })();
   const recent=[].concat(
     db.salesInvoices.map(r=>({...r,_k:'sales',_l:T('فاتورة مبيعات','Sales invoice'),_ic:'🧮',_mod:'sales',_tab:'si'})),
     db.purInvoices.map(r=>({...r,_k:'pur',_l:T('فاتورة مشتريات','Vendor bill'),_ic:'🧾',_mod:'pur',_tab:'pi'})),
@@ -254,7 +257,9 @@ function dashHome(){
     db.payments.map(r=>({...r,_k:'pay',_l:T('سند دفع','Payment'),_ic:'💳',_mod:'pur',_tab:'pay'}))
   ).sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||''))).slice(0,7);
 
-  const topCust=db.customers.map(c=>({n:c.name,v:sum(db.salesInvoices.filter(i=>i.cust===c.name),'total')}))
+  /* what each customer was actually invoiced, from the documents: the old
+     per-line rows counted a three-line invoice three times */
+  const topCust=db.customers.map(c=>({n:c.name,v:(lfPartyDocs(c.name,'sales')||{}).invoiced||0}))
     .sort((a,b)=>b.v-a.v).slice(0,5);
   const topMax=Math.max(1,...topCust.map(x=>x.v));
   const trial=(()=>{try{return licState()}catch(e){return {mode:'none'}}})();
