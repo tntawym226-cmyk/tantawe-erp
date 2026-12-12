@@ -162,6 +162,12 @@ function agingBuckets(){
     const notes={};
     docsOf('credit').forEach(n=>{if(n.status==='draft'||n.status==='cancelled')return;
       notes[n.partner]=(notes[n.partner]||0)+(+n.total||0)});
+    /* an applied advance and an untied receipt reduce the same balance, so the
+       donut is netted the same way the KPI and the control account are */
+    db.customers.forEach(c=>{
+      const off=lfAdvancesApplied(c.name)+lfUnallocated(c.name,'sales');
+      if(off>0.005)notes[c.name]=(notes[c.name]||0)+off;
+    });
     const per={};
     rows.forEach(r=>{const p=r.doc.partner;per[p]=per[p]||[];per[p].push(r)});
     Object.keys(per).forEach(p=>{
@@ -212,20 +218,8 @@ function stockNoCost(){return (typeof lfStockAtCost==='function'?lfStockAtCost()
    at the counter is not owed, and a credit note reduces what is left. The
    legacy per-line collections it used to sum carry no returns, which is how the
    dashboard ended up telling a different story from the statement. */
-function receivablesTotal(){
-  try{
-    const open=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='sales').reduce((s,r)=>s+r.open,0);
-    const notes=docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
-    return Math.max(0,Math.round((open-notes)*100)/100);
-  }catch(e){return agingBuckets().reduce((a,b)=>a+b,0)}
-}
-function payablesTotal(){
-  try{
-    const open=settlementOutstanding().filter(r=>DOCS[r.doc.type].side==='purchase').reduce((s,r)=>s+r.open,0);
-    const notes=docsOf('debit').filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
-    return Math.max(0,Math.round((open-notes)*100)/100);
-  }catch(e){return payablesBuckets().reduce((a,b)=>a+b,0)}
-}
+function receivablesTotal(){ return lfTotalOpen('sales')||0 }
+function payablesTotal(){ return lfTotalOpen('purchase')||0 }
 
 /* ---------- the dashboard ---------- */
 function dashHome(){

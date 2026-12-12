@@ -17,12 +17,8 @@ function advApplied(a){return (a.apps||[]).reduce((s,x)=>s+(+x.amt||0),0)}
 function advLeft(a){return Math.round(((+a.amt||0)-advApplied(a))*100)/100}
 /* what a customer still owes after invoices, collections, credit notes and advances applied */
 function advCustOpen(name){
-  const inv=(db.docs||[]).filter(d=>d.status==='confirmed'&&d.type==='invoice'&&d.partner===name&&d.pay==='آجل')
-    .reduce((s,d)=>s+(+docTotals(d).total||0),0);
-  const col=(db.collections||[]).filter(c=>c.cust===name).reduce((s,c)=>s+(+c.amt||0),0);
-  const cn=(db.docs||[]).filter(d=>d.status==='confirmed'&&d.type==='credit'&&d.partner===name)
-    .reduce((s,d)=>s+(+docTotals(d).total||0),0);
-  return Math.round((inv-col-cn)*100)/100;
+  const b=lfPartyOpen(name,'sales');
+  return b==null?0:b;
 }
 function advSet(k,v){window['__adv_'+k]=v;render()}
 function advRecord(){
