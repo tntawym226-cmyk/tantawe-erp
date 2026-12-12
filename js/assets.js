@@ -194,13 +194,17 @@ function seedDemoAssets(){
     if(typeof db==='undefined'||!db)return false;
     if((db.fixedAssets||[]).length)return true;
     depEnsureAcc();
+    /* a small shop's register: a used van, shelving, the till, a delivery bike,
+       a laptop and the air conditioning in the showroom. Nothing here is
+       bigger than the business it belongs to, so depreciation is an ordinary
+       line against the month instead of the thing that sinks the profit. */
     const spec=[
-      {code:'FA-001',name:'سيارة نقل',dt:'2024-02-15',val:480000,salvage:60000,lifeYears:5,prior:10},
-      {code:'FA-002',name:'معدات مطبخ',dt:'2024-06-10',val:96000,salvage:0,lifeYears:4,prior:6},
-      {code:'FA-003',name:'أجهزة كمبيوتر',dt:'2024-09-01',val:72000,salvage:0,lifeYears:3,prior:4},
-      {code:'FA-004',name:'أثاث مكتبي',dt:'2026-11-20',val:60000,salvage:0,lifeYears:8,prior:0},
-      {code:'FA-005',name:'ماكينة قديمة',dt:'2022-01-10',val:24000,salvage:0,lifeYears:2,prior:24},
-      {code:'FA-006',name:'سيارة مبيعات قديمة',dt:'2021-03-01',val:180000,salvage:0,lifeYears:5,prior:50}
+      {code:'FA-001',name:'سيارة نقل مستعملة',dt:'2025-06-15',val:75000,salvage:10000,lifeYears:5,prior:17},
+      {code:'FA-002',name:'أرفف وتركيبات المعرض',dt:'2025-01-20',val:45000,salvage:0,lifeYears:10,prior:22},
+      {code:'FA-003',name:'ماكينة كاشير وطابعة',dt:'2026-03-10',val:12000,salvage:0,lifeYears:5,prior:8},
+      {code:'FA-004',name:'دراجة توصيل',dt:'2025-09-01',val:30000,salvage:5000,lifeYears:5,prior:14},
+      {code:'FA-005',name:'لابتوب المكتب',dt:'2026-06-01',val:15000,salvage:0,lifeYears:4,prior:5},
+      {code:'FA-006',name:'تكييف وثلاجات العرض',dt:'2024-11-01',val:60000,salvage:0,lifeYears:10,prior:24}
     ];
     const month=depCurMonth();
     const prevEnd=depLastDay(depShift(month,-1));
