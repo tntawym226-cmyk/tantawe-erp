@@ -7,13 +7,11 @@ function custLimit(name){
   const c=(db.customers||[]).find(x=>x.name===name);
   return c?(+c.limit||0):0;
 }
+/* the same balance the statement and the ledger show: open documents, less
+   notes, less advances already applied and receipts nobody tied to an invoice */
 function custOutstanding(name){
-  const inv=(db.docs||[]).filter(d=>d.type==='invoice'&&d.partner===name&&d.status==='confirmed')
-    .reduce((s,d)=>s+(+d.total||0),0);
-  const cn=(db.docs||[]).filter(d=>d.type==='credit'&&d.partner===name&&d.status==='confirmed')
-    .reduce((s,d)=>s+(+d.total||0),0);
-  const paid=(db.collections||[]).filter(c=>c.cust===name).reduce((s,c)=>s+(+c.amt||0),0);
-  return Math.max(0,inv-cn-paid);
+  const b=lfPartyOpen(name,'sales');
+  return b==null?0:b;
 }
 function creditCheck(d){
   if(!d||d.type!=='invoice')return null;

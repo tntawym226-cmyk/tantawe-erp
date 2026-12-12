@@ -156,6 +156,14 @@ function agingView(B,tb){
     if(n.status==='draft'||n.status==='cancelled')return;
     notesOff[n.partner]=(notesOff[n.partner]||0)+(+n.total||0);
   });
+  /* an advance already applied and a receipt nobody tied to an invoice both sit
+     as a credit on the party account, so they come off the same way a note does
+     and the aging total lands on the control account */
+  const creditOff={};
+  (side==='sales'?db.customers:db.vendors).forEach(x=>{
+    const off=lfAdvancesApplied(x.name)+lfUnallocated(x.name,side);
+    if(off>0.005)creditOff[x.name]=off;
+  });
   const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side===side);
   const buckets=[[0,30],[31,60],[61,90],[91,99999]];
   const byPartner={};
@@ -167,7 +175,7 @@ function agingView(B,tb){
     byPartner[p].total+=r.open; byPartner[p].b[b<0?0:b]+=r.open;
   });
   Object.keys(byPartner).forEach(p=>{
-    const off=notesOff[p]||0; if(!off)return;
+    const off=(notesOff[p]||0)+(creditOff[p]||0); if(!off)return;
     const x=byPartner[p];
     /* take it off the newest bucket first, the way an accountant would */
     let left=off;
@@ -202,6 +210,8 @@ function statementView(B,tb,side){
   const docs=docsOf(side==='sales'?'invoice':'bill').filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
   const notes=docsOf(side==='sales'?'credit':'debit').filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
   const setts=(side==='sales'?db.collections:db.payments).filter(s=>(side==='sales'?s.cust:s.vnd)===partner);
+  const advances=(side==='sales'?(db.custAdvances||[]).filter(a=>a.cust===partner):[])
+    .reduce((s,a)=>s+(a.apps||[]).reduce((y,x)=>y+(+x.amt||0),0),0);
   const all=[];
   docs.forEach(d=>all.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:+d.total||0,cr:0}));
   notes.forEach(d=>all.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:0,cr:+d.total||0}));
@@ -210,6 +220,7 @@ function statementView(B,tb,side){
     if(side==='sales')all.push({dt:s.dt,ref:s.id||s.note||'تحصيل',desc:T('تحصيل','Receipt')+' — '+(s.note||''),dr:0,cr:amt});
     else all.push({dt:s.dt,ref:s.id||s.note||'دفعة',desc:T('دفعة','Payment')+' — '+(s.note||''),dr:amt,cr:0});
   });
+  if(advances>0.005)all.push({dt:'',ref:'ADV',desc:T('دفعات مقدمة مستخدمة','Advances applied'),dr:side==='sales'?0:advances,cr:side==='sales'?advances:0});
   all.sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
   const sign=side==='sales'?1:-1;
   const prior=all.filter(r=>from&&String(r.dt)<from);
