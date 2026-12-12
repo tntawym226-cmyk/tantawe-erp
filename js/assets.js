@@ -214,12 +214,25 @@ function seedDemoAssets(){
       const m=depMonthly(a);
       const prior=Math.min(s.prior,Math.round((s.val-s.salvage)/Math.max(1,m)));
       if(prior>0&&m>0){
-        const amt=Math.round(prior*m*100)/100;
-        db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:prevEnd,ref:'DEP-OPEN',
-          desc:T('إهلاك متراكم - ','Accumulated depreciation - ')+a.name,
-          lines:[{acc:DEP_EXP,dr:amt,cr:0,desc:T('إهلاك سابق','Prior depreciation')},
-                 {acc:DEP_ACC,dr:0,cr:amt,desc:T('إهلاك متراكم','Accumulated depreciation')}]});
-        a.accDep=amt;
+        /* the depreciation that belongs to earlier years is dated in those
+           years, one entry per year, so this year's profit is this year's:
+           one line a shop owner can read - "الإهلاك القديم مرحّل في سنينه" */
+        const byYear={};
+        for(let k=1;k<=prior;k++){
+          const mm=depShift(month,-k);
+          byYear[mm.slice(0,4)]=(byYear[mm.slice(0,4)]||0)+1;
+        }
+        let acc=0;
+        Object.keys(byYear).sort().forEach(y=>{
+          const amt=Math.round(byYear[y]*m*100)/100;
+          if(amt<=0)return;
+          acc=Math.round((acc+amt)*100)/100;
+          db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:y+'-12-31',ref:'DEP-OPEN',
+            desc:T('إهلاك متراكم - ','Accumulated depreciation - ')+a.name+' '+y,
+            lines:[{acc:DEP_EXP,dr:amt,cr:0,desc:T('إهلاك سنة ','Depreciation ')+y},
+                   {acc:DEP_ACC,dr:0,cr:amt,desc:T('إهلاك متراكم','Accumulated depreciation')}]});
+        });
+        a.accDep=acc;
       }
     });
     /* the register has to be on the books: an opening entry puts the assets in
