@@ -232,11 +232,34 @@ function dashHome(){
   const byM=(typeof lfByMonth==='function')?lfByMonth(24):null;
   const atM=(arr,key)=>{if(!byM)return null;const i=byM.keys.indexOf(key);return i<0?0:arr[i]};
   const salesNow=(byM?(atM(byM.sales,thisKey)||0):sum(db.salesInvoices.filter(r=>inMonth(r.dt,thisKey)),'total'));
-  const salesPrev=(byM?(atM(byM.sales,prevKey)||0):sum(db.salesInvoices.filter(r=>inMonth(r.dt,prevKey)),'total'));
   const purNow=(byM?(atM(byM.purch,thisKey)||0):sum(db.purInvoices.filter(r=>inMonth(r.dt,thisKey)),'total'));
-  const purPrev=(byM?(atM(byM.purch,prevKey)||0):sum(db.purInvoices.filter(r=>inMonth(r.dt,prevKey)),'total'));
-  const delta=(a,b)=>b>0?((a-b)/b*100):(a>0?100:0);
-  const dS=delta(salesNow,salesPrev), dP=delta(purNow,purPrev);
+  /* the comparison is month to date against the same days of last month, not a
+     part month against a whole one: twelve days of December against all of
+     November reads as a collapse that never happened */
+  const mtd=(()=>{
+    const t=new Date(), y=t.getFullYear(), m=t.getMonth();
+    const pad=n=>String(n).padStart(2,'0');
+    const day=t.getDate();
+    const thisFrom=y+'-'+pad(m+1)+'-01', thisTo=t.toISOString().slice(0,10);
+    const pm=new Date(y,m-1,1);
+    const pmDays=new Date(y,m,0).getDate(), upto=Math.min(day,pmDays);
+    const prevFrom=pm.getFullYear()+'-'+pad(pm.getMonth()+1)+'-01';
+    const prevTo=pm.getFullYear()+'-'+pad(pm.getMonth()+1)+'-'+pad(upto);
+    const rev=(from,to)=>{try{return lfPnl(from,to).totalRevenue}catch(e){return 0}};
+    const pur=(from,to)=>{try{return lfPurchasesPosted(from,to)}catch(e){return 0}};
+    return {salesNow:Math.round(rev(thisFrom,thisTo)*100)/100,salesPrev:Math.round(rev(prevFrom,prevTo)*100)/100,
+      purNow:Math.round(pur(thisFrom,thisTo)*100)/100,purPrev:Math.round(pur(prevFrom,prevTo)*100)/100,
+      days:day,prevDays:upto};
+  })();
+  const delta=(a,b)=>b>0?((a-b)/b*100):null;
+  const dS=delta(mtd.salesNow,mtd.salesPrev), dP=delta(mtd.purNow,mtd.purPrev);
+  const cmpLab=T('مقابل نفس الأيام من الشهر السابق','vs the same days last month');
+  /* nothing to compare against is said plainly instead of shown as 100% */
+  const chip=(v,invert)=>{
+    if(v==null)return `<span class="delta">${T('أول شهر فيه حركة','first month with movement')}</span>`;
+    const good=invert?v<=0:v>=0;
+    return `<span class="${good?'up':'down'}">${v>=0?'▲':'▼'} ${fmtNum(Math.abs(v),1)}%</span>`;
+  };
   const recv=receivablesTotal(), pay=payablesTotal();
   const ag=agingBuckets();
   const low=db.items.filter(i=>(+i.qty||0)<=(+i.min||+S().lowStock||0));
@@ -272,7 +295,7 @@ function dashHome(){
       <h1>${T('أهلاً','Welcome')} ${esc2((userLabel()||'').split(' ')[0]||'')}</h1>
       <div class="h-sub">${T('مبيعات هذا الشهر','Sales this month')}</div>
       <div class="h-num"><span class="hero-num" data-to="${Math.round(salesNow)}">${fmtNum(0)}</span><small>${curSym()}</small></div>
-      <div class="h-delta"><span class="${dS>=0?'up':'down'}">${dS>=0?'▲':'▼'} ${fmtNum(Math.abs(dS),1)}%</span> ${T('عن الشهر السابق','vs last month')}</div>
+      <div class="h-delta">${chip(dS)} ${dS==null?'':cmpLab}</div>
     </div>
     <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:112,mini:true})}</div>
     <div class="h-acts">
@@ -286,9 +309,9 @@ function dashHome(){
 
   <div class="kpis">
     <div class="kpi"><span class="k-ic">${icon('cart')}</span><small>${T('مبيعات هذا الشهر','Sales this month')}</small><b>${money2(salesNow)}</b>
-      <span class="delta ${dS>=0?'up':'down'}">${dS>=0?'▲':'▼'} ${fmtNum(Math.abs(dS),1)}% ${T('عن الشهر السابق','vs last month')}</span></div>
+      <span class="delta">${chip(dS)} ${dS==null?'':cmpLab}</span></div>
     <div class="kpi"><span class="k-ic">${icon('truck')}</span><small>${T('مشتريات هذا الشهر','Purchases this month')}</small><b>${money2(purNow)}</b>
-      <span class="delta ${dP<=0?'up':'down'}">${dP>=0?'▲':'▼'} ${fmtNum(Math.abs(dP),1)}% ${T('عن الشهر السابق','vs last month')}</span></div>
+      <span class="delta">${chip(dP,true)} ${dP==null?'':cmpLab}</span></div>
     <div class="kpi"><span class="k-ic">${icon('wallet')}</span><small>${T('النقدية والبنوك','Cash & banks')}</small><b>${money2(cashTotal())}</b>
       <span class="delta">${db.channels.length} ${T('حساب','accounts')}</span></div>
     <div class="kpi"><span class="k-ic" style="background:var(--info-soft)">${icon('inbox')}</span><small>${T('مستحقات عند العملاء','Receivables')}</small><b>${money2(recv)}</b>
