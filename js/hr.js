@@ -45,7 +45,7 @@ function hrAttView(B){
   B.innerHTML=`
   <div class="page-head"><div class="ph-t">
     <h1><span class="em">${icon('clock')}</span> ${T('سجل الحضور','Attendance register')}</h1>
-    <p>${T('حضور الشهر لكل موظف، ومنه بيتحسب خصم الغياب في مسير الرواتب.','The month by month record per employee. Absence days feed the payroll deduction.')}</p>
+    <p>${T('حضور الشهر لكل موظف، ومنه بيتحسب خصم الغياب في مسير الرواتب.','The month attendance for each employee, which is where the payroll absence deduction comes from.')}</p>
   </div><div class="ph-a">
     <button class="btn sec" onclick="hrMarkToday()">${icon('check')} ${T('تسجيل حضور النهاردة','Mark today present')}</button>
     <button class="btn sec" onclick="go('hr','run')">${T('مسير الرواتب','Payroll')}</button>
@@ -279,6 +279,19 @@ function seedDemoPayroll(){
     const y=+cur.slice(0,4), m=+cur.slice(5,7);
     const d=new Date(y,m-2,1);
     const prev=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    /* an advance the payroll run deducts has to exist as money that actually
+       left the till, or the advances account goes negative and the demo shows
+       staff handing money back */
+    const ch=((db.channels||[])[0]||{}).name||'';
+    (db.advances||[]).forEach(a=>{
+      if(a.entry||!(+a.amt>0)||!ch)return;
+      const je=postJE(a.dt||prev+'-15','ADV-'+(a.id||'1'),T('سلفة موظف','Staff advance')+' - '+(a.emp||''),[
+        {acc:hrAdvAcc(),dr:+a.amt,cr:0,desc:T('سلفة','Advance')},
+        {acc:ch,dr:0,cr:+a.amt,desc:T('صرف من الخزينة','Paid from cash')}]);
+      a.entry=je.id;
+      const box=(db.channels||[]).find(c=>c.name===ch);
+      if(box)box.balance=(+box.balance||0)-(+a.amt||0);
+    });
     HR.month=prev;
     return hrPostPayroll()!==false;
   }catch(e){return false}
