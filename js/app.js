@@ -58,23 +58,18 @@ const MODS=[
  {id:'ledger',title:'الأستاذ العام',icon:'📋'},
  {id:'tb',title:'ميزان المراجعة',icon:'⚖️',rep:trial},
  {id:'is',title:'قائمة الدخل',icon:'📊',rep:()=>{
-   const sales=sum(db.salesInvoices,'total'),pur=sum(db.purInvoices,'total'),salaries=sum(db.payrolls,'total');
-   const expV=sum(db.expVouchers,'amt'),revV=sum(db.revVouchers,'amt');
-   const totRev=sales+revV,totExp=pur+salaries+expV;
-   return{cols:['البند','المبلغ'],rows:[['إجمالي إيرادات المبيعات',money(sales)],['إيرادات متنوعة أخرى (سندات القبض)',money(revV)],['إجمالي الإيرادات',money(totRev)],['تكلفة المشتريات',money(pur)],['الرواتب والأجور',money(salaries)],['مصروفات عمومية وتشغيلية (سندات الصرف)',money(expV)],['إجمالي المصروفات',money(totExp)],['صافي الربح / الخسارة',money(totRev-totExp)]]}
+   const p=lfPnl('','');
+   return{cols:['البند','المبلغ'],rows:[...p.rev.map(x=>[x.name,money(x.v)]),['إجمالي الإيرادات',money(p.totalRevenue)],
+     ...p.cogs.map(x=>[x.name,money(x.v)]),['إجمالي الربح',money(p.gross)],
+     ...p.opex.map(x=>[x.name,money(x.v)]),['صافي الربح / الخسارة',money(p.net)]]}
  }},
- {id:'bs',title:'قائمة المركز المالي',icon:'🧾',rep:()=>{const cash=sum(db.channels,'balance'),st=db.items.reduce((x,i)=>x+i.qty*i.price,0),fx=(db.fixedAssets||[]).filter(x=>!x.disposed).reduce((s2,x)=>s2+(+x.val||0)-(+x.accDep||0),0),cus=sum(db.salesInvoices.filter(x=>x.pay=='آجل'),'total')-sum(db.collections,'amt'),ven=sum(db.purInvoices,'total')-sum(db.payments,'amt');return{cols:['البند','المبلغ'],rows:[['النقدية والبنوك',money(cash)],['المخزون',money(st)],['الأصول الثابتة (بالصافي)',money(fx)],['العملاء',money(cus)],['إجمالي الأصول',money(cash+st+fx+cus)],['الموردون',money(ven)]]}}},
  {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{
-   if(typeof lfCashFlow==='function'){
-     const f=lfCashFlow('','');
-     const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
-     Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
-       if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
-     });
-     return{cols:['البند','المبلغ'],rows};
-   }
-   const i2=sum(db.collections,'amt')+sum(db.revVouchers,'amt'),o2=sum(db.payments,'amt')+sum(db.expVouchers,'amt');
-   return{cols:['البند','المبلغ'],rows:[['التدفقات الداخلة (تحصيل وإيرادات)',money(i2)],['التدفقات الخارجة (دفع ومصروفات)',money(o2)],['صافي التدفق النقدي',money(i2-o2)]]}}}]},
+   const f=lfCashFlow('','');
+   const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
+   Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
+     if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
+   });
+   return{cols:['البند','المبلغ'],rows}}}]},
 {id:'sales',name:'المبيعات',icon:'🛒',color:'#0891b2',sub:'العملاء، الفواتير والتحصيل',tabs:[
  X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),n('limit','حد الائتمان',0),r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)]),
  X('sq','عروض الأسعار','📄','quotes',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1}),
@@ -85,7 +80,8 @@ const MODS=[
  X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),r('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
  X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('name','المندوب'),t('phone','الهاتف'),n('comm','العمولة %')]),
- {id:'cs',title:'كشف حسابات العملاء',icon:'📑',rep:()=>({cols:['العميل','المبيعات الآجلة','التحصيل','إشعارات الخصم','الرصيد'],rows:db.customers.map(x=>{const a=sum(db.salesInvoices.filter(i=>i.cust==x.name&&i.pay=='آجل'),'total'),b=sum(db.collections.filter(i=>i.cust==x.name),'amt'),k=sum(db.creditNotes.filter(i=>i.cust==x.name),'amt');return[x.name,money(a),money(b),money(k),money(a-b-k)]})})}]},
+ {id:'cs',title:'كشف حسابات العملاء',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
+   rows:db.customers.map(x=>{const d=lfPartyDocs(x.name,'sales');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.advanced),money(d.balance)]})})}]},
 {id:'pur',name:'المشتريات',icon:'📦',color:'#7c3aed',sub:'الموردون، أوامر الشراء والمدفوعات',tabs:[
  X('vn','الموردون','🏭','vendors',[t('name','اسم المورد'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),t('terms','شروط السداد'),r('acc','حساب المورد',CO)]),
  X('pq','عروض أسعار المشتريات','📝','purQuotes',docF('vnd',VN,1),{num:1,pf:'docPrefix',calc:1,tax:1,pcost:1}),
@@ -94,12 +90,13 @@ const MODS=[
  X('pr','مرتجعات المشتريات','↩️','purReturns',[d('dt','التاريخ'),r('vnd','المورد',VN),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'purInvoices',importLabel:'📥 استدعاء فاتورة مشتريات'}),
  X('pan','إشعارات الإضافة','➕','purAddNotes',[d('dt','التاريخ'),r('vnd','المورد',VN),n('amt','القيمة'),t('note','البيان')],{num:1,pf:'docPrefix'}),
  X('pay','سندات الدفع','💳','payments',[d('dt','التاريخ'),r('vnd','المورد',VN),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / التحويل')],{num:1,pf:'docPrefix'}),
- {id:'vs',title:'كشف حسابات الموردين',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','الرصيد'],rows:db.vendors.map(x=>{const a=sum(db.purInvoices.filter(i=>i.vnd==x.name),'total'),b=sum(db.payments.filter(i=>i.vnd==x.name),'amt');return[x.name,money(a),money(b),money(a-b)]})})}]},
+ {id:'vs',title:'كشف حسابات الموردين',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','إشعارات مدينة','الرصيد'],
+   rows:db.vendors.map(x=>{const d=lfPartyDocs(x.name,'purchase');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.balance)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
  X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
- {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(i.cost||i.price),money(i.qty*(i.cost||i.price)),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
+ {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(i.cost||0),money((+i.qty||0)*(+i.cost||0)),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
  X('ad','أذون الإضافة والصرف','📥','invMoves',[d('dt','التاريخ'),s('type','نوع الإذن',['إذن إضافة','إذن صرف']),r('item','الصنف',IT),r('wh','المخزن',WH),n('qty','الكمية',1),t('note','البيان')],{num:1,pf:'docPrefix'}),
  X('wt','التحويل بين المخازن','🔄','whTransfers',[d('dt','التاريخ'),r('from','من مخزن',WH),r('to','إلى مخزن',WH),r('item','الصنف',IT),n('qty','الكمية',1)],{num:1,pf:'docPrefix'}),
  X('adj','الجرد وتسوية المخزون','📋','adjustments',[d('dt','التاريخ'),r('item','الصنف',IT),n('qty','الرصيد الفعلي بعد الجرد'),t('reason','سبب التسوية')],{num:1,pf:'docPrefix'}),
@@ -128,7 +125,7 @@ const MODS=[
  {id:'r2',title:'كشف حسابات الموردين',icon:'🏭',rep:()=>findTab('vs').rep()},
  {id:'r3',title:'أرصدة الخزائن والبنوك',icon:'🏦',rep:()=>({cols:['الاسم','النوع','الرصيد'],rows:db.channels.map(x=>[x.name,x.type,money(x.balance)])})},
  {id:'r4',title:'تقييم المخزون',icon:'📦',rep:()=>findTab('bal').rep()},
- {id:'r5',title:'المبيعات والمشتريات',icon:'📊',rep:()=>({cols:['البند','المبلغ'],rows:[['إجمالي المبيعات',money(sum(db.salesInvoices,'total'))],['إجمالي المشتريات',money(sum(db.purInvoices,'total'))],['مرتجعات المبيعات',money(sum(db.salesReturns,'total'))],['مرتجعات المشتريات',money(sum(db.purReturns,'total'))]]})},
+ {id:'r5',title:'المبيعات والمشتريات',icon:'📊',rep:()=>{const p=lfPnl('','');return{cols:['البند','المبلغ'],rows:[['إجمالي المبيعات',money(p.totalRevenue)],['إجمالي المشتريات',money(lfPurchasesPosted('',''))],['تكلفة المبيعات',money(p.totalCost)],['إجمالي الربح',money(p.gross)]]}}},
  {id:'r6',title:'الأرباح وتكلفة الرواتب والمصاريف',icon:'💹',rep:()=>findTab('is').rep()},
  {id:'r7',title:'الأصناف تحت حد الطلب',icon:'⚠️',rep:()=>({cols:['الصنف','الرصيد','حد الطلب'],rows:db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).map(i=>[i.name,i.qty,i.min||S().lowStock])})},
  {id:'dyn',title:'التقارير الديناميكية',icon:'⚡',custom:dynRepView}]},
@@ -633,9 +630,8 @@ function delCur(idx){if(confirm('حذف هذه العملة؟')){db.currencies.s
 /* ---------- إقفال السنة المالية ---------- */
 function closingView(B){
   const curFy=db.fiscalYears.find(x=>x.st=='مفتوحة')||db.fiscalYears[db.fiscalYears.length-1];
-  const rev=sum(db.salesInvoices,'total')+sum(db.revVouchers,'amt');
-  const exp=sum(db.purInvoices,'total')+sum(db.payrolls,'total')+sum(db.expVouchers,'amt');
-  const net=rev-exp;
+  const p=lfPnl('','');
+  const rev=p.totalRevenue, exp=lfR2(p.totalCost+p.totalOpex), net=p.net;
   B.innerHTML=`<div class="card"><h3>🔒 إقفال السنة المالية الرحالة</h3>
   <div style="font-size:14px;line-height:2">
     <div>السنة المالية الحالية: <b>${esc(curFy?.name||'2026')}</b> (${curFy?.from||''} إلى ${curFy?.to||''})</div>
@@ -1114,7 +1110,7 @@ function aiRunTool(name,args){
       /* sales and purchases are what the books posted, not what a line list says:
          the income statement and the assistant must never disagree */
       const revPosted=(typeof accTotalsRange==='function')?Math.round(-accTotalsRange('إيرادات المبيعات','','').net*100)/100:sum(db.salesInvoices,'total');
-      const purPosted=(typeof accTotalsRange==='function')?Math.round(accTotalsRange('تكلفة المشتريات','','').net*100)/100:sum(db.purInvoices,'total');
+      const purPosted=lfPurchasesPosted('','');
       const invCount=(typeof docsOf==='function')?docsOf('invoice').filter(d=>d.status!=='draft'&&d.status!=='cancelled').length:db.salesInvoices.length;
       return {sales:revPosted,purchases:purPosted,cash:sum(db.channels,'balance'),
         stockValueAtCost:Math.round(atCost*100)/100,stockItemsWithoutCost:noCost,
