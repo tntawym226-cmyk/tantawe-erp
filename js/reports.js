@@ -210,8 +210,9 @@ function statementView(B,tb,side){
   const docs=docsOf(side==='sales'?'invoice':'bill').filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
   const notes=docsOf(side==='sales'?'credit':'debit').filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
   const setts=(side==='sales'?db.collections:db.payments).filter(s=>(side==='sales'?s.cust:s.vnd)===partner);
-  const advances=(side==='sales'?(db.custAdvances||[]).filter(a=>a.cust===partner):[])
-    .reduce((s,a)=>s+(a.apps||[]).reduce((y,x)=>y+(+x.amt||0),0),0);
+  const advRows=(side==='sales'?(db.custAdvances||[]).filter(a=>a.cust===partner):[])
+    .reduce((list,a)=>{ (a.apps||[]).forEach(x=>list.push({dt:x.dt||a.dt||'',amt:+x.amt||0})); return list },[]);
+  const advances=advRows.reduce((s,x)=>s+x.amt,0);
   const all=[];
   docs.forEach(d=>all.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:+d.total||0,cr:0}));
   notes.forEach(d=>all.push({dt:d.date,ref:d.no,desc:docLab(d.type),dr:0,cr:+d.total||0}));
@@ -220,7 +221,13 @@ function statementView(B,tb,side){
     if(side==='sales')all.push({dt:s.dt,ref:s.id||s.note||'تحصيل',desc:T('تحصيل','Receipt')+' — '+(s.note||''),dr:0,cr:amt});
     else all.push({dt:s.dt,ref:s.id||s.note||'دفعة',desc:T('دفعة','Payment')+' — '+(s.note||''),dr:amt,cr:0});
   });
-  if(advances>0.005)all.push({dt:'',ref:'ADV',desc:T('دفعات مقدمة مستخدمة','Advances applied'),dr:side==='sales'?0:advances,cr:side==='sales'?advances:0});
+  /* each advance application carries its own date, so the running balance stays
+     in order instead of starting the statement in credit */
+  advRows.forEach(x=>{
+    if(!(x.amt>0.005))return;
+    all.push({dt:x.dt,ref:'ADV',desc:T('دفعة مقدمة مستخدمة','Advance applied'),
+      dr:side==='sales'?0:x.amt,cr:side==='sales'?x.amt:0});
+  });
   all.sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
   const sign=side==='sales'?1:-1;
   const prior=all.filter(r=>from&&String(r.dt)<from);

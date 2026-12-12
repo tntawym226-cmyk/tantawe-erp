@@ -296,6 +296,9 @@ function demoBar(){
   const tt=(typeof T==='function')?T:((ar)=>ar);
   d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '+tt('البيانات دي وهمية للعرض بس، مش بتتحفظ ولا بتتبعت لحساب.','This data is a sample for the tour. Nothing is saved or sent to your account.')+'</span><button onclick="demoExit()">'+tt('ابدأ بنشاطك الحقيقي','Start my real business')+'</button>';
   document.body.appendChild(d);
+  /* the bar is fixed to the bottom, so the page keeps room for it instead of
+     the last row of every screen sitting under it */
+  document.body.style.paddingBottom='58px';
 }
 function demoSeed(){
   const d=seed(),today=Date.now(),D=n=>new Date(today-n*86400000).toISOString().slice(0,10);
