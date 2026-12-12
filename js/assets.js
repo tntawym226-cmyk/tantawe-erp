@@ -198,13 +198,17 @@ function seedDemoAssets(){
        a laptop and the air conditioning in the showroom. Nothing here is
        bigger than the business it belongs to, so depreciation is an ordinary
        line against the month instead of the thing that sinks the profit. */
+    /* the shop fitted itself out during this trading year, so the register and
+       the two months of trading belong to the same period: depreciation is a
+       normal monthly line, not four years of catch-up against two months of
+       sales */
     const spec=[
-      {code:'FA-001',name:'سيارة نقل مستعملة',dt:'2025-06-15',val:75000,salvage:10000,lifeYears:5,prior:17},
-      {code:'FA-002',name:'أرفف وتركيبات المعرض',dt:'2025-01-20',val:45000,salvage:0,lifeYears:10,prior:22},
+      {code:'FA-001',name:'سيارة نقل مستعملة',dt:'2026-05-10',val:75000,salvage:10000,lifeYears:5,prior:6},
+      {code:'FA-002',name:'أرفف وتركيبات المعرض',dt:'2026-04-15',val:45000,salvage:0,lifeYears:10,prior:7},
       {code:'FA-003',name:'ماكينة كاشير وطابعة',dt:'2026-03-10',val:12000,salvage:0,lifeYears:5,prior:8},
-      {code:'FA-004',name:'دراجة توصيل',dt:'2025-09-01',val:30000,salvage:5000,lifeYears:5,prior:14},
-      {code:'FA-005',name:'لابتوب المكتب',dt:'2026-06-01',val:15000,salvage:0,lifeYears:4,prior:5},
-      {code:'FA-006',name:'تكييف وثلاجات العرض',dt:'2024-11-01',val:60000,salvage:0,lifeYears:10,prior:24}
+      {code:'FA-004',name:'دراجة توصيل',dt:'2026-06-01',val:30000,salvage:5000,lifeYears:5,prior:5},
+      {code:'FA-005',name:'لابتوب المكتب',dt:'2026-07-01',val:15000,salvage:0,lifeYears:4,prior:4},
+      {code:'FA-006',name:'تكييف وثلاجات العرض',dt:'2026-02-01',val:60000,salvage:0,lifeYears:10,prior:9}
     ];
     const month=depCurMonth();
     const prevEnd=depLastDay(depShift(month,-1));
