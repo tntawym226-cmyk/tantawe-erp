@@ -120,10 +120,12 @@ function demoData(){
     {id:'PAY-1002',dt:D(25),vnd:'مصنع الشرق للأدوات الكهربائية',chan:'بنك CIB - حساب جاري',amt:40000,note:'تحويل بنكي',alloc:[]},
     {id:'PAY-1003',dt:D(10),vnd:'مؤسسة الرواد للأخشاب',chan:'الخزينة الرئيسية',amt:12000,note:'شيك 1209',alloc:[]}
   ];
+  /* the wage bill is the payroll run, not a voucher: paying it here as well
+     counted the same 29,500 twice and made the sample company look like it was
+     bleeding money */
   d.expVouchers=[
-    {dt:D(40),expType:'مصاريف إيجار',chan:'الخزينة الرئيسية',amt:8000,desc:'إيجار المخزن - شهر سابق'},
+    {dt:D(40),expType:'مصاريف إيجار',chan:'الخزينة الرئيسية',amt:10000,desc:'إيجار المعرض - شهر سابق'},
     {dt:D(30),expType:'كهرباء ومياه',chan:'الخزينة الرئيسية',amt:1450,desc:'فاتورة كهرباء'},
-    {dt:D(28),expType:'مصاريف عمومية وإدارية',chan:'بنك CIB - حساب جاري',amt:29500,desc:'رواتب الفريق'},
     {dt:D(16),expType:'صيانة وتشغيل',chan:'الخزينة الرئيسية',amt:900,desc:'صيانة عربية النقل'},
     {dt:D(7),expType:'دعاية وإعلان',chan:'محفظة إلكترونية',amt:2200,desc:'إعلان ممول'}
   ];

@@ -159,8 +159,10 @@ function seedDemoFabuy(){
     if(typeof db==='undefined'||!db)return false;
     if((db.assetBuys||[]).length)return true;
     if(!(db.fixedAssets||[]).length)return false; /* let the register seed first */
-    window.__fab_name='رافعة شوكية'; window.__fab_cost=85000; window.__fab_salvage=5000;
-    window.__fab_life=8; window.__fab_dt='2026-09-15'; window.__fab_method='credit';
+    /* something a shop of this size would actually buy, on account, so the
+       screen shows a payable and a settled one */
+    window.__fab_name='ماكينة تغليف وطباعة باركود'; window.__fab_cost=18000; window.__fab_salvage=0;
+    window.__fab_life=6; window.__fab_dt='2026-08-20'; window.__fab_method='credit';
     fabBuy();
     return true;
   }catch(e){return false}
