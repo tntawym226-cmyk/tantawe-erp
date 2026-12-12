@@ -3,9 +3,11 @@
    Every figure below is computed from db.journals, so it knows about
    returns, advances, asset purchases, payroll and anything else that
    reached the books. Document line lists know about none of that.
-   Party balances stay on documents plus notes, which is where the
-   outstanding amount actually lives.
+   Party balances stay on documents plus notes and applied advances,
+   which is where the outstanding amount actually lives.
    ============================================================ */
+
+const lfR2=n=>Math.round((+n||0)*100)/100;
 
 function lfCashAccounts(){
   const names=new Set((db.channels||[]).map(c=>String(c.name||'')).filter(Boolean));
@@ -32,6 +34,12 @@ function lfRows(){
   return [];
 }
 
+/* the net movement of one ledger account, credit-positive, the way a balance
+   sheet reads it */
+function lfPosted(acc,from,to){
+  try{ return lfR2(-accTotalsRange(acc,from||'',''||to||'').net) }catch(e){ return 0 }
+}
+
 /* money in and out of the cash and bank accounts, with the reason it moved,
    taken from the other side of the same entry */
 function lfCashFlow(from,to){
@@ -53,33 +61,120 @@ function lfCashFlow(from,to){
   return {inn,out,net:Math.round((inn-out)*100)/100,rows:moves,byWhy};
 }
 
+/* which document each posted entry came from, so a figure can be limited to
+   the purchases the books actually carry instead of a list of typed rows */
+function lfDocTypeOfEntry(){
+  const docOf={},byRef={},typeOf={};
+  (db.journals||[]).forEach(j=>{ if(j&&j.doc)docOf[j.id]=j.doc; if(j&&j.ref)byRef[j.id]=j.ref });
+  (db.docs||[]).forEach(d=>{ typeOf[d.id]=d.type; if(d.no)typeOf[d.no]=d.type });
+  const out={};
+  Object.keys(docOf).forEach(id=>{ out[id]=typeOf[docOf[id]]||typeOf[byRef[id]]||'' });
+  Object.keys(byRef).forEach(id=>{ if(!out[id])out[id]=typeOf[byRef[id]]||'' });
+  return out;
+}
+
+/* what was bought: the inventory the bills brought in, less the purchase
+   returns that took it back out. From the posted lines, so a bill that was
+   never confirmed is not in it and a return is already netted off */
+function lfPurchasesPosted(from,to){
+  const type=lfDocTypeOfEntry();
+  let v=0;
+  lfRows().forEach(r=>{
+    if(r.acc!==ACC.inv)return;
+    if(!lfIn(r.dt,from,to))return;
+    const t=type[r.entry];
+    if(t==='bill'||t==='receipt')v+=r.dr;
+    else if(t==='debit')v-=r.cr;
+  });
+  return lfR2(v);
+}
+
 /* revenue and purchases by month, from the entries, so returns are already net */
 function lfByMonth(n){
   const ms=(typeof monthsBack==='function')?monthsBack(n||6):[];
   const rev=ms.map(()=>0), pur=ms.map(()=>0);
   const idx={}; ms.forEach((x,i)=>idx[x.key]=i);
+  const type=lfDocTypeOfEntry();
   lfRows().forEach(r=>{
     const k=lfMonth(r.dt); if(!(k in idx))return;
-    if(r.acc==='إيرادات المبيعات')rev[idx[k]]+=r.cr-r.dr;
+    if(r.acc==='إيرادات المبيعات'){rev[idx[k]]+=r.cr-r.dr;return}
+    if(r.acc!==ACC.inv)return;
+    /* purchases are the inventory the purchase documents brought in (a bill,
+       or a goods receipt when the goods arrived before the bill) and the
+       returns took back. Not the movement in the inventory account: that also
+       carries cost of sales and stock counts */
+    const t=type[r.entry];
+    if(t==='bill'||t==='receipt')pur[idx[k]]+=r.dr;
+    else if(t==='debit')pur[idx[k]]-=r.cr;
   });
-  /* purchases are the bills net of debit notes, without VAT: what was bought,
-     which is not the same as the movement in the inventory account */
-  try{
-    const net=(type,sign)=>{
-      (typeof docsOf==='function'?docsOf(type):[]).forEach(d=>{
-        if(d.status==='draft'||d.status==='cancelled')return;
-        const k=lfMonth(d.date); if(!(k in idx))return;
-        pur[idx[k]]+=(+d.untaxed||0)*sign;
-      });
-    };
-    net('bill',1); net('debit',-1);
-  }catch(e){}
-  return {labels:ms.map(x=>x.label),sales:rev.map(v=>Math.round(v*100)/100),
-    purch:pur.map(v=>Math.round(v*100)/100),keys:ms.map(x=>x.key)};
+  return {labels:ms.map(x=>x.label),sales:rev.map(v=>lfR2(v)),
+    purch:pur.map(v=>lfR2(v)),keys:ms.map(x=>x.key)};
 }
 
-/* what a party actually owes: open documents less notes, the same rule the
-   statements and the aging report use */
+/* the income statement's numbers, once, so the printed report and the screen
+   cannot disagree */
+function lfPnl(from,to){
+  const rev=[],cogs=[],opex=[];
+  (db.coa||[]).filter(a=>a.type==='إيرادات'&&a.parent).forEach(a=>{
+    const v=lfR2(-accTotalsRange(a.name,from||'',''||to||'').net);
+    if(Math.abs(v)>0.01)rev.push({name:a.name,v});
+  });
+  const COGS=['تكلفة المشتريات','فروق جرد المخزون'];
+  (db.coa||[]).filter(a=>a.type==='مصروفات'&&a.parent).forEach(a=>{
+    const v=lfR2(accTotalsRange(a.name,from||'',''||to||'').net);
+    if(Math.abs(v)<=0.01)return;
+    (COGS.includes(a.name)?cogs:opex).push({name:a.name,v});
+  });
+  const sumv=a=>lfR2(a.reduce((s,x)=>s+x.v,0));
+  const totalRevenue=sumv(rev),totalCost=sumv(cogs),totalOpex=sumv(opex);
+  return {rev,cogs,opex,totalRevenue,totalCost,totalOpex,
+    gross:lfR2(totalRevenue-totalCost),net:lfR2(totalRevenue-totalCost-totalOpex)};
+}
+
+/* money received from a party that was not tied to a document: it is already
+   in the books as a credit on the party account, so a balance built from the
+   open documents alone runs high by exactly this much */
+function lfUnallocated(partner,side){
+  try{
+    const key=side==='sales'?'cust':'vnd';
+    const setts=((side==='sales'?db.collections:db.payments)||[]).filter(s=>s[key]===partner);
+    let free=0;
+    setts.forEach(s=>{
+      const alloc=(s.alloc||[]).reduce((x,a)=>x+(+a.amt||0),0);
+      free+=(+s.amt||0)-alloc;
+    });
+    return lfR2(Math.max(0,free));
+  }catch(e){return 0}
+}
+
+/* advances a party has already applied to their account: applying one posts a
+   credit to the party account, so a balance built from documents alone runs
+   high by exactly this much */
+function lfAdvancesApplied(partner){
+  try{
+    return lfR2((db.custAdvances||[]).filter(a=>a.cust===partner)
+      .reduce((s,a)=>s+(typeof advApplied==='function'?advApplied(a):0),0));
+  }catch(e){return 0}
+}
+
+/* every figure on a party's account, from the documents that carry it */
+function lfPartyDocs(partner,side){
+  const sales=side==='sales', key=sales?'cust':'vnd';
+  const docType=sales?'invoice':'bill', noteType=sales?'credit':'debit';
+  const docs=(typeof docsOf==='function'?docsOf(docType):[])
+    .filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
+  const notes=(typeof docsOf==='function'?docsOf(noteType):[])
+    .filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled');
+  const setts=((sales?db.collections:db.payments)||[]).filter(s=>s[key]===partner);
+  const invoiced=lfR2(docs.reduce((s,d)=>s+(+d.total||0),0));
+  const collected=lfR2(setts.reduce((s,x)=>s+(+x.amt||0),0));
+  const noted=lfR2(notes.reduce((s,d)=>s+(+d.total||0),0));
+  const advanced=lfAdvancesApplied(partner), unallocated=lfUnallocated(partner,side);
+  return {invoiced,collected,noted,advanced,unallocated,balance:lfPartyOpen(partner,side)};
+}
+
+/* what a party actually owes: open documents less notes and less the advances
+   already applied, the same rule the statements and the aging report use */
 function lfPartyOpen(partner,side){
   try{
     const open=(typeof settlementOutstanding==='function'?settlementOutstanding():[])
@@ -89,7 +184,7 @@ function lfPartyOpen(partner,side){
     const notes=(typeof docsOf==='function'?docsOf(noteType):[])
       .filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled')
       .reduce((s,d)=>s+(+d.total||0),0);
-    return Math.max(0,Math.round((open-notes)*100)/100);
+    return Math.max(0,lfR2(open-notes-lfAdvancesApplied(partner)-lfUnallocated(partner,side)));
   }catch(e){return null}
 }
 function lfTotalOpen(side){
@@ -99,7 +194,12 @@ function lfTotalOpen(side){
     const noteType=side==='sales'?'credit':'debit';
     const notes=(typeof docsOf==='function'?docsOf(noteType):[])
       .filter(d=>d.status!=='draft'&&d.status!=='cancelled').reduce((s,d)=>s+(+d.total||0),0);
-    return Math.max(0,Math.round((open-notes)*100)/100);
+    const adv=((db.custAdvances||[]).filter(a=>side==='sales')
+      .reduce((s,a)=>s+(typeof advApplied==='function'?advApplied(a):0),0));
+    const key=side==='sales'?'cust':'vnd';
+    const free=((side==='sales'?db.collections:db.payments)||[])
+      .reduce((s,x)=>s+((+x.amt||0)-(x.alloc||[]).reduce((y,a)=>y+(+a.amt||0),0)),0);
+    return Math.max(0,lfR2(open-notes-adv-free));
   }catch(e){return null}
 }
 
@@ -111,5 +211,5 @@ function lfStockAtCost(){
     const c=+i.cost||0;
     if(c>0)value+=q*c; else noCost++;
   });
-  return {value:Math.round(value*100)/100,noCost};
+  return {value:lfR2(value),noCost};
 }
