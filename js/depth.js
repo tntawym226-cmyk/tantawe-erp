@@ -344,7 +344,7 @@ ageSet=function(s){window.__ageSide=s;render()};
 
 /* profit & loss with the sections a real statement has */
 pnlView=function(B,tb){
-  const st=window.__pnl||(window.__pnl={from:'',to:''});
+  const fy=lfFiscalYear(); const st=window.__pnl||(window.__pnl={from:fy.from,to:fy.to});
   const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to).net})).filter(x=>Math.abs(x.v)>0.01);
   const allExp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to).net})).filter(x=>Math.abs(x.v)>0.01);
   const COGS_NAMES=['تكلفة المشتريات','فروق جرد المخزون'];

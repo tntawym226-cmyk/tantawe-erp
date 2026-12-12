@@ -58,7 +58,7 @@ const MODS=[
  {id:'ledger',title:'الأستاذ العام',icon:'📋'},
  {id:'tb',title:'ميزان المراجعة',icon:'⚖️',rep:trial},
  {id:'is',title:'قائمة الدخل',icon:'📊',rep:()=>{
-   const p=lfPnl('','');
+   const fy=lfFiscalYear(); const p=lfPnl(fy.from,fy.to);
    return{cols:['البند','المبلغ'],rows:[...p.rev.map(x=>[x.name,money(x.v)]),['إجمالي الإيرادات',money(p.totalRevenue)],
      ...p.cogs.map(x=>[x.name,money(x.v)]),['إجمالي الربح',money(p.gross)],
      ...p.opex.map(x=>[x.name,money(x.v)]),['صافي الربح / الخسارة',money(p.net)]]}

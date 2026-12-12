@@ -111,6 +111,14 @@ function lfByMonth(n){
     purch:pur.map(v=>lfR2(v)),keys:ms.map(x=>x.key)};
 }
 
+/* the period a statement starts on: the open fiscal year, because a profit
+   figure with no period means "since the beginning of time" and reads wrong the
+   moment a company has more than one year behind it */
+function lfFiscalYear(){
+  const fy=(db.fiscalYears||[]).find(x=>x.st==='مفتوحة')||(db.fiscalYears||[])[(db.fiscalYears||[]).length-1];
+  return fy?{from:fy.from||'',to:fy.to||'',name:fy.name||''}:{from:'',to:'',name:''};
+}
+
 /* the income statement's numbers, once, so the printed report and the screen
    cannot disagree */
 function lfPnl(from,to){

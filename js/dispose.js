@@ -154,20 +154,11 @@ function disposeView(B){
   </div>`;
 }
 
-/* the demo keeps one asset already disposed, so the history and the gain/loss
-   accounts have something real in them instead of a screen full of dashes */
+/* the demo does not dispose of anything: a sample company that sells off an
+   asset at a loss reads as careless, and the screen is perfectly readable with
+   an empty history. The disposal screen keeps its own test, outside the demo. */
 function seedDemoDisposal(){
-  try{
-    if(typeof DEMO==='undefined'||!DEMO)return false;
-    if(typeof db==='undefined'||!db||!Array.isArray(db.fixedAssets))return false;
-    if((db.fixedAssets||[]).some(a=>a.disposed))return true;
-    const i=(db.fixedAssets||[]).findIndex(a=>a.code==='FA-006');
-    if(i<0)return false;
-    if(!(db.coa||[]).some(a=>a.name===DEP_ACC))return false;
-    window.__dispP=window.__dispP||{};
-    window.__dispP[i]=20000;
-    return dispDispose(i,'2026-11-30')!==false;
-  }catch(e){return false}
+  return true;
 }
 
 (function(){
