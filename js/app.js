@@ -63,6 +63,7 @@ const MODS=[
      ...p.cogs.map(x=>[x.name,money(x.v)]),['إجمالي الربح',money(p.gross)],
      ...p.opex.map(x=>[x.name,money(x.v)]),['صافي الربح / الخسارة',money(p.net)]]}
  }},
+ {id:'bs',title:'قائمة المركز المالي',icon:'🧾'},
  {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{
    const f=lfCashFlow('','');
    const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
