@@ -97,7 +97,7 @@ const MODS=[
  X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
- {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(i.cost||0),money((+i.qty||0)*(+i.cost||0)),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
+ {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(typeof itemCost==='function'?itemCost(i.name):(i.cost||0)),money((+i.qty||0)*(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0))),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
  X('ad','أذون الإضافة والصرف','📥','invMoves',[d('dt','التاريخ'),s('type','نوع الإذن',['إذن إضافة','إذن صرف']),r('item','الصنف',IT),r('wh','المخزن',WH),n('qty','الكمية',1),t('note','البيان')],{num:1,pf:'docPrefix'}),
  X('wt','التحويل بين المخازن','🔄','whTransfers',[d('dt','التاريخ'),r('from','من مخزن',WH),r('to','إلى مخزن',WH),r('item','الصنف',IT),n('qty','الكمية',1)],{num:1,pf:'docPrefix'}),
  X('adj','الجرد وتسوية المخزون','📋','adjustments',[d('dt','التاريخ'),r('item','الصنف',IT),n('qty','الرصيد الفعلي بعد الجرد'),t('reason','سبب التسوية')],{num:1,pf:'docPrefix'}),

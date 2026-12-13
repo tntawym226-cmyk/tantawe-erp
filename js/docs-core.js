@@ -72,8 +72,13 @@ function docTotals(d){
   return {untaxed,disc,tax,total:untaxed+tax,lines:(d.lines||[]).length};
 }
 function docCost(d){
+  /* the cost of what leaves the shelf is the weighted average at this moment */
   let c=0;
-  (d.lines||[]).forEach(l=>{const it=(db.items||[]).find(x=>x.name===l.item);c+=(+l.qty||0)*((it&&(it.cost||it.price))||0)});
+  (d.lines||[]).forEach(l=>{
+    const it=(db.items||[]).find(x=>x.name===l.item);
+    const unit=(l.cost!=null)?+l.cost:((typeof itemCost==='function')?itemCost(l.item):(it?(+it.cost||+it.price||0):0));
+    c+=(+l.qty||0)*unit;
+  });
   return c;
 }
 function nextDocNo(type){
@@ -90,10 +95,13 @@ function postStock(d,sign){
     const it=(db.items||[]).find(x=>x.name===l.item);
     if(it&&it.service)return; /* a service line has no stock to move */
     const qty=(+l.qty||0)*sign;
+    /* a purchase moves the average; a sale, a return or a transfer does not */
+    const buying=(sign>0&&(d.type==='bill'||d.type==='receipt'));
+    if(it&&buying&&typeof itemCostIn==='function')itemCostIn(it.name,Math.abs(qty),lineUnitPrice(l));
     if(it)it.qty=(+it.qty||0)+qty;
     const mv={id:'MV-'+(db.invMoves.length+1),dt:d.date,type:sign<0?'إذن صرف':'إذن إضافة',item:l.item,
       wh:l.wh||d.warehouse||((db.warehouses[0]||{}).name||''),qty:Math.abs(qty),ref:d.no,doc:d.id,
-      unitCost:it?(+it.cost||+it.price||0):0};
+      unitCost:it?((typeof itemCost==='function')?itemCost(it.name):(+it.cost||+it.price||0)):0};
     db.invMoves.push(mv); moves.push(mv);
   });
   return moves;
@@ -134,6 +142,9 @@ function confirmDoc(id){
   if(d.status!=='draft'){toast(T('المستند مؤكد بالفعل','Document already confirmed'),'warn');return}
   const t=docTotals(d);
   if(!t.lines||!t.total){toast(T('أضف سطراً واحداً على الأقل','Add at least one line'),'bad');return}
+  /* the cost each line leaves the shelf at, fixed at this moment: a later
+     purchase moves the item's average but never rewrites a posted sale */
+  if(typeof itemCost==='function')(d.lines||[]).forEach(l=>{ if(l.item)l.cost=itemCost(l.item) });
   const cfg=DOCS[d.type];
   if(cfg.stock){
     const need={};

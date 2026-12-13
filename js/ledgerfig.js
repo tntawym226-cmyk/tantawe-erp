@@ -218,7 +218,7 @@ function lfStockAtCost(){
   let value=0, noCost=0;
   (db.items||[]).forEach(i=>{
     const q=+i.qty||0; if(!(q>0))return;
-    const c=+i.cost||0;
+    const c=(typeof itemCost==='function')?itemCost(i.name):(+i.cost||0);
     if(c>0)value+=q*c; else noCost++;
   });
   return {value:lfR2(value),noCost};

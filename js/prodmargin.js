@@ -5,7 +5,12 @@
 function prodRows(){
   const map={};
   const row=n=>map[n]||(map[n]={name:n,qty:0,rev:0,cost:0,docs:0});
-  const costOf=n=>{const it=(db.items||[]).find(x=>x.name===n);return it?(+it.cost||+it.price||0):0};
+  /* the cost the line was posted at, not today's average: a purchase after the
+     sale must not rewrite that sale's margin */
+  const costOf=(n,l)=>{
+    if(l&&l.cost!=null)return +l.cost;
+    const it=(db.items||[]).find(x=>x.name===n);
+    return (typeof itemCost==='function')?itemCost(n):(it?(+it.cost||+it.price||0):0)};
   (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='invoice'||d.type==='credit')).forEach(d=>{
     const sign=d.type==='invoice'?1:-1;
     (d.lines||[]).forEach(l=>{
@@ -14,7 +19,7 @@ function prodRows(){
       const gross=(+l.qty||0)*(+l.price||0)*(1-((+l.disc||0)/100));
       r.qty+=sign*(+l.qty||0);
       r.rev+=sign*gross;
-      r.cost+=sign*(+l.qty||0)*costOf(l.item);
+      r.cost+=sign*(+l.qty||0)*costOf(l.item,l);
       r.docs++;
     });
   });
