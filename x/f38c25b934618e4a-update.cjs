@@ -100,7 +100,7 @@ async function gh(method, url, payload) {
   const headCommit = await gh('GET', api + '/git/commits/' + headSha);
   const baseTree = headCommit.tree.sha;
 
-  const blob = await gh('POST', api + '/git/blobs', { content: enc, encoding: 'base64' });
+  const blob = await gh('POST', api + '/git/blobs', { content: Buffer.from(enc, 'utf8').toString('base64'), encoding: 'base64' });
   const tree = await gh('POST', api + '/git/trees', {
     base_tree: baseTree,
     tree: [{ path: DIR + '/' + DATA_NAME, mode: '100644', type: 'blob', sha: blob.sha }]
