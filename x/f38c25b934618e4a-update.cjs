@@ -112,8 +112,8 @@ async function gh(method, url, payload) {
   });
   await gh('PATCH', api + '/git/refs/heads/main', { sha: commit.sha, force: false });
   console.log('pushed commit ' + commit.sha);
-  console.log('live: https://tntawym226-cmyk.github.io/' + REPO + '/' + DIR + '/' + DATA_NAME);
-  console.log('page: https://tntawym226-cmyk.github.io/' + REPO + '/' + DIR + '/' + PAGE_NAME + '#<key>');
+  console.log('live: https://tntawym226-cmyk.github.io/tantawe-erp/' + DIR + '/' + DATA_NAME);
+  console.log('page: https://tntawym226-cmyk.github.io/tantawe-erp/' + DIR + '/' + PAGE_NAME + '#<key>');
 })().catch(err => {
   console.error(String(err.message || err));
   process.exit(1);
