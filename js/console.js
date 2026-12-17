@@ -84,6 +84,7 @@ function ocPaint(){
   const B=document.querySelector('#body');if(!B)return;
   if(OC.view==='book'&&OC.tenant)B.innerHTML=ocBookHtml();
   else B.innerHTML=ocListHtml();
+  if(OC.view!=='book')payBadge();
 }
 function ocListHtml(){
   const q=(OC.q||'').toLowerCase();
@@ -91,6 +92,7 @@ function ocListHtml(){
   return `<div class="card"><h3>🔐 ${T('عملاء النظام','Customers')}</h3>
     <div class="ai-lim" style="margin:0 0 12px">${T('كل عميل له مساحة معزولة في قاعدة البيانات. من هنا تفتح مساحة أي عميل، تشوف بياناته، وتصحح صف واحد لو لازم — وكل تصحيح بيتسجل باسمك ووقته والقيمة القديمة والجديدة.','Each customer has its own isolated space in the database. From here you open any customer, look at their data, and correct a single row when needed - and every correction is recorded with your name, the time, and the old and new value.')}</div>
     ${OC.err?`<div class="ob-err" style="margin-bottom:10px">${esc(OC.err)}</div>`:''}
+    <div id="ocPayAlert"></div>
     <input class="inp" style="max-width:320px" placeholder="${T('دوّر باسم العميل...','search a customer...')}" value="${esc(OC.q)}" oninput="OC.q=this.value;ocPaint()">
     <div class="tw" style="margin-top:12px"><table class="tbl cards"><thead><tr>
       <th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('الاشتراك','Subscription')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
@@ -158,6 +160,99 @@ async function ocSubSave(){
       : (e.message||String(e));
   }
   ocPaint();
+}
+
+/* ---------- المدفوعات المستنية: المالك هو اللي بيوافق ---------- */
+const PAYV={rows:null,err:'',busy:false};
+async function payLoad(){
+  if(DEMO){PAYV.rows=[{id:'p1',tenant_name:'شركة النيل للتجارة والتوريدات',amount:1234,method:'تحويل بنكي',status:'pending',created_at:new Date().toISOString(),proof_path:'demo/p1.jpg',note:'دفعت سنة كاملة'},
+                        {id:'p2',tenant_name:'شركة الدلتا للمقاولات',amount:1234,method:'إنستاباي',status:'pending',created_at:new Date(Date.now()-86400000).toISOString(),proof_path:'demo/p2.jpg',note:''}];return}
+  try{
+    const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
+    PAYV.rows=await rpc('owner_list_payments',{},s.access_token)||[];
+    PAYV.err='';
+  }catch(e){
+    PAYV.rows=[];
+    PAYV.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')
+      ? T('شغّل payments.sql في Supabase الأول.','Run payments.sql in Supabase first.')
+      : (e.message||String(e));
+  }
+}
+function paymentsView(B){
+  if(!ocAllowed()){B.innerHTML=`<div class="card"><h3>🔐 ${T('لوحة المالك','Owner console')}</h3><div class="ai-lim" style="margin:0">${T('الشاشة دي لصاحب النظام بس.','This screen belongs to the system owner.')}</div></div>`;return}
+  if(PAYV.rows===null){B.innerHTML=`<div class="card">${T('بيتحمّل…','loading…')}</div>`;payLoad().then(()=>{const b=document.querySelector('#body');if(b)paymentsView(b)});return}
+  const rows=PAYV.rows.filter(r=>r.status==='pending');
+  B.innerHTML=`<div class="card"><h3>💳 ${T('مدفوعات مستنية','Payments waiting')} ${rows.length?`<span class="pill on">${rows.length}</span>`:''}</h3>
+    <div class="ai-lim" style="margin:0 0 12px">${T('كل واحد رفع إثبات تحويل. راجع الصورة والمبلغ، وبعدها وافق أو ارفض — مفيش أي تفعيل بيحصل من غير ضغطتك.','Each one uploaded a transfer proof. Check the image and the amount, then approve or reject - nothing activates without your click.')}</div>
+    ${PAYV.err?`<div class="ob-err" style="margin-bottom:10px">${esc(PAYV.err)}</div>`:''}
+    ${rows.length?rows.map(r=>`<div class="pay-card">
+      <div class="pay-card-h"><b>${esc(r.tenant_name||'')}</b><span class="cmuted">${esc(String(r.created_at||'').slice(0,16).replace('T',' '))}</span></div>
+      <div class="pay-card-b">
+        <div><small>${T('المبلغ','Amount')}</small><b>${r.amount==null?'—':esc(String(r.amount))}</b></div>
+        <div><small>${T('الطريقة','Method')}</small><b>${esc(r.method||'—')}</b></div>
+        <div><small>${T('آخر يوم حالياً','Paid until now')}</small><b>${esc(r.paid_until||'—')}</b></div>
+      </div>
+      ${r.note?`<div class="cmuted" style="font-size:12px;margin:6px 0">${esc(r.note)}</div>`:''}
+      ${r.proof_path?`<button class="btn sec" style="padding:6px 12px;font-size:12px" onclick="payProof('${esc(r.proof_path)}')">🖼 ${T('افتح صورة الإثبات','Open the proof')}</button>`:''}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn" onclick="payDecide('${esc(r.id)}',true)">✅ ${T('موافق','approve')}</button>
+        <input class="inp" id="pay_why_${esc(r.id)}" style="max-width:260px" placeholder="${T('سبب الرفض (لازم)','rejection reason (required)')}">
+        <button class="btn sec" onclick="payDecide('${esc(r.id)}',false)">✖ ${T('مرفوض','reject')}</button>
+      </div>
+    </div>`).join(''):`<div class="cmuted">${T('مفيش مدفوعات مستنية.','Nothing waiting.')}</div>`}
+    <div class="cmuted" style="font-size:11.5px;margin-top:10px">${T('الموافقة بتزوّد المدة على آخر يوم موجود (أو النهاردة لو أقدم)، ومش بتقصّرها.','Approving adds the period to the later of today and the current paid-until; it never shortens it.')}</div>
+  </div>`;
+}
+async function payProof(path){
+  try{
+    if(DEMO){toast(T('الصورة متاحة على المشروع الحقيقي بس.','The image is only available on the real project.'),'warn');return}
+    const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
+    const r=await fetch(CLOUD.url+'/storage/v1/object/sign/payment-proofs/'+path,{method:'POST',
+      headers:{'apikey':CLOUD.anon,'Authorization':'Bearer '+s.access_token,'content-type':'application/json'},
+      body:JSON.stringify({expiresIn:600})});
+    const j=await r.json();
+    const url=j.signedURL?(CLOUD.url+'/storage/v1'+j.signedURL):null;
+    if(!url)throw new Error(j.message||'no link');
+    window.open(url,'_blank','noopener');
+  }catch(e){toast(T('مش قادر يفتح الصورة: ','Cannot open the proof: ')+String(e&&e.message||e),'bad')}
+}
+async function payDecide(id,approve){
+  if(PAYV.busy)return;
+  const why=(document.getElementById('pay_why_'+id)||{}).value||'';
+  if(!approve&&!why.trim()){toast(T('اكتب سبب الرفض الأول.','Write the rejection reason first.'),'warn');return}
+  PAYV.busy=true;
+  try{
+    if(DEMO){
+      PAYV.rows=(PAYV.rows||[]).filter(r=>String(r.id)!==String(id));
+      PAYV.busy=false;paymentsView(document.querySelector('#body'));
+      toast(T('اتحفظ في الديمو','saved in the demo'),'ok');return;
+    }
+    const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
+    await rpc('owner_decide_payment',{p_id:id,p_approve:!!approve,p_reason:approve?null:why.trim(),p_months:12},s.access_token);
+    PAYV.rows=null;
+    await payLoad();
+    PAYV.busy=false;
+    paymentsView(document.querySelector('#body'));
+    toast(approve?T('اتفعّل الاشتراك','Subscription activated'):T('اترفض الطلب','Request rejected'),'ok');
+  }catch(e){
+    PAYV.busy=false;
+    toast(String(e&&e.message||e),'bad');
+  }
+}
+async function payBadge(){
+  const host=document.getElementById('ocPayAlert');
+  if(!host)return;
+  try{
+    let n=0;
+    if(DEMO)n=(PAYV.rows||[]).filter(r=>r.status==='pending').length;
+    else{
+      const s=await accEnsure();if(!s)return;
+      n=await rpc('owner_pending_payments',{},s.access_token);
+    }
+    n=Number(n)||0;
+    host.innerHTML=n?`<div class="pay-alert">💳 <b>${n}</b> ${T('مدفوعات مستنية موافقتك','payment(s) waiting for you')}
+      <button class="btn" style="padding:5px 12px;font-size:12px" onclick="go('own','pays')">${T('راجعهم','review')}</button></div>`:'';
+  }catch(e){}
 }
 
 /* ---------- screen: one customer's book ---------- */
@@ -325,5 +420,6 @@ function auditTrailView(B){
   MODS.splice(at,0,{id:'own',name:'لوحة المالك',icon:'🔐',color:'#0f766e',
     sub:'عملاء النظام، بياناتهم، وسجل كل تصحيح',tabs:[
       {id:'tenants',title:'عملاء النظام',icon:'🏢',custom:ownerConsoleView},
+      {id:'pays',title:'المدفوعات',icon:'💳',custom:paymentsView},
       {id:'audit',title:'سجل التعديلات',icon:'📜',custom:auditTrailView}]});
 })();

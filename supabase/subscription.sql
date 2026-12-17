@@ -101,6 +101,7 @@ begin
   select v into b from public.platform_settings where k = 'billing';
   return jsonb_build_object(
     'tenant', case when t.id is null then null else jsonb_build_object(
+                'id',         t.id,
                 'name',       t.name,
                 'slug',       t.slug,
                 'status',     t.status,

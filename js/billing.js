@@ -114,8 +114,85 @@ const BILL={
         ? `<a class="btn" style="display:inline-block;text-decoration:none" href="${esc(c.payUrl)}" target="_blank" rel="noopener">${T('افتح صفحة الدفع','Open the payment page')}</a>`
         : `<div class="cmuted" style="font-size:12px">${T('الدفع المباشر لسه مش متفعّل. صاحب النظام هيبعتلك لينك الدفع.','Direct payment is not switched on yet. The owner will send you the payment link.')}</div>`}
       ${c.note?`<div class="cmuted" style="font-size:12px;margin-top:8px">${esc(c.note)}</div>`:''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn sec" onclick="BILL.togglePay()">${T('دفعت — ارفع إثبات التحويل','Paid — upload the transfer proof')}</button>
+      </div>
+      ${PAY.open?this.payForm():''}
+      ${this.payHistory()}
       <div class="ai-lim" style="margin-top:10px">${T('سعر الاشتراك وطريقة الدفع بيحددهم صاحب النظام، ومفيش أي مبلغ بيتخصم من غير موافقتك.','The owner sets the price and the way to pay, and nothing is charged without your agreement.')}</div>
     </div>`;
+  },
+  togglePay(){PAY.open=!PAY.open;PAY.err='';PAY.msg='';this.refreshCard()},
+  refreshCard(){const h=document.getElementById('billCard');if(h)h.innerHTML=BILL.customerCard()},
+  payForm(){
+    return `<div class="pay-form">
+      <div class="grid">
+        <div><label>${T('المبلغ اللي حوّلته','Amount you sent')}</label><input id="pay_amt" class="inp" type="number" step="any" placeholder=""></div>
+        <div><label>${T('طريقة الدفع','How you paid')}</label><select id="pay_method" class="inp">
+          <option>${T('تحويل بنكي','Bank transfer')}</option>
+          <option>${T('إنستاباي','InstaPay')}</option>
+          <option>${T('فودافون كاش','Vodafone Cash')}</option>
+          <option>${T('محفظة إلكترونية','E-wallet')}</option>
+          <option>${T('كاش','Cash')}</option>
+        </select></div>
+      </div>
+      <div style="margin-top:8px"><label>${T('صورة إثبات التحويل (JPG أو PNG، أقصى 5 ميجا)','Proof image (JPG or PNG, up to 5 MB)')}</label>
+        <input id="pay_file" class="inp" type="file" accept="image/png,image/jpeg" onchange="PAY.file=(this.files&&this.files[0])||null"></div>
+      <div style="margin-top:8px"><label>${T('ملاحظة (اختياري)','Note (optional)')}</label><input id="pay_note" class="inp" placeholder="${T('مثال: حوّلت من حساب الشركة','e.g. sent from the company account')}"></div>
+      ${PAY.err?`<div class="pay-err">${esc(PAY.err)}</div>`:''}
+      ${PAY.msg?`<div class="pay-ok">${esc(PAY.msg)}</div>`:''}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn" onclick="BILL.sendProof()" ${PAY.busy?'disabled':''}>${PAY.busy?T('بيترفع…','uploading…'):T('ارفع الإثبات','Upload the proof')}</button>
+        <button class="btn sec" onclick="BILL.togglePay()">${T('إلغاء','cancel')}</button>
+      </div>
+    </div>`;
+  },
+  payHistory(){
+    const list=PAY.list;
+    if(!list||!list.length)return '';
+    const word={pending:T('مستني المراجعة','waiting for review'),approved:T('اتفعّل','approved'),rejected:T('اترفض','rejected')};
+    return `<div class="pay-list"><b>${T('طلباتك','Your requests')}</b>`+list.slice(0,4).map(r=>`
+      <div class="pay-row"><span>${esc(String(r.created_at||'').slice(0,10))} · ${esc(String(r.amount==null?'':r.amount))} · ${esc(r.method||'')}</span>
+      <span class="pay-st ${esc(r.status)}">${word[r.status]||esc(r.status)}</span>
+      ${r.status==='rejected'&&r.reject_reason?`<div class="pay-why">${T('السبب:','Reason:')} ${esc(r.reject_reason)}</div>`:''}</div>`).join('')+`</div>`;
+  },
+  async loadPayments(){
+    if(typeof cloudReady!=='function'||!cloudReady())return;
+    const s=(typeof sessGet==='function')?sessGet():null;
+    if(!s||!s.access_token)return;
+    try{PAY.list=await rpc('my_payment_requests',{},s.access_token)||[];this.refreshCard()}catch(e){}
+  },
+  async sendProof(){
+    if(PAY.busy)return;
+    const val=id=>{const el=document.getElementById(id);return el?el.value:''};
+    const amt=Number(val('pay_amt'));
+    const file=PAY.file;
+    PAY.err='';PAY.msg='';
+    if(!file){PAY.err=T('اختار صورة الإثبات الأول.','Pick the proof image first.');this.refreshCard();return}
+    if(!/^image\/(png|jpe?g)$/.test(file.type)){PAY.err=T('صور بس (JPG أو PNG).','Images only (JPG or PNG).');this.refreshCard();return}
+    if(file.size>5*1024*1024){PAY.err=T('الصورة أكبر من 5 ميجا.','The image is over 5 MB.');this.refreshCard();return}
+    const t=SUB.data&&SUB.data.tenant;
+    const s=(typeof sessGet==='function')?sessGet():null;
+    if(!t||!t.id||!s){PAY.err=T('سجّل الدخول الأول.','Sign in first.');this.refreshCard();return}
+    PAY.busy=true;this.refreshCard();
+    const ext=(file.type==='image/png')?'png':'jpg';
+    const path=t.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+    try{
+      const up=await fetch(CLOUD.url+'/storage/v1/object/payment-proofs/'+path,{method:'POST',
+        headers:{'apikey':CLOUD.anon,'Authorization':'Bearer '+s.access_token,'content-type':file.type,'x-upsert':'false'},
+        body:file});
+      if(!up.ok){const j=await up.json().catch(()=>({}));throw new Error((j&&(j.message||j.error))||('upload '+up.status))}
+      await sbFetch('/rest/v1/payment_requests',{method:'POST',token:s.access_token,prefer:'return=minimal',
+        body:{tenant_id:t.id,user_id:s.user.id,amount:isFinite(amt)&&amt>0?amt:null,
+              method:val('pay_method'),note:val('pay_note'),proof_path:path,status:'pending'}});
+      PAY.busy=false;PAY.open=false;PAY.file=null;
+      PAY.msg=T('وصلنا إثباتك، هيتراجع ويتفعّل الاشتراك.','We got your proof; it will be reviewed and the subscription activated.');
+      await this.loadPayments();
+    }catch(e){
+      PAY.busy=false;
+      PAY.err=String(e&&e.message||e);
+    }
+    this.refreshCard();
   },
   /* drop the card into a screen and fill it from the server */
   mount(B){
@@ -123,7 +200,7 @@ const BILL={
     host.id='billCard';
     host.innerHTML=this.customerCard();
     B.appendChild(host);
-    this.loadSub().then(()=>{const h=document.getElementById('billCard');if(h)h.innerHTML=BILL.customerCard()});
+    this.loadSub().then(()=>{const h=document.getElementById('billCard');if(h)h.innerHTML=BILL.customerCard();BILL.loadPayments()});
   },
   /* the owner's own screen: the one place the number is set */
   ownerView(B){
@@ -154,6 +231,7 @@ const BILL={
   }
 };
 const SUB={data:null,err:'',loaded:false};
+const PAY={open:false,busy:false,msg:'',err:'',list:null,file:null};
 
 async function billSave(){
   const g=id=>{const el=document.getElementById(id);return el?el.value:''};
