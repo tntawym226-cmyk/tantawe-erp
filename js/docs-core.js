@@ -138,6 +138,7 @@ function postLedger(d){
   return entry;
 }
 function confirmDoc(id){
+  if(typeof BILL!=='undefined'&&!BILL.guard())return;
   const d=(db.docs||[]).find(x=>x.id===id); if(!d)return;
   if(d.status!=='draft'){toast(T('المستند مؤكد بالفعل','Document already confirmed'),'warn');return}
   const t=docTotals(d);

@@ -56,6 +56,9 @@ function moduleIcon(id){return MOD_ICON[id]||'box'}
 /* ---------- toasts ---------- */
 function guardWrite(action){
   try{
+    if(typeof BILL!=='undefined'&&BILL.guard&&!BILL.guard())return false;
+  }catch(e){}
+  try{
     if(typeof canDo==='function'&&!canDo((typeof view!=='undefined'&&view.m)||'sales',action||'create')){
       toast(T('ليس لديك صلاحية لهذا الإجراء. راجع صلاحيات مجموعتك.','You do not have permission for this action. Check your group rights.'),'bad');
       return false;
@@ -246,6 +249,7 @@ function render(){
   try{screenTools(B,tb)}catch(e){console.error('tools',e)}
   initCombos();
   try{licPaint()}catch(e){}
+  try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}
 }
 
 function home(){

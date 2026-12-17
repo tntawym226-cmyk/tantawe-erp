@@ -2033,6 +2033,7 @@ function licState(){
   return {mode:'trial',daysLeft:Math.max(0,left),exp:new Date(end).toISOString(),start};
 }
 function licPaint(){
+  try{if(typeof BILL!=='undefined'&&!BILL._kicked){BILL._kicked=1;BILL.loadSub().then(()=>{try{BILL.banner()}catch(e){}})}}catch(e){}
   const s=licState(),b=document.querySelector('#licBadge');
   if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 '+T('نسخة تجريبية','Demo');b.title=T('دي بيانات وهمية للعرض بس','Sample data for the tour');b.onclick=()=>go('sys','lic');return}
   if(b&&s.mode!='none'){
@@ -2065,5 +2066,6 @@ function accSettingsView(B){
    [['اسم الشركة',p.company],['المسؤول',p.person],['الموبايل',p.phone],['البريد',p.email],['النشاط',p.activity],['المدينة',p.city],['عدد المستخدمين',p.users],['تاريخ التسجيل',String(p.createdAt||'').slice(0,10)]]
     .map(x=>'<div class="lic-kv"><small>'+esc(x[0])+'</small><b'+dirAttr(x[1])+'>'+esc(x[1]||'—')+'</b></div>').join('')+
    '</div><div class="ai-lim" style="margin-top:10px">البيانات دي بتظهر في الترويسة والمستندات المطبوعة. تعديلها من «بيانات الشركة» في نفس القسم.</div></div>';
+  try{if(typeof BILL!=='undefined')BILL.mount(B)}catch(e){console.error('billing card',e)}
 }
 

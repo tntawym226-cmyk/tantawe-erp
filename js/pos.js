@@ -52,6 +52,7 @@ function posClear(){ POS.cart=[]; POS.disc=0; POS.note=''; render() }
 
 /* ---------- checkout ---------- */
 function posCollect(d,amt,chan){
+  if(typeof BILL!=='undefined'&&!BILL.guard())return;
   db.collections=db.collections||[];
   const id='RCPT-'+((db.collections||[]).length+1);
   db.collections.push({id,dt:today(),cust:d.partner,chan,amt:+amt.toFixed(2),

@@ -13,6 +13,7 @@ import re
 here = pathlib.Path(__file__).resolve().parent
 setup = (here / 'setup.sql').read_text(encoding='utf-8')
 multi = (here / 'multitenant.sql').read_text(encoding='utf-8')
+sub = (here / 'subscription.sql').read_text(encoding='utf-8')
 
 header = """-- ============================================================
 -- Tantawe ERP - the whole database setup in one file.
@@ -25,7 +26,8 @@ header = """-- ============================================================
 --
 -- Order matters: setup.sql makes the tables the app already uses,
 -- multitenant.sql adds the tenant column, the row level security
--- policies, the audit trail and the owner console functions.
+-- policies, the audit trail and the owner console functions, and
+-- subscription.sql adds the price setting and the subscription dates.
 -- ============================================================
 
 """
@@ -52,5 +54,5 @@ if mark:
         + mark.group(1).strip() + '\n', encoding='utf-8')
     print('wrote', here / 'patch_tenant_default.sql')
 
-(here / 'install.sql').write_text(header + setup.rstrip() + '\n\n' + multi.rstrip() + tail, encoding='utf-8')
+(here / 'install.sql').write_text(header + setup.rstrip() + '\n\n' + multi.rstrip() + '\n\n' + sub.rstrip() + tail, encoding='utf-8')
 print('wrote', here / 'install.sql')

@@ -1,9 +1,13 @@
 /* ============================================================
    الاشتراك والدفع - الآلية بس، من غير أي رقم نهائي.
-   The subscription and payment mechanism. The price is ONE setting read from
-   one place; nothing here hardcodes a number and nothing charges anyone. With
-   no price set the screens say so instead of showing a figure, and the pay
-   button stays off until an owner puts a payment link in.
+   The subscription and payment mechanism. The price is ONE setting, read from
+   the server when signed in and from this browser in the demo; nothing here
+   hardcodes a number and nothing charges anyone.
+
+   The subscription itself (plan, paid-until, status) lives on the tenant in
+   the database, so a customer cannot move it from the browser. When it has
+   ended the program still opens and everything stays readable and
+   exportable; only saving is off, with a renew button.
    ============================================================ */
 const BILL={
   def(){return {price:null,currency:'USD',period:'year',payUrl:'',plan:'',note:''}},
@@ -19,34 +23,111 @@ const BILL={
     if(typeof save==='function')save();
     return c;
   },
-  hasPrice(){const p=this.cfg().price;return p!=null&&String(p).trim()!==''&&isFinite(Number(p))&&Number(p)>0},
+  /* what the server says about this tenant, and the price it holds */
+  sub(){return SUB.data||null},
+  serverBilling(){
+    const b=SUB.data&&SUB.data.billing;
+    return (b&&typeof b==='object'&&Object.keys(b).length)?b:null;
+  },
+  /* the server wins whenever it has an answer; the demo uses the browser */
+  eff(){
+    const b=this.serverBilling();
+    if(!b)return this.cfg();
+    return Object.assign(this.def(),{
+      price:(b.price==null||b.price==='')?null:Number(b.price),
+      currency:b.currency||'USD',period:b.period||'year',
+      plan:b.plan||'',payUrl:b.payUrl||'',note:b.note||''});
+  },
+  async loadSub(force){
+    if(typeof DEMO!=='undefined'&&DEMO){SUB.loaded=true;return null}
+    if(typeof cloudReady!=='function'||!cloudReady()){SUB.loaded=true;return null}
+    const s=(typeof sessGet==='function')?sessGet():null;
+    if(!s||!s.access_token){SUB.loaded=true;SUB.data=null;return null}
+    if(SUB.loaded&&!force)return SUB.data;
+    try{SUB.data=await rpc('my_subscription',{},s.access_token);SUB.err=''}
+    catch(e){SUB.err=String(e&&e.message||e)}
+    SUB.loaded=true;
+    try{if(typeof BILL.banner==='function')BILL.banner()}catch(e){}
+    return SUB.data;
+  },
+  /* demo | unknown | none | active | expired */
+  state(){
+    if(typeof DEMO!=='undefined'&&DEMO)return 'demo';
+    const t=SUB.data&&SUB.data.tenant;
+    if(!t)return SUB.loaded?'none':'unknown';
+    if(t.paid_until==null)return 'none';
+    return Number(t.days_left)<0?'expired':'active';
+  },
+  blocked(){return this.state()==='expired'},
+  daysLeft(){const t=SUB.data&&SUB.data.tenant;return t&&t.paid_until!=null?Number(t.days_left):null},
+  /* every write of business data asks this first */
+  guard(){
+    if(!this.blocked())return true;
+    if(typeof toast==='function')toast(T('الاشتراك انتهى — البيانات للقراءة بس. التجديد من «الحساب والمزامنة».','Subscription ended — read only. Renew from the account screen.'),'err');
+    return false;
+  },
+  hasPrice(){const p=this.eff().price;return p!=null&&String(p).trim()!==''&&isFinite(Number(p))&&Number(p)>0},
   periodWord(p){return p==='month'?T('شهريًا','per month'):p==='once'?T('مرة واحدة','one time'):T('سنويًا','per year')},
   priceLabel(){
-    const c=this.cfg();
+    const c=this.eff();
     if(!this.hasPrice())return T('السعر لسه ما اتحددش','No price set yet');
     const n=Number(c.price);
     const s=n.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
     return s+' '+(c.currency||'USD')+' '+this.periodWord(c.period);
   },
-  canPay(){const c=this.cfg();return this.hasPrice()&&!!String(c.payUrl||'').trim()},
-  /* what the customer sees on their own account screen */
+  canPay(){const c=this.eff();return this.hasPrice()&&!!String(c.payUrl||'').trim()},
+  statusLine(){
+    const st=this.state(),t=SUB.data&&SUB.data.tenant;
+    if(st==='expired')return {tone:'bad',text:T('الاشتراك انتهى في '+esc(t.paid_until)+' — البيانات كلها موجودة وتقدر تقراها وتصدّرها.','Ended on '+esc(t.paid_until)+' — everything is still here and readable.')};
+    if(st==='active')return {tone:'ok',text:T('مفعّل لحد '+esc(t.paid_until)+' — باقي '+this.daysLeft()+' يوم.','Active until '+esc(t.paid_until)+' — '+this.daysLeft()+' days left.')};
+    if(st==='none'&&t)return {tone:'warn',text:T('مفيش تاريخ تفعيل مسجّل. صاحب النظام بيحدده مع التفعيل.','No activation date yet. The owner sets it with your activation.')};
+    return null;
+  },
+  /* the banner that stays on every screen while saving is off */
+  banner(){
+    let el=document.getElementById('subBanner');
+    if(!this.blocked()){if(el)el.remove();return}
+    const t=SUB.data&&SUB.data.tenant;
+    if(!el){
+      el=document.createElement('div');el.id='subBanner';
+      const shell=document.querySelector('.shell');
+      if(shell)shell.insertBefore(el,shell.firstChild); else document.body.insertBefore(el,document.body.firstChild);
+    }
+    const pay=this.canPay();
+    el.innerHTML='<span class="sb-ic">⏳</span><span class="sb-tx">'+
+      T('الاشتراك انتهى'+(t&&t.paid_until?' في '+esc(t.paid_until):'')+' — كل بياناتك موجودة وتقدر تقراها وتصدّرها. الحفظ مقفول لحد التجديد.',
+        'Subscription ended'+(t&&t.paid_until?' on '+esc(t.paid_until):'')+' — all your data is here and readable. Saving is off until it is renewed.')+
+      '</span>'+(pay?'<a class="btn sec sb-btn" href="'+esc(this.eff().payUrl)+'" target="_blank" rel="noopener">'+T('جدّد','Renew')+'</a>':'')+
+      '<button class="btn sec sb-btn" onclick="go(\'sys\',\'lic\')">'+T('الحساب','Account')+'</button>';
+  },
+  /* the customer's own screen */
   customerCard(){
-    const c=this.cfg();
+    const c=this.eff(),st=this.statusLine(),t=SUB.data&&SUB.data.tenant;
     return `<div class="card"><h3>💳 ${T('الاشتراك','Subscription')}</h3>
-      <div class="ai-lim" style="margin:0 0 10px">${T('سعر الاشتراك وطريقة الدفع بيحددهم صاحب النظام، وبيوصلوك في رسالة مع التفعيل. مفيش أي مبلغ بيتخصم من غير موافقتك.','The owner sets the price and the way to pay, and you get them with your activation. Nothing is charged without your agreement.')}</div>
       <div class="kpis k4" style="margin-bottom:10px">
-        <div class="kpi"><small>${T('الباقة','Plan')}</small><b style="font-size:18px">${esc(c.plan||T('لسه ما اتحددتش','not set'))}</b></div>
+        <div class="kpi"><small>${T('الباقة','Plan')}</small><b style="font-size:18px">${esc(c.plan||(t&&t.plan)||T('لسه ما اتحددتش','not set'))}</b></div>
         <div class="kpi"><small>${T('السعر','Price')}</small><b style="font-size:18px">${esc(this.priceLabel())}</b></div>
+        <div class="kpi"><small>${T('آخر يوم','Paid until')}</small><b style="font-size:18px">${esc(t&&t.paid_until?t.paid_until:'—')}</b></div>
       </div>
+      ${st?`<div class="sub-state ${st.tone}">${st.text}</div>`:''}
       ${this.canPay()
         ? `<a class="btn" style="display:inline-block;text-decoration:none" href="${esc(c.payUrl)}" target="_blank" rel="noopener">${T('افتح صفحة الدفع','Open the payment page')}</a>`
         : `<div class="cmuted" style="font-size:12px">${T('الدفع المباشر لسه مش متفعّل. صاحب النظام هيبعتلك لينك الدفع.','Direct payment is not switched on yet. The owner will send you the payment link.')}</div>`}
       ${c.note?`<div class="cmuted" style="font-size:12px;margin-top:8px">${esc(c.note)}</div>`:''}
+      <div class="ai-lim" style="margin-top:10px">${T('سعر الاشتراك وطريقة الدفع بيحددهم صاحب النظام، ومفيش أي مبلغ بيتخصم من غير موافقتك.','The owner sets the price and the way to pay, and nothing is charged without your agreement.')}</div>
     </div>`;
+  },
+  /* drop the card into a screen and fill it from the server */
+  mount(B){
+    const host=document.createElement('div');
+    host.id='billCard';
+    host.innerHTML=this.customerCard();
+    B.appendChild(host);
+    this.loadSub().then(()=>{const h=document.getElementById('billCard');if(h)h.innerHTML=BILL.customerCard()});
   },
   /* the owner's own screen: the one place the number is set */
   ownerView(B){
-    const c=this.cfg();
+    const c=this.eff(),signed=(typeof sessGet==='function'&&!!sessGet());
     B.innerHTML=`<div class="card"><h3>💳 ${T('الاشتراك والدفع','Subscription and payment')}</h3>
       <div class="ai-lim" style="margin:0 0 12px">${T('السعر بيتحدد هنا وبس، وكل الشاشات بتقراه من المكان ده. سيب خانة السعر فاضية وكل حاجة هتقول «لسه ما اتحددش» بدل ما تعرض رقم.','The price is set here and nowhere else, and every screen reads it from here. Leave the price empty and everything says "no price set yet" instead of showing a figure.')}</div>
       <div class="grid">
@@ -68,15 +149,29 @@ const BILL={
         <button class="btn" onclick="billSave()">💾 ${T('احفظ','save')}</button>
         <span class="cmuted" style="font-size:12px;align-self:center">${T('المعروض للعميل دلوقتي:','What the customer sees now:')} <b>${esc(this.priceLabel())}</b></span>
       </div>
+      <div class="ai-lim" style="margin-top:10px">${signed?T('السعر بيتحفظ على المشروع، وكل الأجهزة بتقراه من هناك.','The price is saved on the project, and every device reads it from there.'):T('انت مش مسجّل دخول، فالحفظ هيبقى على الجهاز ده بس.','You are not signed in, so this saves on this device only.')}</div>
     </div>`;
   }
 };
-function billSave(){
+const SUB={data:null,err:'',loaded:false};
+
+async function billSave(){
   const g=id=>{const el=document.getElementById(id);return el?el.value:''};
   const raw=String(g('bl_price')).trim();
   const price=raw===''?null:Number(raw);
-  BILL.set({plan:g('bl_plan').trim(),price:(price!=null&&isFinite(price))?price:null,
-    currency:g('bl_cur').trim()||'USD',period:g('bl_per'),payUrl:g('bl_url').trim(),note:g('bl_note').trim()});
+  const patch={plan:g('bl_plan').trim(),price:(price!=null&&isFinite(price)&&price>0)?price:null,
+    currency:g('bl_cur').trim()||'USD',period:g('bl_per'),payUrl:g('bl_url').trim(),note:g('bl_note').trim()};
+  BILL.set(patch);
+  const s=(typeof sessGet==='function')?sessGet():null;
+  if(s&&s.access_token&&typeof cloudReady==='function'&&cloudReady()){
+    try{
+      await rpc('owner_set_billing',{p_price:patch.price,p_currency:patch.currency,p_period:patch.period,
+        p_plan:patch.plan,p_pay_url:patch.payUrl,p_note:patch.note},s.access_token);
+      await BILL.loadSub(true);
+    }catch(e){
+      if(typeof toast==='function')toast(T('اتحفظ على الجهاز، والسيرفر رفض: ','Saved on this device; the server refused: ')+String(e&&e.message||e),'err');
+    }
+  }
   if(typeof log==='function')log('تحديث إعداد الاشتراك');
   BILL.ownerView(document.querySelector('#body'));
   if(typeof toast==='function')toast(T('اتحفظت إعدادات الاشتراك','Subscription settings saved'),'ok');
