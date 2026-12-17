@@ -272,11 +272,25 @@ const chan=(nm,dv)=>{
   if(!x){x={name:nm,type:'خزينة',accNo:'',balance:0};db.channels.push(x);try{log('خزينة جديدة: '+nm)}catch(e){}}
   x.balance=(+x.balance||0)+dv;
 };
-const jr=(desc,dr,cr,amt)=>{
+const jr=(desc,dr,cr,amt,ref)=>{
   if(!dr||!cr)throw new Error('قيد بدون حساب: '+(desc||''));
   [dr,cr].forEach(a=>{ if(!(db.coa||[]).some(x=>x.name==a)) ensureAcc(a,inferAccType(a),inferAccParent(a),'') });
-  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc});
+  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc,ref:ref||''});
 };
+/* one-time relink: an entry that names a document number in its own text gets
+   that number as its ref. Nothing is guessed - no match, no ref. */
+function relinkJournalRefs(){
+  const nos=new Set((db.docs||[]).map(d=>String(d.no||'')).filter(Boolean));
+  let fixed=0, left=0;
+  (db.journals||[]).forEach(j=>{
+    if(j.ref)return;
+    const m=String(j.desc||'').match(/[A-Z]{2,5}-[A-Za-z0-9]{2,}/g)||[];
+    const hit=m.find(x=>nos.has(x));
+    if(hit){j.ref=hit;fixed++}else left++;
+  });
+  if(fixed){try{log('تم ربط '+fixed+' قيد بمستنداته')}catch(e){} try{save()}catch(e){}}
+  return {fixed,left};
+}
 /* every journal side must point at a real account: an unnamed side is a bug, not a row */
 function auditOrphanEntries(){
   const names=new Set((db.coa||[]).map(a=>a.name));
@@ -321,14 +335,14 @@ const H={
    const et=db.expenseTypes.find(x=>x.name==r.expType);
    const acc=r.acc||et?.acc||accFor('expense');
    if(!acc)throw new Error('حدد حساب المصروف في الإعدادات › إعدادات الحسابات');
-   jr('سند صرف مصروف: '+(r.expType||''),acc,r.chan||accNeed('cash'),r.amt);
+   jr('سند صرف مصروف: '+(r.expType||''),acc,r.chan||accNeed('cash'),r.amt,r.id||r.no);
  },
  revVouchers:r=>{
    chan(r.chan,r.amt);
    const rt=db.revenueTypes.find(x=>x.name==r.revType);
    const acc=r.acc||rt?.acc||accFor('revenue');
    if(!acc)throw new Error('حدد حساب الإيراد في الإعدادات › إعدادات الحسابات');
-   jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt);
+   jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt,r.id||r.no);
  },
  salesInvoices:(r,tb)=>{
    if(S().creditCheck&&r.pay=='آجل'){
@@ -358,9 +372,9 @@ const H={
    }
  },
  salesReturns:r=>{stock(r.item,r.qty)},purReturns:r=>stock(r.item,-r.qty),
- collections:r=>{chan(r.chan,r.amt);const cu=db.customers.find(x=>x.name==r.cust);jr('تحصيل من '+(r.cust||''),r.chan||'الخزينة',cu?.acc||'العملاء',r.amt)},
- payments:r=>{chan(r.chan,-r.amt);const vn=db.vendors.find(x=>x.name==r.vnd);jr('سداد إلى '+(r.vnd||''),vn?.acc||'الموردون',r.chan||'الخزينة',r.amt)},
- transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt)},
+ collections:r=>{chan(r.chan,r.amt);const cu=db.customers.find(x=>x.name==r.cust);jr('تحصيل من '+(r.cust||''),r.chan||'الخزينة',cu?.acc||'العملاء',r.amt,r.id||r.no)},
+ payments:r=>{chan(r.chan,-r.amt);const vn=db.vendors.find(x=>x.name==r.vnd);jr('سداد إلى '+(r.vnd||''),vn?.acc||'الموردون',r.chan||'الخزينة',r.amt,r.id||r.no)},
+ transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt,r.id||r.no)},
  invMoves:r=>stock(r.item,r.type=='إذن صرف'?-r.qty:r.qty),
  adjustments:r=>{const i=db.items.find(x=>x.name==r.item);if(i)i.qty=r.qty},
  fixedAssets:r=>{
@@ -495,6 +509,7 @@ function demoSeed(){
 }
 function boot(){
  applyTabDiet();
+ try{relinkJournalRefs()}catch(e){}
  ensureDefaultChannel();
  linkOrphanAccounts();
  if(DEMO){

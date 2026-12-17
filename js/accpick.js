@@ -40,7 +40,16 @@ function accPickerOptions(types){
 }
 function accMapDefaults(){
   if(!db.accMap||typeof db.accMap!=='object'){
-    const find=(t,n)=>{const a=(db.coa||[]).find(x=>x.name===n&&x.type===t);return a?a.name:''};
+    /* a sensible starting value, always a real leaf account of the right type:
+       the exact name if it exists, otherwise the first postable one */
+    const find=(t,n)=>{
+      const exact=(db.coa||[]).find(x=>x.name===n&&x.type===t&&accKids(x.code).length===0);
+      if(exact)return exact.name;
+      const pool=(db.coa||[]).slice().sort((a,b)=>String(a.code).localeCompare(String(b.code))).filter(x=>x.type===t&&x.parent&&accKids(x.code).length===0);
+      /* an operating expense default must not be a cost-of-sales account */
+      const any=pool.find(x=>!/تكلفة/.test(x.name))||pool[0];
+      return any?any.name:'';
+    };
     db.accMap={
       inventory:find('أصول','المخزون'), cogs:find('مصروفات','تكلفة المبيعات'),
       ar:find('أصول','العملاء'), ap:find('التزامات','الموردون'),

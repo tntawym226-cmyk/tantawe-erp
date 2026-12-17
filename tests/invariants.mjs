@@ -143,6 +143,18 @@ const CHECKS = [
     return {ok: after2<=1 && dup===0 && Math.abs(dr-cr)<0.01,
             measured: 'قيود المستند='+after2+' (قبل='+after1+') مستندات بقيود مكررة='+dup+(dupDoc?(' '+dupDoc):'')+' فرق الميزان='+(dr-cr).toFixed(2)}`],
 
+  ['١١) كل مستند مرحّل ليه قيد بـref بتاعه', `
+    __fresh();                       // a new book: nothing inherited from a fixture
+    db.items.push({name:'صنف قيد',code:'JE-1',unit:'قطعة',qty:10,price:100,cost:60});
+    db.vendors.push({name:'مورد قيد'}); db.customers.push({name:'عميل قيد'});
+    __build();
+    const missing=[];
+    (db.docs||[]).filter(d=>d.status==='confirmed').forEach(d=>{
+      const js=(db.journals||[]).filter(j=>String(j.ref||'')===String(d.no));
+      if(!js.length)missing.push(d.no);
+    });
+    return {ok: missing.length===0, measured: 'مستندات مرحّلة بلا قيد='+missing.length+(missing[0]?(' أولها '+missing[0]):'')+' · إجمالي المرحّل='+(db.docs||[]).filter(d=>d.status==='confirmed').length}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -172,6 +184,7 @@ const BREAKS = {
   '٤': `const _p=window.__post; window.__post=function(id){ const r=_p(id); if(db.items&&db.items[0])db.items[0].qty=(+db.items[0].qty||0)+3; return r }; return 'ok'`,
   '٥': `__build(); const d=(db.docs||[]).find(x=>x.status==='confirmed'); if(d){d.total=(+d.total||0)+5; save()} return 'ok'`,
   '٨': `__build(); const d=(db.docs||[]).find(x=>x.status==='confirmed'); if(d){db.journals.push({id:'OLD'+d.id,dt:today(),dr:'العملاء',cr:'المبيعات',cc:'عام',amt:50,desc:'قيد قديم',ref:d.id})} return 'ok'`,
+  '١١': `const _p=window.__post; window.__post=function(id){ const r=_p(id); (db.journals||[]).forEach(j=>{delete j.ref}); return r }; return 'ok'`,
   '١٠': `db.docs.push({id:'NAN',type:'invoice',no:'INV-NAN',date:today(),partner:__party('cust'),status:'confirmed',total:'نص',lines:[{item:__item(),qty:'x',price:'y'}]}); save(); return 'ok'`
 };
 
