@@ -222,6 +222,27 @@ function receivablesTotal(){ return lfTotalOpen('sales')||0 }
 function payablesTotal(){ return lfTotalOpen('purchase')||0 }
 
 /* ---------- the dashboard ---------- */
+/* ---------- «ابدأ من هنا»: تلات خطوات بس، وبتختفي أول ما يبقى فيه بيانات ---------- */
+function emptyStart(){
+  try{
+    const items=(db.items||[]).length;
+    const docs=((db.purInvoices||[]).length+(db.salesInvoices||[]).length+(db.docs||[]).length);
+    if(items>0||docs>0)return '';
+    const step=(n,title,sub,label,fn)=>`<div class="sh-step">
+        <span class="sh-n">${n}</span>
+        <div class="sh-tx"><b>${esc2(title)}</b><span>${esc2(sub)}</span></div>
+        <button class="btn sec sh-btn" onclick="${fn}">${esc2(label)}</button></div>`;
+    return `<div class="card start-here">
+      <div class="sh-h"><h3>🚀 ${T('ابدأ من هنا','Start here')}</h3>
+        <span class="cmuted">${T('تلات خطوات والنظام يبقى شغال','three steps and you are running')}</span></div>
+      ${step(1,T('عرّف صنف','Add an item'),T('الكود والاسم وسعر البيع — الباقي بعدين','code, name and selling price; the rest later'),T('افتح الأصناف','Open items'),"go('inv','it')")}
+      ${step(2,T('سجّل أول فاتورة شراء','Record your first purchase'),T('عشان المخزون يبقى فيه رصيد','so the stock has a balance'),T('فاتورة مشتريات','Purchase invoice'),"go('pur','pi')")}
+      ${step(3,T('اعمل أول فاتورة بيع','Make your first sale'),T('من الأصناف اللي عندك','from the items you added'),T('فاتورة مبيعات','Sales invoice'),"go('sales','si')")}
+      <div class="cmuted sh-foot">${T('الشاشة دي بتختفي لوحدها أول ما يبقى عندك أصناف أو فواتير.','This block disappears on its own once you have items or invoices.')}</div>
+    </div>`;
+  }catch(e){return ''}
+}
+
 function dashHome(){
   const main=$1('#main');
   const mt=monthlyTotals(6), cf=cashByMonth(6);
@@ -289,6 +310,7 @@ function dashHome(){
 
   const dLabel=new Date().toLocaleDateString(LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   main.innerHTML=`
+  ${emptyStart()}
   <div class="hero">
     <div class="h-l">
       <div class="h-kicker">${T('لوحة التحكم','Dashboard')} · ${esc2(dLabel)}</div>
