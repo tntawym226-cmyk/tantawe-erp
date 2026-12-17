@@ -357,6 +357,15 @@ function docSaveDraft(){
   docStore();toast(T('تم حفظ المسودة','Draft saved'),'ok');
 }
 function docConfirmSave(){
+  try{ __docConfirmSave() }
+  catch(e){
+    const m=String(e&&e.message||'');
+    /* a business rule speaks Arabic to the user; anything else goes to the console */
+    if(/[\u0600-\u06ff]/.test(m))toast(m,'bad');
+    else { console.error('[confirm]',e); toast(T('حصل خطأ غير متوقع. جرب تاني، ولو اتكرر بلّغ الدعم.','Unexpected error'),'bad') }
+  }
+}
+function __docConfirmSave(){
   if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}
   if(!DOC.lines.some(l=>l.item&&l.qty)){toast(T('أضف صنفاً واحداً على الأقل','Add at least one product line'),'bad');return}
   docStore();

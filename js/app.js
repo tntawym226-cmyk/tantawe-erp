@@ -6,6 +6,9 @@ const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTy
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
 function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'YYYY-MM-DD',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash',slipShowPrices:false}};
 COLL.forEach(c=>d[c]=[]);
+ /* a brand-new book must already carry the structures the ledger writes into,
+    otherwise the first confirmation crashes on db.docs being undefined */
+ d.docs=[];d.docSeq={};
  d.channels=[{name:'الخزينة النقدية',type:'خزينة',accNo:'',balance:0}];
 d.aiNotes=[];d.aiLog=[];d.customFields=[];
 d.coa=[['1','الأصول','أصول','',0],['11','الأصول المتداولة','أصول','1',0],['1101','الخزينة','أصول','11',0],['1102','البنوك','أصول','11',0],['1103','العملاء','أصول','11',0],['1104','المخزون','أصول','11',0],['12','الأصول الثابتة','أصول','1',0],['2','الالتزامات','التزامات','',0],['2101','الموردون','التزامات','2',0],['2102','ضريبة القيمة المضافة','التزامات','2',0],['3','حقوق الملكية','حقوق ملكية','',0],['3101','رأس المال','حقوق ملكية','3',0],['3102','الأرباح المرحلة','حقوق ملكية','3',0],['4','الإيرادات','إيرادات','',0],['4101','إيرادات المبيعات','إيرادات','4',0],['4102','إيرادات متنوعة وأرباح أخرى','إيرادات','4',0],['5','المصروفات','مصروفات','',0],['5101','تكلفة المشتريات','مصروفات','5',0],['5102','الرواتب والأجور','مصروفات','5',0],['5103','مصاريف عمومية وإدارية','مصروفات','5',0],['5104','مصاريف إيجار وصيانة','مصروفات','5',0]].map(a=>({code:a[0],name:a[1],type:a[2],parent:a[3],openBal:a[4]}));
