@@ -18,8 +18,46 @@ d.groups=[{name:'مدير عام',perms:'all'},{name:'محاسب',perms:'acc,sal
 d.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'acc1',password:'123',group:'محاسب'}];
 d.dynReports=[{name:'أرصدة الأصناف الحالية',coll:'items',cols:['code','name','wh','qty','cost','price'],filters:[],group:'',agg:'',aggCol:''},{name:'فواتير المبيعات الآجلة',coll:'salesInvoices',cols:['id','dt','cust','item','qty','total'],filters:[{k:'pay',op:'eq',v:'آجل'}],group:'',agg:'',aggCol:''}];
 return d}
-let db=(()=>{if(DEMO)return demoSeed();try{const p=JSON.parse(localStorage.getItem(K));if(p){const s=seed();return{...s,...p,settings:{...s.settings,...p.settings}}}}catch(e){}return seed()})();
-const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
+/* ---- one local book per activity ----
+   every book lives under its own key, so a second activity on the same browser
+   can never read the first one's rows. A pointer says which book is active. */
+const ACTIVE_KEY=K+':active', TKEY=K+'::';
+const storeKey=tk=>TKEY+tk;
+const newTenantKey=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dbCounts=d=>({docs:(d.docs||[]).length,customers:(d.customers||[]).length,vendors:(d.vendors||[]).length,items:(d.items||[]).length,journals:(d.journals||[]).length,coa:(d.coa||[]).length});
+const sameCounts=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+function bookOf(tk){
+  if(!tk)return null;
+  try{const p=JSON.parse(localStorage.getItem(storeKey(tk))||'null');if(!p)return null;const s=seed();return{...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk}}catch(e){return null}
+}
+/* one-time adoption of the old single-blob book, with a backup and a count check */
+function migrateLegacyBook(){
+  let raw=null;try{raw=localStorage.getItem(K)}catch(e){}
+  if(!raw)return null;
+  let p;try{p=JSON.parse(raw)}catch(e){return null}
+  const prof=(p.license&&p.license.profile)||{};
+  const tk=String(p.tenantKey||prof.email||prof.company||'local').trim().toLowerCase().replace(/[^a-z0-9\u0600-\u06ff@._-]+/g,'-')||'local';
+  try{localStorage.setItem(TKEY+'backup::'+today(),raw)}catch(e){}
+  const s=seed();
+  const merged={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};
+  try{localStorage.setItem(storeKey(tk),JSON.stringify(merged))}catch(e){return null}
+  let back=null;try{back=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){}
+  if(!back||!sameCounts(dbCounts(merged),dbCounts(back)))return null;   // never switch on a mismatch
+  try{localStorage.setItem(ACTIVE_KEY,tk)}catch(e){}
+  return merged;
+}
+let db=(()=>{
+  if(DEMO)return demoSeed();
+  try{
+    const tk=localStorage.getItem(ACTIVE_KEY);
+    if(tk){const b=bookOf(tk);if(b)return b}
+    const m=migrateLegacyBook();if(m)return m;
+  }catch(e){}
+  return seed();
+})();
+const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
+  try{if(!db.tenantKey)db.tenantKey='local';localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));localStorage.setItem(ACTIVE_KEY,db.tenantKey)}catch(e){}
+  if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+S().currency;
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
@@ -357,7 +395,13 @@ function trial(){
 /* ---------- الواجهة ---------- */
 let view={m:null,t:null},sessTimer;
 function doLogin(e){e.preventDefault();const u=db.users.find(x=>x.username==lu.value.trim()&&x.password==lp.value);if(!u){lerr.classList.remove('hidden');return}db.session=u.username;save();boot()}
-function logout(){const s=(typeof sessGet==='function')?sessGet():null;db.session=null;save();if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}boot()}
+function logout(){const s=(typeof sessGet==='function')?sessGet():null;db.session=null;save();
+ if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}
+ /* leaving must not leave a pointer behind: the next person opening the browser
+    would land inside somebody else's book */
+ try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
+ const keep=db.tenantKey; db=seed(); db.tenantKey=keep;
+ boot()}
 function perms(){const u=db.users.find(x=>x.username==db.session),g=db.groups.find(x=>x.name==u?.group);return!g||g.perms=='all'?ALL.split(','):g.perms.split(',').map(x=>x.trim())}
 /* ---------- نسخة تجريبية ببيانات وهمية ---------- */
 function demoEnter(){location.href=location.pathname+'?demo=1'}
@@ -1792,6 +1836,8 @@ async function obSubmit(){
   if(pass!==pass2){OB.err=T.badpass2;obRender();return}
   const prof={company,person,phone,email,activity:v('ob_activity'),city:v('ob_city'),users:v('ob_users'),createdAt:new Date().toISOString(),lang};
   const btn=document.querySelector('#ob_go');if(btn){btn.disabled=true;btn.textContent='…'}
+  /* a new activity is a new book: nothing from the previous one may follow it */
+  db=seed();db.tenantKey=newTenantKey();
   db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
   S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
   db.session='admin';save();log('تسجيل نشاط جديد: '+company);
