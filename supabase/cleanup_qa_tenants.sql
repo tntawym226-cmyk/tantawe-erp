@@ -7,8 +7,8 @@
 -- طريقة الاستخدام:
 --   ١) شغّل القسم ١ بس، وشوف الجدول اللي بيطلع: كل مستأجر، عدد صفوفه،
 --      وهل هيتشال ولا محمي. راجعه قبل أي حاجة.
---   ٢) لو القايمة صح، افتح القسم ٢ واقرأ أول سطر فيه: لازم تحدد بنفسك
---      المفاتيح (slug) اللي هتتشال، مفيش حذف بالنمط لوحده.
+--   ٢) لو القايمة صح، افتح القسم ٢ وحط المفاتيح (slug) اللي هتتشال في
+--      v_kill بنفسك. مفيش حذف بالنمط لوحده.
 --   ٣) القسم ٢ بياخد نسخة JSON كاملة من بيانات المستأجر جوه
 --      platform_settings قبل الحذف، وبيطبع قبل/بعد.
 --
@@ -69,7 +69,7 @@ begin
 end $$;
 
 -- نتيجة منظّمة للعرض في محرر SQL (نفس البيانات، جدول بدل رسايل)
-select t.slug as tenant_code,
+select t.slug,
        t.name,
        t.status,
        to_char(t.created_at,'YYYY-MM-DD') as created,
@@ -87,9 +87,9 @@ select t.slug as tenant_code,
 -- ============================================================
 -- القسم ٢ — الحذف (مقفول)
 --
--- عشان يفتح، لازم تحدد بنفسك المفاتيح اللي هتتشال. مفيش نمط تلقائي هنا
--- بقصد: غلطة في نمط تمسح عميل. حط المفاتيح في المصفوفة تحت، وشيل علامة
--- التعليق عن السطر اللي بيحط مفتاح التأكيد، وبعدها شغّل البلوك.
+-- عشان يفتح، لازم تحدد بنفسك المفاتيح اللي هتتشال في المصفوفة v_kill تحت.
+-- مفيش نمط تلقائي بقصد: غلطة في نمط تمسح عميل. وطالما المصفوفة فاضية
+-- البلوك بيقول «مقفول» وبيخرج من غير ما يلمس أي حاجة.
 -- ============================================================
 do $$
 declare
@@ -98,7 +98,7 @@ declare
   v_guard text[] := array['tantawe','tantawe-erp','tantaweerp','demo'];
   v_tables text[] := array['workspaces','store_products','store_orders','admin_log',
                            'payment_requests','tenant_invites','data_audit'];
-  v_tbl text; v_n bigint; v_before bigint; v_after bigint;
+  v_tbl text; v_n bigint; v_before bigint; v_after bigint; v_rows jsonb;
   v_rec record; v_dump jsonb; v_backup_key text; v_skipped text := ''; v_deleted int := 0;
 begin
   if array_length(v_kill,1) is null then
@@ -114,18 +114,15 @@ begin
       continue;
     end if;
 
-    -- نسخة احتياطية كاملة قبل الحذف
+    -- نسخة احتياطية كاملة قبل الحذف: صفوف كل جدول + الأعضاء
     v_dump := jsonb_build_object('tenant', (select to_jsonb(t) from public.tenants t where t.id = v_rec.id),
                                  'taken_at', now(), 'tables', '{}'::jsonb);
     foreach v_tbl in array v_tables loop
       if exists(select 1 from information_schema.tables
                  where table_schema='public' and table_name=v_tbl) then
         execute format('select coalesce(jsonb_agg(to_jsonb(x)),''[]''::jsonb) from public.%I x where tenant_id = $1', v_tbl)
-          into v_dump := jsonb_set(v_dump, array['tables', v_tbl], jsonb_build_object('rows', v_dump->'tables'->v_tbl), true)
-          using v_rec.id;
-        -- السطر اللي فوق بيجهّز المفتاح؛ السطر اللي بعده بيحط الصفوف فعلاً
-        execute format('select coalesce(jsonb_agg(to_jsonb(x)),''[]''::jsonb) from public.%I x where tenant_id = $1', v_tbl)
-          into v_n using v_rec.id;
+          into v_rows using v_rec.id;
+        v_dump := jsonb_set(v_dump, array['tables', v_tbl], v_rows, true);
       end if;
     end loop;
     v_dump := jsonb_set(v_dump, '{members}',
