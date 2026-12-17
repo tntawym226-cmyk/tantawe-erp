@@ -985,3 +985,15 @@ tr:hover td{background:rgba(255,255,255,.06)}
 .pill{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
 .pill.on{background:var(--ok-soft);color:var(--ok);border-color:rgba(63,224,164,.34)}
 .pill.off{background:var(--bad-soft);color:var(--bad);border-color:rgba(255,128,114,.34)}
+
+/* ---- 390px: tables must grow and scroll, never squeeze a column into "00 ج.م" ---- */
+.tw>table,.table-wrap>table{min-width:max-content}
+.tw,.table-wrap{scrollbar-width:thin}
+@media (max-width:520px){
+  .tw,.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* a visible edge so the horizontal scroll is obvious, not accidental */
+  .tw::after,.table-wrap::after{content:"";display:block;height:2px}
+}
+/* ---- toasts sit above the fixed demo bar, and clear of it on phones ---- */
+.toasts{z-index:10050}
+@media (max-width:520px){.toasts{bottom:calc(var(--bottombar-h,0px) + 12px)}}
