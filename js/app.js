@@ -1,3 +1,30 @@
+function booksForUser(uid,email){
+  const mail=String(email||'').trim().toLowerCase();
+  const out=[];
+  for(const tk of allBookKeys()){
+    let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
+    if(!b)continue;
+    const owner=String(b.ownerUserId||''), bem=String((((b.license||{}).profile||{}).email)||'').trim().toLowerCase();
+    /* الإيميل هو الحكم: دفتر مكتوب عليه إيميل تاني مايظهرش لحسابنا ده، حتى لو
+       ownerUserId غلط بيقول إنه بتاعنا. ودفتر مالوش إيميل بيتعرف بالمالك. */
+    /* الفلترة بالإيميل بتستبعد بس الدفتر اللي إيميله **موجود ومختلف**.
+       دفتر مالوش إيميل (نسخة قديمة) يفضل مؤهّل — وإلا الفاضي الجديد يكسب. */
+    let mine=false;
+    if(bem) mine = !!mail && (bem===mail);
+    else mine = (!owner || !uid || owner===uid);   /* مالوش إيميل: مؤهّل إلا لو مختوم لحساب تاني */
+    if(!mine)continue;
+    const cnt=dbCounts(b);
+    out.push({key:tk,book:b,
+      name:((b.settings||{}).name||((b.license||{}).profile||{}).company||tk),
+      docs:(b.docs||[]).length,
+      /* صفوف الشغل بس: شجرة الحسابات موجودة في أي دفتر جديد، فمش دليل على شغل */
+      rows:(cnt.docs||0)+(cnt.customers||0)+(cnt.vendors||0)+(cnt.items||0)+(cnt.journals||0),
+      updated:String(b.updatedAt||b.savedAt||''), owner:owner, mail:bem});
+  }
+  /* الأغنى بيانات الأول، وبعده الأحدث — مش أول مفتاح في التخزين */
+  out.sort((a,b)=> (b.rows-a.rows) || (String(b.updated).localeCompare(String(a.updated))) );
+  return out;
+}
 const K='tantawe_erp_v2',$=s=>document.querySelector(s),today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
@@ -38,19 +65,26 @@ function allBookKeys(){
   return out;
 }
 function bookForUser(uid,email){
+  if(!uid&&!String(email||'').trim())return null;
+  /* الترتيب بيتأكد هنا كمان، مش في booksForUser بس: أي قايمة جاية من بره
+     متتكلش على ترتيبها، والدفتر اللي فيه شغل هو اللي يكسب */
+  const list=booksForUser(uid,email).slice().sort((x,y)=>
+    ((y.rows||0)-(x.rows||0)) || String(y.updated||'').localeCompare(String(x.updated||'')));
+  if(!list.length)return null;
+  /* أكتر من دفتر فيهم بيانات = المستخدم يختار، مش إحنا */
+  const withData=list.filter(x=>x.rows>0);
+  const best=list[0];
+  return {key:best.key, book:best.book, candidates:withData.length>1?withData:[], all:list};
+}
+/* ربط الدفتر بالحساب بيحصل وقت الفتح بس، وبإيميل مطابق أو دفتر مالوش إيميل */
+function bindBookToUser(key,uid,email){
+  const b=bookOf(key); if(!b||!uid)return false;
   const mail=String(email||'').trim().toLowerCase();
-  if(!uid&&!mail)return null;
-  for(const tk of allBookKeys()){
-    let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
-    if(!b)continue;
-    const owner=String(b.ownerUserId||'');
-    const bem=String(((b.license||{}).profile||{}).email||'').trim().toLowerCase();
-    if((uid&&owner===uid)||(mail&&bem&&bem===mail)){
-      if(uid&&!b.ownerUserId){b.ownerUserId=uid;try{localStorage.setItem(storeKey(tk),JSON.stringify(b))}catch(e){}}
-      return {key:tk,book:b};
-    }
-  }
-  return null;
+  const bem=String((((b.license||{}).profile||{}).email)||'').trim().toLowerCase();
+  if(mail&&bem&&bem!==mail)return false;   /* إيميل مختلف = مش بتاعه */
+  b.ownerUserId=uid;                        /* إيميل مطابق = الختم الغلط يتصلح */
+  try{localStorage.setItem(storeKey(key),JSON.stringify(b))}catch(e){return false}
+  return true;
 }
 /* every book this account can open, for the switch-activity screen */
 function adoptPendingBook(){
@@ -64,6 +98,16 @@ function adoptPendingBook(){
   try{localStorage.setItem(ACTIVE_KEY,pb.key)}catch(e){}
   AUTH.pendingBook=null; AUTH.open=false; save(); boot();
 }
+function pickBook(key){
+  const su=(typeof sessGet==='function')?sessGet():null;
+  const uid=(su&&su.user&&su.user.id)||'', mail=(su&&su.user&&su.user.email)||'';
+  const b=bookOf(key); if(!b)return;
+  AUTH.pickBook=null; AUTH.open=false;
+  db=b; db.tenantKey=key; db.session=db.session||'admin';
+  bindBookToUser(key,uid,mail);
+  try{localStorage.setItem(ACTIVE_KEY,key)}catch(e){}
+  save(); boot();
+}
 function switchBook(key){
   const su=(typeof sessGet==='function')?sessGet():null;
   const uid=(su&&su.user&&su.user.id)||'', mail=String((su&&su.user&&su.user.email)||'').toLowerCase();
@@ -76,17 +120,7 @@ function switchBook(key){
   try{localStorage.setItem(ACTIVE_KEY,key)}catch(e){}
   save(); toast('اتحوّلت لنشاط: '+((db.settings||{}).name||''),'ok'); boot();
 }
-function booksForUser(uid,email){
-  const mail=String(email||'').trim().toLowerCase();
-  const out=[];
-  for(const tk of allBookKeys()){
-    let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
-    if(!b)continue;
-    const owner=String(b.ownerUserId||''), bem=String(((b.license||{}).profile||{}).email||'').trim().toLowerCase();
-    if((uid&&owner===uid)||(mail&&bem&&bem===mail)) out.push({key:tk,name:((b.settings||{}).name||((b.license||{}).profile||{}).company||tk),docs:(b.docs||[]).length});
-  }
-  return out;
-}
+
 function bookOf(tk){
   if(!tk)return null;
   try{const p=JSON.parse(localStorage.getItem(storeKey(tk))||'null');if(!p)return null;const s=seed();return{...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk}}catch(e){return null}
@@ -126,7 +160,9 @@ const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(type
        book that names a different account, even if it has no owner field yet */
     if(suid&&db.ownerUserId&&db.ownerUserId!==suid)return;
     if(suid&&bem&&semail&&bem!==semail)return;
-    if(suid&&!db.ownerUserId)db.ownerUserId=suid;
+    /* الختم بالـuid بس لو الدفتر مالوش إيميل مختلف — ده اللي كان بيختم دفتر
+       حساب تاني بجلسة كانت شغالة ساعتها */
+    if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
     if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
   if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
@@ -621,18 +657,50 @@ function boot(){
  const bookMail=String((((db.license||{}).profile||{}).email)||'').trim().toLowerCase();
  const foreignBook=!!(sessUid&&((db.ownerUserId&&db.ownerUserId!==sessUid)||(bookMail&&sessMail&&bookMail!==sessMail)));
  if(foreignBook){
-   /* the pointer belongs to somebody else: drop it and start from the account's own book */
    try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
    const foreignKey=db.tenantKey;                    /* the book this browser was left on */
    const found=bookForUser(sessUid,(sess.user||{}).email);
-   const mine=found?found.book:bookOf('u:'+sessUid);
-   db=mine||seed(); db.tenantKey=found?found.key:('u:'+sessUid); db.ownerUserId=sessUid; db.session=mine?(db.session||null):null;
-   if(!mine){
-     /* never silently open an empty book over a book that exists on this machine */
-     const other=bookOf(foreignKey);
-     const on=other?(((other.settings||{}).name)||(((other.license||{}).profile||{}).company)||''):'';
-     AUTH.pendingBook=on?{key:foreignKey,name:on}:null;
+   /* أكتر من دفتر فيهم بيانات: المستخدم يختار، والدفتر اللي فيه شغل يتقدّم */
+   if(found&&found.candidates&&found.candidates.length){
+     AUTH.pickBook=found.candidates.map(x=>({key:x.key,name:x.name,docs:x.docs,rows:x.rows}));
      login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return;
+   }
+   if(found){
+     /* دفتر الحساب نفسه: يتفتح بشغله، والربط يتسجل على الإيميل المطابق بس */
+     db=found.book; db.tenantKey=found.key; db.session=db.session||'admin';
+     bindBookToUser(found.key,sessUid,(sess.user||{}).email);
+     try{localStorage.setItem(ACTIVE_KEY,found.key)}catch(e){}
+     save();
+     const on2=!!db.session;
+     login.classList.toggle('hidden',on2);app.classList.toggle('hidden',!on2);
+     if(on2){cname.textContent=S().name;
+       who.textContent='👤 '+((db.license.profile&&db.license.profile.person)||db.session);
+       view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
+       render();licPaint();cloudSyncOnBoot();}
+     return;
+   }
+   /* مفيش دفتر للحساب: ممنوع نعمل واحد من نفسنا — بنسأل */
+   const other=bookOf(foreignKey);
+   const on=other?(((other.settings||{}).name)||(((other.license||{}).profile||{}).company)||''):'';
+   /* الدفتر الغريب يتشال من الذاكرة كمان، مش من الشاشة بس: مايفضلش محمّل
+      في db وإحنا بنسأل، ولا يتكتب عليه بالغلط */
+   db=seed(); db.tenantKey='pending'; db.session=null;
+   AUTH.pendingBook=on?{key:foreignKey,name:on}:null;
+   login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return;
+ }
+ /* حتى لو الدفتر المفتوح مسجّل باسمنا، لو على الجهاز دفتر تاني لنفس الحساب
+    فيه شغل أكتر، ده اللي يتفتح — مش أول تطابق ولا مؤشر قديم */
+ if(sessUid){
+   const better=bookForUser(sessUid,(sess.user||{}).email);
+   if(better&&better.key!==db.tenantKey){
+     if(better.candidates&&better.candidates.length){
+       AUTH.pickBook=better.candidates.map(x=>({key:x.key,name:x.name,docs:x.docs,rows:x.rows}));
+       login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return;
+     }
+     db=better.book; db.tenantKey=better.key; db.session=db.session||'admin';
+     bindBookToUser(better.key,sessUid,(sess.user||{}).email);
+     try{localStorage.setItem(ACTIVE_KEY,better.key)}catch(e){}
+     save();
    }
  }
  const on=!!db.session;
@@ -2267,6 +2335,11 @@ function authRender(){
       '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+
       /* NB: inside authRender the name T is the OB_TXT dictionary, so the shared
          translator must be reached as window.T here */
+      (AUTH.pickBook&&AUTH.pickBook.length?`<div class="ai-warn" style="margin-top:8px">
+        <b>${T('عندك أكتر من دفتر على الجهاز ده — اختار اللي تفتحه','You have more than one book on this device - pick one')}</b>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+        ${AUTH.pickBook.map((b,i)=>`<button class="btn ${i===0?'':'sec'}" onclick="pickBook('${esc2(b.key)}')">${esc2(b.name)} — ${b.docs} ${T('مستند','docs')}</button>`).join('')}
+        </div></div>`:'')+
       (AUTH.pendingBook?`<div class="ai-warn" style="margin-top:8px">${T('فيه على الجهاز دفتر باسم','There is a book on this device named')} <b>${esc2(AUTH.pendingBook.name)}</b>.
         ${T('تحب تفتحه على الحساب ده؟','Open it under this account?')}
         <div style="display:flex;gap:8px;margin-top:8px">
