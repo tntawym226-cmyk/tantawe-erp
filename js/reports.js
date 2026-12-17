@@ -327,6 +327,5 @@ function installReportTabs(){
       {id:'age',title:'أعمار الديون',icon:'clock',custom:agingView},
       {id:'vat',title:'تقرير الضريبة',icon:'shield',custom:vatView}
     );
-    rep.tabs.push({id:'bal',title:'تقييم المخزون',icon:'box',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','التكلفة','القيمة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',fmtNum(i.qty,0),fmtNum(i.cost||0),fmtNum((+i.qty||0)*(+i.cost||i.price||0))])})});
   }
 }
