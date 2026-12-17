@@ -8,6 +8,7 @@ with a header. Run this after editing either source file:
     python3 supabase/build_install.py
 """
 import pathlib
+import re
 
 here = pathlib.Path(__file__).resolve().parent
 setup = (here / 'setup.sql').read_text(encoding='utf-8')
@@ -36,14 +37,20 @@ tail = """
 --   * the last table lists any policy on these tables that this file did
 --     not create. It must be empty. If it is not, read the policy and
 --     drop it, or one stale rule can widen access past the tenant rules.
---   * make the first customer and make yourself the owner:
---       insert into public.tenants(name, slug) values ('اسم النشاط','slug');
---       insert into public.tenant_members(tenant_id, user_id)
---         select id, '<auth user id>' from public.tenants where slug='slug';
---       insert into public.platform_owners(user_id, note) values ('<your auth user id>','owner');
---     the ids are on the Authentication page of the project.
+--   * make the first customer and make yourself the owner: run
+--     supabase/first_customer.sql after creating the two users in
+--     Authentication. It takes four values and finds the ids itself.
 -- ============================================================
 """
+
+# the same block, on its own, for a project that already ran install.sql
+mark = re.search(r'-- >>> tenant_default\n(.*?)-- <<< tenant_default', multi, re.S)
+if mark:
+    (here / 'patch_tenant_default.sql').write_text(
+        '-- Run this once on a project that already ran install.sql before\n'
+        '-- the workspaces trigger existed. Safe to run twice.\n\n'
+        + mark.group(1).strip() + '\n', encoding='utf-8')
+    print('wrote', here / 'patch_tenant_default.sql')
 
 (here / 'install.sql').write_text(header + setup.rstrip() + '\n\n' + multi.rstrip() + tail, encoding='utf-8')
 print('wrote', here / 'install.sql')
