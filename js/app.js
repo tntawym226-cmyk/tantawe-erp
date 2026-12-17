@@ -39,7 +39,7 @@ function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO
 COLL.forEach(c=>d[c]=[]);
  /* a brand-new book must already carry the structures the ledger writes into,
     otherwise the first confirmation crashes on db.docs being undefined */
- d.docs=[];d.docSeq={};
+ d.docs=[];d.docSeq={};d.schema=3;   /* دفتر جديد = أحدث سكيمة، فالترحيل مبيشتغلش عليه */
  d.channels=[{name:'الخزينة النقدية',type:'خزينة',accNo:'',balance:0}];
 d.aiNotes=[];d.aiLog=[];d.customFields=[];
 d.coa=[['1','الأصول','أصول','',0],['11','الأصول المتداولة','أصول','1',0],['1101','الخزينة','أصول','11',0],['1102','البنوك','أصول','11',0],['1103','العملاء','أصول','11',0],['1104','المخزون','أصول','11',0],['12','الأصول الثابتة','أصول','1',0],['2','الالتزامات','التزامات','',0],['2101','الموردون','التزامات','2',0],['2102','ضريبة القيمة المضافة','التزامات','2',0],['3','حقوق الملكية','حقوق ملكية','',0],['3101','رأس المال','حقوق ملكية','3',0],['3102','الأرباح المرحلة','حقوق ملكية','3',0],['4','الإيرادات','إيرادات','',0],['4101','إيرادات المبيعات','إيرادات','4',0],['4102','إيرادات متنوعة وأرباح أخرى','إيرادات','4',0],['5','المصروفات','مصروفات','',0],['5101','تكلفة المشتريات','مصروفات','5',0],['5102','الرواتب والأجور','مصروفات','5',0],['5103','مصاريف عمومية وإدارية','مصروفات','5',0],['5104','مصاريف إيجار وصيانة','مصروفات','5',0]].map(a=>({code:a[0],name:a[1],type:a[2],parent:a[3],openBal:a[4]}));
@@ -889,7 +889,11 @@ function repView(B,tb){const R=tb.rep();B.innerHTML=`<div class="card"><div styl
 
 function setView(B,tb){
   const g=SET.find(x=>x.id==tb.settings);
-  if(g.customSettings){g.customSettings(B);return}
+  if(g&&g.customSettings){g.customSettings(B);return}
+  if(!g){ /* تاب بيشاور على مجموعة إعدادات مش موجودة: نعرض الشاشة الصح بدل ما نقع */
+    if(typeof brandView==='function'){brandView(B,tb);return}
+    B.innerHTML='<div class="card"><h3>'+esc2(tb.title)+'</h3><p class="sub">الشاشة دي مش متظبطة على مجموعة إعدادات.</p></div>';return
+  }
   const hint=k=>SET_HINTS[k]?'<div class="set-hint">'+SET_HINTS[k]+'</div>':'';
   const cell=f=>{
     if(f.t=='b')return '<div class="set-cell"><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'>'+esc(f.l)+'</label>'+hint(f.k)+'</div>';
@@ -2302,6 +2306,7 @@ async function accAfterSignIn(isNew){
       if(dbHasData(db)){try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}}
       const base=seed();
       db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+      db.schema=Math.max(+db.schema||0,+base.schema||0,3);
       if(!db.license)db.license={};db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
       save();log('تم تحميل بيانات الحساب من السحابة');
     }else if(dbHasData(db)){
@@ -2321,6 +2326,7 @@ async function cloudSyncOnBoot(){
     try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
     const base=seed();
     db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+    db.schema=Math.max(+db.schema||0,+base.schema||0,3);
     if(!db.license)db.license={};db.license.syncAt=remote;
     try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
     log('تم تحديث بياناتك من السحابة');

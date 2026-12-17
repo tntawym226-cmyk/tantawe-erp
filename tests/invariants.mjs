@@ -248,6 +248,25 @@ const CHECKS = [
             measured: 'لحظة UTC='+utc+' · بعد نص الليل بالقاهرة='+afterMid+' · قبل نص الليل='+beforeMid
               +' · تاريخ الفاتورة='+docDate+' · نسخة احتياطية='+snapKey}`],
 
+  ['١٧) ترحيل المستندات القديمة مبيضاعفش الصفوف الموجودين', `
+    localStorage.clear();
+    db=seed(); delete db.schema;
+    db.tenantKey=newTenantKey();
+    db.license={profile:{company:'شركة ترحيل',email:'mg@x.test'}};
+    const ln=[{item:'صنف',desc:'',qty:1,price:200,disc:0,tax:true,wh:'المخزن الرئيسي'}];
+    db.docs=[{id:'BILL-1',no:'BILL-1',type:'bill',uuid:'u-1',status:'confirmed',date:today(),partner:'مورد',lines:ln,total:228},
+             {id:'INV-1',no:'INV-1',type:'invoice',uuid:'u-2',status:'confirmed',date:today(),partner:'عميل',lines:ln,total:228}];
+    db.salesInvoices=[{id:'INV-1',dt:today(),cust:'عميل',item:'صنف',qty:1,price:200,disc:0,total:228,pay:'آجل'}];
+    db.purInvoices=[{id:'BILL-1',dt:today(),vnd:'مورد',item:'صنف',qty:1,price:200,disc:0,total:228}];
+    save();
+    const before=(db.docs||[]).length;
+    migrateDocs();                      // الترحيل القديم بيشتغل تاني (schema ضايع)
+    const after=(db.docs||[]).length;
+    const legacy=(db.docs||[]).filter(d=>d.legacy).length;
+    const uniq=new Set((db.docs||[]).map(d=>d.type+'|'+d.no)).size;
+    return {ok: before===2 && after===2 && legacy===0 && uniq===2,
+            measured: 'قبل='+before+' · بعد الترحيل='+after+' · صفوف legacy مضافة='+legacy+' · أرقام فريدة='+uniq}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -271,6 +290,19 @@ const CHECKS = [
 
 // one sabotage per check: the matching check must FAIL on it
 const BREAKS = {
+  '١٧': `// الترحيل بالنسخة القديمة: بيضيف من غير ما يسأل إذا كان موجود
+    window.migrateDocs=function(){
+      if(db.schema>=3)return;
+      if(!Array.isArray(db.docs))db.docs=[];
+      const push=(type,src,map)=>{(db[src]||[]).forEach(r=>{const m=map(r);
+        db.docs.push(Object.assign({id:r.id||m.no,no:r.id||m.no,type,date:today(),due:today(),partner:m.partner,
+          lines:m.lines,status:'confirmed',paid:0,notes:'',createdAt:new Date().toISOString(),legacy:true},m.extra||{}));});};
+      const line=(r,tax)=>({item:r.item||'',desc:'',qty:+r.qty||1,price:+r.price||0,disc:+r.disc||0,tax:tax,wh:r.wh||''});
+      push('invoice','salesInvoices',r=>({no:r.id,partner:r.cust,lines:[line(r,true)]}));
+      push('bill','purInvoices',r=>({no:r.id,partner:r.vnd,lines:[line(r,true)]}));
+      db.schema=3;
+    }; return 'ok'`,
+
   '١٦': `window.today=()=>new Date().toISOString().slice(0,10); return 'ok'`,
   '١٥': `window.snapRestore=async function(){ return true }; return 'ok'`,
   '١': `db.journals.push({id:'BRK',dt:today(),dr:'الخزينة',cr:'',cc:'عام',amt:999,desc:'طرف واحد بس'}); return 'ok'`,
@@ -324,7 +356,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

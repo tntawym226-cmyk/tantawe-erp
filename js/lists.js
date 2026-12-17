@@ -206,6 +206,17 @@ function saveRecordForm(tbId,index){
   const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   const {row,bad}=readForm(fs,'rf_');
   if(bad.length){toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');return}
+  /* الاسم مطلوب: عميل/مورد/صنف بلا اسم بيفسد كل تقرير بعده */
+  const NAME_REQ={customers:['name'],vendors:['name'],items:['name'],itemGroups:['name'],warehouses:['name'],branches:['name'],channels:['name'],employees:['name']};
+  const reqKeys=NAME_REQ[tb.coll]||[];
+  for(const k of reqKeys){
+    if(!String(row[k]||'').trim()){
+      const f=fs.find(x=>x.k===k)||{l:'الاسم'};
+      toast(T('اكتب ','Enter ')+fLabel(f)+T(' الأول — مش ممكن نحفظ سجل من غير اسم',' first - a record cannot be saved without a name'),'bad');
+      const el=document.getElementById('rf_'+k); if(el){el.focus();el.classList.add('bad')}
+      return;
+    }
+  }
   const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
   if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
   if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}

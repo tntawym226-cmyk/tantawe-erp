@@ -7,6 +7,27 @@
    label it recognises — so a new custom screen is translated too.
    ============================================================ */
 const EN_MORE={
+  /* وصف الوحدات واسم الشاشات اللي بتظهر في القايمة الجانبية */
+  'العملاء، عروض الأسعار، أوامر البيع والتسليم، الفواتير والتحصيل':'Customers, quotations, sales orders and delivery, invoices and collection',
+  'الموردون، عروض الأسعار، أوامر الشراء، الاستلام، الفواتير والمدفوعات':'Suppliers, quotations, purchase orders, receiving, bills and payments',
+  'الأصناف، المواقع، الدفعات، الأرصدة، الحركة والتقييم':'Products, locations, batches, balances, movement and valuation',
+  'العملاء، عروض الأسعار، أوامر البيع، الفواتير والتحصيل':'Customers, quotations, sales orders, invoices and collection',
+  'الموردون، أوامر الشراء، الفواتير والمدفوعات':'Suppliers, purchase orders, bills and payments',
+  'الأصناف، الأذون والجرد':'Products, stock receipts and counts',
+  'الدليل، القيود، الخزائن والمصروفات والإيرادات':'Chart of accounts, entries, cash, expenses and revenue',
+  'الموظفون، الحضور والرواتب':'Employees, attendance and payroll',
+  'الشركة، الفروع والمستخدمون':'Company, branches and users',
+  'كشوف الحسابات وتقارير الأداء':'Statements and performance reports',
+  'تحكم في كل جزء من النظام':'Control every part of the system',
+  'لوحة المالك':'Owner console',
+  'الاشتراك والدفع':'Subscription and payment',
+  'منشئ التقارير':'Report builder',
+  'المزامنة السحابية':'Cloud sync',
+  'التجربة':'Trial',
+  'تسجيل الخروج':'Sign out',
+  'تصدير نسخة من بياناتي':'Export a copy of my data',
+  'الشركة':'Company',
+
   /* modules and tabs */
   'الخصومات والمكافآت':'Bonuses & deductions','التقارير الديناميكية (إنشاء وتشغيل كويري)':'Dynamic reports (build and run a query)',
   'اللغة والتوقيت':'Language & timezone','الإعدادات العامة':'General settings','الإجازات':'Leaves','المخازن':'Warehouses',

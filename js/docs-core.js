@@ -20,9 +20,14 @@ function defaultChannel(){return (db.channels&&db.channels[0]&&db.channels[0].na
 function migrateDocs(){
   if(db.schema>=3)return;
   if(!Array.isArray(db.docs))db.docs=[];
+  /* الترحيل ده بيبني مستندات من المصفوفات القديمة. لو المستند موجود أصلًا
+     (بنفس النوع والرقم) مينفعش يتضاف تاني — ده كان بيضاعف سجل المستندات لما
+     db.schema يضيع في دورة مزامنة سحابية ويعيد الترحيل على بيانات فيها docs. */
+  const exists=(type,no)=>(db.docs||[]).some(d=>String(d.type)===String(type)&&String(d.no)===String(no)&&String(d.id)===String(no));
   const push=(type,src,map)=>{
     (db[src]||[]).forEach(r=>{
       const m=map(r);
+      if(exists(type,r.id||m.no))return;
       db.docs.push(Object.assign({
         id:r.id||m.no,no:r.id||m.no,type,date:r.dt||today(),due:r.dt||today(),partner:m.partner,
         lines:m.lines,status:'confirmed',paid:0,notes:'',warehouse:m.wh||((db.warehouses[0]||{}).name||''),
