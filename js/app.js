@@ -25,7 +25,10 @@ function booksForUser(uid,email){
   out.sort((a,b)=> (b.rows-a.rows) || (String(b.updated).localeCompare(String(a.updated))) );
   return out;
 }
-const K='tantawe_erp_v2',$=s=>document.querySelector(s),today=()=>new Date().toISOString().slice(0,10);
+const K='tantawe_erp_v2',$=s=>document.querySelector(s);
+/* التاريخ المحلي، مش UTC: بعد نص الليل في القاهرة UTC لسه اليوم اللي فات،
+   فكانت الفواتير والنسخ بتتأرخ بيوم غلط */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toLowerCase();
@@ -320,7 +323,7 @@ const SET_HINTS={
   autoJournal:'لو قافلها، الفواتير مش بتعمل قيد تلقائي وهتحتاج تسجّل القيود بنفسك',
   fyStart:'الشهر اللي السنة المالية تبدأ منه'
 };
-MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
+MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:(typeof bkView==='function'?bkView:backupView)},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 /* ---- tab diet (round 2): hidden from the strip and the module home, still
    reachable by go(m,id) so no existing button turns into a dead end. ---- */

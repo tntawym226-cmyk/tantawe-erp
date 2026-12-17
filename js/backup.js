@@ -155,7 +155,8 @@ function bkView(B){
   B.innerHTML=`${pageHead(T('النسخ الاحتياطي','Backups'),
     T('النظام بيحفظ نسخة من بياناتك كل يوم لوحده، وبتفضل هنا في المتصفح. لو حصل غلط في يوم، تقدر ترجّع نسخة اليوم اللي قبله بضغطة.',
       'The system saves a dated copy of your books once a day, kept here in the browser. If a day goes wrong, you can bring back an earlier copy with one click.'),
-    `<button class="btn sec" onclick="snapCSV()">${icon('print')} ${T('طباعة أو تصدير','Print or export')}</button>`, 'save')}
+    `<button class="btn sec" onclick="snapCSV()">${icon('print')} ${T('طباعة أو تصدير','Print or export')}</button>
+     <label class="btn sec" style="cursor:pointer">${T('استيراد ملف نسخة','Import a backup file')}<input type="file" accept=".json" hidden onchange="importBk(this)"></label>`, 'save')}
   <div class="kpis k4">
     <div class="kpi"><small>${T('آخر نسخة','Last snapshot')}</small><b style="font-size:20px">${last?esc2(last.date):T('لسه مفيش','none yet')}</b></div>
     <div class="kpi"><small>${T('عدد النسخ','Snapshots kept')}</small><b>${fmtNum(list.length,0)}</b></div>

@@ -211,6 +211,19 @@ const CHECKS = [
     localStorage.setItem('tantawe_session',JSON.stringify({access_token:'t',refresh_token:'r',expires_at:Date.now()+9e6,user:{id:'user-A',email:'a@x.test'}}));
     return {ok:true, measured:'seeded', reload:true}`],
 
+  ['١٥) نسخة احتياطية: بتتعمل، والرجوع بيرجّع البيانات زي ما كانت', `
+    db=seed(); db.tenantKey=newTenantKey();
+    db.license={profile:{company:'شركة نسخ',email:'bk@x.test'}};
+    db.customers=[{name:'أ'},{name:'ب'}]; save();
+    const took=snapTake(true); await new Promise(r=>setTimeout(r,500));
+    const key=((snapList()[0])||{}).key||'';
+    db.customers.push({name:'ج'}); save();
+    const before=(db.customers||[]).length;
+    const back=await snapRestore(key); await new Promise(r=>setTimeout(r,500));
+    const after=(db.customers||[]).length;
+    return {ok: !!took && !!key && back!==false && before===3 && after===2,
+            measured: 'اتعملت='+took+' المفتاح='+key+' · قبل الرجوع='+before+' · الرجوع='+(back!==false)+' · بعد الرجوع='+after}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -234,6 +247,7 @@ const CHECKS = [
 
 // one sabotage per check: the matching check must FAIL on it
 const BREAKS = {
+  '١٥': `window.snapRestore=async function(){ return true }; return 'ok'`,
   '١': `db.journals.push({id:'BRK',dt:today(),dr:'الخزينة',cr:'',cc:'عام',amt:999,desc:'طرف واحد بس'}); return 'ok'`,
   '٢': `db.journals.push({id:'BRK2',dt:today(),dr:'حساب مش موجود خالص',cr:'الخزينة',cc:'عام',amt:5,desc:'كسر متعمد'}); return 'ok'`,
   '٣': `__build(); const d=(db.docs||[]).find(x=>x.type==='invoice'); if(d)db.docs.push(Object.assign({},d)); return 'ok'`,
@@ -285,7 +299,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check
