@@ -134,7 +134,8 @@ function demoData(){
   d.audit=[];
   d.aiNotes=[];
   d.customFields=[];
-  d.dynReports=[{name:'أرصدة الأصناف الحالية',sql:'SELECT code, name, wh, qty, cost, price FROM items'}];
+  d.dynReports=[{name:'أرصدة الأصناف الحالية',coll:'items',cols:['code','name','wh','qty','cost','price'],filters:[],group:'',agg:'',aggCol:''},
+    {name:'فواتير المبيعات الآجلة',coll:'salesInvoices',cols:['id','dt','cust','qty','total'],filters:[{k:'pay',op:'eq',v:'آجل'}],group:'',agg:'',aggCol:''}];
   return d;
 }
 /* post the demo documents so stock and the ledger are consistent */

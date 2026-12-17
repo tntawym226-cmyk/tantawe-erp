@@ -15,6 +15,16 @@
 --     own cloud copy, which is a promise we make on the signup screen.
 -- ============================================================
 
+-- 0) the app's own table ------------------------------------------------------
+-- On an existing project this already exists and nothing happens here.
+create table if not exists public.workspaces (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null unique references auth.users(id) on delete cascade,
+  client_id  uuid,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
 -- 0) who is the system owner -------------------------------------------------
 create table if not exists public.owners (
   email      text primary key,

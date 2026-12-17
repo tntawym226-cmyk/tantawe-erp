@@ -15,7 +15,7 @@ d.currencies=[{name:'الجنيه المصري (EGP)',rate:1},{name:'الدول�
 d.fiscalYears=[{name:'2026',from:'2026-01-01',to:'2026-12-31',st:'مفتوحة'}];
 d.groups=[{name:'مدير عام',perms:'all'},{name:'محاسب',perms:'acc,sales,pur,rep'},{name:'مبيعات ومخازن',perms:'sales,inv,rep'}];
 d.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'acc1',password:'123',group:'محاسب'}];
-d.dynReports=[{name:'أرصدة الأصناف الحالية',sql:'SELECT code, name, wh, qty, cost, price FROM items'},{name:'فواتير المبيعات الآجلة',sql:"SELECT id, dt, cust, item, qty, total FROM salesInvoices WHERE pay = 'آجل'"}];
+d.dynReports=[{name:'أرصدة الأصناف الحالية',coll:'items',cols:['code','name','wh','qty','cost','price'],filters:[],group:'',agg:'',aggCol:''},{name:'فواتير المبيعات الآجلة',coll:'salesInvoices',cols:['id','dt','cust','item','qty','total'],filters:[{k:'pay',op:'eq',v:'آجل'}],group:'',agg:'',aggCol:''}];
 return d}
 let db=(()=>{if(DEMO)return demoSeed();try{const p=JSON.parse(localStorage.getItem(K));if(p){const s=seed();return{...s,...p,settings:{...s.settings,...p.settings}}}}catch(e){}return seed()})();
 const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}try{localStorage.setItem(K,JSON.stringify(db))}catch(e){};if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
@@ -129,7 +129,7 @@ const MODS=[
  {id:'r5',title:'المبيعات والمشتريات',icon:'📊',rep:()=>{const p=lfPnl('','');return{cols:['البند','المبلغ'],rows:[['إجمالي المبيعات',money(p.totalRevenue)],['إجمالي المشتريات',money(lfPurchasesPosted('',''))],['تكلفة المبيعات',money(p.totalCost)],['إجمالي الربح',money(p.gross)]]}}},
  {id:'r6',title:'الأرباح وتكلفة الرواتب والمصاريف',icon:'💹',rep:()=>findTab('is').rep()},
  {id:'r7',title:'الأصناف تحت حد الطلب',icon:'⚠️',rep:()=>({cols:['الصنف','الرصيد','حد الطلب'],rows:db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).map(i=>[i.name,i.qty,i.min||S().lowStock])})},
- {id:'dyn',title:'التقارير الديناميكية',icon:'⚡',custom:dynRepView}]},
+]},
 {id:'sys',name:'الإعدادات',icon:'⚙️',color:'#0f172a',sub:'تحكم في كل جزء من النظام',tabs:[]}];
 
 /* ---------- الإعدادات الموسعة ---------- */
@@ -712,76 +712,6 @@ function delCoa(code){
 }
 
 /* ---------- التقارير الديناميكية ---------- */
-function runDynamicSql(sql){
-  const m=sql.trim().match(/^select\s+([\s\S]+?)\s+from\s+([a-zA-Z0-9_]+)(?:\s+where\s+([\s\S]+))?;?$/i);
-  if(!m)throw new Error('صيغة الكويري المطلوبة: SELECT الأعمدة FROM اسم_الجدول [WHERE شرط]');
-  const [,rawCols,tbl,where]=m;
-  if(!Array.isArray(db[tbl]))throw new Error('الجدول "'+tbl+'" غير موجود');
-  let list=[...db[tbl]];
-  if(where){
-    const cond=where.trim();
-    const cm=cond.match(/^([a-zA-Z0-9_]+)\s*(=|!=|>|<|>=|<=|like)\s*(.+)$/i);
-    if(!cm)throw new Error('صيغة WHERE المدعومة: عمود = قيمة أو LIKE أو > أو <');
-    let [,col,op,val]=cm;
-    val=val.trim().replace(/^['"]|['"]$/g,'');
-    list=list.filter(r=>{
-      const lv=r[col];
-      if(op.toLowerCase()=='like')return String(lv??'').toLowerCase().includes(val.toLowerCase());
-      const numCmp=!isNaN(Number(lv))&&!isNaN(Number(val))&&val!=='';
-      const a=numCmp?Number(lv):String(lv??'');
-      const b=numCmp?Number(val):val;
-      if(op=='=')return a==b;
-      if(op=='!=')return a!=b;
-      if(op=='>')return a>b;
-      if(op=='<')return a<b;
-      if(op=='>=')return a>=b;
-      if(op=='<=')return a<=b;
-      return true;
-    });
-  }
-  const cols=rawCols.trim()=='*'?(list[0]?Object.keys(list[0]):['النتيجة']):rawCols.split(',').map(x=>x.trim());
-  const rows=list.map(r=>cols.map(c=>r[c]??''));
-  return {cols,rows};
-}
-
-function dynRepView(B){
-  B.innerHTML=`<div class="card"><h3>⚡ التقارير الديناميكية (إنشاء وتشغيل كويري)</h3>
-  <div class="grid" style="margin-bottom:10px">
-    <div><label>اسم التقرير</label><input id="dr_name" class="inp" placeholder="مثال: عملاء بحد ائتمان أعلى من 5000"></div>
-    <div><label>تقارير محفوظة سريعة</label><select id="dr_saved" class="inp"><option value="">— اختر تقريراً محفوظاً —</option>${db.dynReports.map((r,idx)=>`<option value="${idx}">${esc(r.name)}</option>`).join('')}</select></div>
-  </div>
-  <label style="font-weight:700;color:#475569;display:block;margin-bottom:6px">كويري الاستعلام (مثال: SELECT name, phone, limit FROM customers WHERE limit > 0)</label>
-  <textarea id="dr_sql" class="sql-box">SELECT code, name, wh, qty, cost, price FROM items</textarea>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-    <button class="btn" id="dr_run">▶ تشغيل الكويري</button>
-    <button class="btn sec" id="dr_save">💾 حفظ التقرير</button>
-    <button class="btn sec" onclick="printHtml($('#dr_name').value||'تقرير ديناميكي',$('#dr_out').innerHTML)">🖨️ طباعة النتيجة</button>
-  </div>
-  <div style="margin-top:10px;color:#64748b;font-size:11.5px">الجداول المتاحة: <code>items</code>, <code>customers</code>, <code>vendors</code>, <code>salesInvoices</code>, <code>purInvoices</code>, <code>expVouchers</code>, <code>revVouchers</code>, <code>journals</code>, <code>coa</code>, <code>fixedAssets</code>, <code>employees</code>, <code>channels</code></div>
-  </div>
-  <div class="card"><h3>نتيجة التقرير</h3><div id="dr_out" class="tw"></div></div>`;
-
-  const exec=()=>{
-    try{
-      const R=runDynamicSql($('#dr_sql').value);
-      $('#dr_out').innerHTML=`<table><thead><tr>${R.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}" class="empty">لا توجد بيانات مطابقة</td></tr>`}</tbody></table>`;
-    }catch(err){
-      $('#dr_out').innerHTML=`<div class="err">${esc(err.message)}</div>`;
-    }
-  };
-  $('#dr_run').onclick=exec;
-  $('#dr_saved').onchange=()=>{
-    const r=db.dynReports[+$('#dr_saved').value];
-    if(r){$('#dr_name').value=r.name;$('#dr_sql').value=r.sql;exec()}
-  };
-  $('#dr_save').onclick=()=>{
-    const nm=($('#dr_name').value||'').trim()||('تقرير '+(db.dynReports.length+1));
-    db.dynReports.push({name:nm,sql:$('#dr_sql').value});
-    save();log('حفظ تقرير ديناميكي: '+nm);render();
-  };
-  exec();
-}
-
 function backupView(B){B.innerHTML=`<div class="card"><h3>💾 النسخ الاحتياطي</h3><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportBk()">تصدير نسخة JSON</button><label class="btn sec" style="cursor:pointer">استيراد نسخة<input type="file" accept=".json" hidden onchange="importBk(this)"></label><button class="btn red" onclick="resetAll()">تفريغ النظام</button></div></div>`}
 function exportBk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='tantawe-backup-'+today()+'.json';a.click()}
 function importBk(el){const f=el.files[0];if(!f)return;f.text().then(x=>{try{db={...seed(),...JSON.parse(x)};save();boot();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح')}})}
