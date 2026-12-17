@@ -146,8 +146,8 @@ function brandView(B,tb){
     <div class="card">
       <div class="card-h"><h3>${T('الشعار','Logo')}</h3></div>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-        <div style="width:120px;height:120px;border:1px dashed #c7d4e8;border-radius:14px;display:grid;place-items:center;background:#f8fafd;overflow:hidden">
-          ${s.logo?`<img src="${s.logo}" style="max-width:100%;max-height:100%;object-fit:contain">`:`<span style="color:#94a3b8;font-size:11.5px">${T('لا شعار','No logo')}</span>`}
+        <div style="width:120px;height:120px;border:1px dashed var(--line);border-radius:14px;display:grid;place-items:center;background:var(--surface-2);overflow:hidden">
+          ${s.logo?`<img src="${s.logo}" style="max-width:100%;max-height:100%;object-fit:contain">`:`<span style="color:var(--muted);font-size:11.5px">${T('لا شعار','No logo')}</span>`}
         </div>
         <div style="display:grid;gap:8px">
           <label class="btn sec sm" style="cursor:pointer">${icon('download')} ${T('ارفع صورة','Upload image')}

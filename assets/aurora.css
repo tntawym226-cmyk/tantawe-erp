@@ -924,3 +924,64 @@ body.demo{--bottombar-h:104px}
   .modal{align-items:flex-start;padding-top:12px}
   .modal>div{max-height:calc(100dvh - var(--bottombar-h) - 24px)}
 }
+
+/* ============================================================
+   THEME SWEEP (2026-12-17): every rule in app.css/theme.css that
+   still hard-coded a light background is re-pointed at a theme
+   variable here. No component may paint its own colour.
+   Guarded by tests/theme_audit.mjs + tests/theme_static.mjs
+   ============================================================ */
+.lform{background:var(--bg)}
+.inp{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.inp:focus{background:var(--surface);border-color:var(--brand);color:var(--ink)}
+.tile:hover{background:var(--surface-2)}
+.strip button{background:var(--surface-2);border-color:var(--line);color:var(--ink-2)}
+.chk{background:var(--surface-2);border-color:var(--line)}
+th{background:var(--surface-2);color:var(--ink)}
+td{border-top:1px solid var(--line-2)}
+tr:nth-child(even) td{background:rgba(255,255,255,.028)}
+tr:hover td{background:rgba(255,255,255,.06)}
+.tree .nd:hover{background:rgba(255,255,255,.06)}
+.cmb-list{background:var(--bg-2);border-color:var(--line)}
+.cmb-item:hover,.cmb-item.active{background:rgba(255,255,255,.08)}
+.modal>div{background:var(--bg-2)}
+#aiPanel{background:linear-gradient(180deg,rgba(12,26,23,.99),rgba(6,16,14,.99))}
+.ai-msg{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.ai-msg.sys{background:var(--info-soft);border-color:rgba(99,184,255,.32);color:var(--ink)}
+.ai-msg.err{background:var(--bad-soft);border-color:rgba(255,128,114,.34);color:#ffd9d4}
+.ai-tbl tr:nth-child(even) td{background:rgba(255,255,255,.028)}
+.ai-tag{background:var(--brand-soft);color:var(--brand)}
+.ai-chip{background:var(--surface-2);border-color:var(--line);color:var(--ink-2)}
+.ai-chip:active,.ai-chip:hover{background:var(--brand-soft);color:var(--brand)}
+.ai-chips{background:var(--surface);border-top:1px solid var(--line)}
+.ai-input{background:var(--surface)}
+.ai-input textarea{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.ai-input textarea:focus{background:var(--surface);border-color:var(--brand)}
+.ai-field input,.ai-field select,.ai-field textarea{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.ai-chg{background:var(--surface-2);border-color:var(--warn);color:var(--ink)}
+.ai-guide{background:var(--surface-2);border-color:var(--line)}
+.ai-warn,.ai-prop{background:var(--warn-soft);border-color:var(--warn);color:var(--ink)}
+#onboard,#auth{background:var(--bg)}
+.ob-field input,.ob-field select{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.ob-field input:focus,.ob-field select:focus{background:var(--surface);border-color:var(--brand)}
+.ob-err{background:var(--bad-soft);border-color:rgba(255,128,114,.34);color:#ffd9d4}
+.ob-trial{background:var(--info-soft);border-color:rgba(99,184,255,.32);color:var(--ink)}
+.ob-feats div{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.lic-note{background:var(--warn-soft);border-color:var(--warn);color:var(--ink)}
+.lic-note.info{background:var(--info-soft);border-color:rgba(99,184,255,.32);color:var(--ink)}
+.lic-kv{background:var(--surface-2);border-color:var(--line)}
+#supBar{color:var(--ink)}
+#supBar button{background:rgba(255,255,255,.14);color:var(--ink)}
+.kpi{background:var(--surface);border-color:var(--line)}
+.kpi small{color:var(--muted)}
+.app{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.tile{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.card{background:var(--surface);border-color:var(--line);box-shadow:none}
+.gs-results{background:var(--bg-2);border-color:var(--line)}
+.btn.sec:hover,.chip:hover,.icon-btn:hover{background:var(--surface-2);color:var(--ink)}
+.inp.err{background:var(--bad-soft);border-color:var(--bad)}
+
+/* status pills: light chips were unreadable on the dark skin */
+.pill{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.pill.on{background:var(--ok-soft);color:var(--ok);border-color:rgba(63,224,164,.34)}
+.pill.off{background:var(--bad-soft);color:var(--bad);border-color:rgba(255,128,114,.34)}

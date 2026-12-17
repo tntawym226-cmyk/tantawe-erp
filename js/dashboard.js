@@ -356,7 +356,7 @@ function dashHome(){
         <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#3fe0a4'},{k:'31-60',v:ag[1],color:'#8fe3c8'},{k:'61-90',v:ag[2],color:'#ffc266'},{k:'90+',v:ag[3],color:'#ff8072'}])}</div>
         <div style="flex:1;display:grid;gap:7px">
           ${[['0-30','#3fe0a4',ag[0]],['31-60','#8fe3c8',ag[1]],['61-90','#ffc266',ag[2]],['90+','#ff8072',ag[3]]].map(([lb,c,v])=>
-            `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
+            `<div data-viz="1" style="display:flex;align-items:center;gap:8px;font-size:12px">
               <span style="width:9px;height:9px;border-radius:99px;background:${c}"></span>
               <span style="color:var(--muted);font-weight:800;min-width:44px">${lb}</span>
               <b class="mono" style="margin-inline-start:auto">${money2(v)}</b></div>`).join('')}

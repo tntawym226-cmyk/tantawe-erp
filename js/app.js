@@ -1400,7 +1400,7 @@ function aiSettings(){
      '<div style="margin-top:4px"><b>٢.</b> الصقه هنا واضغط حفظ. مجاني، وبيتخزن في متصفحك بس.</div></div>'+
      '<div class="ai-field" style="margin-top:8px"><input id="ai_key_inp" type="password" autocomplete="off" placeholder="'+(has?'مفتاح محفوظ — الصق مفتاحاً جديداً لتغييره':'الصق المفتاح هنا')+'"></div>'+
      '<div class="ai-actions"><button class="ai-btn pri" onclick="aiSaveKey()">حفظ</button><button class="ai-btn" onclick="aiPing()">اختبار الاتصال</button>'+(has?'<button class="ai-btn red" onclick="aiClearKey()">مسح المفتاح</button>':'')+'</div>'
-   : '<div class="ai-field" style="margin-top:10px"><label>مفتاح Google Gemini (مقفول)</label><input type="password" disabled placeholder="🔒 مقفول — لازم توافق على التحذير الأول" style="background:#f1f5f9;color:#94a3b8;cursor:not-allowed"></div>'+
+   : '<div class="ai-field" style="margin-top:10px"><label>مفتاح Google Gemini (مقفول)</label><input type="password" disabled placeholder="🔒 مقفول — لازم توافق على التحذير الأول" style="background:var(--surface-2);color:var(--muted);cursor:not-allowed"></div>'+
      '<div class="ai-lim">مفيش أي بيانات بتخرج من جهازك دلوقتي، والحقل ده هيتفتح بس بعد ما توافق بنفسك على الوضع الذكي من الزرار اللي فوق.</div>';
   AI.setNode=aiSay('<h4>⚙️ إعدادات المساعد</h4>'+warn+keyBox+
    '<div class="ai-lim" style="margin-top:8px"><b>حدود بصراحة:</b> الخطة المجانية محدودة بعدد الطلبات في الدقيقة واليوم، ولو خلص الحد هعمل بالوضع المحلي. البيانات في هذا المتصفح فقط، فأنا لا أرى أي جهاز آخر. والمفتاح في متصفح على صفحة ثابتة مناسب لاستخدامك الشخصي، لكن لو هتشارك اللينك مع حد تاني لازم يتشال.</div>');
