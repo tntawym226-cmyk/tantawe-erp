@@ -15,7 +15,7 @@ const PROVE = args.includes('--prove');
 const URL_ = (args.find(a => a.startsWith('--url=')) || '').split('=')[1] || 'http://localhost:8899/index.html?demo=1';
 const PORT = 9700 + Math.floor(Math.random() * 200);
 const chrome = spawn('/usr/bin/google-chrome', ['--headless=new','--no-sandbox','--disable-gpu','--hide-scrollbars',
-  `--remote-debugging-port=${PORT}`,'--user-data-dir=/tmp/cdp-inv-'+PORT,'about:blank'], { stdio: 'ignore' });
+  `--remote-debugging-port=${PORT}`,'--user-data-dir=/tmp/cdp-inv-'+PORT,'about:blank'], { stdio: 'ignore', env: {...process.env, TZ:'Africa/Cairo'} });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const getJSON = path => new Promise((res, rej) => {
   http.get({ host: '127.0.0.1', port: PORT, path }, r => { let d=''; r.on('data',c=>d+=c); r.on('end',()=>{try{res(JSON.parse(d))}catch(e){rej(e)}}); }).on('error', rej);
@@ -224,6 +224,30 @@ const CHECKS = [
     return {ok: !!took && !!key && back!==false && before===3 && after===2,
             measured: 'اتعملت='+took+' المفتاح='+key+' · قبل الرجوع='+before+' · الرجوع='+(back!==false)+' · بعد الرجوع='+after}`],
 
+  ['١٦) التاريخ محلي (القاهرة) مش UTC — في الفاتورة والنسخة الاحتياطية', `
+    const RealDate=Date;
+    const at=iso=>{ window.Date=class extends RealDate{ constructor(...a){ if(a.length===0) super(iso); else super(...a) } static now(){ return new RealDate(iso).getTime() } }; };
+    const utcOf=iso=>new Date(iso).toISOString().slice(0,10);
+    // بعد نص الليل في القاهرة = اليوم اللي فات في UTC
+    at('2026-12-17T22:30:00Z');
+    const afterMid=typeof today==='function'?today():'?';
+    // وقبل نص الليل بالليل
+    at('2026-12-18T10:00:00Z');
+    const beforeMid=typeof today==='function'?today():'?';
+    // فاتورة + نسخة احتياطية بنفس اللحظة اللي UTC فيها 17
+    at('2026-12-17T22:30:00Z');
+    db=seed(); db.tenantKey=newTenantKey(); db.license={profile:{company:'شركة تاريخ',email:'tz@x.test'}};
+    const id=__mk('invoice',[{item:__item(),qty:1,price:10}],__party('cust'));
+    const docDate=(db.docs.find(x=>x.id===id)||{}).date||'';
+    snapTake(true); await new Promise(r=>setTimeout(r,400));
+    const snapKey=((snapList()[0])||{}).key||'';
+    window.Date=RealDate;
+    const utc=utcOf('2026-12-17T22:30:00Z');
+    return {ok: afterMid==='2026-12-18' && beforeMid==='2026-12-18' && docDate==='2026-12-18'
+              && snapKey==='tantawe_snap_2026-12-18' && utc==='2026-12-17',
+            measured: 'لحظة UTC='+utc+' · بعد نص الليل بالقاهرة='+afterMid+' · قبل نص الليل='+beforeMid
+              +' · تاريخ الفاتورة='+docDate+' · نسخة احتياطية='+snapKey}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -247,6 +271,7 @@ const CHECKS = [
 
 // one sabotage per check: the matching check must FAIL on it
 const BREAKS = {
+  '١٦': `window.today=()=>new Date().toISOString().slice(0,10); return 'ok'`,
   '١٥': `window.snapRestore=async function(){ return true }; return 'ok'`,
   '١': `db.journals.push({id:'BRK',dt:today(),dr:'الخزينة',cr:'',cc:'عام',amt:999,desc:'طرف واحد بس'}); return 'ok'`,
   '٢': `db.journals.push({id:'BRK2',dt:today(),dr:'حساب مش موجود خالص',cr:'الخزينة',cc:'عام',amt:5,desc:'كسر متعمد'}); return 'ok'`,
@@ -299,7 +324,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

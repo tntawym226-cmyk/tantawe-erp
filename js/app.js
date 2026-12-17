@@ -28,7 +28,8 @@ function booksForUser(uid,email){
 const K='tantawe_erp_v2',$=s=>document.querySelector(s);
 /* التاريخ المحلي، مش UTC: بعد نص الليل في القاهرة UTC لسه اليوم اللي فات،
    فكانت الفواتير والنسخ بتتأرخ بيوم غلط */
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* دالة تصريح مش const: عشان الاختبار يقدر يستبدلها ويوسّخها (سابراج) */
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toLowerCase();
@@ -124,9 +125,29 @@ function switchBook(key){
   save(); toast('اتحوّلت لنشاط: '+((db.settings||{}).name||''),'ok'); boot();
 }
 
+/* دفاع: مستند بنفس الـid مرتين في نفس الدفتر = سطر مكرر في الشاشات والتقارير.
+   بنشيله مرة واحدة عند التحميل وبنسجّل إن ده حصل، بدل ما يفضل مخفي. */
+function dedupeDocs(b){
+  if(!b||!Array.isArray(b.docs))return 0;
+  const seen=new Set(), out=[];
+  b.docs.forEach(d=>{
+    const k=String((d&&(d.id||d.no))||'');
+    if(k&&seen.has(k))return;
+    if(k)seen.add(k);
+    out.push(d);
+  });
+  const removed=b.docs.length-out.length;
+  if(removed>0){
+    b.docs=out;
+    b.logs=Array.isArray(b.logs)?b.logs:[];
+    b.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — اتشال '+removed+' مستند مكرر من السجل'});
+    b.logs=b.logs.slice(0,80);
+  }
+  return removed;
+}
 function bookOf(tk){
   if(!tk)return null;
-  try{const p=JSON.parse(localStorage.getItem(storeKey(tk))||'null');if(!p)return null;const s=seed();return{...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk}}catch(e){return null}
+  try{const p=JSON.parse(localStorage.getItem(storeKey(tk))||'null');if(!p)return null;const s=seed();const b={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};dedupeDocs(b);return b}catch(e){return null}
 }
 /* one-time adoption of the old single-blob book, with a backup and a count check */
 function migrateLegacyBook(){

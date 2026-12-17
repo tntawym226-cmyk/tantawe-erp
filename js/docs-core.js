@@ -69,7 +69,9 @@ function docTotals(d){
     l._net=net; l._tax=tx; l._total=net+tx;
     untaxed+=net; disc+=dsc; tax+=tx;
   });
-  return {untaxed,disc,tax,total:untaxed+tax,lines:(d.lines||[]).length};
+  /* التقريب على خانتين وقت الحساب: 28.000000000000004 مش رقم بيتعرض لعميل */
+  const r2=n=>Math.round((+n||0)*100)/100;
+  return {untaxed:r2(untaxed),disc:r2(disc),tax:r2(tax),total:r2(untaxed+tax),lines:(d.lines||[]).length};
 }
 function docCost(d){
   /* the cost of what leaves the shelf is the weighted average at this moment */
