@@ -5,7 +5,7 @@
    became. The database decides who may open what (tenant rules + RLS);
    this screen is the door, not the lock.
    ============================================================ */
-const OC={view:'list',tenants:null,tenant:null,book:null,coll:'',audit:[],err:'',msg:'',busy:false,q:'',edit:null,note:'',demo:null};
+const OC={view:'list',tenants:null,tenant:null,book:null,coll:'',audit:[],err:'',msg:'',busy:false,q:'',edit:null,note:'',demo:null,sub:null};
 const ocAllowed=()=>DEMO||!!(typeof OWN!=='undefined'&&OWN.isOwner);
 const ocMoney=v=>typeof money==='function'?money(v):v;
 
@@ -29,9 +29,9 @@ function ocSeedDemo(){
     vendors:[],channels:[{name:'الخزينة',type:'نقدية',balance:15400}]};
   OC.demo={
     tenants:[
-      {tenant_id:'demo-1',name:(db.settings&&db.settings.name)||'شركة تنتوي',slug:'tantawe',status:'active',books:1,last_change:'2026-12-17T09:20:00'},
-      {tenant_id:'demo-2',name:'شركة الدلتا للمقاولات',slug:'delta',status:'active',books:1,last_change:'2026-12-16T15:05:00'},
-      {tenant_id:'demo-3',name:'مطعم البركة',slug:'baraka',status:'active',books:1,last_change:'2026-12-11T11:40:00'}
+      {tenant_id:'demo-1',name:(db.settings&&db.settings.name)||'شركة تنتوي',slug:'tantawe',status:'active',books:1,last_change:'2026-12-17T09:20:00',plan:'نسخة كاملة',paid_until:'2027-06-30'},
+      {tenant_id:'demo-2',name:'شركة الدلتا للمقاولات',slug:'delta',status:'active',books:1,last_change:'2026-12-16T15:05:00',plan:'نسخة كاملة',paid_until:'2026-11-30'},
+      {tenant_id:'demo-3',name:'مطعم البركة',slug:'baraka',status:'active',books:1,last_change:'2026-12-11T11:40:00',plan:null,paid_until:null}
     ],
     books:{'demo-1':main,'demo-2':second,'demo-3':third},
     audit:[
@@ -53,6 +53,11 @@ async function ocLoad(){
   try{
     const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
     OC.tenants=await rpc('owner_list_tenants',{},s.access_token)||[];
+    try{
+      const subs=await sbFetch('/rest/v1/tenants?select=id,plan,paid_until',{token:s.access_token})||[];
+      const byId={};subs.forEach(x=>{byId[String(x.id)]=x});
+      OC.tenants.forEach(t=>{const m=byId[String(t.tenant_id)];if(m){t.plan=m.plan;t.paid_until=m.paid_until}});
+    }catch(e){}
     const rows=await sbFetch('/rest/v1/data_audit?select=id,at,tenant_id,table_name,row_key,action,actor,actor_kind,note,old_row,new_row&order=at.desc&limit=200',{token:s.access_token});
     OC.audit=rows||[];
     OC.err='';
@@ -88,18 +93,71 @@ function ocListHtml(){
     ${OC.err?`<div class="ob-err" style="margin-bottom:10px">${esc(OC.err)}</div>`:''}
     <input class="inp" style="max-width:320px" placeholder="${T('دوّر باسم العميل...','search a customer...')}" value="${esc(OC.q)}" oninput="OC.q=this.value;ocPaint()">
     <div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr>
-      <th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
+      <th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('الاشتراك','Subscription')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
     </tr></thead><tbody>
     ${rows.length?rows.map(t=>`<tr>
       <td><b>${esc(t.name)}</b></td>
       <td dir="ltr" style="font-size:11.5px;color:#64748b">${esc(t.slug||'')}</td>
       <td><span class="pill ${t.status==='active'?'on':'off'}">${t.status==='active'?T('مفتوح','active'):T('موقوف','paused')}</span></td>
+      <td style="font-size:11.5px;white-space:nowrap">${ocSubCell(t)}</td>
       <td>${t.books==null?'—':t.books}</td>
       <td style="font-size:11.5px">${t.last_change?esc(String(t.last_change).slice(0,16).replace('T',' ')):'—'}</td>
-      <td><button class="btn sec" style="padding:5px 10px" onclick="ocOpen('${esc(t.tenant_id)}')">${T('افتح بياناته','open')}</button></td>
-    </tr>`).join(''):`<tr><td colspan="6" class="empty">${T('مفيش عملاء مطابقين','No customers match')}</td></tr>`}
+      <td style="white-space:nowrap"><button class="btn sec" style="padding:5px 10px" onclick="ocOpen('${esc(t.tenant_id)}')">${T('افتح بياناته','open')}</button>
+        <button class="btn sec" style="padding:5px 10px" onclick="ocSubEdit('${esc(t.tenant_id)}')">${T('الاشتراك','subscription')}</button></td>
+    </tr>`).join(''):`<tr><td colspan="7" class="empty">${T('مفيش عملاء مطابقين','No customers match')}</td></tr>`}
     </tbody></table></div>
+    ${OC.sub?ocSubPanel():''}
   </div>`;
+}
+
+/* ---------- الاشتراك: باقة وتاريخ انتهاء لكل عميل ---------- */
+function ocSubCell(t){
+  const d=t.paid_until;
+  if(!d)return `<span class="cmuted">${T('مش مفعّل','not activated')}</span>`;
+  const left=Math.round((new Date(d+'T00:00:00')-new Date(new Date().toISOString().slice(0,10)+'T00:00:00'))/86400000);
+  const on=left>=0, soon=on&&left<=14;
+  return `<b>${esc(t.plan||T('بدون اسم','no plan'))}</b><br><span style="color:${on?(soon?'#ffb020':'var(--brand)'):'#ff8a8a'}">${esc(d)} · ${on?(soon?T('باقي '+left+' يوم',''+left+' days left'):T('باقي '+left+' يوم',''+left+' days left')):T('منتهي من '+Math.abs(left)+' يوم','ended '+Math.abs(left)+' days ago')}</span>`;
+}
+function ocSubEdit(tid){
+  const t=(OC.tenants||[]).find(x=>String(x.tenant_id)===String(tid));if(!t)return;
+  OC.sub={tenant_id:tid,name:t.name,plan:t.plan||'',paid_until:t.paid_until||''};
+  ocPaint();
+}
+function ocSubCancel(){OC.sub=null;ocPaint()}
+function ocSubPanel(){
+  const s=OC.sub;
+  return `<div class="card" style="margin-top:12px"><h3>💳 ${T('اشتراك','Subscription')} — ${esc(s.name||'')}</h3>
+    <div class="ai-lim" style="margin:0 0 10px">${T('الباقة وتاريخ آخر يوم للعميل ده. بعد التاريخ ده البرنامج بيفضل يفتح وبياناته تتقرا وتتصدّر، والحفظ بس بيتقفل لحد ما تحدّده من هنا.','This customer plan and last paid day. After that date the program still opens and the data stays readable and exportable; only saving is off until you set a new date here.')}</div>
+    <div class="grid">
+      <div><label>${T('الباقة','Plan')}</label><input id="oc_sub_plan" class="inp" value="${esc(s.plan)}" placeholder="${T('مثال: نسخة كاملة','e.g. Full edition')}"></div>
+      <div><label>${T('آخر يوم مدفوع','Paid until')}</label><input id="oc_sub_date" class="inp" type="date" value="${esc(s.paid_until)}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn" onclick="ocSubSave()">💾 ${T('احفظ','save')}</button>
+      <button class="btn sec" onclick="ocSubCancel()">${T('إلغاء','cancel')}</button>
+    </div></div>`;
+}
+async function ocSubSave(){
+  const s=OC.sub;if(!s)return;
+  const plan=(document.getElementById('oc_sub_plan')||{}).value||'';
+  const d=(document.getElementById('oc_sub_date')||{}).value||'';
+  const row=(OC.tenants||[]).find(x=>String(x.tenant_id)===String(s.tenant_id));
+  if(DEMO){
+    if(row){row.plan=plan||null;row.paid_until=d||null}
+    OC.sub=null;OC.msg=T('اتحفظ في الديمو','saved in the demo');ocPaint();return;
+  }
+  try{
+    const ses=await accEnsure();if(!ses)throw new Error('سجّل الدخول الأول');
+    await rpc('owner_set_subscription',{p_tenant:s.tenant_id,p_plan:plan||null,p_paid_until:d||null},ses.access_token);
+    if(row){row.plan=plan||null;row.paid_until=d||null}
+    OC.sub=null;OC.msg=T('اتحفظ الاشتراك','Subscription saved');
+    if(typeof toast==='function')toast(OC.msg,'ok');
+  }catch(e){
+    OC.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')
+      ? T('شغّل subscription.sql في Supabase الأول.','Run subscription.sql in Supabase first.')
+      : (e.message||String(e));
+  }
+  ocPaint();
 }
 
 /* ---------- screen: one customer's book ---------- */

@@ -2049,7 +2049,7 @@ function licPaint(){
 }
 function dirAttr(v){return /^\d+\s*-\s*\d+$/.test(String(v||''))?' dir="ltr"':''}
 function accSettingsView(B){
-  if(DEMO){B.innerHTML='<div class="card"><h3>🔎 نسخة تجريبية</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. أي حاجة تضيفها أو تعدّلها هنا مش بتتحفظ ومش بتتبعت لأي حساب، وبيانات جهازك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div></div>';return}
+  if(DEMO){B.innerHTML='<div class="card"><h3>🔎 نسخة تجريبية</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. أي حاجة تضيفها أو تعدّلها هنا مش بتتحفظ ومش بتتبعت لأي حساب، وبيانات جهازك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div><div class="cmuted" style="font-size:12px;margin-top:10px">💳 '+T('الاشتراك بيظهر بعد ما تعمل حسابك.','The subscription appears once you have an account.')+'</div></div>';return}
   const s=licState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
   const syncTxt=!cloudReady()?'غير مفعّلة (تحتاج إعداد المشروع)':(sess?'مفعّلة':'مفعّلة — غير مسجّل الدخول');
   B.innerHTML='<div class="card"><h3>☁️ الحساب والمزامنة</h3><div class="lic-grid">'+
