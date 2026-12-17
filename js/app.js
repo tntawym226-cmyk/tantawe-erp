@@ -59,7 +59,14 @@ let db=(()=>{
   return seed();
 })();
 const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
-  try{if(!db.tenantKey)db.tenantKey='local';localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));localStorage.setItem(ACTIVE_KEY,db.tenantKey)}catch(e){}
+  try{if(!db.tenantKey)db.tenantKey='local';
+    const su=(typeof sessGet==='function')?sessGet():null;
+    const suid=(su&&su.user&&su.user.id)||'';
+    /* never write into a book that belongs to another account */
+    if(db.ownerUserId&&suid&&db.ownerUserId!==suid)return;
+    if(suid&&!db.ownerUserId)db.ownerUserId=suid;
+    localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
+    if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
   if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+S().currency;
@@ -268,6 +275,7 @@ const inferAccType=a=>/مورد/.test(a)?'التزامات':/عميل|خزينة
 const inferAccParent=a=>inferAccType(a)==='أصول'?'1':inferAccType(a)==='التزامات'?'2':inferAccType(a)==='إيرادات'?'4':'5';
 const chan=(nm,dv)=>{
   if(!nm)throw new Error('حركة على خزينة بدون اسم');
+  if(!isFinite(+dv))throw new Error('مبلغ غير صالح على الخزينة: '+dv);   /* never poison a balance with NaN */
   let x=db.channels.find(c=>c.name==nm);
   if(!x){x={name:nm,type:'خزينة',accNo:'',balance:0};db.channels.push(x);try{log('خزينة جديدة: '+nm)}catch(e){}}
   x.balance=(+x.balance||0)+dv;
@@ -380,11 +388,11 @@ const H={
  fixedAssets:r=>{
    const life=+r.lifeYears||0;
    if(life>0&&!r.rate)r.rate=+(((100/life)).toFixed(2));
-   if(r.acc)jr('شراء أصل ثابت: '+r.name,r.acc,db.channels[0]?.name||'الخزينة',r.val);
+   if(r.acc)jr('شراء أصل ثابت: '+r.name,r.acc,db.channels[0]?.name||'الخزينة',r.val,r.id||r.no);
  },
  depreciations:r=>{
    const a=db.fixedAssets.find(x=>x.name==r.asset);
-   if(a){a.accDep=(+a.accDep||0)+r.amt;jr('إهلاك أصل: '+r.asset,a.depAcc||'المصروفات',a.acc||'الأصول الثابتة',r.amt)}
+   if(a){a.accDep=(+a.accDep||0)+r.amt;jr('إهلاك أصل: '+r.asset,a.depAcc||'المصروفات',a.acc||'الأصول الثابتة',r.amt,r.id||r.no)}
  },
  payrolls:r=>{let tot=sum(db.employees,'sal');if(S().hrAdj)tot+=sum(db.penBon.filter(x=>x.type=='مكافأة'),'amt')-sum(db.penBon.filter(x=>x.type=='خصم'),'amt')-sum(db.advances,'amt');r.total=Math.max(0,tot)}};
 
@@ -540,6 +548,15 @@ function boot(){
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
  if(showOb){login.classList.add('hidden');app.classList.add('hidden');obRender();return}
  if(showAuth||AUTH.view=='newpass'){login.classList.add('hidden');app.classList.add('hidden');authRender();return}
+ const sess=(typeof sessGet==='function')?sessGet():null;
+ const sessUid=(sess&&sess.user&&sess.user.id)||'';
+ if(sessUid&&db.ownerUserId&&db.ownerUserId!==sessUid){
+   /* the pointer belongs to somebody else: drop it and start from the account's own book */
+   try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
+   const mine=bookOf('u:'+sessUid);
+   db=mine||seed(); db.tenantKey='u:'+sessUid; db.ownerUserId=sessUid; db.session=mine?(db.session||null):null;
+   if(!mine){login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return}
+ }
  const on=!!db.session;
  /* no session on a cloud build: the entry screen must offer sign-up, sign-in and
     the demo. The old local user/password box is only for an offline copy. */
@@ -2055,7 +2072,17 @@ async function accEnsure(){
 }
 async function accSignIn(email,password){
   const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
-  sessSet(sessFrom(j));await accAfterSignIn(false);return true;
+  const sess=sessFrom(j);
+  /* the book follows the account, never the pointer left on this browser */
+  const uid=(sess.user&&sess.user.id)||'';
+  if(uid&&db.ownerUserId&&db.ownerUserId!==uid){
+    const mine=bookOf('u:'+uid);
+    db=mine||seed(); db.tenantKey='u:'+uid;
+  }
+  db.ownerUserId=uid||db.ownerUserId||'';
+  sessSet(sess);
+  try{localStorage.setItem(ACTIVE_KEY,db.tenantKey)}catch(e){}
+  await accAfterSignIn(false);return true;
 }
 async function accSignOut(){
   const s=sessGet();

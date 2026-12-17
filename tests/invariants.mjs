@@ -155,6 +155,62 @@ const CHECKS = [
     });
     return {ok: missing.length===0, measured: 'مستندات مرحّلة بلا قيد='+missing.length+(missing[0]?(' أولها '+missing[0]):'')+' · إجمالي المرحّل='+(db.docs||[]).filter(d=>d.status==='confirmed').length}`],
 
+  ['١٢) مستأجر جديد على متصفح مستعمل = كل العدادات صفر', `
+    // book A with real rows on this browser
+    db=seed(); db.tenantKey=newTenantKey();
+    db.license={profile:{company:'مخبز النور',email:'a@x.test',person:'أ'},start:Date.now(),trialDays:15};
+    db.customers=[{name:'عميل أ'}]; db.items=[{name:'صنف أ',code:'A-1',qty:3,price:10}];
+    db.docs=[{id:'D1',type:'invoice',no:'INV-A1',date:today(),partner:'عميل أ',status:'confirmed',lines:[],total:10}];
+    save();
+    const aCounts=dbCounts(db), aKey=db.tenantKey;
+    logout(); await new Promise(r=>setTimeout(r,200));
+    const pointerAfterLogout=localStorage.getItem('tantawe_erp_v2:active');
+    // book B: a brand-new activity on the same browser
+    db=seed(); db.tenantKey=newTenantKey();
+    db.license={profile:{company:'شركة ب',email:'b@x.test'}}; save();
+    const bKey=db.tenantKey;
+    /* measure what actually landed in storage for B, not just memory */
+    const raw=localStorage.getItem('tantawe_erp_v2::'+bKey);
+    const storedExists=!!raw;
+    let b; try{ b=dbCounts(JSON.parse(raw||'{}')) }catch(e){ b=dbCounts(db) }
+    /* a new book legitimately starts with a chart of accounts; the rows that
+       must be zero are the ones that carry the previous tenant's work */
+    const zeros=['docs','customers','vendors','items','journals'].every(k=>b[k]===0);
+    return {ok: zeros && storedExists && pointerAfterLogout===null && aKey!==bKey,
+            measured: 'ب: docs='+b.docs+' customers='+b.customers+' items='+b.items+' journals='+b.journals+' · مؤشر بعد الخروج='+(pointerAfterLogout||'محذوف')+' · مفتاحين مختلفين='+(aKey!==bKey)+' · كتاب ب متخزن='+storedExists}`],
+
+  ['١٣) بروفايل قديم + خروج + «سجّل نشاطك» = الفورم ظاهر', `
+    db.license={profile:{company:'نشاط قديم',email:'old@x.test'},start:Date.now(),trialDays:15};
+    save(); boot(); await new Promise(r=>setTimeout(r,150));
+    if(typeof authShow==='function')authShow('signin');
+    await new Promise(r=>setTimeout(r,120));
+    if(typeof obStart==='function')obStart();
+    await new Promise(r=>setTimeout(r,250));
+    const o=document.querySelector('#onboard');
+    const shown=!!o && !o.classList.contains('hidden') && getComputedStyle(o).display!=='none';
+    const fields=o?o.querySelectorAll('input,select').length:0;
+    return {ok: shown && fields>=8, measured: 'ظاهر='+shown+' حقول='+fields}`],
+
+  ['١٤) جلسة أ ومؤشر على كتاب ب → مايشوفش بيانات ب', `
+    if(localStorage.getItem('__iso_phase')==='after'){
+      /* a fresh book is fine; what must never appear is the other account's rows */
+      const leakedDoc=(db.docs||[]).some(d=>String(d.no||'')==='INV-B1');
+      const leakedCust=(db.customers||[]).some(c=>String(c.name||'')==='عميل ب');
+      const owner=db.ownerUserId||'';
+      return {ok: !leakedDoc && !leakedCust && owner==='user-A',
+              measured:'فاتورة ب ظاهرة='+leakedDoc+' · عميل ب ظاهر='+leakedCust+' · مالك الكتاب='+owner+' · مستندات الكتاب='+((db.docs||[]).length)};
+    }
+    localStorage.setItem('__iso_phase','after');
+    localStorage.clear(); localStorage.setItem('__iso_phase','after');
+    db=seed(); db.tenantKey=newTenantKey(); db.ownerUserId='user-B';
+    db.license={profile:{company:'شركة الدلتا',email:'b@x.test'}};
+    db.customers=[{name:'عميل ب'}];
+    db.docs=[{id:'D1',type:'invoice',no:'INV-B1',date:today(),partner:'عميل ب',status:'confirmed',lines:[],total:10}];
+    save();
+    localStorage.setItem('tantawe_erp_v2:active',db.tenantKey);
+    localStorage.setItem('tantawe_session',JSON.stringify({access_token:'t',refresh_token:'r',expires_at:Date.now()+9e6,user:{id:'user-A',email:'a@x.test'}}));
+    return {ok:true, measured:'seeded', reload:true}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -185,6 +241,9 @@ const BREAKS = {
   '٥': `__build(); const d=(db.docs||[]).find(x=>x.status==='confirmed'); if(d){d.total=(+d.total||0)+5; save()} return 'ok'`,
   '٨': `__build(); const d=(db.docs||[]).find(x=>x.status==='confirmed'); if(d){db.journals.push({id:'OLD'+d.id,dt:today(),dr:'العملاء',cr:'المبيعات',cc:'عام',amt:50,desc:'قيد قديم',ref:d.id})} return 'ok'`,
   '١١': `const _p=window.__post; window.__post=function(id){ const r=_p(id); (db.journals||[]).forEach(j=>{delete j.ref}); return r }; return 'ok'`,
+  '١٤': `localStorage.setItem('__iso_phase','after'); return 'ok'`,
+  '١٢': `const _si=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ if(String(k).indexOf('tantawe_erp_v2::')===0)k='tantawe_erp_v2::shared'; return _si.call(this,k,v) }; return 'ok'`,
+  '١٣': `window.obStart=function(){OB.step=2;obRender();boot()}; return 'ok'`,
   '١٠': `db.docs.push({id:'NAN',type:'invoice',no:'INV-NAN',date:today(),partner:__party('cust'),status:'confirmed',total:'نص',lines:[{item:__item(),qty:'x',price:'y'}]}); save(); return 'ok'`
 };
 
@@ -202,12 +261,14 @@ async function page(){
     if(r.result&&r.result.exceptionDetails){const d=r.result.exceptionDetails;throw new Error((d.exception&&d.exception.description)||d.text)}
     return r.result&&r.result.result?r.result.result.value:null;
   };
-  const fresh=async()=>{
-    await send('Page.navigate',{url:URL_});
+  const fresh=async(url)=>{
+    await send('Page.navigate',{url:url||URL_});
     await sleep(2600);
     await evalJs(HELPERS+'\nreturn 1;');
   };
-  return {evalJs, fresh, close:()=>{ws.close();chrome.kill()}};
+  const preload=async js=>{ await send('Page.addScriptToEvaluateOnNewDocument',{source:js}); };
+  const reload=async()=>{ await send('Page.reload'); await sleep(2600); };
+  return {evalJs, fresh, preload, reload, close:()=>{ws.close();chrome.kill()}};
 }
 
 async function main(){
@@ -215,8 +276,10 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      await p.fresh();
-      const r=await p.evalJs(js);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0);
+      await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
+      let r=await p.evalJs(js);
+      if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check
       results.push({name, ok: !!(r&&r.ok), measured: r&&r.measured});
     }catch(e){ results.push({name, ok:false, measured:'EXC '+e.message.slice(0,120)}) }
   }

@@ -514,7 +514,18 @@ function exportAudit(){
 function docHistory(no){
   const rows=(db.audit||[]).filter(a=>String(a.id||'')===String(no)).slice().reverse();
   const actLab={create:['إضافة','Create'],edit:['تعديل','Edit'],delete:['حذف','Delete'],post:['ترحيل','Post'],cancel:['إلغاء','Cancel'],settle:['دفعة','Settlement']};
-  openModal(`<div style="font-size:13px;color:var(--muted);margin-bottom:8px">${T('كل حركة اتسجلت على المستند ده، بالترتيب.','Every recorded action on this document, in order.')}</div>
+  /* the accounting entry this document produced, by its own number */
+  const jes=(db.journals||[]).filter(j=>String(j.ref||'')===String(no));
+  const jeRows=[];
+  jes.forEach(j=>{
+    const lines=(Array.isArray(j.lines)&&j.lines.length)?j.lines:[{acc:j.dr,dr:j.amt,cr:0},{acc:j.cr,dr:0,cr:j.amt}];
+    lines.forEach(l=>jeRows.push([j.id,j.dt,l.acc,(+l.dr||0),(+l.cr||0),l.desc||j.desc||'']));
+  });
+  const jeHtml=jeRows.length?`<div class="card-h" style="margin-top:6px"><h3>${T('القيد المحاسبي','Accounting entry')}</h3></div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${T('القيد','Entry')}</th><th>${T('التاريخ','Date')}</th><th>${T('الحساب','Account')}</th><th>${T('مدين','Debit')}</th><th>${T('دائن','Credit')}</th></tr></thead>
+    <tbody>${jeRows.map(r=>`<tr><td class="mono">${esc2(r[0])}</td><td class="mono">${esc2(r[1])}</td><td>${esc2(r[2])}</td><td class="num">${r[3]?money2(r[3]):'—'}</td><td class="num">${r[4]?money2(r[4]):'—'}</td></tr>`).join('')}</tbody></table></div>`
+    :`<div class="ai-warn">${T('المستند ده مالوش قيد مرحّل.','This document has no posted entry.')}</div>`;
+  openModal(`${jeHtml}<div style="font-size:13px;color:var(--muted);margin:12px 0 8px">${T('كل حركة اتسجلت على المستند ده، بالترتيب.','Every recorded action on this document, in order.')}</div>
     <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${T('الوقت','When')}</th><th>${T('المستخدم','User')}</th><th>${T('العملية','Action')}</th><th>${T('التفاصيل','Details')}</th></tr></thead>
     <tbody>${rows.map(a=>{const al=actLab[a.action]||[a.action,a.action];
       return `<tr><td class="mono" style="white-space:nowrap">${new Date(a.ts).toLocaleString(LANG==='en'?'en-GB':'ar-EG')}</td>

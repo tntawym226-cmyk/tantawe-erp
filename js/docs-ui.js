@@ -219,7 +219,7 @@ function docOpen(id){
 }
 function docPreview(d){
   const t=docTotals(d);
-  openModal(`
+  openModal(`${d.status==='confirmed'?`<div class="ai-warn" style="margin-bottom:10px">🔒 ${T('المستند المرحّل مش بيتعدل. لو فيه غلط، الغِه وأصدر واحد جديد.','A posted document cannot be edited. If something is wrong, void it and issue a new one.')}</div>`:''}
     <div class="form-grid">
       <div class="field"><label>${(DOCS[d.type]||{}).side==='purchase'?T('المورد','Supplier'):T('العميل','Customer')}</label><div style="font-weight:800">${esc2(d.partner)}</div></div>
       <div class="field"><label>${T('التاريخ','Date')}</label><div class="mono">${typeof docDate==='function'?docDate(d.date):fmtDate(d.date)}</div></div>
