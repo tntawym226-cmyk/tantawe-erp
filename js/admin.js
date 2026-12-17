@@ -173,6 +173,7 @@ function brandView(B,tb){
           ${['A4','A5'].map(o=>`<option ${s.paper===o?'selected':''}>${o}</option>`).join('')}</select></div>
         <label class="chk"><input type="checkbox" ${s.askPrint?'checked':''} onchange="setS('askPrint',this.checked)"><span>${T('اطبع المستند بعد التأكيد','Print after confirming')}</span></label>
         <label class="chk"><input type="checkbox" ${s.showLogo!==false?'checked':''} onchange="setS('showLogo',this.checked)"><span>${T('أظهر الشعار في المطبوع','Show the logo on prints')}</span></label>
+        <label class="chk"><input type="checkbox" ${s.slipShowPrices===true?'checked':''} onchange="setS('slipShowPrices',this.checked)"><span>${T('إظهار الأسعار في أذون المخزن','Show prices on warehouse slips')}</span></label>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sec sm" onclick="previewInvoice()">${icon('print')} ${T('معاينة فاتورة','Preview an invoice')}</button>

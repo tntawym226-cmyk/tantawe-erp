@@ -92,6 +92,7 @@ function docView(B,tb){
               ${docChainButtons(d)}
               <button title="${T('فتح','Open')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
               <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
+              ${typeof slipKind==='function'&&slipKind(d.type)?`<button title="${esc2(slipLabel(d.type))}" onclick="printSlip('${d.id}')">${icon('box')}</button>`:''}
               ${d.status==='draft'?`<button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>`:d.status==='confirmed'?`<button title="${T('إلغاء المستند','Void document')}" onclick="voidDoc('${d.id}')">${icon('close')}</button>`:''}
             </td></tr>`}).join('')||`<tr><td colspan="8">${emptyState(T('لا مستندات','No documents'),'',
               `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>`)}</td></tr>`}
@@ -240,6 +241,7 @@ function docPreview(d){
      footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
        ${d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
        <button class="btn sec" onclick="closeModal();docPrint('${d.id}')">${icon('print')} ${T('طباعة','Print')}</button>
+       ${typeof slipButton==='function'?slipButton(d.id,d.type):''}
        <button class="btn sec" onclick="docSend('${d.id}')">📤 ${T('إرسال','Send')}</button>
        ${d.status==='confirmed'?docNextTypes(d.type).map(n=>`<button class="btn dark" onclick="closeModal();docFrom('${d.id}','${n.type}')">${icon('arrow')} ${n.label}</button>`).join(''):''}
        ${d.status==='confirmed'?`<button class="btn red" onclick="closeModal();cancelDoc('${d.id}')">${T('إلغاء المستند','Cancel document')}</button>`:''}`});
