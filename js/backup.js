@@ -4,26 +4,63 @@
    browser, rotated, with a restore that puts one back and re-syncs it. */
 
 const SNAP_PRE='tantawe_snap_';
+const SNAP_IDX='tantawe_snap_index';
 const SNAP_DAILY=7, SNAP_WEEKLY=8, SNAP_MAX=16;
+const SNAP_DB='tantawe-backups', SNAP_STORE='snapshots';
 
-function snapKeys(){
-  const out=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
-    if(k&&k.indexOf(SNAP_PRE)===0)out.push(k)}}catch(e){}
-  return out.sort().reverse();
+/* The copies live in IndexedDB, not localStorage: a shop with a year of
+   invoices is well past the 5 MB one localStorage key allows, and a backup
+   that fails exactly when it is needed is not a backup. Only a small index
+   stays in localStorage so the screen can list the copies without waiting. */
+function snOpen(){
+  return new Promise((res,rej)=>{
+    let r;
+    try{r=indexedDB.open(SNAP_DB,1)}catch(e){return rej(e)}
+    r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(SNAP_STORE))d.createObjectStore(SNAP_STORE,{keyPath:'key'})};
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error||new Error('indexedDB'));
+  });
 }
-function snapInfo(k){
-  try{
-    const raw=localStorage.getItem(k); if(!raw)return null;
-    const d=JSON.parse(raw);
-    return {key:k,date:k.slice(SNAP_PRE.length),kb:Math.max(1,Math.round(raw.length/1024)),
-      customers:(d.customers||[]).length,invoices:(d.salesInvoices||[]).length,
-      journals:(d.journals||[]).length,items:(d.items||[]).length};
-  }catch(e){return null}
-}
-function snapList(){ return snapKeys().map(snapInfo).filter(Boolean) }
+function snTx(mode){return snOpen().then(d=>d.transaction(SNAP_STORE,mode).objectStore(SNAP_STORE))}
+function snPut(rec){return new Promise((res,rej)=>{snTx('readwrite').then(st=>{const q=st.put(rec);q.onsuccess=()=>res(true);q.onerror=()=>rej(q.error)})})}
+function snGet(key){return new Promise((res,rej)=>{snTx('readonly').then(st=>{const q=st.get(key);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)})})}
+function snDel(key){return new Promise((res,rej)=>{snTx('readwrite').then(st=>{const q=st.delete(key);q.onsuccess=()=>res(true);q.onerror=()=>rej(q.error)})})}
+function snAll(){return new Promise((res,rej)=>{snTx('readonly').then(st=>{const q=st.getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)})})}
+
+const snapIsCopy=k=>/^tantawe_snap_\d{4}-\d{2}-\d{2}$/.test(String(k||''));
+function snapIndexRead(){try{const l=JSON.parse(localStorage.getItem(SNAP_IDX)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
+function snapIndexWrite(list){try{localStorage.setItem(SNAP_IDX,JSON.stringify(list.slice(0,60)))}catch(e){}}
+function snapList(){ return snapIndexRead().filter(x=>snapIsCopy(x.key)).sort((a,b)=>a.key<b.key?1:-1) }
 function snapDay(d){ return String(d||today()).slice(0,10) }
-function snapHas(day){ return !!localStorage.getItem(SNAP_PRE+snapDay(day)) }
+function snapHas(day){ return snapIndexRead().some(x=>x.key===SNAP_PRE+snapDay(day)) }
+
+/* move any copy the older version left in localStorage into IndexedDB */
+async function snapMigrate(){
+  let moved=0;
+  try{
+    const keys=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&snapIsCopy(k))keys.push(k)}
+    for(const k of keys){
+      const raw=localStorage.getItem(k);
+      if(!raw)continue;
+      try{
+        const d=JSON.parse(raw);
+        await snPut({key:k,day:k.slice(SNAP_PRE.length),at:new Date().toISOString(),bytes:raw.length,json:raw,
+          customers:(d.customers||[]).length,invoices:(d.salesInvoices||[]).length,journals:(d.journals||[]).length});
+        localStorage.removeItem(k);moved++;
+      }catch(e){}
+    }
+    if(moved)await snapRebuildIndex();
+  }catch(e){}
+  return moved;
+}
+async function snapRebuildIndex(){
+  try{
+    const all=await snAll();
+    snapIndexWrite(all.filter(r=>snapIsCopy(r.key)).map(r=>({key:r.key,date:r.day,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
+      customers:r.customers||0,invoices:r.invoices||0,journals:r.journals||0,items:r.items||0})).sort((a,b)=>a.key<b.key?1:-1));
+  }catch(e){}
+}
 
 /* one snapshot per day is enough: the point is to be able to go back a day,
    not to keep every keystroke */
@@ -34,39 +71,42 @@ function snapTake(force){
     const day=snapDay();
     if(!force&&snapHas(day))return false;
     const body=JSON.stringify(db);
-    const key=SNAP_PRE+day;
-    try{localStorage.setItem(key,body)}
-    catch(e){
-      /* full: drop the oldest and try once more, then give up quietly */
-      const oldest=snapKeys().pop(); if(oldest)localStorage.removeItem(oldest);
-      try{localStorage.setItem(key,body)}catch(e2){return false}
-    }
-    snapPrune();
+    const rec={key:SNAP_PRE+day,day,at:new Date().toISOString(),bytes:body.length,json:body,
+      customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length};
+    /* the screen reads the index, so it is written straight away and the big
+       body lands in IndexedDB a moment later */
+    const idx=snapIndexRead().filter(x=>x.key!==rec.key);
+    idx.unshift({key:rec.key,date:day,kb:Math.max(1,Math.round(body.length/1024)),
+      customers:rec.customers,invoices:rec.invoices,journals:rec.journals,items:rec.items});
+    snapIndexWrite(idx);
+    snPut(rec).then(()=>snapPrune()).catch(()=>{});
     return true;
   }catch(e){return false}
 }
 function snapPrune(){
   try{
-    const keys=snapKeys();
-    if(!keys.length)return;
+    const list=snapList();
+    if(!list.length)return;
     const keep=new Set();
-    keys.slice(0,SNAP_DAILY).forEach(k=>keep.add(k));
-    /* one per week for the older ones */
+    list.slice(0,SNAP_DAILY).forEach(x=>keep.add(x.key));
     const weeks=new Set();
-    keys.forEach(k=>{
-      const d=k.slice(SNAP_PRE.length);
-      const dt=new Date(d+'T00:00:00');
+    list.forEach(x=>{
+      const dt=new Date(x.date+'T00:00:00');
       const wk=Math.floor((dt.getTime()-new Date(dt.getFullYear(),0,1).getTime())/604800000)+'-'+dt.getFullYear();
-      if(!weeks.has(wk)&&weeks.size<SNAP_WEEKLY){weeks.add(wk);keep.add(k)}
+      if(!weeks.has(wk)&&weeks.size<SNAP_WEEKLY){weeks.add(wk);keep.add(x.key)}
     });
-    keys.forEach((k,i)=>{ if(i>=SNAP_MAX)keep.delete(k) });
-    keys.forEach(k=>{ if(!keep.has(k))localStorage.removeItem(k) });
+    list.forEach((x,i)=>{ if(i>=SNAP_MAX)keep.delete(x.key) });
+    const drop=list.filter(x=>!keep.has(x.key));
+    if(!drop.length)return;
+    snapIndexWrite(list.filter(x=>keep.has(x.key)));
+    drop.forEach(x=>snDel(x.key).catch(()=>{}));
   }catch(e){}
 }
-function snapRestore(key){
+async function snapRestore(key){
   try{
-    const raw=localStorage.getItem(key); if(!raw){toast(T('النسخة مش موجودة','That snapshot is gone'),'bad');return false}
-    const d=JSON.parse(raw);
+    const rec=await snGet(key);
+    if(!rec||!rec.json){toast(T('النسخة مش موجودة','That snapshot is gone'),'bad');return false}
+    const d=JSON.parse(rec.json);
     if(!d||typeof d!=='object')throw new Error('bad');
     /* keep the account and session we are in: only the books come back */
     const keepLic=db&&db.license, keepSess=db&&db.session;
@@ -74,27 +114,31 @@ function snapRestore(key){
     db=Object.assign({},base,d,{settings:Object.assign({},base.settings,d.settings||{}),session:keepSess||'admin'});
     if(keepLic&&db.license){db.license=Object.assign({},db.license,{account:keepLic.account,start:keepLic.start,trialDays:keepLic.trialDays,syncAt:keepLic.syncAt})}
     try{save()}catch(e){}
-    if(typeof log==='function')log(T('استعادة نسخة احتياطية ','Restored a backup ')+key.slice(SNAP_PRE.length));
+    if(typeof log==='function')log(T('استعادة نسخة احتياطية ','Restored a backup ')+rec.day);
     try{save()}catch(e){}
     if(typeof cloudReady==='function'&&cloudReady()&&typeof cloudPush==='function'){cloudPush().catch(()=>{})}
-    toast(T('رجعت بيانات ','Restored the books of ')+key.slice(SNAP_PRE.length),'ok');
+    toast(T('رجعت بيانات ','Restored the books of ')+rec.day,'ok');
     render();
     return true;
   }catch(e){toast(T('النسخة تالفة','That snapshot cannot be read'),'bad');return false}
 }
-function snapDownload(key){
+async function snapDownload(key){
   try{
-    const raw=localStorage.getItem(key); if(!raw)return false;
+    const rec=await snGet(key); if(!rec||!rec.json)return false;
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
-    a.download='tantawe-backup-'+key.slice(SNAP_PRE.length)+'.json';
-    a.click();
+    a.href=URL.createObjectURL(new Blob([rec.json],{type:'application/json'}));
+    a.download='tantawe-backup-'+rec.day+'.json';
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+    try{localStorage.setItem('tantawe_last_export',new Date().toISOString())}catch(e){}
     return true;
   }catch(e){return false}
 }
-function snapDelete(key){
+async function snapDelete(key){
   if(!confirm(T('تحذف النسخة دي؟','Delete this snapshot?')))return false;
-  localStorage.removeItem(key); render(); return true;
+  try{await snDel(key)}catch(e){}
+  snapIndexWrite(snapIndexRead().filter(x=>x.key!==key));
+  render(); return true;
 }
 
 /* a plain list of when backups were taken, for the owner's own records */
@@ -160,7 +204,25 @@ function bkView(B){
   if(t){t.title='النسخ الاحتياطي';t.custom=bkView}
   /* daily snapshot after the app has loaded and settled */
   [6000,15000].forEach(ms=>setTimeout(()=>snapTake(false),ms));
+  /* copies left in localStorage by the older version move themselves in */
+  setTimeout(()=>{snapMigrate().then(()=>snapRebuildIndex()).catch(()=>{})},3000);
+  setTimeout(()=>snapExportNudge(),22000);
   try{Object.assign(EN_DICT,{'النسخ الاحتياطي':'Backups','اعمل نسخة دلوقتي':'Take a snapshot now',
     'نزّل نسخة كاملة (JSON)':'Download a full copy (JSON)','استورد نسخة':'Import a copy','رجّع':'Restore','نزّل':'Download','احذف':'Delete',
     'النسخ المحفوظة':'Saved snapshots','الحجم':'Size','المساحة المستخدمة':'Space used','آخر نسخة':'Last snapshot'})}catch(e){}
 })();
+
+/* once a week, say it out loud: a copy on this device dies with the device */
+function snapExportNudge(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO)return;
+    const last=localStorage.getItem('tantawe_last_export');
+    const days=last?Math.floor((Date.now()-new Date(last).getTime())/86400000):99;
+    if(days<7)return;
+    toast(T('بقالك '+days+' يوم ماخدتش نسخة على جهازك. النسخ التلقائية على المتصفح بتروح لو المتصفح اتمسح.',
+            'It has been '+days+' days since you saved a copy to your device. The automatic copies live in this browser and go with it.'),
+      'warn',{label:T('نزّل نسخة','Download a copy'),fn:()=>{
+        if(typeof exportBk==='function'){exportBk();try{localStorage.setItem('tantawe_last_export',new Date().toISOString())}catch(e){}}
+      }});
+  }catch(e){}
+}

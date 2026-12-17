@@ -8,8 +8,9 @@ function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
 function periodLocked(dt){const L=lockUntil();return !!(L&&dt&&String(dt).slice(0,10)<=L)}
 function periodGuard(dt,what){
   if(!periodLocked(dt))return false;
-  toast(T('الفترة مقفولة حتى '+fmtDate(lockUntil())+'، مفيش '+what+' بتاريخ '+fmtDate(dt),
-          'Period closed through '+fmtDate(lockUntil())+'. Cannot '+what+' dated '+fmtDate(dt)),'bad');
+  toast(T('الفترة مقفولة حتى '+fmtDate(lockUntil())+'، مفيش '+what+' بتاريخ '+fmtDate(dt)+'. افتح الفترة من «الفترات المالية» أو غيّر تاريخ المستند.',
+          'Period closed through '+fmtDate(lockUntil())+'. Cannot '+what+' dated '+fmtDate(dt)+'. Open the period from Fiscal periods, or change the document date.'),
+        'bad',{label:T('الفترات المالية','Fiscal periods'),fn:()=>go('acc','periods')});
   try{audit('blocked','periods',String(dt).slice(0,10),[{k:'attempt',from:'',to:what}])}catch(e){}
   return true;
 }

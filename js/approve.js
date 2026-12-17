@@ -39,8 +39,9 @@ function approvalOn(d){return d&&d.approval==='pending'}
         audit('submit','docs',d.no,[{k:'approval',from:'',to:'pending'},
           {k:'total',from:'',to:fmtNum(+d.total||0)}]);
         try{save()}catch(e){}
-        toast(T('المستند محتاج اعتماد قبل الترحيل، اتحول لشاشة الاعتمادات',
-                'This document needs approval before it posts. It is in the approvals queue.'),'warn');
+        toast(T('المستند محتاج اعتماد قبل الترحيل، اتحول لشاشة الاعتمادات. وافق عليه من هناك وهو هيترحّل.',
+                'This document needs approval before it posts. It is in the approvals queue - approve it there and it posts.'),
+              'warn',{label:T('الاعتمادات','Approvals'),fn:()=>go('acc','approvals')});
         render();
         return;
       }

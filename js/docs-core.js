@@ -152,7 +152,9 @@ function confirmDoc(id){
     for(const nm in need){
       const it=(db.items||[]).find(x=>x.name===nm);
       if(it&&!it.service&&(+it.qty||0)<need[nm]&&!S().allowNeg){
-        toast(T('الرصيد غير كافٍ للصنف: ','Not enough stock for: ')+nm,'bad');return;
+        toast(T('الرصيد غير كافٍ للصنف '+nm+': متاح '+(+it.qty||0)+' ومطلوب '+need[nm]+'. زوّد الرصيد بفاتورة شرا أو قلّل الكمية.',
+                'Not enough stock for '+nm+': '+((+it.qty||0))+' available, '+need[nm]+' needed. Buy more or lower the quantity.'),
+              'bad',{label:T('افتح الأصناف','Open products'),fn:()=>go('inv','it')});return;
       }
     }
     d.moves=postStock(d,cfg.stock).map(m=>m.id);
