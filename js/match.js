@@ -220,7 +220,7 @@ function matchSet(k){window.__matchF=k;render()}
     const pur=MODS.find(m=>m.id==='pur'); if(!pur)return;
     if(pur.tabs.some(t=>t.id==='match'))return;
     const at=Math.max(0,pur.tabs.findIndex(t=>t.id==='vs'));
-    pur.tabs.splice(at<0?pur.tabs.length:at,0,{id:'match',title:'مطابقة الشراء',icon:'check',custom:matchView});
+    pur.tabs.splice(at<0?pur.tabs.length:at,0,{id:'pmatch',title:'مطابقة الشراء',icon:'check',custom:matchView});
   };
 })();
 

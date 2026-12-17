@@ -24,7 +24,14 @@ function ensureAcc(name,type,parent,code){
   return a.name;
 }
 function postJE(dt,ref,desc,lines){
-  const entry={id:'JE-'+((db.journals||[]).length+1),dt,ref,desc,lines:lines.filter(l=>l.dr||l.cr)};
+  const kept=lines.filter(l=>l.dr||l.cr);
+  kept.forEach(l=>{
+    if(!l.acc)throw new Error('قيد بدون حساب: '+(desc||''));
+    if(!(db.coa||[]).some(x=>x.name===l.acc)){
+      if(typeof ensureAcc==='function'&&typeof inferAccType==='function')ensureAcc(l.acc,inferAccType(l.acc),inferAccParent(l.acc),'');
+    }
+  });
+  const entry={id:'JE-'+((db.journals||[]).length+1),dt,ref,desc,lines:kept};
   db.journals.push(entry);
   return entry;
 }

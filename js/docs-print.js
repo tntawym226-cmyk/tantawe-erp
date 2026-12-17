@@ -62,7 +62,7 @@ function amountWords(v){
   if(LANG==='en'){
     return enWords(whole)+' '+(cur||'EGP')+(cents?' and '+enWords(cents)+' piastres':'')+' only';
   }
-  return arWords(whole)+' '+(cur?cur.split('(')[0].trim():'جنيهاً')+(cents?' و'+arWords(cents)+' قرشاً':'')+' فقط لا غير';
+  return arWords(whole)+' '+(cur?String(cur||'').split('(')[0].trim():'جنيهاً')+(cents?' و'+arWords(cents)+' قرشاً':'')+' فقط لا غير';
 }
 
 /* ---------------- print ---------------- */
@@ -184,7 +184,7 @@ ${(function(){
 function docPrint(id){
   const html=docHtml(id); if(!html)return;
   const w=window.open('','_blank');
-  if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad');return}
+  if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad',{label:T('اطبع','Print'),fn:()=>docPrint(id)});return}
   w.document.write(html);w.document.close();
   setTimeout(()=>{try{w.focus();w.print()}catch(e){}},450);
 }

@@ -87,7 +87,7 @@ function recHtml(id){
 function recPrint(id){
   const html=recHtml(id); if(!html)return;
   const w=window.open('','_blank');
-  if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad');return}
+  if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad',{label:T('اطبع','Print'),fn:()=>printReceipt&&printReceipt()} );return}
   w.document.write(html);w.document.close();
   setTimeout(()=>{try{w.focus();w.print()}catch(e){}},450);
 }

@@ -200,6 +200,8 @@ function saveRecordForm(tbId,index){
   const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   const {row,bad}=readForm(fs,'rf_');
   if(bad.length){toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');return}
+  const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
+  if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
   if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
   if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){toast(T('الخصم أعلى من الحد المسموح','Discount above the allowed maximum'),'bad');return}
   const isEdit=index!==undefined&&index!==null;
@@ -320,7 +322,7 @@ function exportList(tbId){
   const rows=filteredRows(tb).map(({r})=>[(tb.num?r.id:''),...cols.map(f=>cellText(f,r))].filter((_,i)=>tb.num||i>0));
   exportCSV(`${L(tb.title)}-${today()}.csv`,[...(tb.num?[T('الرقم','No.')]:[]),...cols.map(f=>fLabel(f))],rows);
 }
-function repView(B,tb){
+function repListTable(B,tb){
   const R=(()=>{try{return tb.rep()}catch(e){return {cols:['⚠️'],rows:[[e.message]]}}})();
   const money1=R.cols.map((c,i)=>R.rows.some(r=>/[\d,]+\.\d\d/.test(String(r[i]||''))));
   B.innerHTML=`

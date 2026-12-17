@@ -53,7 +53,7 @@ function repLedgerRev(){
   return s;
 }
 function repSet(k){window.__repF=k;render()}
-function repView(B,tb){
+function repSalesByRep(B,tb){
   const f=window.__repF||'all';
   const all=repRows();
   const tot=all.reduce((s,r)=>({rev:s.rev+r.rev,ret:s.ret+r.ret,net:s.net+r.net,inv:s.inv+r.inv,
@@ -145,6 +145,6 @@ function repView(B,tb){
     const sales=MODS.find(m=>m.id==='sales'); if(!sales||!Array.isArray(sales.tabs))return;
     if(sales.tabs.some(t=>t.id==='repby'))return;
     const at=Math.max(0,sales.tabs.findIndex(t=>t.id==='srep'));
-    sales.tabs.splice(at<0?sales.tabs.length:at,0,{id:'repby',title:'المبيعات حسب المندوب',icon:'users',custom:repView});
+    sales.tabs.splice(at<0?sales.tabs.length:at,0,{id:'repby',title:'المبيعات حسب المندوب',icon:'users',custom:repSalesByRep});
   };
 })();

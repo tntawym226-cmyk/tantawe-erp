@@ -448,7 +448,7 @@ function installPosModule(){
         {id:'till',title:'الكاشير',icon:'cart',custom:posTillView},
         {id:'sessions',title:'جلسات الكاشير',icon:'clock',custom:posSessionsView},
         {id:'closing',title:'تقفيل اليوم',icon:'chart',custom:posClosingView},
-        {id:'pcfg',title:'إعدادات الكاشير',icon:'settings',custom:posSettingsView}
+        {id:'poscfg',title:'إعدادات الكاشير',icon:'settings',custom:posSettingsView}
       ]};
     const i=MODS.findIndex(m=>m.id==='crm');
     if(i>=0)MODS.splice(i,0,mod); else MODS.push(mod);

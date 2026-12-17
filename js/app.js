@@ -6,6 +6,7 @@ const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTy
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
 function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'YYYY-MM-DD',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash'}};
 COLL.forEach(c=>d[c]=[]);
+ d.channels=[{name:'الخزينة النقدية',type:'خزينة',accNo:'',balance:0}];
 d.aiNotes=[];d.aiLog=[];d.customFields=[];
 d.coa=[['1','الأصول','أصول','',0],['11','الأصول المتداولة','أصول','1',0],['1101','الخزينة','أصول','11',0],['1102','البنوك','أصول','11',0],['1103','العملاء','أصول','11',0],['1104','المخزون','أصول','11',0],['12','الأصول الثابتة','أصول','1',0],['2','الالتزامات','التزامات','',0],['2101','الموردون','التزامات','2',0],['2102','ضريبة القيمة المضافة','التزامات','2',0],['3','حقوق الملكية','حقوق ملكية','',0],['3101','رأس المال','حقوق ملكية','3',0],['3102','الأرباح المرحلة','حقوق ملكية','3',0],['4','الإيرادات','إيرادات','',0],['4101','إيرادات المبيعات','إيرادات','4',0],['4102','إيرادات متنوعة وأرباح أخرى','إيرادات','4',0],['5','المصروفات','مصروفات','',0],['5101','تكلفة المشتريات','مصروفات','5',0],['5102','الرواتب والأجور','مصروفات','5',0],['5103','مصاريف عمومية وإدارية','مصروفات','5',0],['5104','مصاريف إيجار وصيانة','مصروفات','5',0]].map(a=>({code:a[0],name:a[1],type:a[2],parent:a[3],openBal:a[4]}));
 d.expenseTypes=[{name:'مصاريف إيجار',acc:'مصاريف إيجار وصيانة'},{name:'كهرباء ومياه',acc:'مصاريف عمومية وإدارية'},{name:'صيانة وتشغيل',acc:'مصاريف إيجار وصيانة'},{name:'دعاية وإعلان',acc:'مصاريف عمومية وإدارية'},{name:'مصاريف نثرية',acc:'مصاريف عمومية وإدارية'}];
@@ -185,7 +186,8 @@ function coaOptions(){
   });
 }
 function refItems(ref){
-  const[a,k]=ref.split('.');
+  const r=String(ref==null?'':ref);
+  const[a,k]=r.split('.');
   if(a=='coa')return coaOptions();
   return (db[a]||[]).map(x=>{
     let sub='';
@@ -203,8 +205,56 @@ function refItems(ref){
 
 /* ---------- المنطق: الأرصدة والقيود والتوليد التلقائي ---------- */
 const stock=(nm,dq)=>{const i=db.items.find(x=>x.name==nm);if(!i)return true;const q=(+i.qty||0)+dq;if(q<0&&!S().allowNeg){alert('الرصيد المتاح غير كافٍ للصنف: '+nm);return false}i.qty=q;return true};
-const chan=(nm,dv)=>{const x=db.channels.find(c=>c.name==nm);if(x)x.balance=(+x.balance||0)+dv};
-const jr=(desc,dr,cr,amt)=>{if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc})};
+const inferAccType=a=>/مورد/.test(a)?'التزامات':/عميل|خزينة|بنك|مخزون|أصل|أصول/.test(a)?'أصول':/إيراد|مبيعات|خصم مسموح/.test(a)?'إيرادات':/ضريبة/.test(a)?'التزامات':'مصروفات';
+const inferAccParent=a=>inferAccType(a)==='أصول'?'1':inferAccType(a)==='التزامات'?'2':inferAccType(a)==='إيرادات'?'4':'5';
+const chan=(nm,dv)=>{
+  if(!nm)throw new Error('حركة على خزينة بدون اسم');
+  let x=db.channels.find(c=>c.name==nm);
+  if(!x){x={name:nm,type:'خزينة',accNo:'',balance:0};db.channels.push(x);try{log('خزينة جديدة: '+nm)}catch(e){}}
+  x.balance=(+x.balance||0)+dv;
+};
+const jr=(desc,dr,cr,amt)=>{
+  if(!dr||!cr)throw new Error('قيد بدون حساب: '+(desc||''));
+  [dr,cr].forEach(a=>{ if(!(db.coa||[]).some(x=>x.name==a)) ensureAcc(a,inferAccType(a),inferAccParent(a),'') });
+  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc});
+};
+/* every journal side must point at a real account: an unnamed side is a bug, not a row */
+function auditOrphanEntries(){
+  const names=new Set((db.coa||[]).map(a=>a.name));
+  const bad=[];
+  (db.journals||[]).forEach(j=>{
+    const sides=(Array.isArray(j.lines)&&j.lines.length)?j.lines.map(l=>l.acc):[j.dr,j.cr];
+    sides.forEach(a=>{ if(!a||!names.has(a))bad.push({entry:j.id,acc:a||'(فاضي)'}) });
+  });
+  return bad;
+}
+/* one-time repair: journal sides that name an account the chart does not have
+   get that account created (amounts untouched), so the trial balance never
+   shows a "not in the chart" row again. */
+function linkOrphanAccounts(){
+  const names=()=>new Set((db.coa||[]).map(a=>a.name));
+  let fixed=0;
+  (db.journals||[]).forEach(j=>{
+    const sides=(Array.isArray(j.lines)&&j.lines.length)?j.lines.map(l=>l.acc):[j.dr,j.cr];
+    sides.forEach(a=>{
+      if(!a)return;
+      if(names().has(a))return;
+      ensureAcc(a,inferAccType(a),inferAccParent(a),'');
+      fixed++;
+    });
+  });
+  if(fixed){try{log('تم ربط '+fixed+' حساب بالدليل')}catch(e){} try{save()}catch(e){}}
+  return fixed;
+}
+function ensureDefaultChannel(){
+  if(!Array.isArray(db.channels))db.channels=[];
+  if(db.channels.length)return false;
+  db.channels.push({name:'الخزينة النقدية',type:'خزينة',accNo:'',balance:0});
+  try{log('تم إنشاء خزينة نقدية افتراضية')}catch(e){}
+  try{save()}catch(e){}
+  return true;
+}
+if(typeof window!=='undefined'){window.__orphans=auditOrphanEntries;window.__ensureChannel=ensureDefaultChannel}
 
 const H={
  expVouchers:r=>{
@@ -375,6 +425,8 @@ function demoSeed(){
   return d;
 }
 function boot(){
+ ensureDefaultChannel();
+ linkOrphanAccounts();
  if(DEMO){
   document.body.classList.add('demo');demoBar();
   db.session='admin';
@@ -527,6 +579,8 @@ function crudView(B,tb){
     }
     if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
     if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){alert('الخصم أعلى من الحد المسموح');return}
+    const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
+    if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
     if(H[tb.coll]&&H[tb.coll](row,tb)===false)return;
     if(tb.num)row.id=(S()[tb.pf]||'')+(rows.length+1);
     rows.push(row);

@@ -68,7 +68,12 @@ function guardWrite(action){
 }
 function toast(msg,type,action){
   const host=$1('#toasts'); if(!host)return;
+  // the same message twice is one message: bump a counter instead of stacking
+  const same=[...host.querySelectorAll('.toast')].find(t=>t.getAttribute('data-msg')===String(msg)&&!t.querySelector('button'));
+  if(same){const n=(+same.getAttribute('data-n')||1)+1;same.setAttribute('data-n',n);
+    const tx=same.querySelector('.tx');if(tx)tx.textContent=String(msg)+' ×'+n;return}
   const el=document.createElement('div');
+  el.setAttribute('data-msg',String(msg));el.setAttribute('data-n','1');
   el.className='toast '+(type||'');
   el.innerHTML=`<span class="tx">${msg}</span>`+(action?`<button>${esc2(action.label)}</button>`:'');
   if(action)el.querySelector('button').onclick=()=>{try{action.fn()}finally{el.remove()}};
