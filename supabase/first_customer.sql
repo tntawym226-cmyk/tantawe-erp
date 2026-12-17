@@ -12,15 +12,29 @@
 
 do $$
 declare
-  v_tenant_name  text := 'اسم النشاط';              -- اسم الشركة اللي هيظهر للعميل
-  v_slug         text := 'amal';                     -- لينك قصير بالإنجليزي، حروف وأرقام وشرطات
-  v_owner_email  text := 'owner@example.com';        -- إيميلك (اللي هتفتح بيه لوحة المالك)
-  v_client_email text := 'client@example.com';       -- إيميل أول عميل
+  v_tenant_name  text := '';   -- اسم الشركة اللي هيظهر للعميل
+  v_slug         text := '';   -- لينك قصير بالإنجليزي، حروف وأرقام وشرطات
+  v_owner_email  text := '';   -- إيميلك (اللي هتفتح بيه لوحة المالك)
+  v_client_email text := '';   -- إيميل أول عميل
   v_tid      uuid;
   v_owner    uuid;
   v_client   uuid;
   v_linked   int := 0;
 begin
+  /* 0) مفيش قيمة افتراضية: لو أي خانة فاضية بيوقف ويقولك هي إيه */
+  if trim(v_tenant_name) = '' then
+    raise exception 'خانة اسم النشاط فاضية. افتح الملف وحط اسم الشركة اللي هيظهر للعميل في v_tenant_name.';
+  end if;
+  if trim(v_slug) = '' then
+    raise exception 'خانة الـslug فاضية. حط لينك قصير بالإنجليزي (حروف صغيرة وأرقام وشرطات) في v_slug.';
+  end if;
+  if trim(v_owner_email) = '' then
+    raise exception 'خانة إيميل المالك فاضية. حط الإيميل اللي هتفتح بيه لوحة المالك في v_owner_email.';
+  end if;
+  if trim(v_client_email) = '' then
+    raise exception 'خانة إيميل العميل فاضية. حط إيميل أول عميل في v_client_email.';
+  end if;
+
   /* 1) المالك لازم يكون مسجّل في Authentication */
   select id into v_owner from auth.users where lower(email) = lower(v_owner_email) limit 1;
   if v_owner is null then
@@ -53,7 +67,10 @@ begin
   values (v_owner, 'owner')
   on conflict (user_id) do nothing;
 
-  /* 6) أي دفاتر قديمة للحسابين دول تتعلّق بالمستأجر، وإلا هتختفي عنهم */
+  /* 6) أي دفاتر قديمة للحسابين دول تتعلّق بالمستأجر، وإلا هتختفي عنهم.
+     خد بالك: ده بيمس كل دفاتر الحسابين — لو حطيت إيميلك انت في الخانتين
+     (مالك وعميل)، كل دفاترك هتتعلّق بالمستأجر ده. لو عندك دفاتر تخص مستأجر
+     تاني، اربطها بنفسها بعدين بـ update موجّه على user_id. */
   update public.workspaces set tenant_id = v_tid
    where user_id in (v_owner, v_client) and tenant_id is null;
   get diagnostics v_linked = row_count;
