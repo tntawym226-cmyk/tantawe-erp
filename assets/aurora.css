@@ -897,3 +897,20 @@ input:autofill,select:autofill,textarea:autofill{
 .pay-card-b>div{display:flex;flex-direction:column;gap:2px}
 .pay-card-b small{color:var(--muted);font-size:11px}
 .pay-alert{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,176,32,.45);background:rgba(255,176,32,.10);font-size:13px}
+
+/* ---------- مساحة تحت آخر عنصر: الشريط الثابت ميغطيش حاجة ---------- */
+@media (max-width:640px){ main{padding-bottom:72px} }
+body.demo main{padding-bottom:96px}
+#subBanner ~ main{padding-bottom:80px}
+.pay-list .pay-row:last-child{padding-bottom:6px}
+#subBanner.soon{background:linear-gradient(180deg,rgba(255,176,32,.14),rgba(255,176,32,.05));border-bottom-color:rgba(255,176,32,.4)}
+.soon-box{margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.soon-box>b{display:block;margin-bottom:6px;font-size:13px}
+.soon-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line-2);font-size:12.5px}
+.soon-row .warn{color:#ffb020}
+.soon-row .bad{color:#ff8a8a}
+
+/* ---------- الأعضاء والدعوات ---------- */
+.mem-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;
+  padding:7px 0;border-top:1px solid var(--line-2);font-size:12.5px}
+.inv-card{border-color:rgba(63,224,164,.4);background:linear-gradient(180deg,rgba(63,224,164,.09),rgba(63,224,164,.02))}

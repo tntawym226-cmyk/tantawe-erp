@@ -86,6 +86,21 @@ const BILL={
   /* the banner that stays on every screen while saving is off */
   banner(){
     let el=document.getElementById('subBanner');
+    const soon=this.state()==='active'&&this.daysLeft()!=null&&this.daysLeft()<=7;
+    if(soon&&!this.blocked()){
+      const d=this.daysLeft();
+      if(!el){
+        el=document.createElement('div');el.id='subBanner';
+        const shell=document.querySelector('.shell');
+        if(shell)shell.insertBefore(el,shell.firstChild); else document.body.insertBefore(el,document.body.firstChild);
+      }
+      el.className='soon';
+      el.innerHTML='<span class="sb-ic">⏳</span><span class="sb-tx">'+
+        T('باقي '+d+' يوم في اشتراكك — البيانات ملكك، والتجديد من «الحساب».',
+          d+' days left on your subscription - your data stays yours; renew from the account screen.')+
+        '</span><button class="btn sec sb-btn" onclick="go(\'sys\',\'lic\')">'+T('الحساب','Account')+'</button>';
+      return;
+    }
     if(!this.blocked()){if(el)el.remove();return}
     const t=SUB.data&&SUB.data.tenant;
     if(!el){

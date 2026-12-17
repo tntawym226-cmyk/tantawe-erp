@@ -1564,6 +1564,41 @@ function aiSend(){
 function aiKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSend()}}
 window.__ai={tool:aiRunTool,diag:aiDiag,ents:aiEnts,propose:aiPropose,apply:aiApply,open:aiOpen,ask:aiAsk,local:aiLocal,sales:aiSalesSummary};
 
+/* ---------- الدعوات: لو فيه دعوة لإيميلك بتظهر هنا وتقبلها بضغطة ---------- */
+const INVITES={rows:null,busy:false};
+INVITES.load=async function(){
+  if(typeof cloudReady!=='function'||!cloudReady())return;
+  const s=(typeof sessGet==='function')?sessGet():null;
+  if(!s||!s.access_token){this.rows=[];return}
+  try{this.rows=await rpc('my_invites',{},s.access_token)||[]}catch(e){this.rows=[]}
+};
+INVITES.mount=function(B){
+  const host=document.createElement('div');host.id='inviteCard';B.appendChild(host);
+  this.load().then(()=>this.paint());
+};
+INVITES.paint=function(){
+  const host=document.getElementById('inviteCard');if(!host)return;
+  const rows=this.rows||[];
+  if(!rows.length){host.innerHTML='';return}
+  host.innerHTML=rows.map(i=>`<div class="card inv-card"><h3>👥 ${T('عندك دعوة','You have an invite')}</h3>
+    <div style="margin-bottom:10px">${T('دعوة للانضمام إلى','Invitation to join')} <b>${esc(i.tenant_name||i.tenant_slug||'')}</b> — ${T('هتشوف نفس بياناتهم وتشتغل عليها.','you will see and work on the same data.')}</div>
+    <button class="btn" onclick="INVITES.accept('${esc(i.id)}')">${T('انضم','Join')}</button></div>`).join('');
+};
+INVITES.accept=async function(id){
+  if(this.busy)return;this.busy=true;
+  try{
+    const s=(typeof sessGet==='function')?sessGet():null;
+    await rpc('accept_invite',{p_id:id},s.access_token);
+    this.busy=false;
+    await this.load();this.paint();
+    if(typeof toast==='function')toast(T('اتضميت — بيانات المستأجر ظهرت في حسابك.','Joined - the tenant data is now in your account.'),'ok');
+    try{if(typeof BILL!=='undefined')BILL.loadSub(true)}catch(e){}
+  }catch(e){
+    this.busy=false;
+    if(typeof toast==='function')toast(String(e&&e.message||e),'bad');
+  }
+};
+
 /* ============================================================
    الحساب والمزامنة: تسجيل النشاط، الدخول، استعادة كلمة المرور،
    ومزامنة بيانات النظام مع Supabase. التجربة 15 يوم للعرض فقط،
@@ -2067,5 +2102,6 @@ function accSettingsView(B){
     .map(x=>'<div class="lic-kv"><small>'+esc(x[0])+'</small><b'+dirAttr(x[1])+'>'+esc(x[1]||'—')+'</b></div>').join('')+
    '</div><div class="ai-lim" style="margin-top:10px">البيانات دي بتظهر في الترويسة والمستندات المطبوعة. تعديلها من «بيانات الشركة» في نفس القسم.</div></div>';
   try{if(typeof BILL!=='undefined')BILL.mount(B)}catch(e){console.error('billing card',e)}
+  try{if(typeof INVITES!=='undefined')INVITES.mount(B)}catch(e){console.error('invites',e)}
 }
 

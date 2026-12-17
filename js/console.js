@@ -5,7 +5,7 @@
    became. The database decides who may open what (tenant rules + RLS);
    this screen is the door, not the lock.
    ============================================================ */
-const OC={view:'list',tenants:null,tenant:null,book:null,coll:'',audit:[],err:'',msg:'',busy:false,q:'',edit:null,note:'',demo:null,sub:null};
+const OC={view:'list',tenants:null,tenant:null,book:null,coll:'',audit:[],err:'',msg:'',busy:false,q:'',edit:null,note:'',demo:null,sub:null,mem:null};
 const ocAllowed=()=>DEMO||!!(typeof OWN!=='undefined'&&OWN.isOwner);
 const ocMoney=v=>typeof money==='function'?money(v):v;
 
@@ -84,7 +84,7 @@ function ocPaint(){
   const B=document.querySelector('#body');if(!B)return;
   if(OC.view==='book'&&OC.tenant)B.innerHTML=ocBookHtml();
   else B.innerHTML=ocListHtml();
-  if(OC.view!=='book')payBadge();
+  if(OC.view!=='book'){payBadge();ocSoonPaint();ocPricePaint()}
 }
 function ocListHtml(){
   const q=(OC.q||'').toLowerCase();
@@ -93,6 +93,8 @@ function ocListHtml(){
     <div class="ai-lim" style="margin:0 0 12px">${T('كل عميل له مساحة معزولة في قاعدة البيانات. من هنا تفتح مساحة أي عميل، تشوف بياناته، وتصحح صف واحد لو لازم — وكل تصحيح بيتسجل باسمك ووقته والقيمة القديمة والجديدة.','Each customer has its own isolated space in the database. From here you open any customer, look at their data, and correct a single row when needed - and every correction is recorded with your name, the time, and the old and new value.')}</div>
     ${OC.err?`<div class="ob-err" style="margin-bottom:10px">${esc(OC.err)}</div>`:''}
     <div id="ocPayAlert"></div>
+    <div id="ocPriceAlert"></div>
+    <div id="ocSoon"></div>
     <input class="inp" style="max-width:320px" placeholder="${T('دوّر باسم العميل...','search a customer...')}" value="${esc(OC.q)}" oninput="OC.q=this.value;ocPaint()">
     <div class="tw" style="margin-top:12px"><table class="tbl cards"><thead><tr>
       <th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('الاشتراك','Subscription')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
@@ -105,11 +107,84 @@ function ocListHtml(){
       <td data-label="${T('دفاتر','Books')}">${t.books==null?'—':t.books}</td>
       <td data-label="${T('آخر تغيير','Last change')}" style="font-size:11.5px">${t.last_change?esc(String(t.last_change).slice(0,16).replace('T',' ')):'—'}</td>
       <td class="acts" data-label="" style="white-space:nowrap"><button class="btn sec" style="padding:5px 10px" onclick="ocOpen('${esc(t.tenant_id)}')">${T('افتح بياناته','open')}</button>
-        <button class="btn sec" style="padding:5px 10px" onclick="ocSubEdit('${esc(t.tenant_id)}')">${T('الاشتراك','subscription')}</button></td>
+        <button class="btn sec" style="padding:5px 10px" onclick="ocSubEdit('${esc(t.tenant_id)}')">${T('الاشتراك','subscription')}</button>
+        <button class="btn sec" style="padding:5px 10px" onclick="ocMemOpen('${esc(t.tenant_id)}')">${T('الأعضاء','members')}</button></td>
     </tr>`).join(''):`<tr><td colspan="7" class="empty">${T('مفيش عملاء مطابقين','No customers match')}</td></tr>`}
     </tbody></table></div>
     ${OC.sub?ocSubPanel():''}
+    ${OC.mem?ocMemPanel():''}
   </div>`;
+}
+
+/* ---------- أعضاء المستأجر ---------- */
+async function ocMemOpen(tid){
+  const t=(OC.tenants||[]).find(x=>String(x.tenant_id)===String(tid));if(!t)return;
+  OC.mem={tenant_id:tid,name:t.name,rows:null,err:'',email:'',role:'member'};
+  ocPaint();
+  try{
+    if(DEMO){OC.mem.rows=[{user_id:'u1',email:'owner@amal.com',role:'owner'},{user_id:'u2',email:'acc@amal.com',role:'member'}]}
+    else{
+      const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
+      OC.mem.rows=await rpc('owner_tenant_members',{p_tenant:tid},s.access_token)||[];
+    }
+  }catch(e){OC.mem.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')?T('شغّل members.sql في Supabase الأول.','Run members.sql in Supabase first.'):(e.message||String(e));OC.mem.rows=[]}
+  ocPaint();
+}
+function ocMemPanel(){
+  const m=OC.mem;
+  return `<div class="card" style="margin-top:12px"><h3>👥 ${T('أعضاء','Members')} — ${esc(m.name||'')}</h3>
+    <div class="ai-lim" style="margin:0 0 10px">${T('اللي بتضيفه هنا بيدخل يشوف نفس بيانات المستأجر ده. تقدر تشيله في أي وقت، ومش بيتشال آخر عضو.','Anyone added here signs in and sees the same tenant data. You can remove them any time; the last member cannot be removed.')}</div>
+    ${m.err?`<div class="ob-err" style="margin-bottom:10px">${esc(m.err)}</div>`:''}
+    ${m.rows===null?`<div class="cmuted">${T('بيتحمّل…','loading…')}</div>`:(m.rows.length?m.rows.map(r=>`<div class="mem-row">
+        <span dir="ltr">${esc(r.email||r.user_id)}</span>
+        <span class="pill ${r.role==='owner'?'on':'off'}">${esc(r.role||'member')}</span>
+        <button class="btn sec" style="padding:4px 10px;font-size:11.5px" onclick="ocMemRemove('${esc(r.user_id)}')">${T('شيل','remove')}</button>
+      </div>`).join(''):`<div class="cmuted">${T('مفيش أعضاء.','No members.')}</div>`)}
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <input class="inp" id="mem_email" style="max-width:280px" dir="ltr" placeholder="accountant@shop.com" value="${esc(m.email||'')}">
+      <select class="inp" id="mem_role" style="max-width:150px">
+        <option value="member" ${m.role!=='owner'?'selected':''}>${T('محاسب','accountant')}</option>
+        <option value="owner" ${m.role==='owner'?'selected':''}>${T('صاحب المحل','owner')}</option>
+      </select>
+      <button class="btn" onclick="ocMemInvite()">＋ ${T('ابعت دعوة','invite')}</button>
+      <button class="btn sec" onclick="OC.mem=null;ocPaint()">${T('إغلاق','close')}</button>
+    </div>
+    <div class="cmuted" style="font-size:11.5px;margin-top:8px">${T('الإيميل لازم يكون معمول له حساب في Authentication الأول، وبعدها صاحبه يفتح البرنامج ويلاقي الدعوة.','The email needs an account in Authentication first; then its owner opens the program and finds the invite.')}</div>
+  </div>`;
+}
+async function ocMemInvite(){
+  const m=OC.mem;if(!m)return;
+  const email=((document.getElementById('mem_email')||{}).value||'').trim();
+  const role=((document.getElementById('mem_role')||{}).value||'member');
+  if(!email){toast(T('اكتب إيميل العضو.','Type the email first.'),'warn');return}
+  m.email=email;m.role=role;
+  if(DEMO){
+    m.rows=(m.rows||[]).concat([{user_id:'u'+Date.now(),email:email,role:role}]);
+    m.email='';ocPaint();toast(T('اتحفظ في الديمو','saved in the demo'),'ok');return;
+  }
+  try{
+    const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
+    await rpc('owner_invite_member',{p_tenant:m.tenant_id,p_email:email,p_role:role},s.access_token);
+    m.email='';
+    OC.mem.rows=await rpc('owner_tenant_members',{p_tenant:m.tenant_id},s.access_token)||[];
+    ocPaint();toast(T('اتبعتت الدعوة','Invite sent'),'ok');
+  }catch(e){
+    const msg=String(e&&e.message||e);
+    toast(/already_member/.test(msg)?T('ده عضو بالفعل.','Already a member.'):(/bad_email/.test(msg)?T('الإيميل مش صحيح.','That email is not right.'):msg),'bad');
+  }
+}
+async function ocMemRemove(uid){
+  const m=OC.mem;if(!m)return;
+  if(DEMO){m.rows=(m.rows||[]).filter(r=>String(r.user_id)!==String(uid));ocPaint();return}
+  try{
+    const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
+    await rpc('owner_remove_member',{p_tenant:m.tenant_id,p_user:uid},s.access_token);
+    OC.mem.rows=await rpc('owner_tenant_members',{p_tenant:m.tenant_id},s.access_token)||[];
+    ocPaint();toast(T('اتشال','Removed'),'ok');
+  }catch(e){
+    const msg=String(e&&e.message||e);
+    toast(/last_member/.test(msg)?T('مينفعش تشيل آخر عضو.','The last member cannot be removed.'):msg,'bad');
+  }
 }
 
 /* ---------- الاشتراك: باقة وتاريخ انتهاء لكل عميل ---------- */
@@ -238,6 +313,38 @@ async function payDecide(id,approve){
     PAYV.busy=false;
     toast(String(e&&e.message||e),'bad');
   }
+}
+/* ---------- هينتهوا قريب ---------- */
+function ocSoonList(){
+  return (OC.tenants||[]).filter(t=>t.paid_until).map(t=>{
+    const left=Math.round((new Date(t.paid_until+'T00:00:00')-new Date(new Date().toISOString().slice(0,10)+'T00:00:00'))/86400000);
+    return {t,left};
+  }).filter(x=>x.left<=7).sort((a,b)=>a.left-b.left);
+}
+function ocSoonPaint(){
+  const host=document.getElementById('ocSoon');if(!host)return;
+  const rows=ocSoonList();
+  if(!rows.length){host.innerHTML='';return}
+  host.innerHTML=`<div class="soon-box"><b>⏳ ${T('هينتهوا قريب','Ending soon')}</b>`+rows.map(x=>
+    `<div class="soon-row"><span>${esc(x.t.name)}</span>
+      <span class="${x.left<0?'bad':'warn'}">${x.left<0?T('منتهي من '+Math.abs(x.left)+' يوم','ended '+Math.abs(x.left)+' days ago'):T('باقي '+x.left+' يوم',''+x.left+' days left')}</span>
+      <button class="btn sec" style="padding:4px 10px;font-size:11.5px" onclick="ocSubEdit('${esc(x.t.tenant_id)}')">${T('جدّد','renew')}</button></div>`).join('')+
+    `<div class="cmuted" style="font-size:11px;margin-top:6px">${T('باقي لهم ٧ أيام أو أقل، الأقرب الأول.','seven days or less left, soonest first.')}</div></div>`;
+}
+async function ocPricePaint(){
+  const host=document.getElementById('ocPriceAlert');if(!host)return;
+  try{
+    let price=null;
+    if(DEMO){price=(db.settings&&db.settings.billing&&db.settings.billing.price)||null}
+    else{
+      const s=await accEnsure();if(!s)return;
+      const sub=await rpc('my_subscription',{},s.access_token);
+      price=sub&&sub.billing?sub.billing.price:null;
+    }
+    const empty=(price==null||price===''||Number(price)<=0);
+    host.innerHTML=empty?`<div class="pay-alert">💰 <b>${T('حدد سعرك وبيانات الدفع الأول','Set your price and payment details first')}</b>
+      <button class="btn" style="padding:5px 12px;font-size:12px" onclick="go('sys','billing')">${T('افتح الاشتراك والدفع','Open subscription and payment')}</button></div>`:'';
+  }catch(e){}
 }
 async function payBadge(){
   const host=document.getElementById('ocPayAlert');
