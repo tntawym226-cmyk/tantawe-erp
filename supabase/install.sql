@@ -153,6 +153,7 @@ grant execute on function public.claim_client(text) to authenticated;
 grant execute on function public.client_brand(text) to anon, authenticated;
 
 -- 4) row level security: one customer cannot see another's books ------------
+alter table public.owners         enable row level security;  /* deny-all: only am_owner() reads it */
 alter table public.clients        enable row level security;
 alter table public.admin_log      enable row level security;
 alter table public.store_products enable row level security;
@@ -318,6 +319,10 @@ alter table public.tenant_members enable row level security;
 drop policy if exists tenant_members_read on public.tenant_members;
 create policy tenant_members_read on public.tenant_members
   for select using (public.is_owner() or user_id = auth.uid());
+
+-- the registry nobody reads directly: RLS on with no policy means deny-all
+-- through the API, while the security-definer helpers above still work
+alter table public.platform_owners enable row level security;
 
 -- 5) the audit trail ----------------------------------------------------------
 create table if not exists public.data_audit (

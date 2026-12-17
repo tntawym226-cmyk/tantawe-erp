@@ -139,6 +139,7 @@ grant execute on function public.claim_client(text) to authenticated;
 grant execute on function public.client_brand(text) to anon, authenticated;
 
 -- 4) row level security: one customer cannot see another's books ------------
+alter table public.owners         enable row level security;  /* deny-all: only am_owner() reads it */
 alter table public.clients        enable row level security;
 alter table public.admin_log      enable row level security;
 alter table public.store_products enable row level security;

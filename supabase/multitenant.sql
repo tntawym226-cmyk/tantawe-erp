@@ -106,6 +106,10 @@ drop policy if exists tenant_members_read on public.tenant_members;
 create policy tenant_members_read on public.tenant_members
   for select using (public.is_owner() or user_id = auth.uid());
 
+-- the registry nobody reads directly: RLS on with no policy means deny-all
+-- through the API, while the security-definer helpers above still work
+alter table public.platform_owners enable row level security;
+
 -- 5) the audit trail ----------------------------------------------------------
 create table if not exists public.data_audit (
   id          bigserial primary key,
