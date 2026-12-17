@@ -522,7 +522,11 @@ function boot(){
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
  if(showOb){login.classList.add('hidden');app.classList.add('hidden');obRender();return}
  if(showAuth||AUTH.view=='newpass'){login.classList.add('hidden');app.classList.add('hidden');authRender();return}
- const on=!!db.session;login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
+ const on=!!db.session;
+ /* no session on a cloud build: the entry screen must offer sign-up, sign-in and
+    the demo. The old local user/password box is only for an offline copy. */
+ if(!on&&cloudReady()){login.classList.add('hidden');app.classList.add('hidden');authShow('signin');return}
+ login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
  cname.textContent=S().name;
  who.textContent='👤 '+((db.license.profile&&db.license.profile.person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
