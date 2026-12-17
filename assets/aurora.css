@@ -845,3 +845,16 @@ input:autofill,select:autofill,textarea:autofill{
   table.tbl.cards td.acts .btn{flex:1 1 auto;justify-content:center}
   table.tbl.cards td.empty{display:block;text-align:center}
 }
+
+/* ---------- شاشة التسجيل على الموبايل: عمود واحد ---------- */
+/* theme.css re-declares the two-column grid without a media query, so the
+   collapse in app.css never applied and the form was pushed off the screen. */
+@media (max-width:800px){
+  #onboard,#auth{grid-template-columns:1fr;min-height:auto}
+  .ob-brand{padding:16px 18px;gap:8px}
+  .ob-brand h1,.ob-brand p,.ob-brand .chips,.ob-brand .ob-steps{display:none}
+  .ob-panel{padding:18px 14px}
+  .ob-2{grid-template-columns:1fr}
+  .ob-form,.ob-card{max-width:100%}
+  .ob-form input,.ob-form select,.ob-form textarea{max-width:100%}
+}
