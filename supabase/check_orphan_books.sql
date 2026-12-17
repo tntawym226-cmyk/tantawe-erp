@@ -19,4 +19,6 @@ where w.tenant_id is null;
 
 -- لو «صاحبها مش في auth.users» أو «من غير صاحب» أكبر من صفر، الأوامر في
 -- first_customer.sql مش هتلمسهم. ساعتها اعرضهم بالمعرّف بس (من غير بيانات):
---   select id, user_id, updated_at from public.workspaces where tenant_id is null;
+--   select user_id, updated_at from public.workspaces where tenant_id is null;
+--   (user_id is the one column every shape of this table has; never assume an
+--    "id" column - the project's own table may not have one.)
