@@ -33,6 +33,12 @@ function fieldInput(f,val,prefix){
     return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label>
       <select id="${id}" class="select">${(f.o||[]).map(o=>`<option value="${esc2(o)}" ${o==v?'selected':''}>${esc2(L(o))}</option>`).join('')}</select></div>`;
   }
+  if(f.t=='r'&&f.types&&typeof accPickerOptions==='function'){
+    const opts=accPickerOptions(f.types);
+    return `<div class="field"><label for="${id}">${esc2(fLabel(f))}${f.req?' <span class="req">*</span>':''}</label>
+      <select id="${id}" class="select"><option value="">${T('— اختار الحساب —','— pick the account —')}</option>
+      ${opts.map(o=>`<option value="${esc2(o.value)}" ${o.value==v?'selected':''}>${esc2(o.code+' · '+o.value)}</option>`).join('')}</select></div>`;
+  }
   if(f.t=='r'){
     const opts=(typeof refItems==='function'?refItems(f.o):[]).map(x=>x.value);
     const dl='dl_'+id;

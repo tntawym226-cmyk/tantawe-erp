@@ -34,8 +34,8 @@ const MODS=[
 {id:'acc',name:'الحسابات',icon:'🧮',color:'#1d4ed8',sub:'الدليل، القيود، الخزائن والمصروفات والإيرادات',tabs:[
  {id:'coa',title:'شجرة الحسابات',icon:'🌳',custom:coaView},
  X('je','القيود اليومية','📒','journals',[d('dt','التاريخ'),r('dr','الحساب المدين',CO),r('cr','الحساب الدائن',CO),r('cc','مركز التكلفة','costCenters.name'),n('amt','المبلغ'),t('desc','البيان')],{pf:'docPrefix'}),
- X('ev','سندات الصرف (المصروفات)','💸','expVouchers',[d('dt','التاريخ'),r('expType','نوع المصروف',EXT),r('chan','الخزينة / البنك المصروف منه',CH),n('amt','المبلغ المصروف'),t('desc','البيان / السبب')],{num:1,pf:'docPrefix'}),
- X('rv','سندات القبض (الإيرادات)','💰','revVouchers',[d('dt','التاريخ'),r('revType','نوع الإيراد',RVT),r('chan','الخزينة / البنك المودع فيه',CH),n('amt','المبلغ المحصل'),t('desc','البيان / المصدر')],{num:1,pf:'docPrefix'}),
+ X('ev','سندات الصرف (المصروفات)','💸','expVouchers',[d('dt','التاريخ'),r('expType','نوع المصروف',EXT),{k:'acc',l:'الحساب (من شجرة الحسابات)',t:'r',o:'coa.name',types:['مصروفات'],req:1},r('chan','الخزينة / البنك المصروف منه',CH),n('amt','المبلغ المصروف'),t('desc','البيان / السبب')],{num:1,pf:'docPrefix'}),
+ X('rv','سندات القبض (الإيرادات)','💰','revVouchers',[d('dt','التاريخ'),r('revType','نوع الإيراد',RVT),{k:'acc',l:'الحساب (من شجرة الحسابات)',t:'r',o:'coa.name',types:['إيرادات'],req:1},r('chan','الخزينة / البنك المودع فيه',CH),n('amt','المبلغ المحصل'),t('desc','البيان / المصدر')],{num:1,pf:'docPrefix'}),
  X('ch','الخزائن والبنوك','🏦','channels',[t('name','الاسم'),s('type','النوع',['خزينة','بنك']),t('accNo','رقم الحساب / IBAN'),n('balance','الرصيد الحالي')]),
  X('tr','التحويلات المالية','🔁','transfers',[r('from','من',CH),r('to','إلى',CH),d('dt','التاريخ'),n('amt','المبلغ')]),
  X('rec','التسويات البنكية','🏛️','reconciles',[r('bank','البنك',CH),d('dt','التاريخ'),n('stmt','رصيد كشف البنك'),t('note','ملاحظات')]),
@@ -278,12 +278,16 @@ const H={
  expVouchers:r=>{
    chan(r.chan,-r.amt);
    const et=db.expenseTypes.find(x=>x.name==r.expType);
-   jr('سند صرف مصروف: '+(r.expType||''),et?.acc||'مصروفات عمومية وإدارية',r.chan||'الخزينة',r.amt);
+   const acc=r.acc||et?.acc||accFor('expense');
+   if(!acc)throw new Error('حدد حساب المصروف في الإعدادات › إعدادات الحسابات');
+   jr('سند صرف مصروف: '+(r.expType||''),acc,r.chan||accNeed('cash'),r.amt);
  },
  revVouchers:r=>{
    chan(r.chan,r.amt);
    const rt=db.revenueTypes.find(x=>x.name==r.revType);
-   jr('سند قبض إيراد: '+(r.revType||''),r.chan||'الخزينة',rt?.acc||'إيرادات متنوعة وأرباح أخرى',r.amt);
+   const acc=r.acc||rt?.acc||accFor('revenue');
+   if(!acc)throw new Error('حدد حساب الإيراد في الإعدادات › إعدادات الحسابات');
+   jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt);
  },
  salesInvoices:(r,tb)=>{
    if(S().creditCheck&&r.pay=='آجل'){
@@ -466,7 +470,9 @@ function boot(){
  const localOK=!!(db.license&&db.license.localOnly&&!sessGet());
  /* a recovery link must open the set-password form, not the marketing screen:
     the person following it is not registering, they are locked out */
- const showOb=!reg&&AUTH.view!='newpass',showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
+ /* a person who already has a local profile but asks for a NEW activity must keep
+    the onboarding screen: obStart() sets OB.force, and boot() obeys it */
+ const showOb=!!OB.force||(!reg&&AUTH.view!='newpass'),showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open)&&!OB.force;
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
  if(ob)ob.classList.toggle('hidden',!showOb);
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
@@ -526,6 +532,10 @@ function initCombos(){
 function inp(f,tb,prefix='f_',valOverride){
   const id=prefix+f.k,v=valOverride!==undefined?valOverride:(f.t=='d'?today():(f.v??''));
   if(f.t=='s')return`<div><label>${L(f.l)}</label><select id="${id}" class="inp">${f.o.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select></div>`;
+  if(f.t=='r'&&f.types&&typeof accPickerOptions==='function'){
+    const opts=accPickerOptions(f.types);
+    return`<div><label>${L(f.l)}${f.req?' <span class="req">*</span>':''}</label><select id="${id}" class="inp"><option value="">${T('— اختار الحساب —','— pick the account —')}</option>${opts.map(o=>`<option value="${esc2(o.value)}" ${o.value==v?'selected':''}>${esc2(o.code+' · '+o.value)}</option>`).join('')}</select></div>`;
+  }
   if(f.t=='r')return`<div><label>${L(f.l)}</label><div class="cmb" data-ref="${f.o}"><input id="${id}" class="inp cmb-inp" value="${esc(v)}" placeholder="اضغط أو اكتب للبحث..." autocomplete="off"><div class="cmb-list hidden"></div></div>${f.k=='item'?`<div id="hint_${id}" class="hint"></div>`:''}</div>`;
   if(f.t=='n')return`<div><label>${L(f.l)}</label><input id="${id}" type="number" step="any" class="inp" value="${esc(v)}"></div>`;
   if(f.t=='c')return`<div><label>${L(f.l)}</label><input id="${id}" type="number" class="inp" readonly style="font-weight:900;color:var(--b)" value="${esc(v||0)}"></div>`;
@@ -598,6 +608,8 @@ function crudView(B,tb){
     }
     if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
     if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){alert('الخصم أعلى من الحد المسموح');return}
+    const reqf=fs.find(f=>f.req&&!row[f.k]);
+    if(reqf){toast('اختار الحساب','bad');return}
     const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
     if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
     if(H[tb.coll]&&H[tb.coll](row,tb)===false)return;
@@ -2106,7 +2118,7 @@ function authRender(){
   }
   el.innerHTML=obBrand(lang,'')+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+body+'</div></div>';
 }
-function obStart(){OB.step=2;OB.err='';obRender();boot()}
+function obStart(){OB.step=2;OB.err='';OB.force=true;obRender();boot()}
 async function authSignIn(){
   const e=(document.querySelector('#au_email')||{}).value||'',p=(document.querySelector('#au_pass')||{}).value||'';
   AUTH.email=e.trim();
