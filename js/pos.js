@@ -58,6 +58,13 @@ function posCollect(d,amt,chan){
     note:'POS '+d.no,alloc:[{doc:d.id,inv:d.id,no:d.no,amt:+amt.toFixed(2)}]});
   const c=(db.channels||[]).find(x=>x.name===chan);
   if(c)c.balance=+((( +c.balance||0)+amt)).toFixed(2);
+  /* the money that came in has to reach the ledger too, or the till and the
+     books disagree by every cash sale of the day */
+  db.journals=db.journals||[];
+  db.journals.push({id:'JE-'+(db.journals.length+1),dt:d.date||today(),ref:id,
+    desc:T('تحصيل كاشير ','POS receipt ')+d.no,
+    lines:[{acc:chan,dr:+amt.toFixed(2),cr:0,desc:T('تحصيل','Receipt')},
+           {acc:(typeof ACC!=='undefined'?ACC.ar:'العملاء'),dr:0,cr:+amt.toFixed(2),desc:T('سداد فاتورة','Invoice settled')}]});
   return id; /* docPaid() sums the allocation, so d.paid must stay untouched or it counts twice */
 }
 function posWalkIn(){
@@ -91,13 +98,17 @@ function posCheckout(){
     lines[0].price=+(((+lines[0].price||0)+resid/((1+rate)*f*(+lines[0].qty||1))).toFixed(6));
   }
   const no=nextDocNo('invoice');
+  /* posted as credit and settled below, in one place: confirmDoc's own
+     "paid at once" branch would add a second receipt for the same money and
+     the till would show double what came in */
   const d={id:no,no,type:'invoice',date:today(),due:today(),partner,
-    lines,status:'draft',paid:0,notes:POS.note||'',warehouse:cfg.wh,pay:POS.pay,
+    lines,status:'draft',paid:0,notes:POS.note||'',warehouse:cfg.wh,pay:'آجل',
     posSession:s.id,channel:'pos',createdAt:new Date().toISOString()};
   db.docs.push(d);
   confirmDoc(d.id);
   const saved=db.docs.find(x=>x.id===d.id);
   if(!saved||saved.status!=='confirmed'){toast(T('فشل ترحيل الفاتورة','The invoice did not post'),'bad');return}
+  saved.pay=POS.pay;
   const amt=+saved.total||0;
   const chan=POS.pay==='بطاقة'&&cfg.bank?cfg.bank:cfg.chan;
   const rc=posCollect(saved,amt,chan);
