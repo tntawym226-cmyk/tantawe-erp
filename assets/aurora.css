@@ -797,3 +797,51 @@ body>#subBanner{position:fixed;inset-inline:0;top:0;z-index:95;backdrop-filter:b
   #subBanner{flex-wrap:wrap;font-size:12px;padding:8px 10px}
   #subBanner .sb-tx{flex:1 1 100%}
 }
+
+/* ---------- الحقول: خلفية المتصفح الفاتحة وقت التعبئة التلقائية ---------- */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+select:-webkit-autofill,
+textarea:-webkit-autofill{
+  -webkit-box-shadow:0 0 0 1000px #0d1c19 inset !important;
+  box-shadow:0 0 0 1000px #0d1c19 inset !important;
+  -webkit-text-fill-color:var(--ink) !important;
+  caret-color:var(--ink) !important;
+  border-color:rgba(255,255,255,.12) !important;
+  transition:background-color 9999s ease-out 0s;
+}
+input:-webkit-autofill:focus,
+select:-webkit-autofill:focus,
+textarea:-webkit-autofill:focus{
+  -webkit-box-shadow:0 0 0 1000px #0d1c19 inset,0 0 0 4px rgba(63,224,164,.12) !important;
+  border-color:rgba(63,224,164,.6) !important;
+}
+input:autofill,select:autofill,textarea:autofill{
+  box-shadow:0 0 0 1000px #0d1c19 inset !important;
+  -webkit-text-fill-color:var(--ink) !important;color:var(--ink) !important;
+}
+.inp,.select,textarea.inp,input[type=date],input[type=number],input[type=email],input[type=tel]{
+  color:var(--ink);
+}
+.inp:focus-visible,.select:focus-visible{outline:0}
+/* ---------- الجداول على الموبايل: صفوف مفتوحة بدل السحب الأفقي ---------- */
+@media (max-width:700px){
+  .tw > table.tbl.cards,.table-wrap > table.tbl.cards{min-width:0;width:100%}
+}
+@media (max-width:560px){
+  table.tbl.cards{display:block;border:0}
+  table.tbl.cards thead{display:none}
+  table.tbl.cards tbody{display:block}
+  table.tbl.cards tr{display:block;border:1px solid var(--line);border-radius:14px;
+    background:var(--surface);padding:10px 12px;margin-bottom:10px}
+  table.tbl.cards td{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+    border:0;padding:5px 0;font-size:12.5px;white-space:normal !important;text-align:start}
+  table.tbl.cards td:before{content:attr(data-label);color:var(--muted);font-size:11.5px;
+    flex:0 0 auto;padding-top:2px}
+  table.tbl.cards td.acts{justify-content:flex-end;gap:8px;padding-top:9px;border-top:1px solid var(--line-2);margin-top:6px}
+  table.tbl.cards td.acts:before{display:none}
+  table.tbl.cards td.acts .btn{flex:1 1 auto;justify-content:center}
+  table.tbl.cards td.empty{display:block;text-align:center}
+}

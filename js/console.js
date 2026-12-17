@@ -92,17 +92,17 @@ function ocListHtml(){
     <div class="ai-lim" style="margin:0 0 12px">${T('كل عميل له مساحة معزولة في قاعدة البيانات. من هنا تفتح مساحة أي عميل، تشوف بياناته، وتصحح صف واحد لو لازم — وكل تصحيح بيتسجل باسمك ووقته والقيمة القديمة والجديدة.','Each customer has its own isolated space in the database. From here you open any customer, look at their data, and correct a single row when needed - and every correction is recorded with your name, the time, and the old and new value.')}</div>
     ${OC.err?`<div class="ob-err" style="margin-bottom:10px">${esc(OC.err)}</div>`:''}
     <input class="inp" style="max-width:320px" placeholder="${T('دوّر باسم العميل...','search a customer...')}" value="${esc(OC.q)}" oninput="OC.q=this.value;ocPaint()">
-    <div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr>
+    <div class="tw" style="margin-top:12px"><table class="tbl cards"><thead><tr>
       <th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('الاشتراك','Subscription')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
     </tr></thead><tbody>
     ${rows.length?rows.map(t=>`<tr>
-      <td><b>${esc(t.name)}</b></td>
-      <td dir="ltr" style="font-size:11.5px;color:#64748b">${esc(t.slug||'')}</td>
-      <td><span class="pill ${t.status==='active'?'on':'off'}">${t.status==='active'?T('مفتوح','active'):T('موقوف','paused')}</span></td>
-      <td style="font-size:11.5px;white-space:nowrap">${ocSubCell(t)}</td>
-      <td>${t.books==null?'—':t.books}</td>
-      <td style="font-size:11.5px">${t.last_change?esc(String(t.last_change).slice(0,16).replace('T',' ')):'—'}</td>
-      <td style="white-space:nowrap"><button class="btn sec" style="padding:5px 10px" onclick="ocOpen('${esc(t.tenant_id)}')">${T('افتح بياناته','open')}</button>
+      <td data-label="${T('العميل','Customer')}"><b>${esc(t.name)}</b></td>
+      <td data-label="${T('اللينك','Link')}" dir="ltr" style="font-size:11.5px;color:#64748b">${esc(t.slug||'')}</td>
+      <td data-label="${T('الحالة','Status')}"><span class="pill ${t.status==='active'?'on':'off'}">${t.status==='active'?T('مفتوح','active'):T('موقوف','paused')}</span></td>
+      <td data-label="${T('الاشتراك','Subscription')}" style="font-size:11.5px;white-space:nowrap">${ocSubCell(t)}</td>
+      <td data-label="${T('دفاتر','Books')}">${t.books==null?'—':t.books}</td>
+      <td data-label="${T('آخر تغيير','Last change')}" style="font-size:11.5px">${t.last_change?esc(String(t.last_change).slice(0,16).replace('T',' ')):'—'}</td>
+      <td class="acts" data-label="" style="white-space:nowrap"><button class="btn sec" style="padding:5px 10px" onclick="ocOpen('${esc(t.tenant_id)}')">${T('افتح بياناته','open')}</button>
         <button class="btn sec" style="padding:5px 10px" onclick="ocSubEdit('${esc(t.tenant_id)}')">${T('الاشتراك','subscription')}</button></td>
     </tr>`).join(''):`<tr><td colspan="7" class="empty">${T('مفيش عملاء مطابقين','No customers match')}</td></tr>`}
     </tbody></table></div>
@@ -194,9 +194,9 @@ function ocBookHtml(){
   </div>
   ${OC.edit?ocEditHtml():''}
   <div class="card"><h3>${esc(ocCollIcon(OC.coll))} ${esc(ocCollName(OC.coll))}</h3>
-    <div class="tw"><table class="tbl"><thead><tr>${cols.map(c=>`<th>${esc(ocFieldName(OC.coll,c))}</th>`).join('')}<th></th></tr></thead><tbody>
-    ${rows.length?rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${esc(ocCell(r[c]))}</td>`).join('')}
-      <td><button class="btn sec" style="padding:4px 9px" onclick="ocEditRow(${i})">✏️ ${T('تعديل','edit')}</button></td></tr>`).join(''):`<tr><td colspan="${cols.length+1}" class="empty">${T('مفيش صفوف','No rows')}</td></tr>`}
+    <div class="tw"><table class="tbl cards"><thead><tr>${cols.map(c=>`<th>${esc(ocFieldName(OC.coll,c))}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${rows.length?rows.map((r,i)=>`<tr>${cols.map(c=>`<td data-label="${esc(ocFieldName(OC.coll,c))}">${esc(ocCell(r[c]))}</td>`).join('')}
+      <td class="acts" data-label=""><button class="btn sec" style="padding:4px 9px" onclick="ocEditRow(${i})">✏️ ${T('تعديل','edit')}</button></td></tr>`).join(''):`<tr><td colspan="${cols.length+1}" class="empty">${T('مفيش صفوف','No rows')}</td></tr>`}
     </tbody></table></div>
   </div>
   <div class="card"><h3>📜 ${T('آخر التعديلات على العميل ده','Recent changes for this customer')}</h3>
