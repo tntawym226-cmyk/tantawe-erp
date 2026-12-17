@@ -914,3 +914,13 @@ body.demo main{padding-bottom:96px}
 .mem-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;
   padding:7px 0;border-top:1px solid var(--line-2);font-size:12.5px}
 .inv-card{border-color:rgba(63,224,164,.4);background:linear-gradient(180deg,rgba(63,224,164,.09),rgba(63,224,164,.02))}
+
+/* ---------- المودال فوق الشريط الثابت ---------- */
+:root{--bottombar-h:0px}
+body.demo{--bottombar-h:104px}
+.modal{padding-bottom:var(--bottombar-h)}
+.modal>div{max-height:calc(100dvh - var(--bottombar-h) - 24px)}
+@media (max-width:640px){
+  .modal{align-items:flex-start;padding-top:12px}
+  .modal>div{max-height:calc(100dvh - var(--bottombar-h) - 24px)}
+}

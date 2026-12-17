@@ -393,7 +393,9 @@ function boot(){
  if(cloudReady()&&sessGet())ownerRefresh();
  const reg=!!(db.license&&db.license.profile);
  const localOK=!!(db.license&&db.license.localOnly&&!sessGet());
- const showOb=!reg,showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
+ /* a recovery link must open the set-password form, not the marketing screen:
+    the person following it is not registering, they are locked out */
+ const showOb=!reg&&AUTH.view!='newpass',showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
  if(ob)ob.classList.toggle('hidden',!showOb);
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
