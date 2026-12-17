@@ -46,8 +46,10 @@ function recHtml(id){
     '<div>'+esc2(iso)+' · '+T('الإجمالي','Total')+' '+fmtNum(amt)+'</div></div></div>') : '';
   return '<!DOCTYPE html><html dir="'+(LANG==='en'?'ltr':'rtl')+'" lang="'+LANG+'"><head><meta charset="utf-8">'+
   '<title>'+esc2(recNo(r))+'</title><style>'+
-  '@page{size:'+(st.paper==='A5'?'A5':'A4')+';margin:14mm}'+
+  '@page{size:'+(st.paper==='A5'?'A5':(String(st.paper||'').indexOf('80')>=0?'80mm auto':'A4'))+';margin:'+
+   (String(st.paper||'').indexOf('80')>=0?'3mm':'14mm')+'}'+
   '*{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}'+
+  (String(st.paper||'').indexOf('80')>=0?'.head{flex-direction:column;gap:6px}.meta{flex-direction:column;gap:6px}.box{min-width:0;width:100%}body{font-size:11px}.doc-t h1{font-size:16px}':'' )+
   'body{margin:0;color:#0f1a2b;font-size:12px;line-height:1.7}'+
   '.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:2px solid #0d1727;padding-bottom:12px}'+
   '.co b{font-size:17px;display:block}.co small{color:#5b6b83;display:block;font-size:10.5px}'+

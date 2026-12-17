@@ -718,15 +718,24 @@ function importBk(el){const f=el.files[0];if(!f)return;f.text().then(x=>{try{db=
 function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';save();boot()}}
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
+function plainDocHtml(title,body){
+  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':'12mm'}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${S().taxNo?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
+}
 function printHtml(title,body,chainCall){
   const w=window.open('','_blank');
   if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة');return}
-  w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':'A4'}}body{font-family:Cairo,Tahoma,sans-serif;padding:24px;color:#0f172a}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${S().taxNo?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`);
+  w.document.write(plainDocHtml(title,body));
   w.document.close();w.focus();
   setTimeout(()=>{
     for(let i=0;i<(+S().copies||1);i++)w.print();
     if(chainCall)chainCall();
   },400);
+}
+function docBody(tb,row){
+  return `<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`;
+}
+function docPrintHtml(tb,row){
+  return plainDocHtml(tb.title+(row.id?' رقم '+row.id:''),docBody(tb,row));
 }
 function printDoc(tb,row,chainCall){
   printHtml(tb.title+(row.id?' رقم '+row.id:''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
