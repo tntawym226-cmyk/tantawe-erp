@@ -242,7 +242,16 @@ const BREAKS = {
   '٨': `__build(); const d=(db.docs||[]).find(x=>x.status==='confirmed'); if(d){db.journals.push({id:'OLD'+d.id,dt:today(),dr:'العملاء',cr:'المبيعات',cc:'عام',amt:50,desc:'قيد قديم',ref:d.id})} return 'ok'`,
   '١١': `const _p=window.__post; window.__post=function(id){ const r=_p(id); (db.journals||[]).forEach(j=>{delete j.ref}); return r }; return 'ok'`,
   '١٤': `localStorage.setItem('__iso_phase','after'); return 'ok'`,
-  '١٢': `const _si=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ if(String(k).indexOf('tantawe_erp_v2::')===0)k='tantawe_erp_v2::shared'; return _si.call(this,k,v) }; return 'ok'`,
+  '١٢': `const _gi=Storage.prototype.getItem; let first=null;
+    Storage.prototype.getItem=function(k){
+      const s=String(k);
+      if(s.indexOf('tantawe_erp_v2::')===0){
+        if(!first){ for(let i=0;i<localStorage.length;i++){const kk=localStorage.key(i)||''; if(kk.indexOf('tantawe_erp_v2::')===0){first=kk;break} } }
+        if(first&&first!==s)return _gi.call(this,first);
+      }
+      return _gi.call(this,k);
+    };
+    return 'ok'`,
   '١٣': `window.obStart=function(){OB.step=2;obRender();boot()}; return 'ok'`,
   '١٠': `db.docs.push({id:'NAN',type:'invoice',no:'INV-NAN',date:today(),partner:__party('cust'),status:'confirmed',total:'نص',lines:[{item:__item(),qty:'x',price:'y'}]}); save(); return 'ok'`
 };

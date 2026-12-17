@@ -29,6 +29,47 @@ const storeKey=tk=>TKEY+tk;
 const newTenantKey=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const dbCounts=d=>({docs:(d.docs||[]).length,customers:(d.customers||[]).length,vendors:(d.vendors||[]).length,items:(d.items||[]).length,journals:(d.journals||[]).length,coa:(d.coa||[]).length});
 const sameCounts=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+/* books created before the owner binding are keyed by tenant id with no owner.
+   find them by the account they belong to and adopt them, once, without touching rows. */
+function allBookKeys(){
+  const out=[];
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||'';
+    if(k.indexOf(TKEY)===0 && k.indexOf('::backup::')<0) out.push(k.slice(TKEY.length)); } }catch(e){}
+  return out;
+}
+function bookForUser(uid,email){
+  const mail=String(email||'').trim().toLowerCase();
+  if(!uid&&!mail)return null;
+  for(const tk of allBookKeys()){
+    let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
+    if(!b)continue;
+    const owner=String(b.ownerUserId||'');
+    const bem=String(((b.license||{}).profile||{}).email||'').trim().toLowerCase();
+    if((uid&&owner===uid)||(mail&&bem&&bem===mail)){
+      if(uid&&!b.ownerUserId){b.ownerUserId=uid;try{localStorage.setItem(storeKey(tk),JSON.stringify(b))}catch(e){}}
+      return {key:tk,book:b};
+    }
+  }
+  return null;
+}
+/* every book this account can open, for the switch-activity screen */
+function switchBook(key){
+  const b=bookOf(key); if(!b)return;
+  db=b; db.tenantKey=key; db.session=db.session||'admin';
+  try{localStorage.setItem(ACTIVE_KEY,key)}catch(e){}
+  save(); toast('اتحوّلت لنشاط: '+((db.settings||{}).name||''),'ok'); boot();
+}
+function booksForUser(uid,email){
+  const mail=String(email||'').trim().toLowerCase();
+  const out=[];
+  for(const tk of allBookKeys()){
+    let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
+    if(!b)continue;
+    const owner=String(b.ownerUserId||''), bem=String(((b.license||{}).profile||{}).email||'').trim().toLowerCase();
+    if((uid&&owner===uid)||(mail&&bem&&bem===mail)) out.push({key:tk,name:((b.settings||{}).name||((b.license||{}).profile||{}).company||tk),docs:(b.docs||[]).length});
+  }
+  return out;
+}
 function bookOf(tk){
   if(!tk)return null;
   try{const p=JSON.parse(localStorage.getItem(storeKey(tk))||'null');if(!p)return null;const s=seed();return{...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk}}catch(e){return null}
@@ -62,8 +103,12 @@ const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(type
   try{if(!db.tenantKey)db.tenantKey='local';
     const su=(typeof sessGet==='function')?sessGet():null;
     const suid=(su&&su.user&&su.user.id)||'';
-    /* never write into a book that belongs to another account */
-    if(db.ownerUserId&&suid&&db.ownerUserId!==suid)return;
+    const semail=String((su&&su.user&&su.user.email)||'').trim().toLowerCase();
+    const bem=String((((db.license||{}).profile||{}).email)||'').trim().toLowerCase();
+    /* never write into a book that belongs to another account, and never claim a
+       book that names a different account, even if it has no owner field yet */
+    if(suid&&db.ownerUserId&&db.ownerUserId!==suid)return;
+    if(suid&&bem&&semail&&bem!==semail)return;
     if(suid&&!db.ownerUserId)db.ownerUserId=suid;
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
     if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
@@ -550,11 +595,15 @@ function boot(){
  if(showAuth||AUTH.view=='newpass'){login.classList.add('hidden');app.classList.add('hidden');authRender();return}
  const sess=(typeof sessGet==='function')?sessGet():null;
  const sessUid=(sess&&sess.user&&sess.user.id)||'';
- if(sessUid&&db.ownerUserId&&db.ownerUserId!==sessUid){
+ const sessMail=String((sess&&sess.user&&sess.user.email)||'').trim().toLowerCase();
+ const bookMail=String((((db.license||{}).profile||{}).email)||'').trim().toLowerCase();
+ const foreignBook=!!(sessUid&&((db.ownerUserId&&db.ownerUserId!==sessUid)||(bookMail&&sessMail&&bookMail!==sessMail)));
+ if(foreignBook){
    /* the pointer belongs to somebody else: drop it and start from the account's own book */
    try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
-   const mine=bookOf('u:'+sessUid);
-   db=mine||seed(); db.tenantKey='u:'+sessUid; db.ownerUserId=sessUid; db.session=mine?(db.session||null):null;
+   const found=bookForUser(sessUid,(sess.user||{}).email);
+   const mine=found?found.book:bookOf('u:'+sessUid);
+   db=mine||seed(); db.tenantKey=found?found.key:('u:'+sessUid); db.ownerUserId=sessUid; db.session=mine?(db.session||null):null;
    if(!mine){login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return}
  }
  const on=!!db.session;
@@ -2076,8 +2125,9 @@ async function accSignIn(email,password){
   /* the book follows the account, never the pointer left on this browser */
   const uid=(sess.user&&sess.user.id)||'';
   if(uid&&db.ownerUserId&&db.ownerUserId!==uid){
-    const mine=bookOf('u:'+uid);
-    db=mine||seed(); db.tenantKey='u:'+uid;
+    const found=bookForUser(uid,(sess.user||{}).email);
+    const mine=found?found.book:bookOf('u:'+uid);
+    db=mine||seed(); db.tenantKey=found?found.key:('u:'+uid); db.ownerUserId=uid;
   }
   db.ownerUserId=uid||db.ownerUserId||'';
   sessSet(sess);
@@ -2220,7 +2270,19 @@ async function authSignIn(){
   if(!e.trim()||!p){AUTH.err='اكتب البريد وكلمة المرور';authRender();return}
   if(!cloudReady()){AUTH.err='الخدمة السحابية لسه مش مفعّلة على النسخة دي. الحساب بيشتغل محلياً على الجهاز.';authRender();return}
   try{await accSignIn(e.trim(),p);AUTH.err='';AUTH.open=false;if(db.license)db.license.localOnly=false;boot()}
-  catch(err){AUTH.err=(err.status==400?'البريد أو كلمة المرور غير صحيحة':'تعذر الدخول: '+err.message);authRender()}
+  catch(err){
+    /* say what actually happened: a silent form is what makes people give up */
+    const st=+err.status||0, msg=String(err.message||'');
+    AUTH.err = st===400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة. لو ماعندكش حساب، اضغط «تسجيل نشاط جديد».'
+             : st===422 ? 'صيغة البريد الإلكتروني غير صحيحة.'
+             : st===429 ? 'محاولات كثيرة في وقت قصير. استنى شوية وجرب تاني.'
+             : st===403 ? 'الحساب موقوف. كلّم الدعم.'
+             : /fetch|network|Failed/i.test(msg) ? 'مش قادر أوصل للسيرفر. اتأكد من الإنترنت وجرب تاني.'
+             : 'تعذر الدخول: '+msg;
+    console.error('[signin]',st,msg);
+    authRender();
+    if(typeof toast==='function')toast(AUTH.err,'bad');
+  }
 }
 async function authForgot(){
   const e=(document.querySelector('#au_email')||{}).value||'';
