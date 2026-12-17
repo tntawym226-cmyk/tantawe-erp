@@ -44,6 +44,7 @@ RESULT = re.compile(r'RESULT<<(.*?)>>', re.S)
 
 
 def main():
+    break_rls = '--break-rls' in sys.argv
     srv = pgserver.get_server(tempfile.mkdtemp(prefix='pgdata-inv-'))
     srv.psql(STUB)
     for s in SQL:
@@ -52,6 +53,13 @@ def main():
             print('INSTALL FAILED\n' + out[-800:])
             return 1
 
+    if break_rls:
+        # deliberate sabotage: with RLS off, the isolation checks MUST fail.
+        # If they still pass, they are not measuring isolation at all.
+        out = srv.psql('alter table public.payment_requests disable row level security;\n'
+                       'alter table public.tenant_members disable row level security;\n'
+                       "select relname, relrowsecurity from pg_class where relname in ('payment_requests','tenant_members');")
+        print('SABOTAGE:', ' '.join(out.split()))
     ta, tb = str(uuid.uuid4()), str(uuid.uuid4())
     a, b, owner = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
     member = str(uuid.uuid4())
@@ -94,6 +102,13 @@ def main():
         m = RESULT.search(out)
         return m.group(1) if m else 'no-result'
 
+    # a request in EACH tenant: the isolation check is only real if the other
+    # tenant actually has a row that must stay invisible
+    srv.psql(f"""
+      insert into public.payment_requests(tenant_id,user_id,amount,status,note)
+      values ('{ta}','{a}',500,'pending','test'),('{tb}','{b}',700,'pending','test');
+    """)
+
     checks = []
 
     def check(name, got, want, number):
@@ -110,12 +125,6 @@ def main():
     # 7) role authority through the API: a plain member cannot act as the owner
     srv.psql(f"insert into public.tenant_members(tenant_id,user_id,role) values ('{ta}','{member}','member') on conflict do nothing")
     srv.psql(f"insert into public.platform_owners(user_id) values ('{owner}') on conflict do nothing")
-    # a request in EACH tenant: the isolation check is only real if the other
-    # tenant actually has a row that must stay invisible
-    srv.psql(f"""
-      insert into public.payment_requests(tenant_id,user_id,amount,status,note)
-      values ('{ta}','{a}',500,'pending','test'),('{tb}','{b}',700,'pending','test');
-    """)
     pr = srv.psql(f"select id from public.payment_requests where tenant_id='{ta}' limit 1")
     pid = re.search(r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})', pr)
     pid = pid.group(1) if pid else '00000000-0000-0000-0000-000000000000'
@@ -133,7 +142,11 @@ def main():
     for name, got, want, ok, number in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {name:<{width}}  {number}={got}")
         failed += 0 if ok else 1
-    print(f"RESULT_JSON {json.dumps({'passed': len(checks)-failed, 'total': len(checks)})}")
+    print(f"RESULT_JSON {json.dumps({'passed': len(checks)-failed, 'total': len(checks), 'broken_mode': break_rls})}")
+    if break_rls:
+        # in sabotage mode a passing run is the failure
+        print('CONTROL ' + ('PASS  الفحص بيفشل لما الـRLS يتعطّل' if failed else 'FAIL  الفحص بيعدّي حتى مع RLS متعطّل — مش بيقيس حاجة'))
+        return 0 if failed else 1
     return 0 if not failed else 1
 
 
