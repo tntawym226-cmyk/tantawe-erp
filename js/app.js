@@ -137,7 +137,6 @@ const MODS=[
 const SET=[
 {id:'general',title:'الإعدادات العامة',icon:'🎛️',f:[t('currency','رمز العملة المعروضة'),t('invFooter','ملاحظة أسفل المستندات'),b('confirmSave','تأكيد منبثق عند حفظ أي مستند')]},
 {id:'stypes',title:'أنواع المصروفات والإيرادات',icon:'🏷️',f:[],customSettings:typesSettingsView},
-{id:'company',title:'بيانات الشركة',icon:'🏢',f:[t('name','الاسم التجاري'),t('legal','الاسم القانوني'),t('taxNo','الرقم الضريبي'),t('crNo','السجل التجاري'),t('addr','العنوان'),t('phone','الهاتف'),t('email','البريد الإلكتروني'),t('baseCur','العملة الأساسية')]},
 {id:'sacc',title:'إعدادات الحسابات',icon:'🧮',f:[r('revAcc','حساب الإيرادات الافتراضي',CO),r('expAcc','حساب المصروفات الافتراضي',CO),b('autoJournal','قيد تلقائي مع الفواتير'),t('fyStart','بداية السنة المالية (شهر)')]},
 {id:'ssales',title:'إعدادات المبيعات',icon:'🛒',f:[s('salesPay','طريقة الدفع الافتراضية',['آجل','نقدي','تحويل بنكي']),n('maxDisc','أقصى خصم مسموح %'),b('lockPrice','منع تعديل سعر البيع'),b('creditCheck','منع البيع عند تجاوز حد الائتمان'),b('autoInvMove','توليد إذن المخزن (صرف/إضافة) تلقائياً مع الفاتورة')]},
 {id:'spur',title:'إعدادات المشتريات',icon:'📦',f:[r('purWh','المخزن الافتراضي',WH),b('purStock','إضافة الكمية للمخزون تلقائياً')]},
@@ -177,6 +176,25 @@ const SET_HINTS={
 };
 MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:backupView},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
+/* ---- tab diet (round 2): hidden from the strip and the module home, still
+   reachable by go(m,id) so no existing button turns into a dead end. ---- */
+const HIDDEN_TABS={
+  acc:['match','bank','ccp','expc','tr','approvals','periods','deprun','fabuy','dep','disp','cl'],
+  sales:['prodmargin','prd','rp','adv','scfg'],
+  pur:['pq','vpl','pmatch','prep','reorder','pcfg'],
+  inv:['ig','loc','irepo','irep','stockage','ro'],
+  hr:['dp','sh','lvapp','slip','pb','in','reg'],
+  cmp:['cur'],
+  sys:['stypes','sinv','sui','shr','stax','snum','sloc'],
+  crm:['act','lost','crep']
+};
+function applyTabDiet(){
+  Object.keys(HIDDEN_TABS).forEach(mid=>{
+    const m=MODS.find(x=>x.id===mid); if(!m)return;
+    HIDDEN_TABS[mid].forEach(id=>{const t=(m.tabs||[]).find(x=>x.id===id); if(t)t.hidden=true});
+  });
+}
+const visibleTabs=m=>(m.tabs||[]).filter(t=>!t.hidden);
 
 /* ---------- ربط شجرة الحسابات والبيانات ---------- */
 function coaOptions(){
@@ -425,6 +443,7 @@ function demoSeed(){
   return d;
 }
 function boot(){
+ applyTabDiet();
  ensureDefaultChannel();
  linkOrphanAccounts();
  if(DEMO){
@@ -463,14 +482,14 @@ function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
  crumb.innerHTML='<a onclick="go()">الرئيسية</a>'+(m?` › <a onclick="go('${m.id}')">${m.name}</a>`:'')+(tb?' › '+tb.title:'');
  if(!m)return home();if(!tb)return modHome(m);
- const strip=`<div class="strip">${m.tabs.map(x=>`<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${iconOf(x.icon)} ${x.title}</button>`).join('')}</div>`;
+ const strip=`<div class="strip">${visibleTabs(m).map(x=>`<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${iconOf(x.icon)} ${x.title}</button>`).join('')}</div>`;
  main.innerHTML=strip+'<div id="body"></div>';const B=$('#body');
  if(tb.custom)tb.custom(B);else if(tb.settings)setView(B,tb);else if(tb.rep)repView(B,tb);else crudView(B,tb);
  initCombos();licPaint()}
 /* the home screen lives in ui.js; the old copy here built its figures from
    line lists and has been removed so it cannot be re-exposed */
 
-function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${iconOf(m.icon)}</div></div><div class="tiles" style="--c:${m.color}">${m.tabs.map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${iconOf(x.icon)}</span><b>${x.title}</b></button>`).join('')}</div>`}
+function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${iconOf(m.icon)}</div></div><div class="tiles" style="--c:${m.color}">${visibleTabs(m).map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${iconOf(x.icon)}</span><b>${x.title}</b></button>`).join('')}</div>`}
 
 /* ---------- قائمة منسدلة بحثية فورية ---------- */
 function initCombos(){

@@ -137,14 +137,4 @@ function repSalesByRep(B,tb){
   </div>`;
 }
 
-(function(){
-  if(typeof installReportTabs!=='function')return;
-  const __irt=installReportTabs;
-  installReportTabs=function(){
-    __irt();
-    const sales=MODS.find(m=>m.id==='sales'); if(!sales||!Array.isArray(sales.tabs))return;
-    if(sales.tabs.some(t=>t.id==='repby'))return;
-    const at=Math.max(0,sales.tabs.findIndex(t=>t.id==='srep'));
-    sales.tabs.splice(at<0?sales.tabs.length:at,0,{id:'repby',title:'المبيعات حسب المندوب',icon:'users',custom:repSalesByRep});
-  };
-})();
+

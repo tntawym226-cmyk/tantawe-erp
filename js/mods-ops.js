@@ -249,7 +249,7 @@ function inventoryAnalysisView(B){
     <h1><span class="em">${icon('chart')}</span> ${T('تقارير المخزون','Inventory reports')}</h1>
     <p>${T('قيمة المخزون، حركته، ما تحت حد الطلب، والأصناف الراكدة التي لم تُبع.','Stock value, movement, what is below the line, and the products that have not moved.')}</p>
   </div><div class="ph-a">
-    <button class="btn sec" onclick="go('inv','val')">${T('تقييم المخزون','Valuation')}</button>
+    <button class="btn sec" onclick="go('inv','bal')">${T('تقييم المخزون','Valuation')}</button>
     <button class="btn sec" onclick="go('inv','moves')">${T('حركة الأصناف','Ledger')}</button>
   </div></div>
   <div class="kpis k4">
@@ -374,7 +374,6 @@ function installOpsTabs(){
     put(inv,{id:'ro',title:'قواعد إعادة الطلب',icon:'arrow',coll:'reorderRules',fields:[
       r('item','الصنف',IT),r('wh','المخزن',WH),n('min','الحد الأدنى'),n('max','الحد الأقصى'),
       n('multiple','مضاعف الطلب',1),s('route','طريقة التوريد',['شراء','تحويل بين المخازن'])]},'bal');
-    put(inv,{id:'val',title:'تقييم المخزون',icon:'wallet',custom:valuationView},'ro');
     put(inv,{id:'irep',title:'تقارير المخزون',icon:'chart',custom:inventoryAnalysisView},'val');
     inv.sub='الأصناف، المواقع، الدفعات، الأرصدة، الحركة والتقييم';
   }

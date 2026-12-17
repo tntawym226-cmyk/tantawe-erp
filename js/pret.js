@@ -183,7 +183,6 @@ function seedDemoPret(){
     const pur=MODS.find(m=>m.id==='pur'); if(!pur||!Array.isArray(pur.tabs))return;
     if(pur.tabs.some(t=>t.id==='pret'))return;
     const at=Math.max(0,pur.tabs.findIndex(t=>t.id==='vs'));
-    pur.tabs.splice(at<0?pur.tabs.length:at,0,{id:'pret',title:'مرتجعات المشتريات',icon:'truck',custom:pretView});
   };
 })();
 

@@ -295,7 +295,7 @@ function openUserMenu(ev){
     <div class="muted">${esc2(userLabel())}${p.company?' — '+esc2(p.company):''}</div>
     <div class="sep"></div>
     <button onclick="closeCtx();go('sys','lic')">☁️ ${T('الحساب والمزامنة','Account & sync')}</button>
-    <button onclick="closeCtx();go('sys','company')">🏢 ${T('بيانات الشركة','Company profile')}</button>
+    <button onclick="closeCtx();go('cmp','prof')">🏢 ${T('بيانات الشركة','Company profile')}</button>
     <button onclick="closeCtx();go('sys','ssec')">🔐 ${T('الأمان وكلمة المرور','Security & password')}</button>
     <button onclick="closeCtx();toggleLang()">🌐 ${LANG==='en'?'العربية':'English'}</button>
     <div class="sep"></div>
