@@ -1,46 +1,38 @@
 -- ============================================================
 -- فحص العزل على المشروع الحقيقي
--- Isolation check on the real project. Read-only towards your books: it only
--- creates the two test tenants it needs, each with one small book, and then
--- asks the database what each account can see.
+-- Isolation check on the real project. It creates the two test tenants it
+-- needs, each with one small book, and then asks the database what each
+-- account can see.
 --
 -- عدّل التلات إيميلات اللي تحت. لازم يكونوا موجودين في Authentication.
 -- Edit the three emails below; all three must already exist in Authentication.
 --
--- Run the whole file in the SQL Editor. The last table lists every probe with
--- ok = true when the database behaved correctly. Everything must be true.
+-- Run the whole file in the SQL Editor. Everything happens inside one do block
+-- and the result comes out in the notices: one line per check with ✓ or ✗,
+-- then a line with the total. Nothing here uses a temp table, because the
+-- editor does not keep one session between statements.
 -- ============================================================
-
-create temp table if not exists _cfg(k text primary key, v text);
-delete from _cfg;
-insert into _cfg(k, v) values
-  ('owner', 'owner@example.com'),   -- إيميلك (مالك النظام)
-  ('a',     'client-a@example.com'),-- عميل أول
-  ('b',     'client-b@example.com');-- عميل تاني
-insert into _cfg(k,v)
-  select 'owner_id', id::text from auth.users where lower(email)=lower((select v from _cfg where k='owner')) limit 1;
-insert into _cfg(k,v)
-  select 'a_id', id::text from auth.users where lower(email)=lower((select v from _cfg where k='a')) limit 1;
-insert into _cfg(k,v)
-  select 'b_id', id::text from auth.users where lower(email)=lower((select v from _cfg where k='b')) limit 1;
-grant select on _cfg to authenticated;
-
-create temp table if not exists _iso(k text, got text, want text);
-delete from _iso;
-grant all on _iso to authenticated;
-
--- 1) the two test tenants and their books -------------------------------------
 do $$
 declare
-  v_owner uuid; v_a uuid; v_b uuid; v_ta uuid; v_tb uuid;
-begin
-  select id into v_owner from auth.users where lower(email)=lower((select v from _cfg where k='owner')) limit 1;
-  select id into v_a     from auth.users where lower(email)=lower((select v from _cfg where k='a')) limit 1;
-  select id into v_b     from auth.users where lower(email)=lower((select v from _cfg where k='b')) limit 1;
-  if v_owner is null then raise exception 'مفيش مستخدم بالإيميل %', (select v from _cfg where k='owner'); end if;
-  if v_a is null then raise exception 'مفيش مستخدم بالإيميل %', (select v from _cfg where k='a'); end if;
-  if v_b is null then raise exception 'مفيش مستخدم بالإيميل %', (select v from _cfg where k='b'); end if;
+  /* الإيميلات التلاتة */
+  v_owner_email text := 'owner@example.com';
+  v_a_email     text := 'client-a@example.com';
+  v_b_email     text := 'client-b@example.com';
 
+  v_owner uuid; v_a uuid; v_b uuid; v_ta uuid; v_tb uuid;
+  v_res text[] := '{}';
+  v_got text; v_want text; v_ok boolean; v_err text;
+  v_n int := 0; v_pass int := 0; v_line text;
+begin
+  /* ---------- 0) الحسابات ---------- */
+  select id into v_owner from auth.users where lower(email)=lower(v_owner_email) limit 1;
+  select id into v_a     from auth.users where lower(email)=lower(v_a_email)     limit 1;
+  select id into v_b     from auth.users where lower(email)=lower(v_b_email)     limit 1;
+  if v_owner is null then raise exception 'مفيش مستخدم في Authentication بالإيميل %', v_owner_email; end if;
+  if v_a     is null then raise exception 'مفيش مستخدم في Authentication بالإيميل %', v_a_email; end if;
+  if v_b     is null then raise exception 'مفيش مستخدم في Authentication بالإيميل %', v_b_email; end if;
+
+  /* ---------- 1) مستأجرين ودفتر لكل واحد ---------- */
   insert into public.tenants(name, slug) values ('فحص العزل - أ','iso-a')
     on conflict (slug) do update set name=excluded.name returning id into v_ta;
   insert into public.tenants(name, slug) values ('فحص العزل - ب','iso-b')
@@ -53,86 +45,107 @@ begin
   insert into public.platform_owners(user_id,note) values (v_owner,'owner')
     on conflict (user_id) do nothing;
 
-  /* one book each, so the probes have something to hide */
   insert into public.workspaces(user_id, data, tenant_id)
     values (v_a, '{"customers":[{"name":"عميل أ"}]}'::jsonb, v_ta)
     on conflict (user_id) do update set tenant_id=v_ta, data=excluded.data;
   insert into public.workspaces(user_id, data, tenant_id)
     values (v_b, '{"customers":[{"name":"عميل ب"}]}'::jsonb, v_tb)
     on conflict (user_id) do update set tenant_id=v_tb, data=excluded.data;
-end $$;
 
--- 2) what customer A can see --------------------------------------------------
-set role authenticated;
-select set_config('request.jwt.claims',
-  json_build_object('sub',(select v from _cfg where k='a_id'),'role','authenticated')::text, false);
+  /* ---------- 2) اللي العميل أ بيشوفه ---------- */
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_a::text, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
 
-insert into _iso select 'A يشوف دفتر واحد بس', (select count(*)::text from public.workspaces), '1';
-insert into _iso select 'A مش شايف دفتر B', (select count(*)::text from public.workspaces w
-  join public.tenants t on t.id=w.tenant_id where t.slug='iso-b'), '0';
-insert into _iso select 'A مش شايف مستأجر B', (select count(*)::text from public.tenants where slug='iso-b'), '0';
-insert into _iso select 'A مش المالك', (select public.is_owner()::text), 'false';
-insert into _iso select 'A مرفوض من قراءة دفتر B', 'error', 'error'
-  where not exists (select 1 from public.tenants where slug='iso-b');
-insert into _iso select 'A مرفوض من قراءة دفتر B', 'لم يُفحص', 'error'
-  where exists (select 1 from public.tenants where slug='iso-b');
+  v_got  := (select count(*)::text from public.workspaces);
+  v_res  := v_res || ('A يشوف دفتر واحد بس|'||v_got||'|1');
 
-do $$
-declare v_err text := 'none';
-begin
+  v_got  := (select count(*)::text from public.workspaces w
+               join public.tenants t on t.id=w.tenant_id where t.slug='iso-b');
+  v_res  := v_res || ('A مش شايف دفتر B|'||v_got||'|0');
+
+  v_got  := (select count(*)::text from public.tenants where slug='iso-b');
+  v_res  := v_res || ('A مش شايف مستأجر B|'||v_got||'|0');
+
+  v_got  := (select public.is_owner()::text);
+  v_res  := v_res || ('A مش المالك|'||v_got||'|false');
+
+  v_err  := 'none';
+  begin
+    perform public.owner_read_book(v_tb);
+  exception when others then v_err := 'refused';
+  end;
+  v_res  := v_res || ('A مرفوض من قراءة دفتر B|'||v_err||'|refused');
+
+  v_err  := 'none';
   begin
     insert into public.store_products(owner, name, price, tenant_id)
-      values (auth.uid(), 'منتج فحص', 1, (select id from public.tenants where slug='iso-b'));
+      values (v_a, 'منتج فحص', 1, v_tb);
   exception when others then v_err := sqlstate;
   end;
-  insert into _iso select 'A مرفوض يكتب في مستأجر B', v_err, '42501';
-end $$;
-reset role;
+  v_res  := v_res || ('A مرفوض يكتب في مستأجر B|'||v_err||'|42501');
 
--- 3) what the owner can see ---------------------------------------------------
-set role authenticated;
-select set_config('request.jwt.claims',
-  json_build_object('sub',(select v from _cfg where k='owner_id'),'role','authenticated')::text, false);
+  execute 'reset role';
 
-insert into _iso select 'المالك شايف المستأجرين', (select (count(*)>=2)::text from public.owner_list_tenants()), 'true';
-insert into _iso select 'المالك شايف دفاتر الاتنين', (select (count(*)>=2)::text from public.workspaces), 'true';
-insert into _iso select 'المالك يقدر يفتح دفتر أ',
-  (select (public.owner_read_book((select id from public.tenants where slug='iso-a')) ? 'customers')::text), 'true';
+  /* ---------- 3) اللي المالك بيشوفه ---------- */
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_owner::text, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
 
-do $$
-declare v_ok boolean := false;
-begin
+  v_got  := (select (count(*)>=2)::text from public.owner_list_tenants());
+  v_res  := v_res || ('المالك شايف المستأجرين|'||v_got||'|true');
+
+  v_got  := (select (count(*)>=2)::text from public.workspaces);
+  v_res  := v_res || ('المالك شايف دفاتر الاتنين|'||v_got||'|true');
+
+  v_got  := (select (public.owner_read_book(v_ta) ? 'customers')::text);
+  v_res  := v_res || ('المالك يقدر يفتح دفتر أ|'||v_got||'|true');
+
+  v_ok := false;
   begin
-    perform public.owner_update_row(
-      (select id from public.tenants where slug='iso-a'),
-      'customers', '{"name":"عميل أ"}'::jsonb,
+    perform public.owner_update_row(v_ta, 'customers', '{"name":"عميل أ"}'::jsonb,
       '{"name":"عميل أ","phone":"01000000000"}'::jsonb, 'فحص العزل');
     v_ok := true;
   exception when others then v_ok := false;
   end;
-  insert into _iso select 'المالك يصحح صف في دفتر أ', v_ok::text, 'true';
-  insert into _iso select 'التصحيح اتسجل بالقيمة القديمة والجديدة',
-    (select (count(*)>0)::text from public.data_audit
-      where action='row_edit' and old_row->>'name'='عميل أ' and new_row->>'phone'='01000000000'), 'true';
+  v_res  := v_res || ('المالك يصحح صف في دفتر أ|'||v_ok::text||'|true');
+
+  v_got  := (select (count(*)>0)::text from public.data_audit
+              where action='row_edit' and old_row->>'name'='عميل أ'
+                and new_row->>'phone'='01000000000');
+  v_res  := v_res || ('التصحيح اتسجل بالقيمة القديمة والجديدة|'||v_got||'|true');
+
+  execute 'reset role';
+
+  /* ---------- 4) العميل أ بعد التصحيح ---------- */
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_a::text, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+
+  v_got  := (select (w.data->'customers'->0->>'phone') from public.workspaces w
+               where w.tenant_id = v_ta);
+  v_res  := v_res || ('A شايف التصحيح في دفتره|'||coalesce(v_got,'—')||'|01000000000');
+
+  v_got  := (select count(*)::text from public.data_audit a where a.tenant_id = v_tb);
+  v_res  := v_res || ('A مش شايف سجل مستأجر B|'||v_got||'|0');
+
+  execute 'reset role';
+
+  /* ---------- 5) النتيجة ---------- */
+  raise notice ' ';
+  raise notice 'الفحص | النتيجة | المتوقع | ok';
+  raise notice '--------------------------------------';
+  foreach v_line in array v_res loop
+    v_n    := v_n + 1;
+    v_got  := split_part(v_line, '|', 2);
+    v_want := split_part(v_line, '|', 3);
+    v_ok   := (v_got = v_want);
+    if v_ok then v_pass := v_pass + 1; end if;
+    raise notice '% | % | % | %',
+      rpad(split_part(v_line, '|', 1), 38), v_got, v_want,
+      case when v_ok then '✓' else '✗' end;
+  end loop;
+  raise notice '--------------------------------------';
+  raise notice '% / % ناجح — %', v_pass, v_n,
+    case when v_pass = v_n then 'كله تمام' else 'فيه فحص فاشل، شوف السطور اللي فيها ✗' end;
 end $$;
-reset role;
-
--- 4) customer A sees the correction, and only its own trail --------------------
-set role authenticated;
-select set_config('request.jwt.claims',
-  json_build_object('sub',(select v from _cfg where k='a_id'),'role','authenticated')::text, false);
-insert into _iso select 'A شايف التصحيح في دفتره',
-  (select (w.data->'customers'->0->>'phone') from public.workspaces w
-     where w.tenant_id=(select id from public.tenants where slug='iso-a')), '01000000000';
-insert into _iso select 'A مش شايف سجل مستأجر B',
-  (select count(*)::text from public.data_audit a join public.tenants t on t.id=a.tenant_id where t.slug='iso-b'), '0';
-reset role;
-
--- 5) the answer ---------------------------------------------------------------
-select k as "الفحص", got as "النتيجة", want as "المتوقع",
-       (got = want) as ok
-  from _iso
- order by ok, k;
-select count(*) filter (where got = want) || ' / ' || count(*) || ' ناجح' as "الإجمالي",
-       (count(*) filter (where got <> want)) = 0 as "كله تمام"
-  from _iso;
