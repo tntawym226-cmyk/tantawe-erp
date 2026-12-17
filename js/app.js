@@ -53,8 +53,25 @@ function bookForUser(uid,email){
   return null;
 }
 /* every book this account can open, for the switch-activity screen */
+function adoptPendingBook(){
+  const su=(typeof sessGet==='function')?sessGet():null;
+  const uid=(su&&su.user&&su.user.id)||'';
+  const pb=AUTH.pendingBook; if(!pb)return;
+  const b=bookOf(pb.key); if(!b){AUTH.pendingBook=null;authRender();return}
+  if(uid)b.ownerUserId=uid;
+  try{localStorage.setItem(storeKey(pb.key),JSON.stringify(b))}catch(e){}
+  db=b; db.tenantKey=pb.key; db.session=db.session||'admin';
+  try{localStorage.setItem(ACTIVE_KEY,pb.key)}catch(e){}
+  AUTH.pendingBook=null; AUTH.open=false; save(); boot();
+}
 function switchBook(key){
+  const su=(typeof sessGet==='function')?sessGet():null;
+  const uid=(su&&su.user&&su.user.id)||'', mail=String((su&&su.user&&su.user.email)||'').toLowerCase();
   const b=bookOf(key); if(!b)return;
+  if(uid){
+    const owner=String(b.ownerUserId||''), bem=String((((b.license||{}).profile||{}).email)||'').toLowerCase();
+    if(owner!==uid && !(mail&&bem===mail)){ toast('الدفتر ده مش بتاع الحساب اللي داخل','bad'); return; }
+  }
   db=b; db.tenantKey=key; db.session=db.session||'admin';
   try{localStorage.setItem(ACTIVE_KEY,key)}catch(e){}
   save(); toast('اتحوّلت لنشاط: '+((db.settings||{}).name||''),'ok'); boot();
@@ -587,7 +604,12 @@ function boot(){
     the person following it is not registering, they are locked out */
  /* a person who already has a local profile but asks for a NEW activity must keep
     the onboarding screen: obStart() sets OB.force, and boot() obeys it */
- const showOb=!!OB.force||(!reg&&AUTH.view!='newpass'),showAuth=reg&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open)&&!OB.force;
+ /* AUTH.open wins over the landing page: pressing «سجّل الدخول» must show the
+    sign-in screen, not re-render the page it came from */
+ const showOb=!!OB.force||(!reg&&AUTH.view!='newpass'&&!AUTH.open),
+       /* one screen only: if the landing is showing, the auth screen stays hidden
+          (it used to be left visible and empty, so a click looked like it did nothing) */
+       showAuth=!showOb&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
  if(ob)ob.classList.toggle('hidden',!showOb);
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
@@ -601,10 +623,17 @@ function boot(){
  if(foreignBook){
    /* the pointer belongs to somebody else: drop it and start from the account's own book */
    try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
+   const foreignKey=db.tenantKey;                    /* the book this browser was left on */
    const found=bookForUser(sessUid,(sess.user||{}).email);
    const mine=found?found.book:bookOf('u:'+sessUid);
    db=mine||seed(); db.tenantKey=found?found.key:('u:'+sessUid); db.ownerUserId=sessUid; db.session=mine?(db.session||null):null;
-   if(!mine){login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return}
+   if(!mine){
+     /* never silently open an empty book over a book that exists on this machine */
+     const other=bookOf(foreignKey);
+     const on=other?(((other.settings||{}).name)||(((other.license||{}).profile||{}).company)||''):'';
+     AUTH.pendingBook=on?{key:foreignKey,name:on}:null;
+     login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return;
+   }
  }
  const on=!!db.session;
  /* no session on a cloud build: the entry screen must offer sign-up, sign-in and
@@ -2222,9 +2251,9 @@ function authBack(){AUTH.open=false;AUTH.err='';AUTH.msg='';boot()}
 function accLocalOnly(){if(!db.license)db.license={};db.license.localOnly=true;db.session='admin';AUTH.open=false;save();boot()}
 function authRender(){
   const lang=obLang(),el=document.querySelector('#auth');if(!el)return;
-  const T=OB_TXT[lang];
+  const TX=OB_TXT[lang];
   el.dir=lang=='ar'?'rtl':'ltr';
-  const env=cloudReady()?'':'<div class="ob-trial" style="margin-top:6px">'+esc(T.localnote)+'</div>';
+  const env=cloudReady()?'':'<div class="ob-trial" style="margin-top:6px">'+esc(TX.localnote)+'</div>';
   let body='';
   if(AUTH.view=='signin'){
     body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">'+(OWN.brandName?'حساب '+esc(OWN.brandName):'ادخل بحساب نشاطك.')+'</p>'+
@@ -2236,6 +2265,14 @@ function authRender(){
       '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">'+(lang=='ar'?'جرّب من غير تسجيل — نظام ببيانات جاهزة':'Try it without signing up — a system full of sample data')+'</a></div>'+
       (AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
       '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+
+      /* NB: inside authRender the name T is the OB_TXT dictionary, so the shared
+         translator must be reached as window.T here */
+      (AUTH.pendingBook?`<div class="ai-warn" style="margin-top:8px">${T('فيه على الجهاز دفتر باسم','There is a book on this device named')} <b>${esc2(AUTH.pendingBook.name)}</b>.
+        ${T('تحب تفتحه على الحساب ده؟','Open it under this account?')}
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" onclick="adoptPendingBook()">${T('افتحه','Open it')}</button>
+          <button class="btn sec" onclick="AUTH.pendingBook=null;authRender()">${T('لا، ابدأ نضيف','No, start clean')}</button>
+        </div></div>`:'')+
       '<div class="ob-alt"><a onclick="authShow(\'invite\')">عندك كود دعوة من الشركة؟</a></div>'+env+'</div>';
   }else if(AUTH.view=='invite'){
     body='<div class="ob-form"><h2>كود الدعوة</h2><p class="sub">اكتب الكود اللي وصلك من الشركة، ونربط حسابك ببياناتها.</p>'+
