@@ -246,6 +246,7 @@ function saveSettlement(kind,partner){
     lines:kind==='in'?[{acc:chan,dr:amt,cr:0,desc:''},{acc:ACC.ar,dr:0,cr:amt,desc:''}]:[{acc:ACC.ap,dr:amt,cr:0,desc:''},{acc:chan,dr:0,cr:amt,desc:''}]};
   db.journals.push(entry);
   audit('settle',kind==='in'?'collections':'payments',rec.id,alloc.map(a=>({k:a.doc,from:'',to:a.amt})));
+  if(typeof reconcileSettlements==='function'){try{reconcileSettlements()}catch(e){}}
   save();closeModal();legacySync();render();
   toast(T('تم تسجيل الدفعة وتوزيعها','Payment recorded and allocated'),'ok');
 }

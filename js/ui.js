@@ -54,12 +54,14 @@ const MOD_ICON={acc:'book',sales:'cart',pur:'truck',inv:'box',hr:'users',cmp:'bu
 function moduleIcon(id){return MOD_ICON[id]||'box'}
 
 /* ---------- toasts ---------- */
-function guardWrite(action){
+function guardWrite(action,mid){
+  /* mid = الوحدة اللي الإجراء بتاعها. من غيرها بناخد الشاشة الحالية (سلوك قديم) */
+  const moduleId=mid||(typeof view!=='undefined'&&view.m)||'sales';
   try{
     if(typeof BILL!=='undefined'&&BILL.guard&&!BILL.guard())return false;
   }catch(e){}
   try{
-    if(typeof canDo==='function'&&!canDo((typeof view!=='undefined'&&view.m)||'sales',action||'create')){
+    if(typeof canDo==='function'&&!canDo(moduleId,action||'create')){
       toast(T('ليس لديك صلاحية لهذا الإجراء. راجع صلاحيات مجموعتك.','You do not have permission for this action. Check your group rights.'),'bad');
       return false;
     }

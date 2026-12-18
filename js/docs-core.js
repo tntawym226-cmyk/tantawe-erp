@@ -64,6 +64,10 @@ function docPaid(d){
   (db.payments||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)p+=+a.amt||0})});
   return p;
 }
+/* وحدة المستند: نفس التاب اللي المستند بيظهر فيها */
+function midForType(type){
+  try{return modOf((DOCS[type]||{}).docTab)||null}catch(e){return null}
+}
 function docTotals(d){
   let untaxed=0,tax=0,disc=0;
   (d.lines||[]).forEach(l=>{
@@ -71,7 +75,9 @@ function docTotals(d){
     const dsc=gross*((+l.disc||0)/100);
     const net=gross-dsc;
     const tx=l.tax===false?0:net*((+S().taxRate||0)/100);
-    l._net=net; l._tax=tx; l._total=net+tx;
+    /* نفس التقريب بيتكتب على السطر كمان: _tax كان بيطلع 14.000000000000002
+       وده بيتسرب في أي تصدير JSON أو CSV */
+    l._net=Math.round(net*100)/100; l._tax=Math.round(tx*100)/100; l._total=Math.round((net+tx)*100)/100;
     untaxed+=net; disc+=dsc; tax+=tx;
   });
   /* التقريب على خانتين وقت الحساب: 28.000000000000004 مش رقم بيتعرض لعميل */

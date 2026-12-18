@@ -237,6 +237,9 @@ function saveRecordForm(tbId,index){
   if(tb.num)row.id=(S()[tb.pf]||'')+((db[tb.coll]||[]).length+1);
   if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
   db[tb.coll].push(row);
+  /* سند تحصيل أو دفعة جديدة: التوزيع على الفواتير يتعمل دلوقتي، مش عند التحميل،
+     عشان المستخدم يشوف «المسدد» اتغير فورًا من غير reload */
+  if((tb.coll==='revVouchers'||tb.coll==='expVouchers'||tb.coll==='collections'||tb.coll==='payments')&&typeof reconcileSettlements==='function'){try{reconcileSettlements()}catch(e){}}
   audit('create',tb.coll,row.id||'',[{k:'*',from:'',to:'created'}]);
   log(T('إضافة في ','Added to ')+L(tb.title)+(row.id?' '+row.id:''));
   save();closeModal();render();

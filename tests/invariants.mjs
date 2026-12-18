@@ -290,6 +290,42 @@ const CHECKS = [
             measured: 'استحقاق='+d.due+' (المطلوب 2027-01-17) · مفتوح قبل التحصيل='+beforeOpen+' · بعد='+open
               +' · مدفوع='+paid+' · سجلات وزّعت='+rec.records+' · أسطر فيها float='+bad.length}`],
 
+  ['١٩) الصلاحيات: موظف مبيعات ميقدرش يكتب في وحدة تانية', `
+    db=seed(); db.tenantKey=newTenantKey();
+    db.license={profile:{company:'شركة صلاحيات',email:'pm@x.test'},start:Date.now(),trialDays:15};
+    db.groups=[{name:'مدير عام',perms:'all'},{name:'مبيعات فقط',perms:'sales'}];
+    db.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'sales1',password:'123',group:'مبيعات فقط'}];
+    if(!db.vendors.length)db.vendors.push({name:'مورد ص'});
+    if(!db.items.length)db.items.push({name:'صنف ص',code:'P-1',qty:10,price:200,cost:100,wh:(db.warehouses[0]||{}).name||''});
+    db.session='sales1'; save();
+    if(typeof permGuardInstall==='function')permGuardInstall();
+    const cur=(db.settings||{}).currency;
+    setS('currency','USD');
+    const setBlocked=(db.settings||{}).currency===cur;
+    // فاتورة مشتريات: وحدة المشتريات مش من حقه
+    db.docs.push({id:'PMB',type:'bill',no:'BILL-PM1',date:today(),due:dueFrom(today(),30),partner:db.vendors[0].name,
+      status:'draft',pay:'آجل',terms:30,warehouse:(db.warehouses[0]||{}).name||'',
+      lines:[{item:db.items[0].name,desc:'',qty:1,price:100,disc:0,tax:true,wh:(db.warehouses[0]||{}).name||''}]});
+    save();
+    let posted='draft';
+    try{ confirmDoc('PMB'); posted=(db.docs.find(x=>x.id==='PMB')||{}).status }catch(e){}
+    const billBlocked=posted!=='confirmed';
+    // ونفس الموظف يقدر يرحّل فاتورة مبيعات (وحدته)
+    db.docs.push({id:'PMS',type:'invoice',no:'INV-PM1',date:today(),due:dueFrom(today(),30),partner:'عميل ص',
+      status:'draft',pay:'آجل',terms:30,warehouse:(db.warehouses[0]||{}).name||'',
+      lines:[{item:db.items[0].name,desc:'',qty:1,price:200,disc:0,tax:true,wh:(db.warehouses[0]||{}).name||''}]});
+    if(!db.customers.length)db.customers.push({name:'عميل ص'});
+    save();
+    let salesOk=false;
+    try{ confirmDoc('PMS'); salesOk=((db.docs.find(x=>x.id==='PMS')||{}).status==='confirmed') }catch(e){}
+    // والمدير العام بيعمل اللي اتمنع
+    db.session='admin'; save();
+    const before=(db.settings||{}).currency;
+    setS('currency','EUR');
+    const adminOk=(db.settings||{}).currency==='EUR' && before!=='EUR';
+    return {ok: setBlocked && billBlocked && salesOk && adminOk,
+            measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -313,6 +349,7 @@ const CHECKS = [
 
 // one sabotage per check: the matching check must FAIL on it
 const BREAKS = {
+  '١٩': `window.permMid=function(){ return null }; window.permGuardInstall(); return 'ok'`,
   '١٨': `window.reconcileSettlements=function(){ return {records:0,amount:0} }; window.dueFrom=function(){ return '' }; return 'ok'`,
   '١٧': `// الترحيل بالنسخة القديمة: بيضيف من غير ما يسأل إذا كان موجود
     window.migrateDocs=function(){
@@ -380,7 +417,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

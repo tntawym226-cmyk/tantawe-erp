@@ -20,6 +20,10 @@ const PERM_WRITE={
   /* documents and approvals */
   docApprove:'edit', docReject:'edit', approvalOn:'edit', apprSet:'edit',
   saveSettlement:'edit', docStore:'create',
+  /* document write paths that never asked */
+  docSaveDraft:'edit', docConfirmSave:'edit', confirmDoc:'edit', cancelDoc:'edit',
+  voidDoc:'delete', docRemove:'delete', docPay:'edit', docCancelKeepCredit:'edit',
+  docCancelWithRefund:'edit', docDropAllocs:'edit',
   /* money paths */
   xpPay:'edit', fabSettle:'edit', expSave:'edit', advApply:'edit', linkedBills:'edit',
   /* stock */
@@ -34,6 +38,36 @@ const PERM_WRITE={
   aiSaveKey:'edit', aiNoteSave:'edit', aiNoteDel:'delete'
 };
 
+/* الإجراء بيتحاكم على وحدته هو، مش على الشاشة اللي المستخدم واقف عليها */
+/* الوحدة الثابتة لكل إجراء مش مربوط بشاشة معينة */
+const PERM_MODULE={
+  setS:'sys', cfAdd:'sys', cfDel:'sys', cfEditRow:'sys', cfRename:'sys', cfToggle:'sys',
+  importBk:'sys', resetAll:'sys', aiSaveKey:'sys', aiNoteSave:'sys', aiNoteDel:'sys',
+  userSave:'cmp', userDelete:'cmp', roleToggle:'cmp', roleAll:'cmp', roleCreate:'cmp',
+  doCloseYear:'acc', reconToggle:'acc', reconStmt:'acc', reconClearAll:'acc', reconSave:'acc',
+  docApprove:'sales', docReject:'sales', approvalOn:'sales', apprSet:'sales',
+  saveSettlement:'sales', docStore:'sales', docSaveDraft:'sales', docConfirmSave:'sales',
+  stockDoTransfer:'inv', stockDoCount:'inv',
+  posOpenDo:'sales', posCloseDo:'sales', posSaveCfg:'sales',
+  crmLeadSave:'crm', crmToQuote:'crm', actToggle:'crm', actSave:'crm', chatterAdd:'crm',
+  xpPay:'acc', fabSettle:'acc', expSave:'acc', advApply:'acc', linkedBills:'acc'
+};
+function permMid(name,args){
+  try{
+    args=args||[];
+    if(name==='delRow'||name==='delExpType'||name==='delRevType'||name==='delCur'||name==='delCoa'){
+      const tb=(typeof findTab==='function')?findTab(args[0]):null;
+      return tb?modOf(tb.id):null;
+    }
+    if(/^doc|^confirmDoc|^cancelDoc|^voidDoc/.test(name)){
+      const id=args[0];
+      const d=(db.docs||[]).find(x=>x&&(x.id===id||x.no===id));
+      if(d&&typeof midForType==='function')return midForType(d.type);
+      return null;
+    }
+  }catch(e){}
+  return PERM_MODULE[name]||null;
+}
 function permGuardInstall(){
   const done=[], missing=[];
   Object.keys(PERM_WRITE).forEach(name=>{
@@ -43,7 +77,7 @@ function permGuardInstall(){
     const act=PERM_WRITE[name];
     const wrapped=function(){
       try{
-        if(typeof guardWrite==='function'&&!guardWrite(act))return false;
+        if(typeof guardWrite==='function'&&!guardWrite(act,permMid(name,arguments)))return false;
       }catch(e){}
       return fn.apply(this,arguments);
     };
