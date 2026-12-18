@@ -5,7 +5,7 @@ const LSTATE={};
 const TRANSACTIONAL=new Set(['salesInvoices','purInvoices','collections','payments','expVouchers','revVouchers','journals','invMoves','transfers','adjustments','depreciations','payrolls','salesReturns','purReturns','creditNotes','purAddNotes','quotes','salesOrders','purQuotes','purOrders']);
 
 function lstate(id){
-  if(!LSTATE[id])LSTATE[id]={q:'',sort:null,dir:1,page:1,size:20,f:{}};
+  if(!LSTATE[id])LSTATE[id]={q:'',sort:null,dir:1,page:1,size:20,f:{},from:'',to:'',status:'',party:''};
   return LSTATE[id];
 }
 function audit(action,coll,id,changes){
@@ -98,8 +98,24 @@ function crudView(B,tb){
     <div style="padding:12px 14px 0">
       <div class="toolbar">
         <div class="search"><span class="sic">⌕</span><input class="inp" id="lq_${tb.id}" value="${esc2(st.q)}" placeholder="${T('بحث…','Search…')}" oninput="listSearch('${tb.id}',this.value)"></div>
+        ${(()=>{
+          const df=dateFieldOf(tb), sf=statusFieldOf(tb), pf=partyFieldOf(tb);
+          const parts=[];
+          if(df)parts.push(`<input type="text" class="inp date-mask" data-iso="${esc2(st.from||'')}" value="${esc2(st.from?dfIsoToMask(st.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:130px" onchange="listFilterSet('${tb.id}','from',this.dataset.iso||'')">`);
+          if(df)parts.push(`<input type="text" class="inp date-mask" data-iso="${esc2(st.to||'')}" value="${esc2(st.to?dfIsoToMask(st.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:130px" onchange="listFilterSet('${tb.id}','to',this.dataset.iso||'')">`);
+          if(sf){
+            const opts=[...new Set((db[tb.coll]||[]).map(r=>String(r[sf]||'')).filter(Boolean))].slice(0,20);
+            parts.push(`<select class="inp" style="max-width:150px" onchange="listFilterSet('${tb.id}','status',this.value)"><option value="">${T('كل الحالات','All statuses')}</option>${opts.map(o=>`<option value="${esc2(o)}"${st.status===o?' selected':''}>${esc2(o)}</option>`).join('')}</select>`);
+          }
+          if(pf){
+            const opts=[...new Set((db[tb.coll]||[]).map(r=>String(r[pf]||'')).filter(Boolean))].slice(0,200);
+            parts.push(`<select class="inp" style="max-width:170px" onchange="listFilterSet('${tb.id}','party',this.value)"><option value="">${T('كل الأطراف','All parties')}</option>${opts.map(o=>`<option value="${esc2(o)}"${st.party===o?' selected':''}>${esc2(o)}</option>`).join('')}</select>`);
+          }
+          if(df||sf||pf)parts.push(`<button class="btn sec" onclick="listFilterClear('${tb.id}')">${T('مسح الفلاتر','Clear')}</button>`);
+          return parts.join('');
+        })()}
         <span class="sp"></span>
-        <span class="badge" id="lc_${tb.id}">${rows.length}</span>
+        <span class="badge" id="lc_${tb.id}">${filteredRows(tb).length}</span>
       </div>
     </div>
     <div class="table-wrap" style="border:0;border-radius:0">
@@ -123,10 +139,59 @@ function listSort(id,k){
   drawList(findTab(id));
 }
 function listPage(id,p){const st=lstate(id);st.page=p;drawList(findTab(id))}
+
+/* ---------- حقول الفلترة: بنكتشفها من تعريف التاب ---------- */
+function dateFieldOf(tb){
+  const fs=tb.fields||[];
+  const f=fs.find(x=>x.t==='d')||fs.find(x=>/^(dt|date)$/.test(x.k));
+  return f?f.k:'';
+}
+function statusFieldOf(tb){
+  const fs=tb.fields||[];
+  const f=fs.find(x=>/^(status|st)$/.test(x.k))||fs.find(x=>x.t==='s'&&/حالة|status/i.test(String(x.l||'')));
+  return f?f.k:'';
+}
+function partyFieldOf(tb){
+  const fs=tb.fields||[];
+  const f=fs.find(x=>/^(partner|cust|vnd|supplier|customer)$/.test(x.k))||fs.find(x=>x.t==='r'&&/عميل|مورد|customer|vendor/i.test(String(x.l||'')));
+  return f?f.k:'';
+}
+function listFilterSet(tbId,k,v){
+  const st=lstate(tbId); st[k]=v; st.page=1; drawList(findTab(tbId)); listCount(tbId);
+}
+function listCount(tbId){
+  const tb=findTab(tbId), el=document.getElementById('lc_'+tbId);
+  if(el)el.textContent=filteredRows(tb).length;
+}
+function listFilterClear(tbId){
+  const st=lstate(tbId); st.q='';st.from='';st.to='';st.status='';st.party='';st.page=1;
+  const q=document.getElementById('lq_'+tbId); if(q)q.value='';
+  render();
+}
+
 function filteredRows(tb){
   const st=lstate(tb.id), rows=(db[tb.coll]||[]).map((r,i)=>({r,i}));
   const q=(st.q||'').toLowerCase();
   let out=q?rows.filter(x=>Object.values(x.r).some(v=>String(v??'').toLowerCase().includes(q))):rows;
+  /* فلتر التاريخ: على كل الصفوف قبل الترقيم */
+  if(st.from||st.to){
+    const df=dateFieldOf(tb);
+    if(df)out=out.filter(x=>{
+      const v=String(x.r[df]||'').slice(0,10);
+      if(!v)return !st.from&&!st.to;
+      if(st.from&&v<st.from)return false;
+      if(st.to&&v>st.to)return false;
+      return true;
+    });
+  }
+  if(st.status){
+    const sf=statusFieldOf(tb);
+    if(sf)out=out.filter(x=>String(x.r[sf]||'')===st.status);
+  }
+  if(st.party){
+    const pf=partyFieldOf(tb);
+    if(pf)out=out.filter(x=>String(x.r[pf]||'')===st.party);
+  }
   if(st.sort){
     const k=st.sort==='__id'?'id':st.sort;
     out=out.slice().sort((a,b)=>{
@@ -388,13 +453,36 @@ function exportList(tbId){
   const rows=filteredRows(tb).map(({r})=>[(tb.num?r.id:''),...cols.map(f=>cellText(f,r))].filter((_,i)=>tb.num||i>0));
   exportCSV(`${L(tb.title)}-${today()}.csv`,[...(tb.num?[T('الرقم','No.')]:[]),...cols.map(f=>fLabel(f))],rows);
 }
+function repRange(tbId){
+  if(!window.__repR)window.__repR={};
+  if(!window.__repR[tbId]){
+    let from='',to='';
+    try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){}
+    window.__repR[tbId]={from,to,q:''};
+  }
+  return window.__repR[tbId];
+}
+function repFilterSet(tbId,k,v){ repRange(tbId)[k]=v; render() }
+function repFiltered(R,tbId){
+  const st=repRange(tbId||view.t);
+  let rows=R.rows.slice();
+  const q=String(st.q||'').trim().toLowerCase();
+  if(q)rows=rows.filter(r=>r.some(c=>String(c??'').toLowerCase().includes(q)));
+  return {cols:R.cols,rows};
+}
 function repListTable(B,tb){
   const R=(()=>{try{return tb.rep()}catch(e){return {cols:['⚠️'],rows:[[e.message]]}}})();
+  const st=repRange(tb.id), FR=repFiltered(R,tb.id);
   const money1=R.cols.map((c,i)=>R.rows.some(r=>/[\d,]+\.\d\d/.test(String(r[i]||''))));
+  window.__rep=FR;
   B.innerHTML=`
   ${pageHead(L(tb.title),T('تقرير مبني على بياناتك الحالية.','Report built from your current data.'),`
     <button class="btn sec" onclick="exportReport('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printReport('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,tb.icon)}
+  <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">
+    <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(st.q||'')}" placeholder="${T('بحث في التقرير…','Search the report…')}" oninput="repFilterSet('${tb.id}','q',this.value)"></div>
+    <span class="badge">${FR.rows.length}</span>
+  </div></div>
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl" id="rpt_${tb.id}">
       <thead><tr>${R.cols.map((c,i)=>`<th style="${money1[i]?'text-align:end':''}">${esc2(c)}</th>`).join('')}</tr></thead>

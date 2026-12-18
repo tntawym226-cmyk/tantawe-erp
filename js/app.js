@@ -248,7 +248,8 @@ const MODS=[
  }},
  {id:'bs',title:'قائمة المركز المالي',icon:'🧾'},
  {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{
-   const f=lfCashFlow('','');
+   const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():{from:'',to:''};
+   const f=lfCashFlow(fy.from||'',fy.to||'');
    const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
    Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
      if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
@@ -947,7 +948,8 @@ function crudView(B,tb){
 }
 
 function delRow(id,i){if(confirm('حذف هذا السجل؟')){const tb=findTab(id);db[tb.coll].splice(i,1);log('حذف من '+tb.title);save();render()}}
-function repView(B,tb){const R=tb.rep();B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between"><h3>${iconOf(tb.icon)} ${tb.title}</h3><button class="btn sec" onclick="printHtml('${tb.title}',$('#rt').outerHTML)">🖨️ طباعة</button></div><div class="tw"><table id="rt"><thead><tr>${R.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div></div>`}
+/* كل التقارير بتمر من نفس الشاشة: بحث + تصدير إكسل + طباعة، والتصدير على النتائج المفلترة */
+function repView(B,tb){ return repListTable(B,tb) }
 
 function setView(B,tb){
   const g=SET.find(x=>x.id==tb.settings);
