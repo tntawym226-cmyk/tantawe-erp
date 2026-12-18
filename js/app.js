@@ -786,7 +786,10 @@ function logout(){
  /* الخروج بيشيل الجلسة والمؤشر بس — الدفتر بيفضل زي ما هو في التخزين.
     كان هنا `db=seed()` وبعديه boot() بتحفظ، فكان الخروج بيمسح شغل العميل. */
  db=bookOf(keep)||seed(); db.tenantKey=keep; db.session=null;
- boot()}
+ boot();
+ /* بعد الخروج: لو فيه دفتر بمستخدمين، الدخول المحلي هو اللي بيتعرض
+    (فيه لينك «رجوع» للدخول السحابي جواه) — قبل كده كان بيقفل الباب على الموظف */
+ try{ if((db.users||[]).length) authShow('local') }catch(e){} }
 /* ---------- نسخة تجريبية ببيانات وهمية ---------- */
 function demoEnter(){location.href=location.pathname+'?demo=1'}
 function demoExit(){location.href=location.pathname}
@@ -2486,7 +2489,9 @@ async function cOpen(id){
     if(!row)return err('العميل لسه ماعملش حساب. ابعتله اللينك والكود، وأول ما يسجّل بياناته تظهر هنا.');
     try{localStorage.setItem('tantawe_support_backup',JSON.stringify(db))}catch(e){}
     const base=seed();
-    db=row.data&&Object.keys(row.data).length?{...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'}:{...base,session:'admin'};
+    const keepSession=(db&&db.session)||'';
+    const pulled=row.data&&Object.keys(row.data).length?{...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}}:{...base};
+    db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     OWN.support={id:c.id,name:c.name,slug:c.slug,updated_at:row.updated_at};
     OWN.before=JSON.stringify(db);OWN.err='';OWN.msg='';
     document.body.classList.add('support');supportBar();
@@ -2765,7 +2770,9 @@ async function cloudSyncOnBoot(){
     if(!(remote>last+1000))return;
     try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
     const base=seed();
-    db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+    const keepSession=(db&&db.session)||'';
+    const pulled={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
+    db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
     if(!db.license)db.license={};db.license.syncAt=remote;
     try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
@@ -2784,6 +2791,13 @@ function accPaint(state){
 }
 /* ---------- شاشات الدخول ---------- */
 const AUTH={view:'signin',msg:'',err:'',open:false};
+/* الفورم القديم في index.html كان بينادي doLogin وهي مش موجودة، فالزرار كان بيموت.
+   دلوقتي بيوّدي على شاشة دخول المستخدم المحلي الحقيقية (#lu_name/#lu_pass). */
+function doLogin(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
+  const lg=document.querySelector('#login'); if(lg)lg.classList.add('hidden');
+  authShow('local');
+}
 function authShow(v){AUTH.view=v||'signin';AUTH.err='';AUTH.msg='';AUTH.open=true;authRender();boot()}
 function authBack(){AUTH.open=false;AUTH.err='';AUTH.msg='';boot()}
 /* كان باب خلفي: أي حد يفتح البرنامج على جهاز المكتب يدخل مدير عام بضغطة.
