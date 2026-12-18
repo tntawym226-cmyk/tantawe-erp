@@ -332,6 +332,31 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٣٠) أعمار الديون: المجموع = أرصدة الأطراف في الأستاذ (عملاء وموردين)', `
+    const R2=v=>Math.round(v*100)/100;
+    const side=(s)=>{
+      const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side===s);
+      const byP={}; rows.forEach(r=>{byP[r.doc.partner]=(byP[r.doc.partner]||0)+r.open});
+      let notes={};
+      (s==='sales'?docsOf('credit'):docsOf('debit')).forEach(n=>{
+        if(n.status==='draft'||n.status==='cancelled')return;
+        notes[n.partner]=(notes[n.partner]||0)+(+n.total||0);
+      });
+      (s==='sales'?db.customers||[]:db.vendors||[]).forEach(x=>{
+        let off=0;
+        if(typeof lfAdvancesApplied==='function')off+=(lfAdvancesApplied(x.name)||0);
+        if(typeof lfUnallocated==='function')off+=(lfUnallocated(x.name,s)||0);
+        if(off>0.005)notes[x.name]=(notes[x.name]||0)+off;
+      });
+      const grand=R2(Object.keys(byP).reduce((t,p)=>t+Math.max(0,byP[p]-(notes[p]||0)),0));
+      const control=R2((s==='sales'?db.customers||[]:db.vendors||[]).reduce((t,x)=>t+(lfPartyOpen(x.name,s)||0),0));
+      return {grand,control,diff:R2(grand-control)};
+    };
+    const a=side('sales'), b=side('purchase');
+    const ok=Math.abs(a.diff)<1&&Math.abs(b.diff)<1&&(a.control>0);
+    return {ok, measured:'عملاء: أعمار='+a.grand+' أستاذ='+a.control+' فرق='+a.diff
+      +' · موردين: أعمار='+b.grand+' أستاذ='+b.control+' فرق='+b.diff}`],
+
   ['٢٩) كل حقل تاريخ في أي شاشة أو مودال: type=text + قناع + data-iso، ومفيش تاريخ أصلي', `
     let native=0, unmasked=[], checked=0;
     const look=(root,where)=>{
@@ -687,7 +712,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0||name.indexOf('٣٠')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

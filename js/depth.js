@@ -293,6 +293,14 @@ agingView=function(B,tb){
     if(n.status==='draft'||n.status==='cancelled')return;
     notesOff[n.partner]=(notesOff[n.partner]||0)+(+n.total||0);
   });
+  /* فلوس اتدفعت ومش مربوطة بفاتورة (تحصيل غير مخصص أو دفعة مقدمة مطبقة)
+     بتقلل اللي على الطرف فعلاً، فبتتخصم من الأعمار عشان الإجمالي يطابق الأستاذ */
+  (side==='sales'?db.customers||[]:db.vendors||[]).forEach(x=>{
+    let off=0;
+    if(typeof lfAdvancesApplied==='function')off+=(lfAdvancesApplied(x.name)||0);
+    if(typeof lfUnallocated==='function')off+=(lfUnallocated(x.name,side)||0);
+    if(off>0.005)notesOff[x.name]=(notesOff[x.name]||0)+off;
+  });
   Object.keys(byPartner).forEach(p=>{
     let off=notesOff[p]||0; if(!off)return;
     const x=byPartner[p]; let left=off;
@@ -307,11 +315,21 @@ agingView=function(B,tb){
   for(let i=detail.length-1;i>=0;i--){if(detail[i].open<=0.5)detail.splice(i,1)}
   const list=Object.values(byPartner).sort((a,b)=>b.total-a.total);
   const colT=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.b[i],0));
+  /* المطابقة: مجموع الأعمار لازم يساوي أرصدة الأطراف في الأستاذ */
+  const grand=Math.round(colT.reduce((a,b)=>a+b,0)*100)/100;
+  const control=Math.round((side==='sales'?(db.customers||[]):(db.vendors||[]))
+    .reduce((s,x)=>s+(typeof lfPartyOpen==='function'?(lfPartyOpen(x.name,side)||0):0),0)*100)/100;
+  const tied=Math.abs(grand-control)<1;
   detail.sort((a,b)=>b.days-a.days);
   const bLabels=['0-30','31-60','61-90','+90'];
   B.innerHTML=`${pageHead(T('أعمار الديون','Aging report'),T('المستحق على كل طرف موزع على فترات التأخير، وتحتيه كل مستند متأخر بعدد أيامه.','What each party owes by how late it is, with every open document underneath.'),
     `<div class="chipset"><button class="chip ${side==='sales'?'on':''}" onclick="ageSet('sales')">${T('عملاء','Customers')}</button>
      <button class="chip ${side==='purchase'?'on':''}" onclick="ageSet('purchase')">${T('موردون','Suppliers')}</button></div>`,'clock')}
+  <div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+    <div><small style="color:var(--muted);font-weight:800">${T('إجمالي الأعمار','Aging total')}</small><div style="font-size:19px;font-weight:900">${money2(grand)}</div></div>
+    <div><small style="color:var(--muted);font-weight:800">${T('أرصدة الأطراف في الأستاذ','Party balances in the ledger')}</small><div style="font-size:19px;font-weight:900">${money2(control)}</div></div>
+    <div style="margin-inline-start:auto">${tied?badge(T('مطابق للأستاذ','Ties to the ledger'),'ok'):badge(T('فرق: ','Diff: ')+money2(grand-control),'warn')}</div>
+  </div>
   <div class="kpis k4">
     ${bLabels.map((l,i)=>`<div class="kpi"><small>${l} ${T('يوم','days')}</small><b>${money2(colT[i])}</b>
       <span class="delta">${Math.round(colT[i]/(colT.reduce((a,b)=>a+b,0)||1)*100)}% ${T('من المستحق','of the total')}</span></div>`).join('')}
