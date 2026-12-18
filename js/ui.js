@@ -241,7 +241,11 @@ function render(){
   paintNav();
   if(!m)return home();
   if(!tb)return modHome(m);
-  const vis=m.tabs.filter(x=>!x.hidden), prim=vis.filter(x=>!x.more), extra=vis.filter(x=>x.more);
+  /* الحساب هنا مش معتمد على applyTabDiet لوحدها: لو التاب النادر مش متسجل
+     more (أي سبب)، بيتحسب من RARE_TABS وقت الرسم — الزرار مبيغيبش تاني */
+  const rare=(RARE_TABS[m.id]||[]);
+  const isMore=t=>!!t.more||rare.indexOf(t.id)>=0;
+  const vis=m.tabs.filter(x=>!x.hidden), prim=vis.filter(x=>!isMore(x)), extra=vis.filter(x=>isMore(x));
   const inExtra=extra.some(x=>x.id===tb.id);
   const strip=`<div class="strip" id="tabstrip">${prim.map(x=>
       `<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${esc2(L(x.title))}</button>`).join('')}${
@@ -524,3 +528,9 @@ function toggleTabMore(ev,btn){
     document.removeEventListener('click',h);
   }),0);
 }
+
+/* الواجهة الجديدة حمّلت: الرسم بقى هنا */
+window.__uiReady=true;
+/* التجميع بيتحسب تاني هنا كمان: لو أي installer وقع قبل start.js،
+   applyTabDiet كانت بتتخطى والشريط يظهر كله بلا «المزيد» */
+try{applyTabDiet()}catch(e){console.error('diet@ui',e)}

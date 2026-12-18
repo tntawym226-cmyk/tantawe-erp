@@ -22,7 +22,11 @@
   try{
     if(DEMO){db=demoData();demoPostAll()}
     else{migrateDocs();legacySync()}
-    installDocTabs();installReportTabs();installAdminTabs();
+    /* كل installer معزول: واحد بيرمي استثناء ميكسرش اللي بعده
+       (ده اللي كان بيوقّف applyTabDiet فيظهر الشريط كله بلا «المزيد») */
+    try{installDocTabs()}catch(e){console.error('doc',e)}
+    try{installReportTabs()}catch(e){console.error('rep',e)}
+    try{installAdminTabs()}catch(e){console.error('admin',e)}
     try{installCrmModule()}catch(e){console.error(e)}
     try{installHrTabs()}catch(e){console.error(e)}
   try{installStockTabs()}catch(e){console.error(e)}

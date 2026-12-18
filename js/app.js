@@ -758,7 +758,17 @@ function boot(){
  render();licPaint();cloudSyncOnBoot();
 }
 function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
-function render(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
+/* جذر مشكلة «١٥ تاب بلا المزيد»: الرسم القديم ده كان بيشتغل وقت تحميل الصفحة
+   قبل js/ui.js ما يحمّل، فبيرسم شريط التابات كله من غير زرار التجميع.
+   دلوقتي بيستنى الـUI الجديد، والرسم الحقيقي بيحصل بعد التحميل. */
+function render(){
+  if(window.__uiReady)return;
+  try{sessionStorage.setItem('__legacyDefer',(+sessionStorage.getItem('__legacyDefer')||0)+1)}catch(e){}
+  if(window.__paintHooked)return;window.__paintHooked=true;
+  const fire=()=>{if(typeof render==='function')try{render()}catch(e){}};
+  if(document.readyState==='loading')addEventListener('load',fire);else setTimeout(fire,0);
+}
+function legacyRender(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
  crumb.innerHTML='<a onclick="go()">الرئيسية</a>'+(m?` › <a onclick="go('${m.id}')">${m.name}</a>`:'')+(tb?' › '+tb.title:'');
  if(!m)return home();if(!tb)return modHome(m);
  const strip=`<div class="strip">${visibleTabs(m).map(x=>`<button class="${x.id==tb.id?'on':''}" onclick="go('${m.id}','${x.id}')">${iconOf(x.icon)} ${x.title}</button>`).join('')}</div>`;
@@ -1081,7 +1091,8 @@ function exportBk(){
   /* ملف النسخة بيتنقل بين الأجهزة، فمينفعش يطلع فيه أي سر: لا كلمات سر ولا هاش */
   const clean=JSON.parse(JSON.stringify(db));
   (clean.users||[]).forEach(u=>{delete u.password;delete u.passHash;delete u.salt});
-  clean.savedAt=new Date().toISOString();   /* تاريخ النسخة يظهر في المعاينة */
+  clean.exportedAt=new Date().toISOString();   /* وقت التصدير نفسه، مش وقت الاستيراد */
+  clean.savedAt=clean.exportedAt;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(clean,null,1)],{type:'application/json'}));
   a.download='tantawe-backup-'+today()+'.json';a.click();
@@ -1096,7 +1107,7 @@ function importBk(el){
     const prof=((data.license||{}).profile)||{};
     const name=(data.settings||{}).name||prof.company||'—';
     const docs=(data.docs||[]).length, jr=(data.journals||[]).length, cust=(data.customers||[]).length;
-    const stamp=data.savedAt||(data.license&&data.license.savedAt)||(f.lastModified?new Date(f.lastModified).toISOString():'');
+    const stamp=data.exportedAt||data.savedAt||(data.license&&data.license.savedAt)||(f.lastModified?new Date(f.lastModified).toISOString():'');
     const when=stamp?new Date(stamp).toLocaleString('ar-EG'):'';
     const mail=String(prof.email||'').trim();
     const su=(typeof sessGet==='function')?sessGet():null;
@@ -1137,6 +1148,16 @@ function doImport(data){
   }
   boot();
   toast(T('تم الاستيراد: ','Imported: ')+wanted+' '+T('مستند','documents'),'ok');
+  /* النسخة المصدرة مفيهاش كلمات سر (عن قصد)، فاللي بيستورد لازم يعيّنها */
+  const noPw=(db.users||[]).filter(u=>!u.passHash).length;
+  if(noPw){
+    setTimeout(()=>{
+      confirmDialog(T('خطوة أخيرة: كلمات السر','One last step: passwords'),
+        `<div style="line-height:1.9">${T('النسخة المستوردة مفيهاش كلمات سر (ده صح أمنيًا).','The imported copy has no passwords (that is deliberate).')}<br>
+         <b>${noPw}</b> ${T('مستخدم محتاج كلمة سر جديدة قبل ما حد يقدر يدخل.','user(s) need a new password before anyone can sign in.')}</div>`,
+        ()=>go('cmp','us'), T('افتح شاشة المستخدمين','Open users'), 'primary');
+    },400);
+  }
   return true;
 }
 function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';db.__allowWipe=true;save();delete db.__allowWipe;boot()}}
