@@ -225,13 +225,29 @@ function openSettlement(kind,partner,docId){
       <div class="field"><label>${T('الخزينة / البنك','Cash / bank')}</label>
         <select id="st_chan" class="select">${(db.channels||[]).map(c=>`<option>${esc2(c.name)}</option>`).join('')}</select></div>
       <div class="field"><label>${T('المبلغ','Amount')}</label><input id="st_amt" type="number" step="any" class="inp" value="${total.toFixed(2)}" oninput="stRecalc()"></div>
-      <div class="field"><label>${T('المرجع','Reference')}</label><input id="st_ref" class="inp" placeholder="${T('رقم الشيك أو التحويل','Cheque or transfer no.')}"></div>
+      <div class="field"><label>${T('طريقة الدفع','Payment method')}</label>
+        <select id="st_method" class="select" onchange="stMethod()">
+          <option value="نقدي">${T('نقدي','Cash')}</option>
+          <option value="تحويل بنكي">${T('تحويل بنكي','Bank transfer')}</option>
+          <option value="شيك">${T('شيك','Cheque')}</option>
+          <option value="محفظة إلكترونية">${T('محفظة إلكترونية','Wallet')}</option>
+        </select></div>
+      <div class="field" id="st_chq_wrap" style="display:none"><label>${T('رقم الشيك *','Cheque no. *')}</label>
+        <input id="st_chq" class="inp" placeholder="${T('إجباري مع الشيك','Required for a cheque')}"></div>
+      <div class="field" id="st_chqd_wrap" style="display:none"><label>${T('تاريخ استحقاق الشيك *','Cheque due date *')}</label>
+        <input id="st_chqd" class="inp date-mask" type="text" placeholder="DD/MM/YYYY"></div>
+      <div class="field"><label>${T('المرجع','Reference')}</label><input id="st_ref" class="inp" placeholder="${T('رقم التحويل أو الإيصال','Transfer or receipt no.')}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn sec" onclick="stAuto()">${icon('wand')} ${T('توزيع تلقائي على الأقدم','Auto-apply oldest first')}</button>
+      <button class="btn sec" onclick="stClear()">${T('تصفير التوزيع','Clear allocation')}</button>
     </div>
     <div class="table-wrap" style="margin-top:14px">
-      <table class="tbl compact"><thead><tr><th>${T('المستند','Document')}</th><th>${T('التاريخ','Date')}</th><th style="text-align:end">${T('المتبقي','Open')}</th><th style="width:120px">${T('المسدد الآن','Apply now')}</th></tr></thead>
+      <table class="tbl compact"><thead><tr><th>${T('المستند','Document')}</th><th>${T('التاريخ','Date')}</th><th style="text-align:end">${T('المتبقي','Open')}</th><th style="width:120px">${T('المسدد الآن','Apply now')}</th><th style="text-align:end">${T('المتبقي بعد التوزيع','Left after')}</th></tr></thead>
       <tbody>${rows.map((r,i)=>`<tr><td class="mono"><b>${esc2(r.d.no)}</b></td><td class="mono">${fmtDate(r.d.date)}</td>
         <td class="num" style="text-align:end">${money2(r.open)}</td>
-        <td><input class="inp st-alloc" data-id="${esc2(r.d.id)}" type="number" step="any" value="${r.open.toFixed(2)}" oninput="stRecalc()"></td></tr>`).join('')}</tbody></table>
+        <td><input class="inp st-alloc" data-id="${esc2(r.d.id)}" data-open="${r.open}" type="number" step="any" value="${r.open.toFixed(2)}" oninput="stRecalc()"></td>
+        <td class="num" style="text-align:end" data-left="${esc2(r.d.id)}">${money2(0)}</td></tr>`).join('')}</tbody></table>
     </div>
     <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px">
       <span>${T('الإجمالي الموزع','Applied')}</span><b class="mono" id="st_sum">${money2(total)}</b></div>`,
@@ -241,21 +257,60 @@ function openSettlement(kind,partner,docId){
     after:()=>stRecalc()});
 }
 function stRecalc(){
-  let s=0;
-  $$('.st-alloc').forEach(el=>{s+=+el.value||0});
+  let s=0, over=false;
+  $$('.st-alloc').forEach(el=>{
+    const open=+el.dataset.open||0, v=+el.value||0;
+    if(v>open+0.005){ el.style.borderColor='var(--bad,#f87171)'; over=true; el.title=T('أكتر من المتبقي في الفاتورة','More than the invoice open amount') }
+    else el.style.borderColor='';
+    s+=v;
+    const left=document.querySelector('[data-left="'+el.dataset.id+'"]');
+    if(left)left.textContent=money2(Math.max(0,open-v));
+  });
   const el=$1('#st_sum'); if(el)el.textContent=money2(s);
   const amt=$1('#st_amt'); if(amt&&!amt.dataset.touched){amt.value=s.toFixed(2)}
+  const warn=$1('#st_over');
+  if(warn)warn.style.display=over?'':'none';
 }
+function stMethod(){
+  const m=($1('#st_method')||{}).value;
+  const chq=m==='شيك';
+  const w1=$1('#st_chq_wrap'), w2=$1('#st_chqd_wrap');
+  if(w1)w1.style.display=chq?'':'none';
+  if(w2)w2.style.display=chq?'':'none';
+}
+function stAuto(){
+  const amt=+($1('#st_amt')||{}).value||0;
+  let left=amt;
+  /* الأقدم أولاً: الصفوف مرتبة بتاريخ الفاتورة */
+  const rows=[...document.querySelectorAll('.st-alloc')].map(el=>({el,open:+el.dataset.open||0,date:(el.closest('tr').children[1]||{}).textContent||''}))
+    .sort((a,b)=>String(a.date).split('/').reverse().join('').localeCompare(String(b.date).split('/').reverse().join('')));
+  rows.forEach(r=>{ const v=Math.min(left,r.open); r.el.value=v>0?v.toFixed(2):'0'; left=Math.round((left-v)*100)/100 });
+  stRecalc();
+}
+function stClear(){ document.querySelectorAll('.st-alloc').forEach(el=>el.value='0'); stRecalc() }
 function saveSettlement(kind,partner){
   const date=$1('#st_date').value,chan=$1('#st_chan').value,ref=$1('#st_ref').value;
+  const method=($1('#st_method')||{}).value||'نقدي';
+  if(method==='شيك'){
+    const no=(($1('#st_chq')||{}).value||'').trim();
+    const d=(($1('#st_chqd')||{}).value||'').trim();
+    if(!no||!d){toast(T('الشيك لازم رقم شيك وتاريخ استحقاق','A cheque needs its number and due date'),'bad');return}
+  }
   const alloc=[];
-  $$('.st-alloc').forEach(el=>{const v=+el.value||0;if(v>0)alloc.push({doc:el.dataset.id,amt:v})});
+  let bad=false;
+  $$('.st-alloc').forEach(el=>{const v=+el.value||0,open=+el.dataset.open||0;
+    if(v>open+0.005)bad=true;
+    if(v>0)alloc.push({doc:el.dataset.id,amt:v})});
+  if(bad){toast(T('مينفعش تخصيص أكتر من المتبقي في الفاتورة','Cannot apply more than the invoice open amount'),'bad');return}
   const amt=alloc.reduce((s,a)=>s+a.amt,0);
   if(!amt){toast(T('أدخل مبلغاً','Enter an amount'),'bad');return}
   const ch=(db.channels||[]).find(c=>c.name===chan);
   if(ch)ch.balance=(+ch.balance||0)+(kind==='in'?amt:-amt);
   const rec={dt:date,cust:kind==='in'?partner:undefined,vnd:kind==='out'?partner:undefined,
-    chan,amt,note:ref,alloc,id:(kind==='in'?'RCPT-':'PAY-')+(((kind==='in'?db.collections:db.payments).length)+1)};
+    chan,amt,note:ref,method,
+    chqNo:method==='شيك'?(($1('#st_chq')||{}).value||'').trim():'',
+    chqDate:method==='شيك'?(($1('#st_chqd')||{}).value||'').trim():'',
+    alloc,id:(kind==='in'?'RCPT-':'PAY-')+(((kind==='in'?db.collections:db.payments).length)+1)};
   if(kind==='in')db.collections.push(rec); else db.payments.push(rec);
   const entry={id:'JE-'+((db.journals||[]).length+1),dt:date,ref:rec.id,desc:(kind==='in'?'تحصيل من ':'دفعة إلى ')+partner,
     lines:kind==='in'?[{acc:chan,dr:amt,cr:0,desc:''},{acc:ACC.ar,dr:0,cr:amt,desc:''}]:[{acc:ACC.ap,dr:amt,cr:0,desc:''},{acc:chan,dr:0,cr:amt,desc:''}]};
