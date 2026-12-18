@@ -306,6 +306,35 @@ document.addEventListener('change',e=>{const t=e.target; if(t&&t.classList&&t.cl
 /* كل ما فورم يتفتح: اربط حقول التاريخ بالقناع فورًا */
 function dfBindForm(){ try{ if(typeof dfScan==='function')dfScan(document) }catch(e){} }
 
+/* ===== طبقة التحقق المركزية =====
+   مكان واحد بيتنادي عليه كل فورم سجل قبل الحفظ. الافتراضي إن الرقم السالب
+   مرفوض والتاريخ المستقبلي مرفوض؛ الاستثناءات مكتوبة بالاسم هنا وبس، فمفيش
+   شاشة بتفلت من غير قرار صريح. بترجع {k,msg} أو null. */
+const NEG_OK_COLLS=['creditNotes','debitNotes','returns','invCounts','stockCounts'];
+const FUTURE_OK_COLLS=['contracts','budgets','fiscalYears','periods','periodsAcc','leases'];
+function validateRecordRow(tb,fs,row){
+  const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
+  const isDocTab=!!tb.num||['invoices','bills','vouchers','journal','stockMoves','attendance','leaves','loans'].indexOf(tb.coll)>=0;
+  for(const f of fs){
+    if(f.t==='n'&&f.k!=='disc'){
+      const raw=row[f.k];
+      if(raw===''||raw==null)continue;
+      const v=+raw;
+      if(isFinite(v)&&v<0&&NEG_OK_COLLS.indexOf(tb.coll)<0)
+        return {k:f.k,msg:fLabel(f)+T(' مش ممكن يكون سالب',' cannot be negative')};
+    }
+    if(f.k==='disc'){
+      const v=+row[f.k];
+      if(isFinite(v)&&v>100)return {k:f.k,msg:T('الخصم أكبر من ١٠٠٪','Discount is over 100%')};
+    }
+    if(f.t==='d'&&isDocTab&&FUTURE_OK_COLLS.indexOf(tb.coll)<0){
+      const v=String(row[f.k]||'').slice(0,10);
+      if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)&&v>todayStr)
+        return {k:f.k,msg:fLabel(f)+T(' تاريخ في المستقبل — المستندات بتتسجل بتاريخ حصل',' is a future date - documents are recorded on a date that happened')};
+    }
+  }
+  return null;
+}
 function saveRecordForm(tbId,index){
   if(!guardWrite(index==null?'create':'edit'))return;
   const tb=findTab(tbId);
@@ -316,41 +345,11 @@ function saveRecordForm(tbId,index){
     toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');
     return;
   }
-  /* ===== طبقة التحقق المركزية =====
-     مكان واحد بيتنادي عليه كل فورم سجل قبل الحفظ. الافتراضي إن الرقم السالب
-     مرفوض والتاريخ المستقبلي مرفوض؛ الاستثناءات مكتوبة بالاسم هنا وبس، فمفيش
-     شاشة بتفلت من غير قرار صريح. */
-  const NEG_OK_COLLS=['creditNotes','debitNotes','returns','invCounts','stockCounts'];
-  const FUTURE_OK_COLLS=['contracts','budgets','fiscalYears','periods','periodsAcc','leases'];
-  const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
-  const isDocTab=!!tb.num||['invoices','bills','vouchers','journal','stockMoves','attendance','leaves','loans'].indexOf(tb.coll)>=0;
-  for(const f of fs){
-    if(f.t==='n'&&f.k!=='disc'){
-      const raw=row[f.k];
-      if(raw===''||raw==null)continue;
-      const v=+raw;
-      if(isFinite(v)&&v<0&&NEG_OK_COLLS.indexOf(tb.coll)<0){
-        fieldError(document.getElementById('rf_'+f.k), T('الرقم السالب مش مسموح هنا','A negative number is not allowed here'));
-        toast(T('مرفوض: ','Rejected: ')+fLabel(f)+T(' مش ممكن يكون سالب',' cannot be negative'),'bad');
-        return;
-      }
-    }
-    if(f.k==='disc'){
-      const v=+row[f.k];
-      if(isFinite(v)&&v>100){
-        fieldError(document.getElementById('rf_'+f.k), T('الخصم أكبر من ١٠٠٪','Discount is over 100%'));
-        toast(T('مرفوض: الخصم أكبر من ١٠٠٪','Rejected: discount is over 100%'),'bad');
-        return;
-      }
-    }
-    if(f.t==='d'&&isDocTab&&FUTURE_OK_COLLS.indexOf(tb.coll)<0){
-      const v=String(row[f.k]||'').slice(0,10);
-      if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>todayStr){
-        fieldError(document.getElementById('rf_'+f.k), T('تاريخ في المستقبل','A future date'));
-        toast(T('مرفوض: ','Rejected: ')+fLabel(f)+T(' تاريخ في المستقبل — المستندات بتتسجل بتاريخ حصل',' is a future date - documents are recorded on a date that happened'),'bad');
-        return;
-      }
-    }
+  const vbad=validateRecordRow(tb,fs,row);
+  if(vbad){
+    fieldError(document.getElementById('rf_'+vbad.k), vbad.msg);
+    toast(T('مرفوض: ','Rejected: ')+vbad.msg,'bad');
+    return;
   }
   /* الاسم مطلوب: عميل/مورد/صنف بلا اسم بيفسد كل تقرير بعده */
   const NAME_REQ={customers:['name'],vendors:['name'],items:['name'],itemGroups:['name'],warehouses:['name'],branches:['name'],channels:['name'],employees:['name']};
