@@ -476,6 +476,33 @@ function repFiltered(R,tbId){
   if(q)rows=rows.filter(r=>r.some(c=>String(c??'').toLowerCase().includes(q)));
   return {cols:R.cols,rows};
 }
+
+/* رسم بياني بسيط لأي تقرير: أعلى ٨ صفوف بقيمة رقمية، SVG خفيف بدون مكتبات */
+function repChartSvg(R){
+  const num=v=>{const n=Number(String(v??'').replace(/[^\d.-]/g,'')); return isFinite(n)?n:null};
+  const rows=[];
+  R.rows.forEach(r=>{
+    if(!r||r.length<2)return;
+    let val=null, ci=-1;
+    for(let i=r.length-1;i>=1;i--){ const n=num(r[i]); if(n!==null&&String(r[i]).match(/[\d]/)){val=n;ci=i;break} }
+    if(val===null||ci<0)return;
+    rows.push({label:String(r[0]||'').trim().slice(0,22),val});
+  });
+  if(rows.length<2)return '';
+  const top=rows.slice().sort((a,b)=>Math.abs(b.val)-Math.abs(a.val)).slice(0,8);
+  const max=Math.max(...top.map(x=>Math.abs(x.val)))||1;
+  const W=640,H=26,GAP=6;
+  const bars=top.map((x,i)=>{
+    const w=Math.max(2,Math.round(Math.abs(x.val)/max*(W-280)));
+    const y=i*(H+GAP);
+    const col=x.val<0?'var(--bad,#f87171)':'var(--brand,#3fe0a4)';
+    return `<g><text x="130" y="${y+16}" fill="currentColor" font-size="11" opacity=".85" text-anchor="end">${esc2(x.label)}</text>
+      <rect x="140" y="${y+5}" width="${w}" height="14" rx="4" fill="${col}" opacity=".85"></rect>
+      <text x="${140+w+8}" y="${y+16}" fill="currentColor" font-size="11" opacity=".85" text-anchor="start">${esc2(money2(Math.abs(x.val)))}</text></g>`;
+  }).join('');
+  return `<div class="card tight" style="margin-bottom:10px;padding:12px"><svg viewBox="0 0 ${W} ${top.length*(H+GAP)}" width="100%" style="max-height:260px;color:var(--ink-2);direction:ltr">${bars}</svg></div>`;
+}
+
 function repListTable(B,tb){
   const R=(()=>{try{return tb.rep()}catch(e){return {cols:['⚠️'],rows:[[e.message]]}}})();
   const st=repRange(tb.id), FR=repFiltered(R,tb.id);
@@ -485,6 +512,7 @@ function repListTable(B,tb){
   ${pageHead(L(tb.title),T('تقرير مبني على بياناتك الحالية.','Report built from your current data.'),`
     <button class="btn sec" onclick="exportReport('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printReport('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,tb.icon)}
+  ${tb.chart===false?'':repChartSvg(FR)}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">
     <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(st.q||'')}" placeholder="${T('بحث في التقرير…','Search the report…')}" oninput="repFilterSet('${tb.id}','q',this.value)"></div>
     ${tb.range?`<input type="text" class="inp date-mask" data-iso="${esc2(st.from||'')}" value="${esc2(st.from?dfIsoToMask(st.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','from',this.dataset.iso||'')">
