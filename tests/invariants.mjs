@@ -332,6 +332,24 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٣١) مستخدم من غير مجموعة مايشوفش كل حاجة، والمجموعة المحدودة بتحدد شاشاتها', `
+    const keepUsers=db.users, keepGroups=db.groups, keepSess=db.session;
+    db.groups=[{name:'محاسب',perms:'acc'}];
+    db.users=[{username:'nogrp',group:''},{username:'acct',group:'محاسب'}];
+    db.session='nogrp'; const pNoGroup=perms(); const cNoGroup=canDo('sales','view');
+    db.session='acct';  const pAcct=perms();   const cAcctSales=canDo('sales','view'); const cAcctAcc=canDo('acc','view');
+    db.session='ghost'; const pGhost=perms();
+    db.users=keepUsers; db.groups=keepGroups; db.session=keepSess;
+    /* نرجّع جلسة سليمة بصلاحيات كاملة عشان الفحوص اللي بعدنا */
+    if(!db.session)db.session='admin';
+    const adm=(db.users||[]).find(u=>u.username===db.session);
+    if(adm&&!(db.groups||[]).some(g=>g.name===adm.group)){db.groups=db.groups||[];db.groups.push({name:adm.group||'مدير عام',perms:'all'})}
+    const ok = pNoGroup.length===0 && cNoGroup===false && pAcct.length>0 && pAcct.every(x=>x==='acc')
+      && cAcctSales===false && cAcctAcc===true && pGhost.length===0;
+    return {ok, measured:'من غير مجموعة: وحدات='+pNoGroup.length+' canDo(sales)='+cNoGroup
+      +' · محاسب: '+JSON.stringify(pAcct)+' acc='+cAcctAcc+' sales='+cAcctSales
+      +' · جلسة وهمية: '+pGhost.length}`],
+
   ['٣٠) أعمار الديون: المجموع = أرصدة الأطراف في الأستاذ (عملاء وموردين)', `
     const R2=v=>Math.round(v*100)/100;
     const side=(s)=>{
@@ -438,8 +456,9 @@ const CHECKS = [
   ['٢٦) الأمان: قفل بعد محاولات، صلاحية كلمة المرور، جلسة واحدة، سجل دخول', `
     db.session='admin'; save();
     const out={};
+    const keepU=db.users;
     const u={username:'sec1',group:'مدير عام'};
-    db.users=[u]; save();
+    db.users=[...(keepU||[]),u]; save();
     S().lockAfter=3; S().pwdDays=30; S().loginLog=true; S().singleSession=true;
     u.failCount=0; u.lockedUntil=0;
     noteFail(u); noteFail(u); const beforeThird=userLocked(u)>Date.now();
@@ -453,7 +472,8 @@ const CHECKS = [
     db.activeSession={user:'sec1',token:'NEW'+Date.now(),at:Date.now()};
     localStorage.setItem('tantawe_session_token','OLD');
     db.session='sec1'; enforceSingleSession(); const kicked=db.session===null;
-    db.session='admin'; u.lockedUntil=0; u.failCount=0; save();
+    db.session='admin'; u.lockedUntil=0; u.failCount=0;
+    db.users=(keepU||[]).length?keepU:db.users; save();
     const ok=!beforeThird&&afterThird&&mins>=9&&expired&&!fresh&&logOk&&kicked;
     return {ok, measured:'قفل قبل الثالث='+beforeThird+' · بعده='+afterThird+' ('+mins+' دقيقة) · منتهية='+expired
       +' · جديدة سليمة='+!fresh+' · سجل الدخول='+logOk+' · الجلسة القديمة اتقفلت='+kicked}`],
@@ -502,6 +522,11 @@ const CHECKS = [
 
   ['٢٣) كل حقل تاريخ بقناع DD/MM/YYYY ومفيش حقل تاريخ أصلي، و31/02 مرفوض', `
     let native=0, masked=0;
+    /* الفحص قائم بذاته: جلسة مدير بصلاحيات كاملة قبل ما نلف على الشاشات */
+    db.session='admin';
+    db.groups=db.groups||[]; if(!db.groups.some(g=>g.name==='مدير عام'))db.groups.push({name:'مدير عام',perms:'all'});
+    db.users=db.users||[]; if(!db.users.some(u=>u.username==='admin'))db.users.push({username:'admin',group:'مدير عام'});
+    const diag='session='+db.session+' users='+((db.users||[]).length)+' perms='+perms().length+' groups='+((db.groups||[]).length);
     for(const m of MODS){ for(const tb of (m.tabs||[])){
       try{ go(m.id,tb.id) }catch(e){ continue }
       await new Promise(r=>setTimeout(r,12));
@@ -712,7 +737,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0||name.indexOf('٣٠')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0||name.indexOf('٣٠')===0||name.indexOf('٣١')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

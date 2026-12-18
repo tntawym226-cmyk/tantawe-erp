@@ -606,7 +606,6 @@ function installAuditHooks(){
    delivery sends it out before the invoice. Both post a valuation
    entry, so the inventory account always equals the stock on hand.
    ------------------------------------------------------------ */
-function grniAcc(){return ensureAcc('بضاعة مستلمة غير مفوترة','التزامات','2','2103')}
 function stockValuationSync(){
   if(!Array.isArray(db.docs))return 0;
   let n=0;

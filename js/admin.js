@@ -5,8 +5,12 @@ const MOD_KEYS=()=>MODS.map(m=>({id:m.id,name:m.name}));
 const ACTIONS=[['view','عرض','View'],['create','إضافة','Create'],['edit','تعديل','Edit'],['delete','حذف','Delete']];
 function groupOf(user){return (db.groups||[]).find(g=>g.name===user.group)||{}}
 function rightsOf(g){
-  if(g&&g.rights)return g.rights;
-  const mods=String((g&&g.perms)||'all').split(',').map(s=>s.trim());
+  /* مجموعة مش موجودة = مفيش صلاحيات. قبل كده كانت بتقع على 'all' فأي مستخدم
+     من غير مجموعة (أو باسم مجموعة متغيّر) كان بياخد كل البرنامج */
+  if(!g||!g.name)return {};
+  if(g.rights)return g.rights;
+  const mods=String(g.perms||'').split(',').map(s=>s.trim()).filter(Boolean);
+  if(!mods.length)return {};
   const out={};
   MODS.forEach(m=>{
     const on=mods.includes('all')||mods.includes(m.id);

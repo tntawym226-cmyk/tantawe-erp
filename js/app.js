@@ -661,7 +661,6 @@ function logout(){
     كان هنا `db=seed()` وبعديه boot() بتحفظ، فكان الخروج بيمسح شغل العميل. */
  db=bookOf(keep)||seed(); db.tenantKey=keep; db.session=null;
  boot()}
-function perms(){const u=db.users.find(x=>x.username==db.session),g=db.groups.find(x=>x.name==u?.group);return!g||g.perms=='all'?ALL.split(','):g.perms.split(',').map(x=>x.trim())}
 /* ---------- نسخة تجريبية ببيانات وهمية ---------- */
 function demoEnter(){location.href=location.pathname+'?demo=1'}
 function demoExit(){location.href=location.pathname}
@@ -861,13 +860,6 @@ function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 /* جذر مشكلة «١٥ تاب بلا المزيد»: الرسم القديم ده كان بيشتغل وقت تحميل الصفحة
    قبل js/ui.js ما يحمّل، فبيرسم شريط التابات كله من غير زرار التجميع.
    دلوقتي بيستنى الـUI الجديد، والرسم الحقيقي بيحصل بعد التحميل. */
-function render(){
-  if(window.__uiReady)return;
-  try{sessionStorage.setItem('__legacyDefer',(+sessionStorage.getItem('__legacyDefer')||0)+1)}catch(e){}
-  if(window.__paintHooked)return;window.__paintHooked=true;
-  const fire=()=>{if(typeof render==='function')try{render()}catch(e){}};
-  if(document.readyState==='loading')addEventListener('load',fire);else setTimeout(fire,0);
-}
 function legacyRender(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.id==view.t);
  crumb.innerHTML='<a onclick="go()">الرئيسية</a>'+(m?` › <a onclick="go('${m.id}')">${m.name}</a>`:'')+(tb?' › '+tb.title:'');
  if(!m)return home();if(!tb)return modHome(m);
@@ -877,8 +869,6 @@ function legacyRender(){const m=MODS.find(x=>x.id==view.m),tb=m?.tabs.find(x=>x.
  initCombos();licPaint()}
 /* the home screen lives in ui.js; the old copy here built its figures from
    line lists and has been removed so it cannot be re-exposed */
-
-function modHome(m){main.innerHTML=`<div class="banner"><div><h2>${m.name}</h2><p>${m.sub}</p></div><div class="ic">${iconOf(m.icon)}</div></div><div class="tiles" style="--c:${m.color}">${visibleTabs(m).map(x=>`<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${x.id}')"><span>${iconOf(x.icon)}</span><b>${x.title}</b></button>`).join('')}</div>`}
 
 /* ---------- قائمة منسدلة بحثية فورية ---------- */
 function initCombos(){
@@ -957,62 +947,6 @@ function doImportRow(tbId,srcColl,idx){
   if($('#frm').oninput)$('#frm').oninput();
   const it=$('#f_item');
   if(it)it.dispatchEvent(new Event('change',{bubbles:true}));
-}
-
-function crudView(B,tb){
-  const rows=db[tb.coll],fs=tb.fields.concat(cfFormFields(tb.coll));
-  const impBtn=tb.importFrom?`<button type="button" class="btn green" style="margin-bottom:10px" onclick="openImportModal(findTab('${tb.id}'))">${esc(tb.importLabel)}</button>`:'';
-  B.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${iconOf(tb.icon)} ${tb.title}</h3>${impBtn}</div><form id="frm" class="grid">${fs.map(f=>inp(f,tb)).join('')}<button class="btn">حفظ</button></form></div>
-  <div class="card"><div style="display:flex;gap:10px;margin-bottom:12px"><input id="q" class="inp" style="max-width:260px" placeholder="🔍 بحث..."><span style="flex:1"></span><button class="btn sec" onclick="printList('${tb.id}')">🖨️ طباعة القائمة</button></div><div class="tw"><table><thead><tr>${tb.num?'<th>الرقم</th>':''}${fs.map(f=>`<th>${L(f.l)}</th>`).join('')}${tb.coll=='fixedAssets'?'<th>صافي القيمة</th>':''}<th></th></tr></thead><tbody id="tbd"></tbody></table></div></div>`;
-  const frm=$('#frm');
-  if(tb.calc)frm.oninput=()=>{const g=k=>+$('#f_'+k)?.value||0;$('#f_total').value=+(g('qty')*g('price')*(1-g('disc')/100)*(1+(tb.tax?(+S().taxRate||0)/100:0))).toFixed(2)};
-  const it=$('#f_item');
-  if(it){
-    it.onchange=()=>{
-      const i=db.items.find(x=>x.name==it.value);
-      const h=$('#hint_f_item');
-      if(i){
-        if(h)h.textContent=`المتاح بالمخزن: ${i.qty||0} ${i.unit||''} | سعر البيع: ${money(i.price)} | التكلفة: ${money(i.cost)}`;
-        if((tb.calc||tb.id=='sr'||tb.id=='pr')&&$('#f_price')){$('#f_price').value=tb.pcost?(i.cost||i.price):i.price;frm.oninput&&frm.oninput()}
-      }else if(h)h.textContent='';
-    };
-  }
-  frm.onsubmit=e=>{
-    e.preventDefault();
-    const row={};
-    for(const f of fs){
-      if(f.t=='b'){row[f.k]=$('#f_'+f.k).checked;continue}
-      let v=$('#f_'+f.k).value;
-      if(f.t=='r'&&v){
-        const valid=refItems(f.o).some(x=>x.value==v);
-        if(!valid){alert(`القيمة "${v}" غير موجودة في قائمة "${f.l}". اختر من القائمة المسجلة.`);return}
-      }
-      if(f.t=='n'||f.t=='c')v=+v||0;
-      row[f.k]=v;
-    }
-    if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
-    if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){alert('الخصم أعلى من الحد المسموح');return}
-    const reqf=fs.find(f=>f.req&&!row[f.k]);
-    if(reqf){toast('اختار الحساب','bad');return}
-    const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
-    if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
-    if(H[tb.coll]&&H[tb.coll](row,tb)===false)return;
-    if(tb.num)row.id=(S()[tb.pf]||'')+(rows.length+1);
-    rows.push(row);
-    log('إضافة في '+tb.title+(row.id?' '+row.id:''));
-    save();
-    render();
-    S().confirmSave&&alert('تم الحفظ');
-    S().askPrint&&tb.id!='ug'&&tb.id!='us'&&askPrint(tb,row);
-  };
-  const draw=()=>{
-    const f=($('#q').value||'').toLowerCase(),sh=rows.map((r,i)=>({r,i})).filter(x=>JSON.stringify(x.r).toLowerCase().includes(f));
-    $('#tbd').innerHTML=sh.map(({r,i})=>{
-      const netFa=tb.coll=='fixedAssets'?`<td><b>${money((+r.val||0)-(+r.accDep||0))}</b></td>`:'';
-      return`<tr>${tb.num?`<td><b>${esc(r.id)}</b></td>`:''}${fs.map(f=>f.custom?`<td>${cfCell(f,r[f.k])}</td>`:`<td>${f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?r[f.k]:money(r[f.k])):esc(r[f.k])}</td>`).join('')}${netFa}<td class="act"><button title="طباعة" onclick="printRow('${tb.id}',${i})">🖨️</button>${cfFor(tb.coll).length?`<button title="تعديل الحقول المخصصة" onclick="cfEditRow('${tb.id}',${i})">✏️</button>`:''}<button title="حذف" onclick="delRow('${tb.id}',${i})">🗑️</button></td></tr>`;
-    }).join('')||`<tr><td colspan="${fs.length+(tb.coll=='fixedAssets'?3:2)}" class="empty">لا توجد بيانات بعد — أضف أول سجل من النموذج أعلاه</td></tr>`;
-  };
-  $('#q').oninput=draw;draw();
 }
 
 function delRow(id,i){if(confirm('حذف هذا السجل؟')){const tb=findTab(id);db[tb.coll].splice(i,1);log('حذف من '+tb.title);save();render()}}
