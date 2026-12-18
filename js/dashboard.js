@@ -20,6 +20,9 @@ function niceMax(v){
   return m*p;
 }
 /* grouped bars: series=[{name,color,data:[]}] */
+/* رسم من غير بيانات = جملة مفهومة، مش محور بقيمة ١ ورسم فاضي */
+function dashEmpty(title,sub){return `<div class="h-empty dash-empty"><b>${title}</b><span>${sub}</span></div>`}
+const dashHas=arrs=>arrs.some(a=>(a||[]).some(v=>Math.abs(+v||0)>0.005));
 function barChart(labels,series,opts){
   opts=opts||{};
   const w=620,h=opts.height||210,padL=46,padR=8,padT=16,padB=26;
@@ -355,11 +358,11 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('المبيعات والمشتريات','Sales & purchases')}</h3><span class="sub">${T('آخر 6 أشهر','last 6 months')}</span><span class="sp"></span>
         <span class="badge brand dot">${T('مبيعات','Sales')}</span><span class="badge dot">${T('مشتريات','Purchases')}</span></div>
-      <div style="height:215px">${barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#37bdf8',data:mt.purch}])}</div>
+      <div style="height:215px">${dashHas([mt.sales,mt.purch])?barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#37bdf8',data:mt.purch}]):dashEmpty(T('لسه مفيش مبيعات ولا مشتريات','No sales or purchases yet'),T('أول فاتورة بتتسجل هتظهر هنا في الرسم.','The first invoice you post shows up in this chart.'))}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أعمار المستحقات','Receivables aging')}</h3><span class="sp"></span><span class="sub">${money2(recv)}</span></div>
-      <div style="display:flex;gap:14px;align-items:center">
+      ${!dashHas([ag])?dashEmpty(T('مفيش مستحقات','Nothing outstanding'),T('لما تتسجل فاتورة آجلة هتتوزع هنا على فترات التأخير.','Credit invoices will be split here by how late they are.')):`<div style="display:flex;gap:14px;align-items:center">
         <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#3fe0a4'},{k:'31-60',v:ag[1],color:'#8fe3c8'},{k:'61-90',v:ag[2],color:'#ffc266'},{k:'90+',v:ag[3],color:'#ff8072'}])}</div>
         <div style="flex:1;display:grid;gap:7px">
           ${[['0-30','#3fe0a4',ag[0]],['31-60','#8fe3c8',ag[1]],['61-90','#ffc266',ag[2]],['90+','#ff8072',ag[3]]].map(([lb,c,v])=>
@@ -368,7 +371,7 @@ function dashHome(){
               <span style="color:var(--muted);font-weight:800;min-width:44px">${lb}</span>
               <b class="mono" style="margin-inline-start:auto">${money2(v)}</b></div>`).join('')}
         </div>
-      </div>
+      </div>`}
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2);display:flex;gap:8px">
         <button class="btn sec sm" onclick="go('rep','r1')">${T('كشف العملاء','Customer statement')}</button>
         <button class="btn sec sm" onclick="go('rep','age')">${T('تقرير الأعمار','Aging report')}</button>
@@ -380,7 +383,7 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('الحركة النقدية','Cash movement')}</h3><span class="sub">${T('داخل وخارج','in & out')}</span><span class="sp"></span>
         <span class="badge ok dot">${T('داخل','In')}</span><span class="badge bad dot">${T('خارج','Out')}</span></div>
-      <div style="height:190px">${lineChart(cf.labels,[{name:T('داخل','In'),color:'#3fe0a4',data:cf.inn},{name:T('خارج','Out'),color:'#ff8072',data:cf.out}])}</div>
+      <div style="height:190px">${dashHas([cf.inn,cf.out])?lineChart(cf.labels,[{name:T('داخل','In'),color:'#3fe0a4',data:cf.inn},{name:T('خارج','Out'),color:'#ff8072',data:cf.out}]):dashEmpty(T('لسه مفيش حركة نقدية','No cash movement yet'),T('التحصيل والدفع هيظهروا هنا.','Receipts and payments show up here.'))}</div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أكبر العملاء','Top customers')}</h3><span class="sp"></span><button class="link-btn" onclick="go('sales','cu')">${T('الكل','All')}</button></div>
