@@ -492,9 +492,12 @@ function repChartSvg(R){
     let val=null, ci=-1;
     for(let i=r.length-1;i>=1;i--){ const n=num(r[i]); if(n!==null&&String(r[i]).match(/[\d]/)){val=n;ci=i;break} }
     if(val===null||ci<0)return;
-    rows.push({label:String(r[0]||'').trim().slice(0,22),val});
+    /* الشكل بيتاخد من الخانة نفسها: عدّاد (٩١ شاشة) مش فلوس (١٬٢٣٤٫٥٠ ج.م) */
+    rows.push({label:String(r[0]||'').trim().slice(0,22),val,raw:String(r[ci]||'')});
   });
   if(rows.length<2)return '';
+  /* فلوس بس لو الخانة فيها عملة أو كسر عشري — غير كده عدّاد */
+  const asMoney=rows.some(x=>/(ج\.م|EGP|SAR|USD|ر\.س|د\.إ)/.test(x.raw)||/\d[.,]\d{1,2}(?!\d)/.test(x.raw));
   const top=rows.slice().sort((a,b)=>Math.abs(b.val)-Math.abs(a.val)).slice(0,8);
   const max=Math.max(...top.map(x=>Math.abs(x.val)))||1;
   const W=640,H=26,GAP=6;
@@ -504,7 +507,7 @@ function repChartSvg(R){
     const col=x.val<0?'var(--bad,#f87171)':'var(--brand,#3fe0a4)';
     return `<g><text x="130" y="${y+16}" fill="currentColor" font-size="11" opacity=".85" text-anchor="end">${esc2(x.label)}</text>
       <rect x="140" y="${y+5}" width="${w}" height="14" rx="4" fill="${col}" opacity=".85"></rect>
-      <text x="${140+w+8}" y="${y+16}" fill="currentColor" font-size="11" opacity=".85" text-anchor="start">${esc2(money2(Math.abs(x.val)))}</text></g>`;
+      <text x="${140+w+8}" y="${y+16}" fill="currentColor" font-size="11" opacity=".85" text-anchor="start">${esc2(asMoney?money2(Math.abs(x.val)):fmtNum(Math.abs(x.val),0))}</text></g>`;
   }).join('');
   return `<div class="card tight" style="margin-bottom:10px;padding:12px"><svg viewBox="0 0 ${W} ${top.length*(H+GAP)}" width="100%" style="max-height:260px;color:var(--ink-2);direction:ltr">${bars}</svg></div>`;
 }
