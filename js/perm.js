@@ -8,8 +8,12 @@
 
 /* the group behind the signed-in user */
 function permGroup(){
-  const u=(db.users||[]).find(x=>x.username===db.session)||{group:'مدير عام'};
-  return (db.groups||[]).find(g=>g.name===u.group)||{perms:'all'};
+  const users=db.users||[];
+  if(!users.length)return {perms:'all'};              /* دفتر قديم بلا مستخدمين */
+  if(!db.session)return {perms:'all'};
+  const u=users.find(x=>x.username===db.session);
+  if(!u)return {perms:''};                            /* جلسة مش معروفة = مفيش صلاحيات */
+  return (db.groups||[]).find(g=>g.name===u.group)||{perms:''};
 }
 function modOf(tid){
   const m=MODS.find(x=>(x.tabs||[]).some(t=>t.id===tid));

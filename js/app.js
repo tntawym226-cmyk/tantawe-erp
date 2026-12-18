@@ -187,6 +187,17 @@ const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(type
     /* الختم بالـuid بس لو الدفتر مالوش إيميل مختلف — ده اللي كان بيختم دفتر
        حساب تاني بجلسة كانت شغالة ساعتها */
     if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
+    /* حارس أخير: دفتر فاضي في الذاكرة مينفعش يكتب فوق دفتر فيه شغل.
+       أي مسار (خروج، بوت، مزامنة) بيحاول يعمل كده بيترفض إلا لو طلب صريح. */
+    if(!db.__allowWipe){
+      let cur=null; try{cur=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
+      if(cur){
+        const before=dbCounts(cur), now=dbCounts(db);
+        const hadWork=(before.docs+before.customers+before.vendors+before.items+before.journals)>0;
+        const hasWork=(now.docs+now.customers+now.vendors+now.items+now.journals)>0;
+        if(hadWork&&!hasWork)return;
+      }
+    }
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
     if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
   if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
@@ -539,12 +550,17 @@ function trial(){
 /* ---------- الواجهة ---------- */
 let view={m:null,t:null},sessTimer;
 function doLogin(e){e.preventDefault();const u=db.users.find(x=>x.username==lu.value.trim()&&x.password==lp.value);if(!u){lerr.classList.remove('hidden');return}db.session=u.username;save();boot()}
-function logout(){const s=(typeof sessGet==='function')?sessGet():null;db.session=null;save();
+function logout(){
+ const s=(typeof sessGet==='function')?sessGet():null;
+ const keep=db.tenantKey;
+ db.session=null; save();
  if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}
  /* leaving must not leave a pointer behind: the next person opening the browser
     would land inside somebody else's book */
  try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
- const keep=db.tenantKey; db=seed(); db.tenantKey=keep;
+ /* الخروج بيشيل الجلسة والمؤشر بس — الدفتر بيفضل زي ما هو في التخزين.
+    كان هنا `db=seed()` وبعديه boot() بتحفظ، فكان الخروج بيمسح شغل العميل. */
+ db=bookOf(keep)||seed(); db.tenantKey=keep; db.session=null;
  boot()}
 function perms(){const u=db.users.find(x=>x.username==db.session),g=db.groups.find(x=>x.name==u?.group);return!g||g.perms=='all'?ALL.split(','):g.perms.split(',').map(x=>x.trim())}
 /* ---------- نسخة تجريبية ببيانات وهمية ---------- */
@@ -1065,6 +1081,7 @@ function exportBk(){
   /* ملف النسخة بيتنقل بين الأجهزة، فمينفعش يطلع فيه أي سر: لا كلمات سر ولا هاش */
   const clean=JSON.parse(JSON.stringify(db));
   (clean.users||[]).forEach(u=>{delete u.password;delete u.passHash;delete u.salt});
+  clean.savedAt=new Date().toISOString();   /* تاريخ النسخة يظهر في المعاينة */
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(clean,null,1)],{type:'application/json'}));
   a.download='tantawe-backup-'+today()+'.json';a.click();
@@ -1079,7 +1096,8 @@ function importBk(el){
     const prof=((data.license||{}).profile)||{};
     const name=(data.settings||{}).name||prof.company||'—';
     const docs=(data.docs||[]).length, jr=(data.journals||[]).length, cust=(data.customers||[]).length;
-    const when=(data.license&&data.license.savedAt)?new Date(data.license.savedAt).toLocaleString('ar-EG'):'';
+    const stamp=data.savedAt||(data.license&&data.license.savedAt)||(f.lastModified?new Date(f.lastModified).toISOString():'');
+    const when=stamp?new Date(stamp).toLocaleString('ar-EG'):'';
     const mail=String(prof.email||'').trim();
     const su=(typeof sessGet==='function')?sessGet():null;
     const sessMail=String((su&&su.user&&su.user.email)||'').trim().toLowerCase();
@@ -1121,7 +1139,7 @@ function doImport(data){
   toast(T('تم الاستيراد: ','Imported: ')+wanted+' '+T('مستند','documents'),'ok');
   return true;
 }
-function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';save();boot()}}
+function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';db.__allowWipe=true;save();delete db.__allowWipe;boot()}}
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
 function plainDocHtml(title,body){

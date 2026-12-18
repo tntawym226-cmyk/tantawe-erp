@@ -18,14 +18,22 @@ function rightsOf(g){
   return out;
 }
 function perms(){
-  const u=(db.users||[]).find(x=>x.username===db.session)||{group:'مدير عام'};
-  const g=groupOf(u);
-  const r=rightsOf(g);
-  const out=Object.keys(r).filter(k=>r[k]&&r[k].view);
-  return out.length?out:['acc','sales','pur','inv','hr','cmp','rep','sys'];
+  const users=db.users||[];
+  if(!users.length)return 'acc,sales,pur,inv,hr,cmp,rep,sys'.split(',');
+  if(!db.session)return 'acc,sales,pur,inv,hr,cmp,rep,sys'.split(',');
+  const u=users.find(x=>x.username===db.session);
+  if(!u)return [];                              /* جلسة مش معروفة = مفيش وحدات */
+  const r=rightsOf(groupOf(u));
+  return Object.keys(r).filter(k=>r[k]&&r[k].view);
 }
 function canDo(mid,action){
-  const u=(db.users||[]).find(x=>x.username===db.session)||{group:'مدير عام'};
+  /* جلسة مش معروفة = مفيش صلاحيات. قبل كده كانت بترجع «مدير عام» فكان أي اسم
+     مستخدم غلط (أو جلسة محوّلة يدويًا) بيدّي كل الصلاحيات على كل الوحدات. */
+  const users=db.users||[];
+  if(!users.length)return true;                 /* دفتر قديم بلا مستخدمين */
+  if(!db.session)return true;                   /* مفيش جلسة أصلًا: الشاشة مش بتفتح */
+  const u=users.find(x=>x.username===db.session);
+  if(!u)return false;                          /* اسم مستخدم غلط = مفيش صلاحيات */
   const r=rightsOf(groupOf(u));
   return !!(r[mid]&&r[mid][action||'view']);
 }

@@ -326,6 +326,25 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٠) الخروج ميمسحش شغل العميل', `
+    localStorage.clear();
+    db=seed(); db.tenantKey=newTenantKey();
+    db.license={profile:{company:'شركة الخروج',email:'lo@x.test'},start:Date.now(),trialDays:15};
+    db.session='admin';
+    db.customers=[{name:'عميل خروج'}];
+    db.docs=[{id:'LD1',type:'invoice',no:'INV-LD1',date:today(),due:dueFrom(today(),30),partner:'عميل خروج',status:'confirmed',lines:[],total:100}];
+    db.journals=[{id:'JE-LD1',dt:today(),ref:'INV-LD1',lines:[]}];
+    save();
+    const key=db.tenantKey;
+    const before={docs:(db.docs||[]).length,jr:(db.journals||[]).length,cust:(db.customers||[]).length,name:S().name};
+    logout(); await new Promise(r=>setTimeout(r,300));
+    const raw=JSON.parse(localStorage.getItem(storeKey(key))||'{}');
+    const after={docs:(raw.docs||[]).length,jr:(raw.journals||[]).length,cust:(raw.customers||[]).length,name:(raw.settings||{}).name||''};
+    const sess=raw.session;
+    return {ok: before.docs===1 && after.docs===1 && after.jr===1 && after.cust===1 && after.name===before.name && (sess==null||sess===''),
+            measured: 'قبل: مستندات='+before.docs+' قيود='+before.jr+' عملاء='+before.cust+' اسم='+before.name
+              +' · بعد الخروج: مستندات='+after.docs+' قيود='+after.jr+' عملاء='+after.cust+' اسم='+after.name+' جلسة='+(sess||'فاضية')}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -349,6 +368,9 @@ const CHECKS = [
 
 // one sabotage per check: the matching check must FAIL on it
 const BREAKS = {
+  '٢٠': `// الخروج القديم: بيستبدل الدفتر بـseed وبعدها boot() بتحفظ الفاضي فوق الحقيقي
+    window.logout=function(){ const keep=db.tenantKey; db.session=null; save(); try{localStorage.removeItem(ACTIVE_KEY)}catch(e){} db=seed(); db.tenantKey=keep; boot() };
+    return 'ok'`,
   '١٩': `window.permMid=function(){ return null }; window.permGuardInstall(); return 'ok'`,
   '١٨': `window.reconcileSettlements=function(){ return {records:0,amount:0} }; window.dueFrom=function(){ return '' }; return 'ok'`,
   '١٧': `// الترحيل بالنسخة القديمة: بيضيف من غير ما يسأل إذا كان موجود
@@ -417,7 +439,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check
