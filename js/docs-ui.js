@@ -373,8 +373,11 @@ function docValidate(){
   for(const l of ((DOC&&DOC.lines)||[])){
     const q=+l.qty;
     if(!neg&&isFinite(q)&&q<0)return T('كمية سالبة في السطر: ','Negative quantity on line: ')+(l.item||'');
+    /* سطر بكمية أو سعر صفر مالوش معنى في مستند: بيعدي ويبوّظ الترحيل */
+    if(isFinite(q)&&q===0&&String(l.item||'').trim())return T('كمية صفر في السطر: ','Zero quantity on line: ')+(l.item||'');
     const p=+l.price;
     if(isFinite(p)&&p<0)return T('سعر سالب في السطر: ','Negative price on line: ')+(l.item||'');
+    if(isFinite(p)&&p===0&&String(l.item||'').trim())return T('سعر صفر في السطر: ','Zero price on line: ')+(l.item||'');
     if(l.disc!=null&&+l.disc>100)return T('خصم أكبر من ١٠٠٪ في السطر: ','Discount over 100% on line: ')+(l.item||'');
   }
   if(DOC&&DOC.disc!=null&&+DOC.disc>100)return T('الخصم أكبر من ١٠٠٪','Discount is over 100%');
@@ -382,6 +385,9 @@ function docValidate(){
   return null;
 }
 function docStore(){
+  /* سطر من غير صنف بيتشال قبل التحقق: السطر الفاضي الافتراضي مش غلطة المستخدم،
+     لكن سطر بصنف وكمية أو سعر صفر غلطة وبيترفض في docValidate */
+  try{ if(DOC&&Array.isArray(DOC.lines)) DOC.lines=DOC.lines.filter(l=>String((l&&l.item)||'').trim()) }catch(e){}
   const bad=docValidate();
   if(bad){toast(bad,'bad');return false}
   const t=docTotals(DOC);
