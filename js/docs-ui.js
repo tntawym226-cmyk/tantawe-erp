@@ -200,11 +200,23 @@ function voidDoc(id){
 }
 
 /* ---------------- editor ---------------- */
+/* تاريخ استحقاق محلي: بنضيف الأيام على التاريخ نفسه (مش على UTC) عشان
+   فاتورة 18/12 بشروط 30 يوم تبقى 17/01 مهما كانت الساعة */
+function dueFrom(dateStr,terms){
+  const base=new Date(String(dateStr||today())+'T12:00:00');
+  const d=new Date(base.getTime()+(+terms||0)*86400000);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function dueSync(){
+  const el=document.getElementById('d_due'); if(!el)return;
+  DOC.due=dueFrom(DOC.date,DOC.terms); el.value=DOC.due;
+}
 function docNew(type,fromDoc){
   if(!guardWrite('create'))return;
   const cfg=DOCS[type];
   const n=nextDocNo(type);
-  const due=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  /* الاستحقاق = تاريخ الفاتورة المحلي + شروط الدفع، مش Date.now() بتوقيت UTC */
+  const due=dueFrom(today(),30);
   DOC={id:n,no:n,type,date:today(),due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
     warehouse:(db.warehouses[0]||{}).name||'',ref:'',terms:30,pay:'آجل',
     lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(db.warehouses[0]||{}).name||''}],
@@ -270,7 +282,7 @@ function docPaint(){
       <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')} <span class="req">*</span></label>
         <input id="d_partner" class="inp" list="dl_partners" value="${esc2(d.partner)}" oninput="DOC.partner=this.value">
         <datalist id="dl_partners">${partners.map(p=>`<option value="${esc2(p)}"></option>`).join('')}</datalist></div>
-      <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" type="date" class="inp" value="${esc2(d.date)}" onchange="DOC.date=this.value;docTotalsRefresh()"></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" type="date" class="inp" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>
       ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" type="date" class="inp" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
         <select class="select" onchange="DOC.warehouse=this.value">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}

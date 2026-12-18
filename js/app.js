@@ -642,6 +642,8 @@ function boot(){
  try{relinkJournalRefs()}catch(e){}
  ensureDefaultChannel();
  linkOrphanAccounts();
+ /* أي تحصيل/دفعة اتسجلت قبل كده من غير توزيع بتتوزّع على الفواتير المفتوحة */
+ try{if(typeof reconcileSettlements==='function'&&db&&db.tenantKey&&db.tenantKey!=='pending'&&!DEMO)reconcileSettlements()}catch(e){}
  if(DEMO){
   document.body.classList.add('demo');demoBar();
   db.session='admin';

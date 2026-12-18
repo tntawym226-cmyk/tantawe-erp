@@ -267,6 +267,29 @@ const CHECKS = [
     return {ok: before===2 && after===2 && legacy===0 && uniq===2,
             measured: 'قبل='+before+' · بعد الترحيل='+after+' · صفوف legacy مضافة='+legacy+' · أرقام فريدة='+uniq}`],
 
+  ['١٨) استحقاق محلي + تحصيل بيتوزّع على الفاتورة + مفيش float في القيود', `
+    db=seed(); db.tenantKey=newTenantKey();
+    db.license={profile:{company:'شركة تحصيل',email:'rc@x.test'},start:Date.now(),trialDays:15};
+    if(!db.customers.length)db.customers.push({name:'عميل تحصيل'});
+    if(!db.items.length)db.items.push({name:'صنف تحصيل',code:'RC-1',qty:10,price:200,cost:100,wh:(db.warehouses[0]||{}).name||''});
+    const cust=db.customers[0].name, item=db.items[0].name;
+    db.docs.push({id:'RCINV',type:'invoice',no:'INV-RC1',date:'2026-12-18',due:dueFrom('2026-12-18',30),partner:cust,
+      status:'draft',pay:'آجل',terms:30,warehouse:(db.warehouses[0]||{}).name||'',
+      lines:[{item,desc:'',qty:1,price:200,disc:0,tax:true,wh:(db.warehouses[0]||{}).name||''}]});
+    save(); confirmDoc('RCINV');
+    const d=db.docs.find(x=>x.id==='RCINV');
+    const dueOk=d.due==='2027-01-17';
+    const beforeOpen=Math.round((d.total-docPaid(d))*100)/100;
+    db.collections.push({dt:'2026-12-18',cust,chan:(db.channels[0]||{}).name,amt:d.total,note:'تحصيل',id:'RCPT-T1',alloc:[]});
+    save();
+    const rec=reconcileSettlements();
+    const paid=docPaid(d), open=Math.round((d.total-paid)*100)/100;
+    const je=(db.journals||[]).find(j=>j.ref==='INV-RC1');
+    const bad=(je?je.lines:[]).filter(l=>{const a=Math.abs((+l.dr||0)-(Math.round((+l.dr||0)*100)/100));const b=Math.abs((+l.cr||0)-(Math.round((+l.cr||0)*100)/100));return a>1e-9||b>1e-9});
+    return {ok: dueOk && beforeOpen===228 && open===0 && paid===228 && rec.records===1 && bad.length===0,
+            measured: 'استحقاق='+d.due+' (المطلوب 2027-01-17) · مفتوح قبل التحصيل='+beforeOpen+' · بعد='+open
+              +' · مدفوع='+paid+' · سجلات وزّعت='+rec.records+' · أسطر فيها float='+bad.length}`],
+
   ['١٠) الصلابة: نص عربي في خانة رقم، دبل كليك، ملايين', `
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:'نص عربي',price:'٣٣'}],cu);
@@ -290,6 +313,7 @@ const CHECKS = [
 
 // one sabotage per check: the matching check must FAIL on it
 const BREAKS = {
+  '١٨': `window.reconcileSettlements=function(){ return {records:0,amount:0} }; window.dueFrom=function(){ return '' }; return 'ok'`,
   '١٧': `// الترحيل بالنسخة القديمة: بيضيف من غير ما يسأل إذا كان موجود
     window.migrateDocs=function(){
       if(db.schema>=3)return;
@@ -356,7 +380,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

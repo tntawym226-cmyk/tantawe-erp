@@ -117,7 +117,9 @@ function postLedger(d){
   const t=docTotals(d),type=d.type,side=DOCS[type].side;
   const partnerAcc=side==='sales'?ACC.ar:ACC.ap;
   const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
-  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:+dr||0,cr:+cr||0,desc:desc||'',cc:d.cc||''});
+  /* التقريب وقت التخزين: 28.000000000000004 في القيد بيطلع في أي تصدير أو تقرير */
+  const r2=n=>Math.round((+n||0)*100)/100;
+  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:r2(dr),cr:r2(cr),desc:desc||'',cc:d.cc||''});
   if(type==='invoice'){
     add(partnerAcc,t.total,0,'فاتورة '+d.no);
     add(ACC.rev,0,t.untaxed,'مبيعات');
@@ -216,6 +218,42 @@ function openDocInvoices(partner,side){
   const type=side==='sales'?'invoice':'bill';
   return docsOf(type).filter(d=>d.partner===partner&&d.status!=='cancelled'&&d.status!=='draft')
     .map(d=>({d,open:Math.max(0,(+d.total||0)-docPaid(d))})).filter(x=>x.open>0.5);
+}
+/* ---------- توزيع التحصيل على الفواتير (reconciliation) ----------
+   سند التحصيل أو الدفعة بيسجل مبلغ، لكن الفاتورة لازم تعرف اتدفع منها قد إيه.
+   أي مبلغ مش متوزّع بيتوزّع على أقدم فاتورة مفتوحة لنفس الطرف، والباقي يفضل
+   مفتوح. التوزيع اليدوي موجود في شاشة التسوية (st-alloc) وبيغلب ده. */
+function allocOpen(partner,side,amount){
+  const rows=openDocInvoices(partner,side).sort((a,b)=>String(a.d.date).localeCompare(String(b.d.date)));
+  let free=+amount||0; const out=[];
+  rows.forEach(r=>{
+    if(free<=0.5)return;
+    const take=Math.min(r.open,free);
+    out.push({doc:r.d.id,amt:Math.round(take*100)/100});
+    free=Math.round((free-take)*100)/100;
+  });
+  return out;
+}
+function reconcileSettlements(){
+  let fixed=0, moved=0;
+  const run=(list,partnerKey,side)=>{
+    (db[list]||[]).forEach(rec=>{
+      const amt=+rec.amt||0; if(amt<=0)return;
+      const partner=rec[partnerKey]; if(!partner)return;
+      rec.alloc=Array.isArray(rec.alloc)?rec.alloc:[];
+      const done=rec.alloc.reduce((s,a)=>s+(+a.amt||0),0);
+      const rest=Math.round((amt-done)*100)/100;
+      if(rest<=0.5)return;
+      const add=allocOpen(partner,side,rest);
+      if(!add.length)return;
+      rec.alloc=rec.alloc.concat(add);
+      moved+=rest; fixed++;
+    });
+  };
+  run('collections','cust','sales');
+  run('payments','vnd','purchase');
+  if(fixed){ try{save()}catch(e){} }
+  return {records:fixed, amount:Math.round(moved*100)/100};
 }
 function settlementOutstanding(){
   const rows=[];
