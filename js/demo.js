@@ -11,7 +11,7 @@ function demoData(){
     taxNo:'200-145-998',crNo:'CR-44821',taxRate:14,currency:'ج.م',baseCur:'الجنيه المصري (EGP)',
     invFooter:'شكراً لتعاملكم معنا — البضاعة المباعة لا تُرد إلا خلال 14 يوم بفاتورة أصلية.',askPrint:false
   });
-  d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'محمد تنتوي',companyEn:'Nile Trading & Supply',personEn:'Mohamed Tantawe',phone:'01001234567',
+  d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'سالم عبد الرحمن',companyEn:'Nile Trading & Supply',personEn:'Salem Abdelrahman',phone:'01001234567',
     email:'info@nile-trade.com',activity:'تجارة تجزئة',city:'القاهرة',users:'3 - 5',createdAt:new Date().toISOString()},
     start:Date.now()-2*86400000,trialDays:15};
   d.warehouses=[{name:'المخزن الرئيسي',loc:'مدينة نصر',keeper:'كريم فؤاد',br:'الفرع الرئيسي'},
