@@ -157,6 +157,15 @@ function bkView(B){
       'The system saves a dated copy of your books once a day, kept here in the browser. If a day goes wrong, you can bring back an earlier copy with one click.'),
     `<button class="btn sec" onclick="snapCSV()">${icon('print')} ${T('طباعة أو تصدير','Print or export')}</button>
      <label class="btn sec" style="cursor:pointer">${T('استيراد ملف نسخة','Import a backup file')}<input type="file" accept=".json" hidden onchange="importBk(this)"></label>`, 'save')}
+  <div class="card" style="margin-bottom:12px">
+    <div class="card-h"><h3>${T('نسخة على حسابك','A copy on your account')}</h3></div>
+    <p class="sub" style="margin:0 0 10px">${typeof cloudStateText==='function'?esc2(cloudStateText()):''}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="cloudBackupNow()">${icon('cloud')} ${T('ارفع نسخة دلوقتي','Upload a copy now')}</button>
+      <button class="btn sec" onclick="cloudRestoreNow()">${T('استعادة من السحابة','Restore from the cloud')}</button>
+    </div>
+    <p class="sub" style="margin:10px 0 0">${T('ده غير النسخ اليومية اللي تحت: دي نسخة بتفضل على حسابك لو المتصفح اتمسح.','This is separate from the daily copies below: it stays on your account if the browser is wiped.')}</p>
+  </div>
   <div class="kpis k4">
     <div class="kpi"><small>${T('آخر نسخة','Last snapshot')}</small><b style="font-size:20px">${last?esc2(last.date):T('لسه مفيش','none yet')}</b></div>
     <div class="kpi"><small>${T('عدد النسخ','Snapshots kept')}</small><b>${fmtNum(list.length,0)}</b></div>

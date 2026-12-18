@@ -2276,6 +2276,39 @@ async function cloudPull(){
   const rows=await sbFetch('/rest/v1/'+CLOUD.table+'?select=data,updated_at&user_id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
   return rows&&rows[0]?rows[0]:null;
 }
+/* نسخة على السحابة: الرفع التلقائي بيحصل بعد كل حفظ لما يكون في حساب،
+   والأزرار دي بتخلي المستخدم يشوفها ويعملها بإيده ويستعيدها */
+function cloudStateText(){
+  if(typeof cloudReady!=='function'||!cloudReady())return T('السحابة مش متظبطة في النسخة دي','Cloud is not configured in this build');
+  if(!sessGet())return T('مسجّلش دخول — النسخة السحابية بتحتاج حساب','Not signed in - cloud backup needs an account');
+  const at=(db.license&&db.license.syncAt)?new Date(db.license.syncAt).toLocaleString('ar-EG'):'';
+  return at?T('آخر رفع: ','Last upload: ')+at:T('لسه مرفعتش نسخة','Not uploaded yet');
+}
+async function cloudBackupNow(){
+  try{
+    if(typeof cloudReady!=='function'||!cloudReady()||!sessGet()){toast(T('سجّل دخول الأول عشان ترفع نسخة على حسابك','Sign in first to upload a backup to your account'),'warn');return}
+    const ok=await cloudPush();
+    toast(ok?T('اترفعت نسخة على حسابك','A copy was uploaded to your account'):T('مقدرتش أرفع النسخة','Upload failed'),ok?'ok':'bad');
+    if(ok&&typeof render==='function')render();
+  }catch(e){toast(T('تعذر الرفع: ','Upload failed: ')+e.message,'bad')}
+}
+async function cloudRestoreNow(){
+  try{
+    if(typeof cloudReady!=='function'||!cloudReady()||!sessGet()){toast(T('سجّل دخول الأول','Sign in first'),'warn');return}
+    const row=await cloudPull();
+    if(!row||!row.data){toast(T('مفيش نسخة على حسابك لسه','There is no cloud copy on your account yet'),'warn');return}
+    confirmDialog(T('استعادة من السحابة','Restore from the cloud'),
+      T('هيتم استبدال بيانات الجهاز بالنسخة اللي على حسابك. نسخة الجهاز هتتحفظ قبل الاستبدال.','The device data will be replaced by the copy on your account. The device copy is saved first.'),
+      ()=>{
+        try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
+        const base=seed();
+        db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
+        db.schema=Math.max(+db.schema||0,3);
+        save();boot();
+        toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
+      },T('استعادة','Restore'),'danger');
+  }catch(e){toast(T('تعذر الاستعادة: ','Restore failed: ')+e.message,'bad')}
+}
 async function cloudPush(){
   const s=await accEnsure();if(!s||!s.user)return false;
   if(OWN.support)return await pushSupport(s);
