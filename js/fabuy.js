@@ -37,7 +37,8 @@ function fabBuy(){
     {acc:DEP_PARENT,dr:cost,cr:0,desc:T('أصل ثابت','Fixed asset')+' - '+name},
     {acc:credit,dr:0,cr:cost,desc:method==='credit'?T('مستحق لمورد الأصل','Owed to the asset supplier'):T('دفع من الخزينة','Paid from cash')}]);
   if(method!=='credit')fabCash(chName,-cost);
-  const a={code:code,name:name,acc:DEP_PARENT,depAcc:DEP_ACC,wh:'',dt:dt,val:cost,
+  /* الشراء بيسجّل تاريخ تشغيل = تاريخ الشراء افتراضيًا (يتعدل من سجل الأصل) */
+  const a={code:code,name:name,acc:DEP_PARENT,depAcc:DEP_ACC,wh:'',dt:dt,inService:(window.__fab_svc||dt),val:cost,
     salvage:salvage,lifeYears:life,rate:Math.round((100/life)*100)/100,accDep:0,buyRef:ref,buyEntry:je.id};
   db.fixedAssets.push(a);
   db.assetBuys=db.assetBuys||[];

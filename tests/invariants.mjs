@@ -332,6 +332,28 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٥) الأصول: تاريخ التشغيل بيحكم الإهلاك، والاستيراد بيرفض الصف الناقص', `
+    db.session='admin'; db.fixedAssets=[]; save();
+    const rows=[['الكود,اسم الأصل,تاريخ الشراء,تاريخ التشغيل,التكلفة,قيمة الخردة,العمر (سنوات)'],
+      ['FA-T1,أصل لسه ماتشغلش,01/06/2026,01/12/2026,12000,0,5'],
+      ['FA-T2,أصل شغال,01/01/2026,01/01/2026,6000,0,5'],
+      ['FA-T3,,,,0,0,5']].join(String.fromCharCode(10));
+    const parsed=faParseCsv(rows);
+    const good=parsed.filter(r=>String(r.name||'').trim()).length;
+    const hasField=(findTab('fa').fields||[]).some(f=>f.k==='inService');
+    /* نستورد بالكود الحقيقي */
+    faImportDialog(); await new Promise(r=>setTimeout(r,150));
+    document.getElementById('fa_paste').value=rows;
+    faImportGo(); await new Promise(r=>setTimeout(r,200));
+    const n=(db.fixedAssets||[]).length;
+    const aug=depRows('2026-08'), dec=depRows('2026-12');
+    const idleInAug=aug.filter(r=>r.a.name==='أصل لسه ماتشغلش'&&r.state==='idle'&&r.due===0).length;
+    const dueInDec=dec.filter(r=>r.a.name==='أصل لسه ماتشغلش'&&r.due>0).length;
+    const workingDue=aug.filter(r=>r.a.name==='أصل شغال'&&r.due>0).length;
+    const ok = hasField && n===2 && parsed.length===3 && good===2 && idleInAug===1 && dueInDec===1 && workingDue===1;
+    return {ok, measured:'حقل تاريخ التشغيل='+hasField+' · صفوف مستوردة='+n+' · صفوف مقروءة='+parsed.length
+      +' · متشغلش في أغسطس='+idleInAug+' · مستحق في ديسمبر='+dueInDec+' · الشغال مستحق في أغسطس='+workingDue}`],
+
   ['٢٤) مفيش مربّع فاضي (tofu) ولا حرف بديل في أي شاشة أو مودال', `
     const badRe=/[\uFFFD\u25A1\u25AF\uE000-\uF8FF]/;
     const bad=[]; let scanned=0;
@@ -564,7 +586,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

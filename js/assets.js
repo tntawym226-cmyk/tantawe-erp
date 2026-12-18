@@ -54,9 +54,25 @@ function depPostedIn(asset,month){
 }
 
 /* one row per asset for the chosen month */
+/* تاريخ بداية الإهلاك: تاريخ التشغيل لو موجود، وإلا تاريخ الشراء (للأصول القديمة) */
+function depStart(a){
+  const v=String(a&&(a.inService||a.dt)||'').slice(0,10);
+  return v||'';
+}
+/* الأصل اللي لسه ماتشغلش مالوش إهلاك خالص */
+function depNotInService(a,month){
+  const st=depStart(a);
+  if(!st)return true;
+  return st.slice(0,7)>(month||depCurMonth());
+}
 function depRows(month){
   month=month||depCurMonth();
   return (db.fixedAssets||[]).filter(a=>!a.disposed).map(a=>{
+    if(depNotInService(a,month)){
+      return {a:a,cost:+a.val||0,monthly:0,posted:0,due:0,accDep:+a.accDep||0,
+        book:Math.round(((+a.val||0)-(+a.accDep||0))*100)/100,
+        life:depMonthsOf(a)/12,rate:0,state:'idle',start:depStart(a)};
+    }
     const monthly=depMonthly(a);
     const posted=depPostedIn(a.name,month);
     const due=Math.round((monthly-posted)*100)/100;
@@ -118,7 +134,8 @@ function depView(B){
   const expPosted=Math.round(expMonth.dr*100)/100;
   const tieAcc=Math.abs(ledgerAccBal-tot.accDep)<1;
   const tieMonth=Math.abs(expPosted-tot.posted)<1;
-  const badgeOf=r=>r.state==='posted'?badge(T('مرحّل','Posted'),'ok')
+  const badgeOf=r=>r.state==='idle'?badge(T('متشغلش','Not in service'),'warn')
+    :r.state==='posted'?badge(T('مرحّل','Posted'),'ok')
     :r.state==='full'?badge(T('مُهلك بالكامل','Fully depreciated'),'')
     :badge(T('مستحق','Due'),'warn');
   B.innerHTML=`${pageHead(T('تشغيل إهلاك الأصول الثابتة','Fixed-asset depreciation run'),
@@ -266,3 +283,77 @@ function seedDemoAssets(){
 })();
 
 demoRegister('assets',seedDemoAssets);
+
+/* ============================================================
+   تصدير/استيراد سجل الأصول بشيت (CSV يفتح في إكسل)
+   ============================================================ */
+const FA_COLS=['code','name','dt','inService','val','salvage','lifeYears','rate','accDep','acc','depAcc','wh'];
+const FA_HEAD=['الكود','اسم الأصل','تاريخ الشراء','تاريخ التشغيل','التكلفة','قيمة الخردة','العمر (سنوات)','نسبة الإهلاك %','مجمع الإهلاك','حساب الأصل','حساب مجمع الإهلاك','الموقع'];
+function faExportCsv(){
+  const rows=(db.fixedAssets||[]).map(a=>FA_COLS.map(k=>a[k]===undefined||a[k]===null?'':String(a[k])));
+  if(typeof exportCSV==='function')exportCSV('fixed-assets-'+today(),FA_HEAD,rows);
+  else toast(T('التصدير مش متاح','Export is not available'),'bad');
+}
+function faParseCsv(text){
+  const lines=String(text||'').replace(/\r/g,'').split('\n').filter(l=>l.trim()!=='');
+  if(!lines.length)return [];
+  const out=[];
+  lines.forEach((line,i)=>{
+    /* فاصلة أو فاصلة منقوطة أو تاب */
+    const sep=(line.split(';').length>line.split(',').length)?';':(line.split('\t').length>line.split(',').length?'\t':',');
+    const cells=line.split(sep).map(c=>c.trim().replace(/^"|"$/g,''));
+    if(i===0&&/الكود|code/i.test(cells[0]||'')&&!/^\d/.test(cells[0]||''))return;   /* سطر العناوين */
+    const o={};
+    FA_COLS.forEach((k,j)=>{ if(cells[j]!==undefined&&cells[j]!=='')o[k]=cells[j] });
+    out.push(o);
+  });
+  return out;
+}
+function faImportDialog(){
+  const sample=FA_HEAD.join(',')+'\nFA-101,ماكينة تغليف,'+today()+','+today()+',25000,2000,5,20,0,الأصول الثابتة,مجمع إهلاك الأصول الثابتة,المخزن الرئيسي';
+  openModal(`<div style="text-align:start">
+    <p style="margin:0 0 10px;color:var(--ink-2);font-size:12.6px">${T('الأعمدة المطلوبة: الكود، اسم الأصل، تاريخ الشراء، تاريخ التشغيل، التكلفة. الباقي اختياري. التواريخ DD/MM/YYYY أو YYYY-MM-DD.','Required: code, name, purchase date, in-service date, cost. The rest is optional. Dates accept DD/MM/YYYY or YYYY-MM-DD.')}</p>
+    <input type="file" id="fa_file" accept=".csv,text/csv" class="inp">
+    <div style="margin:10px 0 6px;color:var(--ink-2);font-size:12px">${T('أو الصق البيانات هنا:','Or paste the rows here:')}</div>
+    <textarea id="fa_paste" class="inp" rows="5" style="width:100%;direction:ltr;text-align:left;font-family:monospace;font-size:12px" placeholder="${esc2(sample)}"></textarea>
+    <div id="fa_res" style="margin-top:10px;font-size:12.4px"></div>
+  </div>`,{title:T('استيراد أصول من شيت','Import assets from a sheet'),width:640,
+    footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
+            <button class="btn" onclick="faImportGo()">${T('استورد','Import')}</button>`,
+    after:m=>{ const f=m.querySelector('#fa_file');
+      f.onchange=()=>{ const file=f.files&&f.files[0]; if(!file)return;
+        const rd=new FileReader(); rd.onload=()=>{ m.querySelector('#fa_paste').value=String(rd.result||'') }; rd.readAsText(file,'utf-8') };
+    }});
+}
+function faImportGo(){
+  const ta=document.getElementById('fa_paste');
+  const rows=faParseCsv(ta?ta.value:'');
+  if(!rows.length){ toast(T('مفيش صفوف في الملف','No rows in the file'),'bad'); return }
+  const bad=[], good=[];
+  rows.forEach((r,i)=>{
+    const name=String(r.name||'').trim();
+    if(!name){ bad.push(T('صف ','Row ')+(i+1)+': '+T('من غير اسم','no name')); return }
+    const val=+String(r.val||0).replace(/[^\d.-]/g,'');
+    if(!(val>=0)){ bad.push(T('صف ','Row ')+(i+1)+': '+T('تكلفة غير صالحة','bad cost')); return }
+    const iso=v=>{ const s=String(v||'').trim(); if(!s)return ''; if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+      const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if(!m)return null;
+      return m[3]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0') };
+    const dt=iso(r.dt), svc=iso(r.inService||r.dt);
+    if(dt===null||svc===null){ bad.push(T('صف ','Row ')+(i+1)+': '+T('تاريخ غير صالح','bad date')); return }
+    good.push({code:String(r.code||'').trim(),name,dt:dt||today(),inService:svc||dt||today(),
+      val:val,salvage:+String(r.salvage||0).replace(/[^\d.-]/g,'')||0,
+      lifeYears:+r.lifeYears||5,rate:+r.rate||20,accDep:+String(r.accDep||0).replace(/[^\d.-]/g,'')||0,
+      acc:String(r.acc||'').trim(),depAcc:String(r.depAcc||'').trim(),wh:String(r.wh||'').trim()});
+  });
+  const res=document.getElementById('fa_res');
+  if(!good.length){
+    if(res)res.innerHTML=`<div class="ai-warn">${T('مفيش صف صالح.','No valid rows.')} ${esc2(bad.slice(0,4).join(' · '))}</div>`;
+    return;
+  }
+  db.fixedAssets=(db.fixedAssets||[]).concat(good);
+  save();
+  try{log(T('استيراد أصول: ','Imported assets: ')+good.length)}catch(e){}
+  closeModal();
+  toast(T('اتضاف ','Added ')+good.length+T(' أصل',' asset(s)')+(bad.length?(' · '+T('مرفوض ','rejected ')+bad.length):''),bad.length?'warn':'ok');
+  if(typeof render==='function')render();
+}

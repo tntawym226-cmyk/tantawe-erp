@@ -90,8 +90,10 @@ function crudView(B,tb){
   ${pageHead(title,T('سجّل بياناتك هنا، وكل سجل يظهر فوراً في التقارير.','Add your records here; every record shows up in the reports.'),`
     <button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة','Add')}</button>
     ${tb.importFrom?`<button class="btn sec" onclick="openImportModal(findTab('${tb.id}'))">${esc2(L(tb.importLabel||'استدعاء'))}</button>`:''}
+    ${tb.importFn?`<button class="btn sec" onclick="${tb.importFn}()">⬆ ${T('استيراد من شيت','Import from sheet')}</button>`:''}
     <button class="btn sec" onclick="exportList('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printList('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,icon)}
+  ${tb.note?`<div class="ai-note" style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(63,224,164,.07);border:1px solid rgba(63,224,164,.22);color:var(--ink-2);font-size:12.6px">${esc2(LANG==='en'?(tb.noteEn||tb.note):tb.note)}</div>`:''}
   <div class="card tight">
     <div style="padding:12px 14px 0">
       <div class="toolbar">
