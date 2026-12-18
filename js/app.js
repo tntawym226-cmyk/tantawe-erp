@@ -260,7 +260,10 @@ function writeRefused(wa){
   const msg = wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
     : wa.why==='no-context' ? T('مش قادر أحدد الشاشة اللي بتكتب فيها، فالكتابة مرفوضة.','The screen writing this is unknown, so the write is refused.')
     : T('مفيش جلسة دخول صحيحة — الكتابة مرفوضة. سجّل دخول تاني.','No valid sign-in session - the write is refused. Sign in again.');
-  if(__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad')}catch(e){} }
+  /* مفيش جلسة أصلاً = المستخدم خارج (بعد الخروج أو قبل الدخول): ده مش كتابة منه،
+     فمفيش توست أحمر. الرفض نفسه بيفضل. */
+  const signedOut=(wa.why==='no-session'||wa.why==='not-signed-in')&&!db.session;
+  if(!signedOut&&__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad')}catch(e){} }
   try{console.warn('[write refused]',wa)}catch(e){}
   try{audit('blocked','write',wa.why||'',[{k:'why',from:'',to:String(wa.why||'')}])}catch(e){}
   return false;
