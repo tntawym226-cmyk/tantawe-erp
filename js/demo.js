@@ -22,7 +22,7 @@ function demoData(){
     {name:'مؤسسة النور للمقاولات',phone:'01123456789',email:'noor@build.com',addr:'الجيزة - المهندسين',taxNo:'221-330-118',limit:120000,rep:'منى عبد الله',acc:'العملاء'},
     {name:'معرض الهرم للأدوات الكهربائية',phone:'01234567890',email:'haram@elec.com',addr:'الجيزة - الهرم',taxNo:'240-556-902',limit:40000,rep:'أحمد سامي',acc:'العملاء'},
     {name:'شركة دلتا للتوريدات الطبية',phone:'01098765432',email:'delta@med.com',addr:'الإسكندرية - سموحة',taxNo:'250-112-774',limit:90000,rep:'أحمد سامي',acc:'العملاء'},
-    {name:'مكتبة المستقبل',phone:'01555667788',email:'future@books.com',addr:'القاهرة - وسط البلد',taxNo:'',limit:15000,rep:'',acc:'العملاء'}
+    {name:'مكتبة المستقبل',phone:'01555667788',email:'future@books.com',addr:'القاهرة - وسط البلد',taxNo:'',limit:15000,rep:'كريم حسن',acc:'العملاء'}
   ];
   d.vendors=[
     {name:'مصنع الشرق للأدوات الكهربائية',phone:'01022334455',email:'sales@sharq.com',addr:'العاشر من رمضان',taxNo:'260-441-220',terms:'30 يوم',acc:'الموردون'},
@@ -58,7 +58,7 @@ function demoData(){
   if(cashAcc)cashAcc.openBal=(+cashAcc.openBal||0)+cashOpen;
   if(bankAcc)bankAcc.openBal=(+bankAcc.openBal||0)+bankOpen;
   if(capAcc)capAcc.openBal=(+capAcc.openBal||0)+cashOpen+bankOpen;
-  d.reps=[{name:'منى عبد الله',phone:'01233334444',comm:2},{name:'أحمد سامي',phone:'01011112222',comm:1.5}];
+  d.reps=[{code:'REP-01',name:'منى عبد الله',region:'القاهرة الكبرى',phone:'01233334444',comm:2,status:'نشط'},{code:'REP-02',name:'أحمد سامي',region:'الجيزة والإسكندرية',phone:'01011112222',comm:1.5,status:'نشط'},{code:'REP-03',name:'كريم حسن',region:'الدلتا',phone:'01155556666',comm:1.75,status:'نشط'},{code:'REP-04',name:'هبة مصطفى',region:'الصعيد',phone:'01277778888',comm:2.5,status:'موقوف'}];
   d.employees=[
     {name:'أحمد سامي',phone:'01011112222',job:'محاسب',dept:'الإدارة',shift:'صباحية',hire:'2024-03-01',sal:9000},
     {name:'منى عبد الله',phone:'01233334444',job:'مسؤول مبيعات',dept:'المبيعات',shift:'صباحية',hire:'2024-09-15',sal:7000},
@@ -106,6 +106,17 @@ function demoData(){
   const so1=mk('so','شركة الأمل للتجارة والتوزيع',D(4),[['مواسير PVC 2 بوصة',300,32],['كوع PVC 2 بوصة',200,15]],{due:''});
   mk('rfp','مصنع الشرق للأدوات الكهربائية',D(12),[['كابل نحاس 2 مم',150,415]],{due:''});
   mk('po','مصنع الشرق للأدوات الكهربائية',D(10),[['لمبة LED 12 وات',800,25],['مفتاح كهرباء مزدوج',500,37]],{due:''});
+  /* ---- three-way match: one order of each kind, so the match screen shows
+     matched / received-not-billed / price difference instead of three zeros ---- */
+  /* the receipt and bill are built later, in demoPostAll, once every document type exists */
+  window.__demoChain=[];
+  const chain=(po,grnQty,bill)=>{
+    const p=mk('po',po[0],po[1],po[2],{due:''}); delete p._auto;
+    window.__demoChain.push({po:p.id,qty:grnQty,bill:bill});
+  };
+  chain(['مصنع الشرق للأدوات الكهربائية',D(14),[['لمبة LED 12 وات',100,26]]],100,26);          /* matched */
+  chain(['مؤسسة الرواد للأخشاب',D(9),[['شاكوش 500 جم',40,95]]],40,0);                         /* received, not billed */
+  chain(['الشركة المصرية للتوريدات العمومية',D(7),[['مواسير PVC 2 بوصة',200,22]]],200,24);   /* price difference */
   /* ---- settlements with allocation ---- */
   d.collections=[
     {id:'RCPT-1001',dt:D(50),cust:'معرض الهرم للأدوات الكهربائية',chan:'الخزينة الرئيسية',amt:13680,note:'إيصال 771',alloc:[]},
@@ -240,3 +251,33 @@ function demoPostAll(){
   }
   legacySync();
 }
+
+function seedDemoMatch(){
+  /* the match chain goes through the real confirm path, in order: order, receipt, bill */
+  const __g0=(typeof BILL!=='undefined')?BILL.guard:null;
+  const __s0=db.session; if(!db.session)db.session='admin';
+  if(__g0)BILL.guard=()=>true;   /* the demo book is a fixed sample: no trial gate while seeding it */
+  (window.__demoChain||[]).forEach(c=>{
+    const po=(db.docs||[]).find(x=>x.id===c.po); if(!po)return;
+    const mkd=(type,lines,extra)=>{
+      const no=DOCS[type].prefix+(1000+(db.docs||[]).filter(x=>x.type===type).length+1);
+      const doc=Object.assign({id:no,no,type,date:po.date,due:'',partner:po.partner,partnerType:'vnd',warehouse:'المخزن الرئيسي',ref:'',terms:30,pay:'آجل',
+        lines:lines.map(l=>({item:l.item,desc:'',qty:c.qty,price:l.price,disc:0,tax:true,wh:'المخزن الرئيسي'})),status:'draft',notes:'',createdAt:new Date().toISOString()},extra);
+      const t=docTotals(doc); doc.untaxed=t.untaxed;doc.taxTotal=t.tax;doc.total=t.total;
+      db.docs.push(doc); return doc;
+    };
+    try{
+      if(po.status==='draft'){const t0=docTotals(po);po.untaxed=t0.untaxed;po.taxTotal=t0.tax;po.total=t0.total;confirmDoc(po.id)}
+      const g=mkd('receipt',po.lines,{source:po.id,due:''});
+      confirmDoc(g.id); if(g.status!=='confirmed')window.__chainErr='grn '+g.id+' '+g.status+' '+[...document.querySelectorAll('.toast,#toasts div')].map(t=>t.textContent).join('|');
+      if(c.bill){
+        const b=mkd('bill',po.lines.map(l=>({item:l.item,price:c.bill})),{source:g.id,due:po.date});
+        confirmDoc(b.id);
+      }
+    }catch(e){window.__chainErr=String(e&&e.stack||e).slice(0,400)}
+  });
+  if(__g0)BILL.guard=__g0;
+  db.session=__s0;
+  delete window.__demoChain;
+}
+demoRegister('purchase-match',seedDemoMatch);

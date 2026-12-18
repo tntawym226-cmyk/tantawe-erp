@@ -131,7 +131,9 @@ const CHECKS = [
     const it=__item(), cu=__party('cust');
     const id=__mk('invoice',[{item:it,qty:2,price:100}],cu);
     __post(id);
-    const countFor=did=>(db.journals||[]).filter(j=>String(j.ref||'')===String(did)||String(j.id||'').indexOf(did)>=0).length;
+    /* a price-variance entry on a bill raised from a receipt is a second, legitimate entry with the bill's ref */
+    const varIds=new Set((db.docs||[]).map(x=>x.varEntry).filter(Boolean));
+    const countFor=did=>(db.journals||[]).filter(j=>!varIds.has(j.id)&&(String(j.ref||'')===String(did)||String(j.id||'').indexOf(did)>=0)).length;
     const after1=countFor(id);
     const d=db.docs.find(x=>x.id===id);
     d.lines[0].qty=5; save();

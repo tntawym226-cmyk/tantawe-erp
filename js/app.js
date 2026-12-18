@@ -436,7 +436,7 @@ const MODS=[
  X('cn','إشعارات الخصم','🏷️','creditNotes',[d('dt','التاريخ'),r('cust','العميل',CU),n('amt','القيمة'),t('reason','السبب')],{num:1,pf:'docPrefix'}),
  X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),r('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
- X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('name','المندوب'),t('phone','الهاتف'),n('comm','العمولة %')]),
+ X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('code','الكود'),t('name','المندوب'),t('region','المنطقة'),n('comm','العمولة %'),{k:'_custs',l:'العملاء',t:'n'},{k:'_sales',l:'إجمالي المبيعات',t:'n'},{k:'_due',l:'العمولة المستحقة',t:'n'},s('status','الحالة',['نشط','موقوف']),t('phone','الهاتف')]),
  {id:'cs',title:'كشف حسابات العملاء',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
    rows:db.customers.map(x=>{const d=lfPartyDocs(x.name,'sales');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.advanced),money(d.balance)]})})}]},
 {id:'pur',name:'المشتريات',icon:'📦',color:'#7c3aed',sub:'الموردون، أوامر الشراء والمدفوعات',tabs:[

@@ -16,6 +16,13 @@ function audit(action,coll,id,changes){
 function fLabel(f){return L(f.l)}
 function cellText(f,row){
   let v=row[f.k];
+  /* أعمدة محسوبة (مفتاحها بيبدأ بـ _) بتتحسب من الدفاتر، مش متخزنة في السجل */
+  if(f.k==='_sales'||f.k==='_due'||f.k==='_custs'){
+    try{
+      const r=(typeof repRows==='function'?repRows():[]).find(x=>x.name===row.name);
+      v=r?(f.k==='_sales'?r.net:f.k==='_due'?r.comm:r.customers):0;
+    }catch(e){v=0}
+  }
   /* القيد اليومي متخزّن بسطور (lines[]) مش خانات مسطحة، فالقايمة كانت بتعرض
      أعمدة المدين/الدائن/المبلغ/مركز التكلفة فاضية. بنحسبها من السطور. */
   if((v===undefined||v===null||v==='')&&Array.isArray(row.lines)&&row.lines.length){
@@ -29,7 +36,7 @@ function cellText(f,row){
   if(v===undefined||v===null||v==='')return '';
   if(f.t=='b')return v?'✓':'';
   if(f.t=='n'||f.t=='c'){
-    const isQty=/qty|days|min|lifeYears|copies|rate|comm|disc|sessionMin|minPwd|taxRate|insRate|otRate|lowStock|workDays/i.test(f.k);
+    const isQty=/_custs|qty|days|min|lifeYears|copies|rate|comm|disc|sessionMin|minPwd|taxRate|insRate|otRate|lowStock|workDays/i.test(f.k);
     return isQty?fmtNum(v,v%1?2:0):fmtNum(v);
   }
   if(f.t=='d')return fmtDate(v);
@@ -225,7 +232,7 @@ function drawList(tb){
       ${tb.num?`<td class="mono"><b>${esc2(r.id||'—')}</b></td>`:''}
       ${cols.map(f=>{
         const txt=cellText(f,r);
-        const money=/total|amt|price|cost|balance|val|sal|bud|limit|wage|net|stmt|accDep/i.test(f.k);
+        const money=/total|amt|price|cost|balance|val|sal|bud|limit|wage|net|stmt|accDep|_due/i.test(f.k);
         return `<td class="c-${f.k} ${money?'num':''}">${esc2(txt)}</td>`;
       }).join('')}
       ${tb.coll==='customers'?`<td class="c-bal num" style="text-align:end">${money2(typeof lfPartyOpen==='function'?(lfPartyOpen(r.name,'sales')||0):0)}</td>`:''}
@@ -264,7 +271,7 @@ function openRecordForm(tbId,index){
   const tb=findTab(tbId); if(!tb)return;
   const isEdit=index!==undefined&&index!==null;
   const rec=isEdit?(db[tb.coll][index]||{}):{};
-  const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
+  const fs=(tb.fields||[]).filter(f=>String(f.k)[0]!=='_').concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   openModal(`<form id="recForm" class="form-grid">${fs.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')}</form>`,
    {title:`<span class="ttl-ic">${icon(moduleIcon(view.m),'sm')}</span>${esc2(L(tb.title))}<span class="ttl-sep">&nbsp;—&nbsp;</span>${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
@@ -348,7 +355,7 @@ function validateRecordRow(tb,fs,row){
 function saveRecordForm(tbId,index){
   if(!guardWrite(index==null?'create':'edit'))return;
   const tb=findTab(tbId);
-  const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
+  const fs=(tb.fields||[]).filter(f=>String(f.k)[0]!=='_').concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   const {row,bad}=readForm(fs,'rf_');
   if(bad.length){
     bad.forEach(f=>fieldError(document.getElementById('rf_'+f.k), T('القيمة دي مش موجودة في القايمة','This value is not in the list')));
