@@ -16,7 +16,7 @@ const PERM_WRITE={
   /* master data */
   delRow:'delete', delExpType:'delete', delRevType:'delete', delCur:'delete', delCoa:'delete',
   /* period close and destructive tools */
-  doCloseYear:'edit', importBk:'edit', resetAll:'delete',
+  doCloseYear:'edit', ycRun:'edit', ycReopen:'delete', ycLockPeriods:'edit', importBk:'edit', resetAll:'delete',
   /* documents and approvals */
   chqAdd:'create', chqSave:'create', chqDeposit:'edit', chqCollect:'edit', chqReturn:'edit', chqReplace:'edit',
   docNew:'create', docFrom:'create', voidDoc:'edit',

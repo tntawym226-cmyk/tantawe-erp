@@ -1,0 +1,261 @@
+/* ============================================================
+   إقفال السنة المالية وترحيل الأرباح
+   ------------------------------------------------------------
+   القاعدة: الإقفال مش زرار — ده ترتيب.
+   ١) الفترات لازم تكون مقفولة لحد آخر يوم في السنة.
+   ٢) مفيش مستندات غير مرحّلة (مسودة) على الأرقام دي.
+   ٣) نحسب النتيجة من الدفاتر بعد القفل، ونعرضها للمستخدم قبل ما يدوس.
+   ٤) قيد إقفال **تفصيلي**: كل حساب إيراد بيتقفل لوحده، وكل حساب مصروف لوحده،
+      والفرق بيروح «الأرباح المحتجزة» (الحساب المحدد في إعدادات الحسابات).
+   ٥) السنة القديمة بتتقفل ضد أي ترحيل بتاريخ جوّاها.
+   ٦) الإقفال بيرجع: قيد عكسي + إعادة فتح، بصلاحية الحذف، ومسجّل في التدقيق.
+   ============================================================ */
+
+const YC_ST_CLOSED='مغلقة', YC_ST_OPEN='مفتوحة';
+
+function ycFys(){ if(!Array.isArray(db.fiscalYears))db.fiscalYears=[]; return db.fiscalYears }
+function ycOpenFy(){ const L=ycFys().filter(f=>f.st!==YC_ST_CLOSED); return L[L.length-1]||null }
+function ycFyByName(n){ return ycFys().find(f=>String(f.name)===String(n))||null }
+function ycRef(n){ return 'CLOSE-'+n }
+
+/* المستندات اللي لسه مسودة: أرقامها ممكن تتغير، فالإقفال عليها غلط */
+function ycDrafts(){ return (db.docs||[]).filter(d=>d&&d.status==='draft') }
+
+/* كل حساب نتيجة وحركته في السنة — ده اللي بيتقفل، سطر سطر */
+function ycPlan(fy){
+  fy=fy||ycOpenFy();
+  if(!fy)return null;
+  const from=String(fy.from||'').slice(0,10), to=String(fy.to||'').slice(0,10);
+  const rev=[],exp=[];
+  (db.coa||[]).forEach(a=>{
+    if(!a||!a.parent)return;                       /* الحساب الرئيسي ملخص، مش بيتقفل */
+    if(a.type!=='إيرادات'&&a.type!=='مصروفات')return;
+    const net=accTotalsRange(a.name,from,to).net;  /* مدين - دائن */
+    if(a.type==='إيرادات'){
+      const v=lfR2(-net);                          /* الإيراد رصيده دائن */
+      if(Math.abs(v)>0.005)rev.push({acc:a.name,code:a.code,v});
+    }else{
+      const v=lfR2(net);
+      if(Math.abs(v)>0.005)exp.push({acc:a.name,code:a.code,v});
+    }
+  });
+  const revTotal=lfR2(rev.reduce((s,x)=>s+x.v,0));
+  const expTotal=lfR2(exp.reduce((s,x)=>s+x.v,0));
+  const net=lfR2(revTotal-expTotal);
+  return {fy,from,to,rev,exp,revTotal,expTotal,net};
+}
+
+/* الحساب اللي الصافي بيتقفل عليه: المحدد في الإعدادات، وإلا أول حساب أرباح محتجزة */
+function ycRetained(){
+  /* الأولوية: الحساب المحدد في الإعدادات، بعدها حساب أرباح محتجزة/مرحّلة موجود فعلًا.
+     مابنختارش «رأس المال» من نفسنا — ده مش مكان الأرباح. */
+  const m=(typeof accFor==='function')?accFor('retained'):'';
+  if(m&&(db.coa||[]).some(a=>a.name===m&&a.type==='حقوق ملكية'&&a.parent))return m;
+  const pool=(typeof accPostable==='function')?accPostable(['حقوق ملكية']):[];
+  const hit=pool.find(a=>/محتجز|مرحل|retained/i.test(a.name));
+  return hit?hit.name:'';
+}
+function ycRetainedOptions(){
+  const pool=(typeof accPostable==='function')?accPostable(['حقوق ملكية']):[];
+  return pool.map(a=>({name:a.name,code:a.code}));
+}
+
+/* الحواجز اللي لازم تتشال قبل الإقفال — بترتيب التنفيذ */
+function ycBlockers(p){
+  const out=[];
+  if(!p)return [{k:'nofy',label:T('مفيش سنة مالية مفتوحة','No open fiscal year'),fix:null}];
+  const L=lockUntil();
+  if(!L||L<p.to)out.push({k:'periods',
+    label:T('الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
+            'Periods are not closed through '+fmtDate(p.to)+' (closed through '+(L?fmtDate(L):'—')+')'),
+    fix:'closePeriods'});
+  const d=ycDrafts();
+  if(d.length)out.push({k:'drafts',
+    label:T('فيه '+d.length+' مستند لسه مسودة، أرقامه ممكن تتغير بعد الإقفال','There are '+d.length+' draft document(s) whose numbers can still change after the close'),
+    fix:'showDrafts'});
+  if(!ycRetainedOptions().length)out.push({k:'retained',
+    label:T('مفيش أي حساب حقوق ملكية فرعي يتقفل عليه الصافي','There is no leaf equity account to close the net into'),
+    fix:'openAccMap'});
+  return out;
+}
+
+/* ---------- التنفيذ ---------- */
+function ycRun(opt){
+  opt=opt||{};
+  if(typeof canDo==='function'&&!canDo('acc','edit')){
+    toast(T('مش عندك صلاحية إقفال السنة','You cannot close the fiscal year'),'bad');return false;
+  }
+  const p=ycPlan();
+  if(!p){toast(T('مفيش سنة مالية مفتوحة','No open fiscal year'),'bad');return false}
+  const blk=ycBlockers(p).filter(b=>b.k!=='periods'||true);
+  if(blk.length){
+    toast(T('مش ممكن نقفل قبل ما نحل: ','Cannot close before fixing: ')+blk.map(b=>b.label).join(' · '),'bad');
+    return false;
+  }
+  const retained=opt.retained||ycRetained()||((ycRetainedOptions()[0]||{}).name||'');
+  /* الحساب اللي هيتقفل عليه لازم يكون حساب حقوق ملكية فرعي */
+  const ok=(db.coa||[]).some(a=>a.name===retained&&a.type==='حقوق ملكية'&&a.parent);
+  if(!ok){toast(T('حساب الأرباح المحتجزة لازم يكون حساب حقوق ملكية فرعي','Retained earnings must be a leaf equity account'),'bad');return false}
+  if(!p.rev.length&&!p.exp.length){
+    toast(T('مفيش إيرادات ولا مصروفات في السنة دي — مفيش حاجة تتقفل','Nothing to close: no revenue or expense in this year'),'warn');return false;
+  }
+
+  /* القيد: كل إيراد مدين بقيمته، كل مصروف دائن بقيمته، والفرق على الأرباح المحتجزة */
+  const lines=[];
+  p.rev.forEach(x=>lines.push({acc:x.acc,dr:x.v,cr:0}));
+  p.exp.forEach(x=>lines.push({acc:x.acc,dr:0,cr:x.v}));
+  if(p.net>0)lines.push({acc:retained,dr:0,cr:p.net});
+  else if(p.net<0)lines.push({acc:retained,dr:-p.net,cr:0});
+  const dr=lfR2(lines.reduce((s,l)=>s+l.dr,0)), cr=lfR2(lines.reduce((s,l)=>s+l.cr,0));
+  if(Math.abs(dr-cr)>0.005){
+    toast(T('القيد مش متوازن — الإقفال اتوقف','The closing entry does not balance - stopped'),'bad');return false;
+  }
+
+  const fy=p.fy;
+  const je=postJE(p.to,ycRef(fy.name),
+    T('قيد إقفال السنة المالية ','Closing entry for fiscal year ')+fy.name,lines);
+  fy.st=YC_ST_CLOSED; fy.closedAt=today(); fy.closingRef=je.ref; fy.closedNet=p.net;
+
+  /* السنة الجديدة */
+  const nm=String((+fy.name||new Date().getFullYear())+1);
+  if(!ycFyByName(nm))ycFys().push({name:nm,from:nm+'-01-01',to:nm+'-12-31',st:YC_ST_OPEN});
+
+  /* قفل السنة القديمة ضد أي ترحيل بتاريخ جوّاها */
+  const L=lockUntil();
+  if(!L||L<p.to)db.settings.lockUntil=p.to;
+
+  db.closings=db.closings||[];
+  db.closings.push({yr:fy.name,dt:today(),net:p.net,rev:p.revTotal,exp:p.expTotal,
+    retained,lines:lines.length,ref:je.ref,reverted:false});
+  try{audit('edit','closings',fy.name,[{k:'net',from:'',to:String(p.net)},{k:'lines',from:'',to:String(lines.length)}])}catch(e){}
+  save();render();
+  toast(T('اتقفلت السنة '+fy.name+' — صافي '+money2(p.net)+' على '+retained,'Year '+fy.name+' closed - net '+money2(p.net)+' to '+retained),'ok');
+  return true;
+}
+
+/* ---------- الرجوع ---------- */
+function ycReopen(yr){
+  if(typeof canDo==='function'&&!canDo('acc','delete')){
+    toast(T('إعادة فتح سنة مقفولة تحتاج صلاحية الحذف','Reopening a closed year needs the delete right'),'bad');return false;
+  }
+  const fy=ycFyByName(yr);
+  if(!fy||fy.st!==YC_ST_CLOSED){toast(T('السنة مش مقفولة','The year is not closed'),'warn');return false}
+  const je=(db.journals||[]).find(j=>j.ref===ycRef(yr));
+  if(!je){toast(T('مفيش قيد إقفال للسنة دي — مفيش حاجة تتعكس','No closing entry found for this year'),'bad');return false}
+  const L=lockUntil();
+  if(L&&L>=String(fy.to).slice(0,10)){db.settings.lockUntil='';}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
+  const rev=je.lines.map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
+  postJE(String(fy.to).slice(0,10),'REV-'+ycRef(yr),
+    T('قيد عكسي لإقفال السنة ','Reversal of the closing entry for ')+yr,rev);
+  fy.st=YC_ST_OPEN; fy.reopenedAt=today();
+  const cl=(db.closings||[]).find(c=>c.yr===yr&&!c.reverted);
+  if(cl){cl.reverted=true;cl.revertedAt=today()}
+  try{audit('delete','closings',yr,[{k:'reopen',from:'',to:String(je.ref)}])}catch(e){}
+  save();render();
+  toast(T('السنة '+yr+' اتفتحت تاني والقيد اتقص','Year '+yr+' reopened and the entry reversed'),'ok');
+  return true;
+}
+
+/* ---------- الشاشة ---------- */
+function closingView(B){
+  const p=ycPlan();
+  const blk=ycBlockers(p);
+  const retained=ycRetained();
+  const closed=ycFys().filter(f=>f.st===YC_ST_CLOSED);
+  const card=(t,body)=>`<div class="card"><h3>${t}</h3>${body}</div>`;
+  B.innerHTML=`${pageHead(T('إقفال السنة المالية','Fiscal year close'),
+    T('الإقفال بالترتيب: قفل الفترات، التأكد من عدم وجود مسودات، مراجعة الأرقام، ثم القيد. وكل إقفال له قيد عكسي.',
+      'Close in order: lock periods, confirm no drafts, review the numbers, then post. Every close can be reversed.'),
+    '', 'lock')}
+  ${p?`<div class="kpis k4">
+    <div class="kpi"><small>${T('السنة المفتوحة','Open year')}</small><b>${esc2(p.fy.name)}</b><span class="delta">${fmtDate(p.from)} — ${fmtDate(p.to)}</span></div>
+    <div class="kpi"><small>${T('إجمالي الإيرادات','Total revenue')}</small><b>${money2(p.revTotal)}</b><span class="delta">${p.rev.length} ${T('حساب','account(s)')}</span></div>
+    <div class="kpi"><small>${T('إجمالي المصروفات','Total expenses')}</small><b>${money2(p.expTotal)}</b><span class="delta">${p.exp.length} ${T('حساب','account(s)')}</span></div>
+    <div class="kpi"><small>${T('صافي الربح / الخسارة','Net profit / loss')}</small><b style="color:${p.net>=0?'var(--brand)':'var(--bad)'}">${money2(p.net)}</b>
+      <span class="delta">${T('يتقفل على ','to ')}${esc2(retained||'—')}</span></div>
+  </div>`:''}
+  ${blk.length?`<div class="card" style="border-color:var(--bad);background:rgba(248,113,113,.08)">
+    <b style="color:var(--bad)">${T('قبل الإقفال لازم نحل','Fix before closing')}:</b>
+    <ol style="margin:8px 0 0;padding-inline-start:20px">${blk.map(b=>`<li>${esc2(b.label)}</li>`).join('')}</ol>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="ycLockPeriods()">${T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end')}</button>`:''}
+      ${blk.some(b=>b.k==='drafts')?`<button class="btn sec" onclick="ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>`:''}
+      ${blk.some(b=>b.k==='retained')?`<button class="btn sec" onclick="go('acc','periods')">${T('إعدادات الحسابات','Account settings')}</button>`:''}
+    </div></div>`:''}
+  ${p?card(T('الأرقام اللي هتتقفل','The numbers to be closed'),`
+    <div class="grid2" style="gap:14px">
+      <div>
+        <table class="tbl"><thead><tr><th>${T('حساب الإيراد','Revenue account')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
+        <tbody>${p.rev.length?p.rev.map(x=>`<tr><td>${esc2(x.acc)}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join(''):`<tr><td colspan="2">${emptyState(T('مفيش','None'))}</td></tr>`}
+        <tr><td><b>${T('الإجمالي','Total')}</b></td><td class="num" style="text-align:end"><b>${money2(p.revTotal)}</b></td></tr></tbody></table>
+      </div>
+      <div>
+        <table class="tbl"><thead><tr><th>${T('حساب المصروف','Expense account')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
+        <tbody>${p.exp.length?p.exp.map(x=>`<tr><td>${esc2(x.acc)}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join(''):`<tr><td colspan="2">${emptyState(T('مفيش','None'))}</td></tr>`}
+        <tr><td><b>${T('الإجمالي','Total')}</b></td><td class="num" style="text-align:end"><b>${money2(p.expTotal)}</b></td></tr></tbody></table>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" onclick="ycConfirm()" ${blk.length?'disabled aria-disabled="true"':''}>${T('راجع وأقفل السنة','Review and close')}</button>
+    </div>`):''}
+  ${card(T('السجل','The log'),`
+    <div class="table-wrap"><table class="tbl"><thead><tr>
+      <th>${T('السنة','Year')}</th><th>${T('الفترة','Period')}</th><th>${T('الحالة','Status')}</th>
+      <th style="text-align:end">${T('الإيرادات','Revenue')}</th><th style="text-align:end">${T('المصروفات','Expenses')}</th>
+      <th style="text-align:end">${T('الصافي','Net')}</th><th>${T('الحساب','Account')}</th><th></th></tr></thead>
+      <tbody>${ycFys().map(f=>{
+        const c=(db.closings||[]).filter(x=>x.yr===f.name&&!x.reverted).pop()||{};
+        return `<tr><td><b>${esc2(f.name)}</b></td><td class="mono">${fmtDate(f.from)} — ${fmtDate(f.to)}</td>
+          <td><span class="badge ${f.st===YC_ST_CLOSED?'bad':'ok'}">${esc2(f.st||YC_ST_OPEN)}</span></td>
+          <td class="num" style="text-align:end">${c.rev!=null?money2(c.rev):'—'}</td>
+          <td class="num" style="text-align:end">${c.exp!=null?money2(c.exp):'—'}</td>
+          <td class="num" style="text-align:end">${c.net!=null?money2(c.net):'—'}</td>
+          <td>${esc2(c.retained||'—')}</td>
+          <td>${f.st===YC_ST_CLOSED?`<button class="btn sec sm" onclick="ycReopen('${esc2(f.name)}')">${T('إعادة فتح','Reopen')}</button>`:''}</td></tr>`;
+      }).join('')||`<tr><td colspan="8">${emptyState(T('مفيش سنوات','No fiscal years'))}</td></tr>`}</tbody></table></div>`)}`;
+  window.__rep={cols:[T('السنة','Year'),T('الحالة','Status'),T('الإيرادات','Revenue'),T('المصروفات','Expenses'),T('الصافي','Net'),T('الحساب','Account')],
+    rows:closed.map(f=>{const c=(db.closings||[]).filter(x=>x.yr===f.name&&!x.reverted).pop()||{};return [f.name,f.st,c.rev||0,c.exp||0,c.net||0,c.retained||'']})};
+}
+
+/* شاشة التأكيد: الأرقام قبل الدوس */
+function ycConfirm(){
+  const p=ycPlan();
+  if(!p)return toast(T('مفيش سنة مفتوحة','No open year'),'bad');
+  const blk=ycBlockers(p);
+  const opts=ycRetainedOptions();
+  const cur=ycRetained()||((opts[0]||{}).name||'');
+  const line=(l,v)=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${l}</span><b>${v}</b></div>`;
+  openModal(T('تأكيد إقفال السنة ','Confirm closing ')+p.fy.name,`
+    <div style="font-size:13px;line-height:1.9">
+      ${line(T('السنة المالية','Fiscal year'),esc2(p.fy.name)+' · '+fmtDate(p.from)+' — '+fmtDate(p.to))}
+      ${line(T('إجمالي الإيرادات','Total revenue'),money2(p.revTotal)+' ('+p.rev.length+')')}
+      ${line(T('إجمالي المصروفات','Total expenses'),money2(p.expTotal)+' ('+p.exp.length+')')}
+      ${line(T('صافي الربح / الخسارة','Net profit / loss'),'<span style="color:'+(p.net>=0?'var(--brand)':'var(--bad)')+'">'+money2(p.net)+'</span>')}
+      ${line(T('عدد سطور القيد','Entry lines'),String(p.rev.length+p.exp.length+1))}
+    </div>
+    <div class="field" style="margin-top:12px"><label>${T('الصافي يتقفل على حساب','Close the net into')}</label>
+      <select class="select" id="yc_ret">${opts.map(o=>`<option value="${esc2(o.name)}" ${o.name===cur?'selected':''}>${esc2(o.name)} — ${esc2(o.code)}</option>`).join('')}</select></div>
+    ${blk.length?`<div style="margin-top:10px;color:var(--bad);font-weight:700">${T('فيه حواجز لسه','Blockers remain')}: ${esc2(blk.map(b=>b.label).join(' · '))}</div>`:''}
+    <div style="color:var(--muted);font-size:12px;margin-top:10px">${T('بعد الإقفال مفيش ترحيل بتاريخ جوّه السنة، وأي إقفال غلط بيترجع بقيد عكسي من نفس الشاشة.','After closing, nothing can be posted inside that year. A wrong close is reversed from this same screen.')}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
+      <button class="btn" onclick="ycRun({retained:document.getElementById('yc_ret').value})" ${blk.length?'disabled aria-disabled="true"':''}>${T('أقفل السنة','Close the year')}</button>
+    </div>`);
+}
+
+function ycLockPeriods(){
+  const p=ycPlan(); if(!p)return;
+  if(typeof canDo==='function'&&!canDo('acc','edit')){toast(T('مش عندك صلاحية','Not allowed'),'bad');return}
+  db.settings.lockUntil=String(p.to).slice(0,10);
+  try{audit('setting','periods',T('قفل لحد ','closed through ')+p.to,[{k:'lockUntil',from:'',to:p.to}])}catch(e){}
+  save();render();
+  toast(T('الفترات اتقفلت لحد '+fmtDate(p.to),'Periods locked through '+fmtDate(p.to)),'ok');
+}
+function ycShowDrafts(){
+  const d=ycDrafts();
+  openModal(T('مسودات غير مرحّلة','Unposted drafts'),`
+    <div style="font-size:13px">${T('الأرقام دي ممكن تتغير، فالإقفال عليها مش صح:','Their numbers can still change, so closing on them is wrong:')}</div>
+    <table class="tbl" style="margin-top:8px"><thead><tr><th>${T('المستند','Document')}</th><th>${T('النوع','Type')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th></tr></thead>
+    <tbody>${d.slice(0,50).map(x=>`<tr><td class="mono">${esc2(x.no||x.id)}</td><td>${esc2((DOCS[x.type]&&DOCS[x.type].name)||x.type)}</td><td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td></tr>`).join('')}</tbody></table>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`);
+}

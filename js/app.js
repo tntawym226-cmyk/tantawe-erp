@@ -324,7 +324,7 @@ const MODS=[
  ],{note:'سجل الأصول: بيسجّل بيانات الأصل من غير أي شراء ولا قيد. للشراء الفعلي اللي بيعمل قيد استخدم «شراء أصل ثابت».',noteEn:'The asset register: records the asset itself with no purchase and no entry. For an actual purchase that posts an entry use "Buy a fixed asset".',importFn:'faImportDialog'}),
  X('dep','إهلاك الأصول','📉','depreciations',[r('asset','الأصل',FA),d('dt','التاريخ'),n('amt','قيمة الإهلاك')]),
  X('tax','الضرائب','％','taxes',[t('name','نوع الضريبة'),n('rate','النسبة %'),n('amt','المبلغ')]),
- {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:closingView},
+ {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:(B)=>closingView(B)},
  {id:'ledger',title:'الأستاذ العام',icon:'📋'},
  {id:'vatr',title:'إقرار ضريبة القيمة المضافة',icon:'％',range:true,rep:()=>{
    const r=(window.__repR&&window.__repR['vatr'])||{};
@@ -1163,37 +1163,7 @@ function currenciesView(B){
 }
 function delCur(idx){if(confirm('حذف هذه العملة؟')){db.currencies.splice(idx,1);save();render()}}
 
-/* ---------- إقفال السنة المالية ---------- */
-function closingView(B){
-  const curFy=db.fiscalYears.find(x=>x.st=='مفتوحة')||db.fiscalYears[db.fiscalYears.length-1];
-  const p=lfPnl('','');
-  const rev=p.totalRevenue, exp=lfR2(p.totalCost+p.totalOpex), net=p.net;
-  B.innerHTML=`<div class="card"><h3>🔒 إقفال السنة المالية الرحالة</h3>
-  <div style="font-size:14px;line-height:2">
-    <div>السنة المالية الحالية: <b>${esc(curFy?.name||'2026')}</b> (${curFy?.from||''} إلى ${curFy?.to||''})</div>
-    <div>إجمالي الإيرادات (المبيعات والإيرادات الأخرى): <b style="color:#059669">${money(rev)}</b></div>
-    <div>إجمالي المصروفات (المشتريات والرواتب والمصاريف): <b style="color:#be123c">${money(exp)}</b></div>
-    <div>صافي نتيجـة الأعمال (الربح / الخسارة): <b style="color:var(--b);font-size:18px">${money(net)}</b></div>
-  </div>
-  <hr style="border:0;border-top:1px solid var(--bd);margin:16px 0">
-  <button class="btn red" style="padding:12px 24px;font-size:14px" onclick="doCloseYear('${esc(curFy?.name||'2026')}',${net})">🔒 إقفال السنة الحالية وتدوير الأرصدة للسنة الجديدة</button>
-  </div>
-  <div class="card"><h3>سجل السجلات المالية المقفلة</h3><div class="tw"><table><thead><tr><th>السنة</th><th>الفترة</th><th>النتيجة المرحّلة</th><th>الحالة</th></tr></thead><tbody>
-  ${db.fiscalYears.map(f=>`<tr><td><b>${esc(f.name)}</b></td><td>${f.from} إلى ${f.to}</td><td>${money(sum(db.closings.filter(c=>c.yr==f.name),'net'))}</td><td><span style="color:${f.st=='مغلقة'?'#be123c':'#059669'};font-weight:900">${f.st||'مفتوحة'}</span></td></tr>`).join('')}
-  </tbody></table></div></div>`;
-}
-function doCloseYear(yrName,netAmt){
-  if(!confirm(`هل أنت محتار في إقفال السنة المالية ${yrName}؟ سيتم ترحيل الأرباح والخسائر وحسابات الأرصدة وإعادة تدويرها لسنة جديدة.`))return;
-  const fy=db.fiscalYears.find(x=>x.name==yrName);
-  if(fy)fy.st='مغلقة';
-  const nextYr=String((+yrName||2026)+1);
-  db.fiscalYears.push({name:nextYr,from:nextYr+'-01-01',to:nextYr+'-12-31',st:'مفتوحة'});
-  db.closings.push({yr:yrName,dt:today(),note:'إقفال وتدوير تلقائي لسنة '+yrName,net:netAmt});
-  jr('قيد إقفال الأرباح والخسائر لسنة '+yrName,'إيرادات المبيعات','الأرباح المرحلة',netAmt);
-  log('إقفال السنة المالية '+yrName+' وفتح السنة '+nextYr);
-  save();render();
-  alert('تم إقفال السنة المالية بنجاح وفتح سنة مالية جديدة وتدوير الأرصدة!');
-}
+/* ---------- إقفال السنة المالية: الشاشة والمحرك في js/yearclose.js ---------- */
 
 function coaView(B){
   const kids=p=>db.coa.filter(a=>a.parent==p);
