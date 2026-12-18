@@ -239,6 +239,66 @@ const MODS=[
  X('tax','الضرائب','％','taxes',[t('name','نوع الضريبة'),n('rate','النسبة %'),n('amt','المبلغ')]),
  {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:closingView},
  {id:'ledger',title:'الأستاذ العام',icon:'📋'},
+ {id:'vatr',title:'إقرار ضريبة القيمة المضافة',icon:'％',range:true,rep:()=>{
+   const r=(window.__repR&&window.__repR['vatr'])||{};
+   const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():{from:'',to:''};
+   const from=r.from||fy.from||'', to=r.to||fy.to||'';
+   const inR=d=>{const x=String(d.date||'').slice(0,10); if(from&&x<from)return false; if(to&&x>to)return false; return true};
+   const live=d=>d.status!=='draft'&&d.status!=='cancelled';
+   const sum=(arr,f)=>Math.round(arr.reduce((s,d)=>s+(+d[f]||0),0)*100)/100;
+   const inv=docsOf('invoice').filter(d=>live(d)&&inR(d));
+   const bil=docsOf('bill').filter(d=>live(d)&&inR(d));
+   const crn=docsOf('credit').filter(d=>live(d)&&inR(d));
+   const dbt=docsOf('debit').filter(d=>live(d)&&inR(d));
+   /* التوزيع حسب نسبة الضريبة: من نسبة السطر لو موجودة، وإلا نسبة الإعداد */
+   const byRate={};
+   const addRate=(d,kind)=>{ (d.lines||[]).forEach(l=>{
+       const rate=(l.rate!==undefined&&l.rate!==null&&l.rate!=='')?+l.rate:(+S().taxRate||0);
+       const base=(+l.qty||0)*(+l.price||0)-((+l.disc||0));
+       if(!l.tax)return;
+       const key=rate;
+       byRate[key]=byRate[key]||{sales:0,pur:0,taxOut:0,taxIn:0};
+       const taxAmt=Math.round(base*rate)/100;
+       if(kind==='sale'){byRate[key].sales+=base;byRate[key].taxOut+=taxAmt}
+       else {byRate[key].pur+=base;byRate[key].taxIn+=taxAmt}
+     })};
+   inv.forEach(d=>addRate(d,'sale')); crn.forEach(d=>addRate(d,'sale'));
+   bil.forEach(d=>addRate(d,'pur')); dbt.forEach(d=>addRate(d,'pur'));
+   /* الضريبة من السطور المرحّلة (نفس مصدر حساب الضريبة في القيود) */
+   const sumRate=k=>Math.round(Object.keys(byRate).reduce((s,r)=>s+byRate[r][k],0)*100)/100;
+   const outTax=sumRate('taxOut'), inTax=sumRate('taxIn');
+   const salesTaxable=Math.round(sum(inv,'untaxed')*100)/100, crnTaxable=sum(crn,'untaxed');
+   const crnTax=Math.round((crn.reduce((s,d)=>s+((+d.total||0)-(+d.untaxed||0)),0))*100)/100;
+   const purTaxable=Math.round(sum(bil,'untaxed')*100)/100, dbtTaxable=sum(dbt,'untaxed');
+   const dbtTax=Math.round((dbt.reduce((s,d)=>s+((+d.total||0)-(+d.untaxed||0)),0))*100)/100;
+   const netOut=Math.round((outTax-crnTax)*100)/100;
+   const netIn=Math.round((inTax-dbtTax)*100)/100;
+   const due=Math.round((netOut-netIn)*100)/100;
+   /* المطابقة: حركة حساب الضريبة في القيود خلال نفس الفترة */
+   const vatAcc=(db.coa||[]).find(x=>/ضريبة القيمة المضافة/.test(x.name));
+   const ledgerVat=vatAcc?Math.round((-accTotalsRange(vatAcc.name,from,to).net)*100)/100:0;
+   const tied=Math.abs(due-ledgerVat)<1;
+   const rows=[
+     [T('مبيعات خاضعة للضريبة','Taxable sales'),money2(salesTaxable)],
+     [T('ضريبة المخرجات','Output tax'),money2(outTax)],
+     [T('إشعارات دائن ومرتجعات (خاضعة)','Credit notes and returns (taxable)'),money2(crnTaxable)],
+     [T('ضريبة إشعارات الدائن','Credit-note tax'),money2(crnTax)],
+     [T('صافي ضريبة المخرجات','Net output tax'),money2(netOut)],
+     [T('مشتريات خاضعة للضريبة','Taxable purchases'),money2(purTaxable)],
+     [T('ضريبة المدخلات','Input tax'),money2(inTax)],
+     [T('إشعارات مدين للموردين (خاضعة)','Supplier debit notes (taxable)'),money2(dbtTaxable)],
+     [T('ضريبة إشعارات المدين','Debit-note tax'),money2(dbtTax)],
+     [T('صافي ضريبة المدخلات','Net input tax'),money2(netIn)],
+     [T('الصافي المستحق للمصلحة','Net payable'),money2(due)],
+     [tied?T('مطابق لحساب الضريبة في القيود','Ties to the VAT account in the ledger'):T('فرق عن القيود: ','Diff vs ledger: ')+money2(due-ledgerVat),money2(ledgerVat)]
+   ];
+   Object.keys(byRate).sort((a,b)=>+b-+a).forEach(k=>{
+     const x=byRate[k];
+     rows.push([T('نسبة ','Rate ')+k+'% · '+T('مبيعات/مشتريات','sales/purchases'),money2(x.sales)+' / '+money2(x.pur)]);
+     rows.push([T('نسبة ','Rate ')+k+'% · '+T('مخرج/مدخل','output/input'),money2(x.taxOut)+' / '+money2(x.taxIn)]);
+   });
+   return{cols:[T('البند','Item'),T('المبلغ','Amount')],rows};
+ }},
  {id:'tb',title:'ميزان المراجعة',icon:'⚖️',range:true,rep:trial},
  {id:'is',title:'قائمة الدخل',icon:'📊',range:true,rep:()=>{
    const r=(window.__repR&&window.__repR['is'])||{}; const fy=lfFiscalYear();
