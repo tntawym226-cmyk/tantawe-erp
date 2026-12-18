@@ -265,7 +265,9 @@ function render(){
   main.innerHTML='<div id="body"></div>';
   const B=$1('#body');
   try{
-    if(tb.custom)tb.custom(B,tb);
+    if(tb.custom){tb.custom(B,tb); try{if(typeof genericTableTools==='function')genericTableTools(B,tb)}catch(e){}
+      /* بعض الشاشات بتبني جدولها بعد لحظة — بنحاول تاني بدل ما تسيبها برّه الطبقة */
+      setTimeout(()=>{try{if(typeof genericTableTools==='function'&&B&&B.isConnected)genericTableTools(B,tb)}catch(e){}},60);}
     else if(tb.settings)setView(B,tb);
     else if(tb.rep)repView(B,tb);
     else if(tb.doc)docView(B,tb);

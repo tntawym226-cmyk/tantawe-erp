@@ -463,6 +463,12 @@ function repRange(tbId){
   return window.__repR[tbId];
 }
 function repFilterSet(tbId,k,v){ repRange(tbId)[k]=v; render() }
+function repFilterClear(tbId){
+  const st=repRange(tbId); st.q='';
+  let from='',to='';
+  try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){}
+  st.from=from; st.to=to; render();
+}
 function repFiltered(R,tbId){
   const st=repRange(tbId||view.t);
   let rows=R.rows.slice();
@@ -481,6 +487,9 @@ function repListTable(B,tb){
     <button class="btn sec" onclick="printReport('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,tb.icon)}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">
     <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(st.q||'')}" placeholder="${T('بحث في التقرير…','Search the report…')}" oninput="repFilterSet('${tb.id}','q',this.value)"></div>
+    ${tb.range?`<input type="text" class="inp date-mask" data-iso="${esc2(st.from||'')}" value="${esc2(st.from?dfIsoToMask(st.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','from',this.dataset.iso||'')">
+    <input type="text" class="inp date-mask" data-iso="${esc2(st.to||'')}" value="${esc2(st.to?dfIsoToMask(st.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','to',this.dataset.iso||'')">`:''}
+    <button class="btn sec" onclick="repFilterClear('${tb.id}')">${T('مسح الفلاتر','Clear')}</button>
     <span class="badge">${FR.rows.length}</span>
   </div></div>
   <div class="card tight"><div class="table-wrap" style="border:0">
@@ -498,4 +507,61 @@ function exportReport(tbId){
 function printReport(tbId){
   const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
   printHtml(L(tb.title),`<table><tr>${R.cols.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc2(x)}</td>`).join('')}</tr>`).join('')}</table>`);
+}
+
+/* ---------- طبقة موحدة للشاشات اللي بترسم نفسها ----------
+   أي شاشة مخصصة فيها جدول بتاخد بحث + تصدير + طباعة، والتصدير
+   بيصدّر كل الصفوف المفلترة مش اللي على الشاشة. */
+function genericTableTools(B,tb){
+  if(!B||B.__tools)return; 
+  const tbl=B.querySelector('table');
+  if(!tbl||!tbl.tBodies||!tbl.tBodies[0])return;
+  const bodyRows=()=>[...tbl.tBodies[0].rows].filter(r=>r.cells.length>1);
+  if(!bodyRows().length)return;
+  B.__tools=1;
+  const id='gt_'+String(tb&&tb.id||'x');
+  const bar=document.createElement('div');
+  bar.className='card tight';
+  bar.style.margin='0 0 10px';
+  bar.innerHTML=`<div class="toolbar" style="padding:10px 12px">
+    <div class="search"><span class="sic">⌕</span><input class="inp" id="${id}" placeholder="${T('بحث في الشاشة…','Search this screen…')}"></div>
+    <button class="btn sec" onclick="gtExport('${id}',this)">⬇ ${T('تصدير Excel','Export Excel')}</button>
+    <button class="btn sec" onclick="gtPrint(this)">🖨️ ${T('طباعة','Print')}</button>
+    <span class="badge" id="${id}_c">${bodyRows().length}</span>
+  </div>`;
+  const host=tbl.closest('.card')||tbl.parentElement;
+  if(host&&host.parentElement)host.parentElement.insertBefore(bar,host);
+  else B.insertBefore(bar,B.firstChild);
+  const inp=bar.querySelector('#'+id);
+  inp.oninput=()=>{
+    const q=inp.value.trim().toLowerCase();
+    let n=0;
+    bodyRows().forEach(r=>{
+      const hit=!q||r.innerText.toLowerCase().includes(q);
+      r.style.display=hit?'':'none';
+      if(hit)n++;
+    });
+    const c=document.getElementById(id+'_c'); if(c)c.textContent=n;
+  };
+  B.__gtTable=tbl; B.__gtInput=inp;
+}
+function gtRows(tblId){
+  const inp=document.getElementById(tblId);
+  const B=inp&&inp.closest('#body');
+  const tbl=B&&B.__gtTable;
+  if(!tbl)return null;
+  const q=(inp.value||'').trim().toLowerCase();
+  return [...tbl.tBodies[0].rows].filter(r=>r.cells.length>1)
+    .filter(r=>!q||r.innerText.toLowerCase().includes(q));
+}
+function gtExport(tblId){
+  const rows=gtRows(tblId); if(!rows||!rows.length){toast(T('مفيش صفوف','No rows'),'bad');return}
+  const head=[...rows[0].closest('table').tHead.rows[0].cells].map(c=>c.innerText.trim());
+  const data=rows.map(r=>[...r.cells].map(c=>c.innerText.trim()));
+  if(typeof exportCSV==='function')exportCSV('screen-'+today(),head,data);
+}
+function gtPrint(btn){
+  const B=btn.closest('#body'); const tbl=B&&B.__gtTable; if(!tbl)return;
+  printHtml(document.querySelector('.page-head h1')?document.querySelector('.page-head h1').innerText.trim():T('شاشة','Screen'),
+    `<table><tr>${[...tbl.tHead.rows[0].cells].map(c=>`<th>${esc2(c.innerText.trim())}</th>`).join('')}</tr>${[...tbl.tBodies[0].rows].filter(r=>r.style.display!=='none'&&r.cells.length>1).map(r=>`<tr>${[...r.cells].map(c=>`<td>${esc2(c.innerText.trim())}</td>`).join('')}</tr>`).join('')}</table>`);
 }

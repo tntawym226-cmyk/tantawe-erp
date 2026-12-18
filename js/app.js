@@ -239,17 +239,19 @@ const MODS=[
  X('tax','الضرائب','％','taxes',[t('name','نوع الضريبة'),n('rate','النسبة %'),n('amt','المبلغ')]),
  {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:closingView},
  {id:'ledger',title:'الأستاذ العام',icon:'📋'},
- {id:'tb',title:'ميزان المراجعة',icon:'⚖️',rep:trial},
- {id:'is',title:'قائمة الدخل',icon:'📊',rep:()=>{
-   const fy=lfFiscalYear(); const p=lfPnl(fy.from,fy.to);
+ {id:'tb',title:'ميزان المراجعة',icon:'⚖️',range:true,rep:trial},
+ {id:'is',title:'قائمة الدخل',icon:'📊',range:true,rep:()=>{
+   const r=(window.__repR&&window.__repR['is'])||{}; const fy=lfFiscalYear();
+   const from=r.from||fy.from, to=r.to||fy.to; const p=lfPnl(from,to);
    return{cols:['البند','المبلغ'],rows:[...p.rev.map(x=>[x.name,money(x.v)]),['إجمالي الإيرادات',money(p.totalRevenue)],
      ...p.cogs.map(x=>[x.name,money(x.v)]),['إجمالي الربح',money(p.gross)],
      ...p.opex.map(x=>[x.name,money(x.v)]),['صافي الربح / الخسارة',money(p.net)]]}
  }},
  {id:'bs',title:'قائمة المركز المالي',icon:'🧾'},
- {id:'cf',title:'التدفقات النقدية',icon:'💵',rep:()=>{
+ {id:'cf',title:'التدفقات النقدية',icon:'💵',range:true,rep:()=>{
+   const r=(window.__repR&&window.__repR['cf'])||{};
    const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():{from:'',to:''};
-   const f=lfCashFlow(fy.from||'',fy.to||'');
+   const f=lfCashFlow(r.from||fy.from||'',r.to||fy.to||'');
    const rows=[['التدفقات الداخلة (تحصيل وإيرادات)',money(f.inn)],['التدفقات الخارجة (دفع ومصروفات)',money(f.out)],['صافي التدفق النقدي',money(f.net)]];
    Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
      if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
@@ -574,7 +576,12 @@ function accTotals(acc){
   return {dr,cr};
 }
 function trial(){
-  const rows=db.coa.map(a=>{const {dr,cr}=accTotals(a);return[a.code,a.name,a.type,money(dr),money(cr)]});
+  const r=(window.__repR&&window.__repR['tb'])||{};
+  const from=r.from||'', to=r.to||'';
+  const rows=db.coa.map(a=>{
+    const t=(from||to)?accTotalsRange(a.name,from,to):accTotals(a);
+    return[a.code,a.name,a.type,money(t.dr),money(t.cr)];
+  });
   return{cols:['الكود','الحساب','النوع','إجمالي مدين','إجمالي دائن'],rows}
 }
 
