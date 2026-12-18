@@ -276,6 +276,7 @@ function render(){
   if(ph)ph.insertAdjacentHTML('afterend',strip); else B.insertAdjacentHTML('afterbegin',strip);
   try{screenTools(B,tb)}catch(e){console.error('tools',e)}
   initCombos();
+  try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
   try{licPaint()}catch(e){}
   try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}
 }

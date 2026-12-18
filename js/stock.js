@@ -84,8 +84,8 @@ function stockLedgerView(B){
         <select class="select" onchange="STK.item=this.value;render()">${items.map(i=>`<option ${i.name===STK.item?'selected':''}>${esc2(i.name)}</option>`).join('')}</select></div>
       <div class="field"><label>${T('المخزن','Warehouse')}</label>
         <select class="select" onchange="STK.wh=this.value;render()"><option value="">${T('كل المخازن','All warehouses')}</option>${whs.map(w=>`<option ${w===STK.wh?'selected':''}>${esc2(w)}</option>`).join('')}</select></div>
-      <div class="field"><label>${T('من تاريخ','From')}</label><input class="inp" type="date" value="${STK.from||''}" onchange="STK.from=this.value;render()"></div>
-      <div class="field"><label>${T('إلى تاريخ','To')}</label><input class="inp" type="date" value="${STK.to||''}" onchange="STK.to=this.value;render()"></div>
+      <div class="field"><label>${T('من تاريخ','From')}</label><input class="inp date-mask" type="text" value="${STK.from||''}" onchange="STK.from=this.value;render()"></div>
+      <div class="field"><label>${T('إلى تاريخ','To')}</label><input class="inp date-mask" type="text" value="${STK.to||''}" onchange="STK.to=this.value;render()"></div>
       <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="STK={item:STK.item};render()">${T('مسح الفلاتر','Clear')}</button></div>
     </div>
   </div>
@@ -126,7 +126,7 @@ function stockTransferForm(){
   return `<div class="card">
     <div class="card-h"><h3>${T('تحويل بين مخزنين','Transfer between warehouses')}</h3><span class="sp"></span></div>
     <div class="form-grid">
-      <div class="field"><label>${T('التاريخ','Date')}</label><input id="tw_dt" class="inp" type="date" value="${today()}"></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><input id="tw_dt" class="inp date-mask" type="text" value="${today()}"></div>
       <div class="field"><label>${T('من مخزن','From')}</label><select id="tw_from" class="select">${whs.map(w=>`<option>${esc2(w)}</option>`).join('')}</select></div>
       <div class="field"><label>${T('إلى مخزن','To')}</label><select id="tw_to" class="select">${whs.map((w,i)=>`<option ${i===1?'selected':''}>${esc2(w)}</option>`).join('')}</select></div>
       <div class="field"><label>${T('الصنف','Product')}</label><select id="tw_item" class="select">${(db.items||[]).map(i=>`<option>${esc2(i.name)}</option>`).join('')}</select></div>
@@ -181,7 +181,7 @@ function stockCountView(B){
   </div></div>
   <div class="card">
     <div class="form-grid">
-      <div class="field"><label>${T('التاريخ','Date')}</label><input id="adj_dt" class="inp" type="date" value="${today()}"></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><input id="adj_dt" class="inp date-mask" type="text" value="${today()}"></div>
       <div class="field"><label>${T('الصنف','Product')}</label><select id="adj_item" class="select" onchange="adjShow()">${(db.items||[]).map(i=>`<option>${esc2(i.name)}</option>`).join('')}</select></div>
       <div class="field"><label>${T('الرصيد الفعلي بعد الجرد','Counted quantity')}</label><input id="adj_qty" class="inp" type="number" step="any" value="0"></div>
       <div class="field"><label>${T('السبب','Reason')}</label><input id="adj_reason" class="inp" placeholder="${T('تالف، فقد، خطأ تسجيل…','Damage, loss, counting error…')}"></div>

@@ -216,7 +216,7 @@ function ocSubPanel(){
     <div class="ai-lim" style="margin:0 0 10px">${T('الباقة وتاريخ آخر يوم للعميل ده. بعد التاريخ ده البرنامج بيفضل يفتح وبياناته تتقرا وتتصدّر، والحفظ بس بيتقفل لحد ما تحدّده من هنا.','This customer plan and last paid day. After that date the program still opens and the data stays readable and exportable; only saving is off until you set a new date here.')}</div>
     <div class="grid">
       <div><label>${T('الباقة','Plan')}</label><input id="oc_sub_plan" class="inp" value="${esc(s.plan)}" placeholder="${T('مثال: نسخة كاملة','e.g. Full edition')}"></div>
-      <div><label>${T('آخر يوم مدفوع','Paid until')}</label><input id="oc_sub_date" class="inp" type="date" value="${esc(s.paid_until)}"></div>
+      <div><label>${T('آخر يوم مدفوع','Paid until')}</label><input id="oc_sub_date" class="inp date-mask" type="text" value="${esc(s.paid_until)}"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
       <button class="btn" onclick="ocSubSave()">💾 ${T('احفظ','save')}</button>

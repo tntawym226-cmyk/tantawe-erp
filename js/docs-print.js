@@ -221,7 +221,7 @@ function openSettlement(kind,partner,docId){
   const total=rows.reduce((s,r)=>s+r.open,0);
   openModal(`
     <div class="form-grid">
-      <div class="field"><label>${T('التاريخ','Date')}</label><input id="st_date" type="date" class="inp" value="${today()}"></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label><input id="st_date" class="inp date-mask" type="text" value="${today()}"></div>
       <div class="field"><label>${T('الخزينة / البنك','Cash / bank')}</label>
         <select id="st_chan" class="select">${(db.channels||[]).map(c=>`<option>${esc2(c.name)}</option>`).join('')}</select></div>
       <div class="field"><label>${T('المبلغ','Amount')}</label><input id="st_amt" type="number" step="any" class="inp" value="${total.toFixed(2)}" oninput="stRecalc()"></div>

@@ -111,7 +111,7 @@ function crmLeadForm(id){
     <div class="field"><label>${T('المصدر','Source')}</label><select id="cr_src" class="select">${CRM_SRC.map(s=>`<option value="${s[0]}" ${l&&l.src===s[0]?'selected':''}>${LANG==='en'?s[2]:s[1]}</option>`).join('')}</select></div>
     <div class="field"><label>${T('المرحلة','Stage')}</label><select id="cr_stage" class="select">${CRM_STAGES.map(s=>`<option value="${s.k}" ${l&&l.stage===s.k?'selected':''}>${T(s.ar,s.en)}</option>`).join('')}</select></div>
     <div class="field"><label>${T('القيمة المتوقعة','Expected value')}</label><input id="cr_value" class="inp" type="number" step="any" value="${l?(+l.value||0):0}"></div>
-    <div class="field"><label>${T('التاريخ','Date')}</label><input id="cr_dt" class="inp" type="date" value="${l?esc2(l.dt||today()):today()}"></div>
+    <div class="field"><label>${T('التاريخ','Date')}</label><input id="cr_dt" class="inp date-mask" type="text" value="${l?esc2(l.dt||today()):today()}"></div>
     <div class="field span2"><label>${T('ملاحظات','Notes')}</label><input id="cr_note" class="inp" value="${v('note')}" placeholder="${T('احتياجه، مين اللي بيتكلم، الخطوة الجاية…','What they need, who you talk to, next step…')}"></div>
   </div>`;
   openModal(body,{title:(id?T('تعديل عميل محتمل','Edit lead'):T('عميل محتمل جديد','New lead')),width:640,

@@ -332,6 +332,32 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٣) كل حقل تاريخ بقناع DD/MM/YYYY ومفيش حقل تاريخ أصلي، و31/02 مرفوض', `
+    let native=0, masked=0;
+    for(const m of MODS){ for(const tb of (m.tabs||[])){
+      try{ go(m.id,tb.id) }catch(e){ continue }
+      await new Promise(r=>setTimeout(r,12));
+      native+=document.querySelectorAll('input[type=date]').length;
+      masked+=document.querySelectorAll('input.date-mask').length;
+    }}
+    go('acc','je'); await new Promise(r=>setTimeout(r,150));
+    openRecordForm('je'); await new Promise(r=>setTimeout(r,200));
+    const el=document.getElementById('rf_dt');
+    if(!el){closeModal();return {ok:false, measured:'مفيش حقل تاريخ في نموذج القيد'}}
+    const shown=el.value, iso0=el.dataset.iso, type=el.type;
+    el.value=''; el.dispatchEvent(new Event('input',{bubbles:true}));
+    for(const ch of '31022026'){ el.value+=ch; el.dispatchEvent(new Event('input',{bubbles:true})) }
+    const badShown=el.value, badIso=el.dataset.iso||'', badErr=el.classList.contains('err');
+    el.value=''; el.dispatchEvent(new Event('input',{bubbles:true}));
+    for(const ch of '18122026'){ el.value+=ch; el.dispatchEvent(new Event('input',{bubbles:true})) }
+    const goodShown=el.value, goodIso=el.dataset.iso;
+    closeModal();
+    const ok = native===0 && masked>0 && type==='text' && shown.length===10 && shown.charAt(2)==='/' && shown.charAt(5)==='/'
+      && iso0==='2026-12-18' && badShown==='31/02/2026' && badIso==='' && badErr
+      && goodShown==='18/12/2026' && goodIso==='2026-12-18';
+    return {ok, measured:'أصلي='+native+' · بقناع='+masked+' · النوع='+type+' · معروض='+shown+' · ISO='+iso0
+      +' · 31/02→ISO="'+badIso+'" أحمر='+badErr+' · 18/12→'+goodIso}`],
+
   ['٢٢) حقل فيه خطأ = إطار أحمر مش أخضر + رسالة، وبيتشال لما تكتب', `
     db.session='admin'; db.customers=[]; save();
     go('sales','cu'); await new Promise(r=>setTimeout(r,200));
@@ -497,7 +523,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

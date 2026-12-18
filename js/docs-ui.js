@@ -282,8 +282,8 @@ function docPaint(){
       <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')} <span class="req">*</span></label>
         <input id="d_partner" class="inp" list="dl_partners" value="${esc2(d.partner)}" oninput="DOC.partner=this.value">
         <datalist id="dl_partners">${partners.map(p=>`<option value="${esc2(p)}"></option>`).join('')}</datalist></div>
-      <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" type="date" class="inp" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>
-      ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" type="date" class="inp" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
+      <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" class="inp date-mask" type="text" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>
+      ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" class="inp date-mask" type="text" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
         <select class="select" onchange="DOC.warehouse=this.value">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
       <div class="field"><label>${T('المرجع','Reference')}</label><input class="inp" value="${esc2(d.ref||'')}" placeholder="${T('أمر شراء العميل…','Customer PO…')}" oninput="DOC.ref=this.value"></div>
@@ -329,6 +329,7 @@ function docPaint(){
     </div>
     <div class="card" id="docTotalsBox">${docTotalsHtml(d)}</div>
   </div>`;
+  try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
 }
 function docTotalsHtml(d){
   const t=docTotals(d);

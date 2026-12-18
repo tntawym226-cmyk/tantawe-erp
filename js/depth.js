@@ -174,8 +174,8 @@ function periodChips(setter,from,to){
 const __rangeBar=rangeBar;
 rangeBar=function(id,from,to,onChange){
   return `<div class="toolbar" style="margin-bottom:12px;flex-wrap:wrap">
-    <div class="field" style="max-width:165px"><label>${T('من تاريخ','From')}</label><input type="date" class="inp" value="${from||''}" onchange="${onChange}('from',this.value)"></div>
-    <div class="field" style="max-width:165px"><label>${T('إلى تاريخ','To')}</label><input type="date" class="inp" value="${to||''}" onchange="${onChange}('to',this.value)"></div>
+    <div class="field" style="max-width:165px"><label>${T('من تاريخ','From')}</label><input class="inp date-mask" type="text" value="${from||''}" onchange="${onChange}('from',this.value)"></div>
+    <div class="field" style="max-width:165px"><label>${T('إلى تاريخ','To')}</label><input class="inp date-mask" type="text" value="${to||''}" onchange="${onChange}('to',this.value)"></div>
     ${periodChips(onChange,from,to)}
     <span class="sp"></span><div id="${id}"></div></div>`;
 };
@@ -485,8 +485,8 @@ auditView=function(B,tb){
         <select class="select" onchange="auditSet('user',this.value)"><option value="">${T('الكل','All')}</option>${auditUsers().map(u=>`<option ${f.user===u?'selected':''}>${esc2(u)}</option>`).join('')}</select></div>
       <div class="field" style="max-width:170px"><label>${T('العملية','Action')}</label>
         <select class="select" onchange="auditSet('action',this.value)">${kinds.map(([k,ar,en])=>`<option value="${k}" ${f.action===k?'selected':''}>${T(ar,en)}</option>`).join('')}</select></div>
-      <div class="field" style="max-width:150px"><label>${T('من','From')}</label><input type="date" class="inp" value="${f.from}" onchange="auditSet('from',this.value)"></div>
-      <div class="field" style="max-width:150px"><label>${T('إلى','To')}</label><input type="date" class="inp" value="${f.to}" onchange="auditSet('to',this.value)"></div>
+      <div class="field" style="max-width:150px"><label>${T('من','From')}</label><input class="inp date-mask" type="text" value="${f.from}" onchange="auditSet('from',this.value)"></div>
+      <div class="field" style="max-width:150px"><label>${T('إلى','To')}</label><input class="inp date-mask" type="text" value="${f.to}" onchange="auditSet('to',this.value)"></div>
       <span class="sp"></span><span class="badge">${rows.length}</span>
     </div>
     <div class="table-wrap" style="border:0">

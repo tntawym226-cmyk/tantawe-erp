@@ -134,7 +134,7 @@ function stockCountSheetView(B){
     <div class="kpi"><small>${T('صافي فرق الجرد','Net variance')}</small><b style="color:${Math.abs(t.net)>0.5?(t.net<0?'var(--bad)':'var(--brand)'):'var(--muted)'}">${money2(t.net)}</b></div>
   </div>
   <div class="card"><div class="form-grid">
-    <div class="field"><label>${T('تاريخ الجرد','Count date')}</label><input class="inp" type="date" value="${esc2(s.dt)}" onchange="scSetDate(this.value)"></div>
+    <div class="field"><label>${T('تاريخ الجرد','Count date')}</label><input class="inp date-mask" type="text" value="${esc2(s.dt)}" onchange="scSetDate(this.value)"></div>
     <div class="field"><label>${T('ملاحظة','Note')}</label><input class="inp" value="${esc2(s.note)}" placeholder="${T('تالف، فقد، خطأ تسجيل…','Damage, loss, counting error…')}" onchange="scSetNote(this.value)"></div>
     <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scFillAll()">${T('املا الكل بالرصيد المسجّل','Fill with recorded quantities')}</button></div>
     <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scClear()">${T('شيل الجرد','Clear the sheet')}</button></div>

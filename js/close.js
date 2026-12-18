@@ -122,7 +122,7 @@ function periodsView(B,tb){
     <h3 style="margin:0 0 10px">${T('إقفال فترة','Close a period')}</h3>
     <div class="toolbar" style="flex-wrap:wrap;align-items:flex-end">
       <div class="field" style="max-width:190px"><label>${T('مقفول حتى تاريخ','Closed through')}</label>
-        <input type="date" class="inp" id="perUntil" value="${esc2(L||prevEnd)}"></div>
+        <input class="inp date-mask" type="text" id="perUntil" value="${esc2(L||prevEnd)}"></div>
       <button class="btn" onclick="periodClose()">${icon('lock')||''} ${T('اقفل الفترة','Close period')}</button>
       <span class="sp"></span>
       <span style="color:var(--muted);font-size:11.6px">${T('الإقفال بيمنع الترحيل والتعديل والحذف والدفعات بتاريخ جوه الفترة.','Closing blocks posting, editing, deleting and settlements dated inside the period.')}</span>

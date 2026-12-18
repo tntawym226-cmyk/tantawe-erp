@@ -100,7 +100,7 @@ function advanceView(B){
     <div class="field"><label>${T('العميل','Customer')}</label><select class="select" onchange="advSet('cust',this.value)">${custOpts}</select></div>
     <div class="field"><label>${T('المبلغ','Amount')}</label><input class="inp" type="number" step="any" value="${window.__adv_amt||''}" onchange="advSet('amt',this.value)"></div>
     <div class="field"><label>${T('الخزينة / البنك','Cash / bank')}</label><select class="select" onchange="advSet('chan',this.value)">${chanOpts}</select></div>
-    <div class="field"><label>${T('التاريخ','Date')}</label><input class="inp" type="date" value="${esc2(window.__adv_dt||today())}" onchange="advSet('dt',this.value)"></div>
+    <div class="field"><label>${T('التاريخ','Date')}</label><input class="inp date-mask" type="text" value="${esc2(window.__adv_dt||today())}" onchange="advSet('dt',this.value)"></div>
     <div class="field"><label>&nbsp;</label><button class="btn" onclick="advRecord()">${icon('check')} ${T('تسجيل دفعة مقدمة','Record the advance')}</button></div>
   </div></div>
   <div class="card">

@@ -184,7 +184,7 @@ function expNew(){
   const html=`<div class="form-grid">
     <div class="field"><label>${T('الموظف','Employee')}</label><select class="select" id="xc_emp">${emps.map(e=>`<option>${esc2(e)}</option>`).join('')}</select></div>
     <div class="field"><label>${T('نوع المصروف','Expense type')}</label><select class="select" id="xc_type">${types.map(e=>`<option>${esc2(e)}</option>`).join('')}</select></div>
-    <div class="field"><label>${T('التاريخ','Date')}</label><input class="inp" type="date" id="xc_dt" value="${today()}"></div>
+    <div class="field"><label>${T('التاريخ','Date')}</label><input class="inp date-mask" type="text" id="xc_dt" value="${today()}"></div>
     <div class="field"><label>${T('المبلغ','Amount')}</label><input class="inp" type="number" step="any" id="xc_amt" value="0"></div>
     <div class="field span2"><label>${T('البيان','Description')}</label><input class="inp" id="xc_note" placeholder="${T('مثال: انتقالات وضيافة','e.g. transport and hospitality')}"></div>
   </div>
@@ -225,7 +225,7 @@ function actNew(){
   const html=`<div class="form-grid">
     <div class="field"><label>${T('النوع','Type')}</label><select class="select" id="ac_type">
       <option>${T('مكالمة','Call')}</option><option>${T('اجتماع','Meeting')}</option><option>${T('مهمة','To-do')}</option><option>${T('بريد','Email')}</option></select></div>
-    <div class="field"><label>${T('الاستحقاق','Due')}</label><input class="inp" type="date" id="ac_due" value="${today()}"></div>
+    <div class="field"><label>${T('الاستحقاق','Due')}</label><input class="inp date-mask" type="text" id="ac_due" value="${today()}"></div>
     <div class="field span2"><label>${T('الموضوع','Subject')}</label><input class="inp" id="ac_sub" placeholder="${T('مثال: متابعة عرض سعر','e.g. follow up on the quotation')}"></div>
     <div class="field"><label>${T('مرتبط بـ','Related to')}</label><input class="inp" id="ac_ref" list="ac_refs" placeholder="${T('عميل أو فرصة','customer or opportunity')}">
       <datalist id="ac_refs">${leads.map(l=>`<option>${esc2(l)}</option>`).join('')}</datalist></div>
@@ -679,7 +679,7 @@ function chatterPaint(){
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)">
       <span style="font-size:11.5px;font-weight:800;color:var(--ink-2)">${T('جدولة متابعة','Schedule a follow-up')}</span>
-      <input class="inp" type="date" id="chDue" value="${today()}" style="max-width:170px">
+      <input class="inp date-mask" type="text" id="chDue" value="${today()}" style="max-width:170px">
       <button class="btn sec sm" onclick="chatterLogActivity()">${icon('clock')} ${T('إضافة نشاط','Add activity')}</button>
       ${acts.map(a=>`<span class="badge ${actIsDone(a)?'ok':'warn'}">${esc2(a.due)} · ${esc2(L(actIsDone(a)?'منجز':'مفتوح'))}</span>`).join('')}
     </div>`;

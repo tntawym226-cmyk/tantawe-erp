@@ -94,7 +94,7 @@ function fabView(B){
     <div class="field"><label>${T('التكلفة','Cost')}</label><input class="inp" type="number" step="any" value="${window.__fab_cost||''}" onchange="fabSet('cost',this.value)"></div>
     <div class="field"><label>${T('قيمة الخردة','Salvage')}</label><input class="inp" type="number" step="any" value="${window.__fab_salvage||''}" onchange="fabSet('salvage',this.value)"></div>
     <div class="field"><label>${T('العمر (سنوات)','Life (years)')}</label><input class="inp" type="number" step="any" value="${window.__fab_life||5}" onchange="fabSet('life',this.value)"></div>
-    <div class="field"><label>${T('تاريخ الشراء','Purchase date')}</label><input class="inp" type="date" value="${esc2(window.__fab_dt||today())}" onchange="fabSet('dt',this.value)"></div>
+    <div class="field"><label>${T('تاريخ الشراء','Purchase date')}</label><input class="inp date-mask" type="text" value="${esc2(window.__fab_dt||today())}" onchange="fabSet('dt',this.value)"></div>
     <div class="field"><label>${T('الدفع','Payment')}</label><select class="select" onchange="fabSet('method',this.value)">
       <option value="cash" ${method==='cash'?'selected':''}>${T('من الخزينة / البنك','From cash or bank')}</option>
       <option value="credit" ${method==='credit'?'selected':''}>${T('على الحساب (مستحق لمورد الأصل)','On account (asset supplier payable)')}</option></select></div>

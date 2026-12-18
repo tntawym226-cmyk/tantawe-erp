@@ -50,7 +50,11 @@ function fieldInput(f,val,prefix){
   if(f.t=='n')return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="number" step="any" class="inp" value="${esc2(v)}"></div>`;
   if(f.t=='c')return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="number" class="inp" readonly value="${esc2(v||0)}" style="font-weight:900;background:#f6f8fc"></div>`;
   if(f.t=='b')return `<label class="chk"><input type="checkbox" id="${id}" ${v?'checked':''}><span>${esc2(fLabel(f))}</span></label>`;
-  return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="${f.t=='d'?'date':'text'}" class="inp" value="${esc2(v)}"></div>`;
+  if(f.t=='d'){
+    /* تاريخ بقناع DD/MM/YYYY والقيمة المخزنة ISO في data-iso */
+    return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="text" class="inp date-mask" data-iso="${esc2(v)}" value="${esc2(typeof dfIsoToMask==='function'?dfIsoToMask(v):v)}" placeholder="DD/MM/YYYY"></div>`;
+  }
+  return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label><input id="${id}" type="text" class="inp" value="${esc2(v)}"></div>`;
 }
 function readForm(fs,prefix){
   const row={},bad=[];
@@ -59,6 +63,13 @@ function readForm(fs,prefix){
     if(f.t=='b'){row[f.k]=el.checked;return}
     let v=el.value;
     if(f.t=='n'||f.t=='c')v=(v===''?0:+v||0);
+    if(f.t=='d'){
+      /* القيمة المعروضة قناع — بناخد الـISO، ولو القناع مش تاريخ صالح بنرفضه */
+      const iso=el.dataset&&el.dataset.iso?el.dataset.iso:'';
+      if(String(el.value||'').trim()&&!iso)bad.push(f);
+      row[f.k]=iso;
+      return;
+    }
     if(f.t=='r'&&v){
       const ok=(typeof refItems==='function'?refItems(f.o):[]).some(x=>String(x.value)===String(v));
       if(!ok)bad.push(f);
@@ -182,6 +193,7 @@ function openRecordForm(tbId,index){
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
             <button class="btn" id="recSave">${T('حفظ','Save')}</button>`,
     after:m=>{
+      dfBindForm();   /* حقول التاريخ بالقناع من أول لحظة */
       m.querySelector('#recSave').onclick=()=>saveRecordForm(tbId,isEdit?index:null);
       const it=document.getElementById('rf_item');
       if(it&&tb.calc)it.addEventListener('change',()=>{
@@ -223,6 +235,9 @@ function fieldClear(el){
 }
 document.addEventListener('input',e=>{const t=e.target; if(t&&t.classList&&t.classList.contains('err'))fieldClear(t)},true);
 document.addEventListener('change',e=>{const t=e.target; if(t&&t.classList&&t.classList.contains('err'))fieldClear(t)},true);
+
+/* كل ما فورم يتفتح: اربط حقول التاريخ بالقناع فورًا */
+function dfBindForm(){ try{ if(typeof dfScan==='function')dfScan(document) }catch(e){} }
 
 function saveRecordForm(tbId,index){
   if(!guardWrite(index==null?'create':'edit'))return;
