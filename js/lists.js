@@ -479,7 +479,13 @@ function repFiltered(R,tbId){
 
 /* رسم بياني بسيط لأي تقرير: أعلى ٨ صفوف بقيمة رقمية، SVG خفيف بدون مكتبات */
 function repChartSvg(R){
-  const num=v=>{const n=Number(String(v??'').replace(/[^\d.-]/g,'')); return isFinite(n)?n:null};
+  const num=v=>{
+    let t=String(v??'');
+    t=t.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/,/g,'');
+    const m=t.match(/-?\d+(?:\.\d+)?/);
+    const n=m?Number(m[0]):NaN;
+    return isFinite(n)?n:null;
+  };
   const rows=[];
   R.rows.forEach(r=>{
     if(!r||r.length<2)return;
@@ -557,6 +563,21 @@ function genericTableTools(B,tb){
     <button class="btn sec" onclick="gtPrint(this)">🖨️ ${T('طباعة','Print')}</button>
     <span class="badge" id="${id}_c">${bodyRows().length}</span>
   </div>`;
+  /* رسم بياني بسيط من أعمدة الجدول نفسه (أول عمود = الاسم، آخر عمود رقمي = القيمة) */
+  try{
+    const head=[...tbl.tHead.rows[0].cells].map(c=>c.innerText.trim());
+    const data=bodyRows().slice(0,60).map(r=>{
+      const cells=[...r.cells].map(c=>c.innerText.trim());
+      let val='',ci=-1;
+      for(let i=cells.length-1;i>=1;i--){ if(/[\d]/.test(cells[i])){val=cells[i];ci=i;break} }
+      return ci>0?[cells[0],val]:null;
+    }).filter(Boolean);
+    if(data.length>=2&&typeof repChartSvg==='function'){
+      const ch=repChartSvg({cols:['', ''],rows:data});
+      if(ch){const d=document.createElement('div');d.innerHTML=ch;const el=d.firstElementChild;
+        if(el){(tbl.closest('.card')||tbl.parentElement).parentElement.insertBefore(el,(tbl.closest('.card')||tbl.parentElement));}}
+    }
+  }catch(e){}
   const host=tbl.closest('.card')||tbl.parentElement;
   if(host&&host.parentElement)host.parentElement.insertBefore(bar,host);
   else B.insertBefore(bar,B.firstChild);

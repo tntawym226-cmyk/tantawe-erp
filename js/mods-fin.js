@@ -418,6 +418,23 @@ function psRows(month){
   const emps=typeof hrEmps==='function'?hrEmps():(db.employees||[]);
   return emps.map(e=>typeof hrLine==='function'?hrLine(e,month):{emp:e.name,dept:e.dept||'',basic:+e.sal||0,absence:0,advance:0,absent:0,net:+e.sal||0});
 }
+function psView(emp){
+  const month=psMonth();
+  const row=psRows(month).find(r=>r.emp===emp); if(!row)return;
+  const line=(l,v,neg)=>`<tr><td style="padding:7px 0;border-bottom:1px solid var(--bd)">${esc2(l)}</td>
+    <td style="text-align:end;border-bottom:1px solid var(--bd)" class="${neg?'neg':''}">${neg?'- ':''}${money2(v)}</td></tr>`;
+  openModal(`<div style="text-align:start">
+    <div style="display:flex;justify-content:space-between;margin-bottom:10px;color:var(--ink-2);font-size:12.6px">
+      <b style="color:var(--ink)">${esc2(emp)}</b><span>${esc2(typeof hrMonthLabel==='function'?hrMonthLabel(month):month)}</span></div>
+    <table class="tbl" style="width:100%"><tbody>
+      ${line(T('الراتب الأساسي','Basic salary'),row.basic,false)}
+      ${line(T('خصم الغياب','Absence deduction')+' ('+(row.absent||0)+')',row.absence,true)}
+      ${line(T('خصم السلف','Advance deduction'),row.advance,true)}
+    </tbody><tfoot><tr><td><b>${T('الصافي','Net')}</b></td><td style="text-align:end"><b>${money2(row.net)}</b></td></tr></tfoot></table>
+  </div>`,{title:T('قسيمة راتب','Payslip'),width:520,
+    footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
+            <button class="btn" onclick="closeModal();psPrint('${esc2(emp)}')">${icon('print')} ${T('طباعة','Print')}</button>`});
+}
 function psPrint(emp){
   const month=psMonth();
   const row=psRows(month).find(r=>r.emp===emp); if(!row)return;
@@ -476,7 +493,7 @@ function payslipView(B){
         <td class="num" style="text-align:end">${money2(r.basic)}</td><td class="num" style="text-align:end">${fmtNum(r.absent||0,0)}</td>
         <td class="num neg" style="text-align:end">${money2(r.absence)}</td><td class="num neg" style="text-align:end">${money2(r.advance)}</td>
         <td class="num pos" style="text-align:end"><b>${money2(r.net)}</b></td>
-        <td class="act"><button title="${T('قسيمة','Payslip')}" onclick="psPrint('${esc2(r.emp)}')">${icon('print')}</button></td></tr>`).join('')
+        <td class="act"><button title="${T('عرض','View')}" onclick="psView('${esc2(r.emp)}')">${icon('eye')}</button><button title="${T('طباعة','Print')}" onclick="psPrint('${esc2(r.emp)}')">${icon('print')}</button></td></tr>`).join('')
         ||`<tr><td colspan="8" class="empty">${T('لا موظفين','No employees')}</td></tr>`}</tbody>
       <tfoot><tr><td colspan="2">${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${money2(tot.basic)}</td><td></td>
         <td class="num" style="text-align:end">${money2(tot.absence)}</td><td class="num" style="text-align:end">${money2(tot.advance)}</td>
