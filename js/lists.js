@@ -189,7 +189,7 @@ function openRecordForm(tbId,index){
   const rec=isEdit?(db[tb.coll][index]||{}):{};
   const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   openModal(`<form id="recForm" class="form-grid">${fs.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')}</form>`,
-   {title:`${iconOf(tb.icon)} ${esc2(L(tb.title))} — ${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
+   {title:`<span class="ttl-ic">${icon(moduleIcon(view.m),'sm')}</span>${esc2(L(tb.title))}<span class="ttl-sep">&nbsp;—&nbsp;</span>${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
             <button class="btn" id="recSave">${T('حفظ','Save')}</button>`,
     after:m=>{

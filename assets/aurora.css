@@ -1076,3 +1076,8 @@ select.inp.err,textarea.inp.err,input.inp.err,
 .df-empty{cursor:default}
 .df-foot{display:flex;gap:8px;margin-top:8px}
 .df-foot .btn{flex:1;font-size:12px;padding:6px 8px}
+
+/* أي إيموجي فاضل في واجهة قديمة يترسم بلون بدل المربع الفاضي */
+body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple Color Emoji',sans-serif}
+.ttl-ic{display:inline-flex;align-items:center;margin-inline-end:8px;color:var(--brand)}
+.ttl-sep{display:inline-block;margin:0 8px;color:var(--ink-2)}

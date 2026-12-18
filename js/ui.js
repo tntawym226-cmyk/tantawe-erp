@@ -48,7 +48,9 @@ function iconOf(v){
   if(!v)return '';
   if(ICONS[v])return icon(v,'sm');
   if(/^[a-z0-9_-]+$/.test(String(v)))return '';   /* unknown icon key: show nothing, never the key */
-  return String(v);                               /* emoji or inline markup passes through */
+  /* إيموجي في نص عادي بيطلع مربع فاضي (tofu) على أي خط مالوش الحرف → بنشيله */
+  if(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F]/u.test(String(v)))return '';
+  return String(v);                               /* inline markup passes through */
 }
 const MOD_ICON={acc:'book',sales:'cart',pur:'truck',inv:'box',hr:'users',cmp:'building',rep:'chart',sys:'settings'};
 function moduleIcon(id){return MOD_ICON[id]||'box'}

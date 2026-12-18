@@ -332,6 +332,26 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٤) مفيش مربّع فاضي (tofu) ولا حرف بديل في أي شاشة أو مودال', `
+    const badRe=/[\uFFFD\u25A1\u25AF\uE000-\uF8FF]/;
+    const bad=[]; let scanned=0;
+    const scan=(where)=>{ document.querySelectorAll('body *').forEach(el=>{
+      if(el.closest('script,style'))return;
+      [...el.childNodes].forEach(n=>{ if(n.nodeType!==3)return; scanned++;
+        if(badRe.test(n.textContent)){ const t=n.textContent.trim().slice(0,24); if(t&&bad.length<8)bad.push(where+': '+t) } })
+    })};
+    for(const m of MODS){ for(const tb of (m.tabs||[])){
+      try{ go(m.id,tb.id) }catch(e){ continue }
+      await new Promise(r=>setTimeout(r,10)); scan(m.id+'/'+tb.id);
+    }}
+    /* والمودالات (نماذج الإضافة) */
+    for(const [mid,tid] of [['acc','je'],['sales','cu'],['inv','it'],['acc','fa']]){
+      try{ go(mid,tid); await new Promise(r=>setTimeout(r,60));
+        if(typeof openRecordForm==='function'){openRecordForm(tid); await new Promise(r=>setTimeout(r,120)); scan('modal '+mid+'/'+tid); if(typeof closeModal==='function')closeModal()}
+      }catch(e){}
+    }
+    return {ok: bad.length===0 && scanned>200, measured:'نصوص مفحوصة='+scanned+' · مربعات فاضية='+bad.length+(bad.length?(' · '+bad[0]):'')}`],
+
   ['٢٣) كل حقل تاريخ بقناع DD/MM/YYYY ومفيش حقل تاريخ أصلي، و31/02 مرفوض', `
     let native=0, masked=0;
     for(const m of MODS){ for(const tb of (m.tabs||[])){
@@ -544,7 +564,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check
