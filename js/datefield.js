@@ -48,6 +48,7 @@ function dfBind(el){
   el.setAttribute('placeholder',DF_PH);
   el.setAttribute('inputmode','numeric'); el.setAttribute('maxlength','10');
   el.addEventListener('input',()=>dfMaskTyping(el));
+  dfAttachBtn(el);
   el.addEventListener('blur',()=>{
     if(!el.value)return;
     const iso=dfMaskToIso(el.value);
@@ -60,3 +61,85 @@ function dfScan(root){
 }
 document.addEventListener('DOMContentLoaded',()=>dfScan());
 setInterval(()=>dfScan(),1500);   /* الشاشات بتترسم بعد كده، والفحص خفيف */
+
+/* ---------- منتقي تقويم عربي جنب الحقل ---------- */
+const DF_MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const DF_MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DF_DAYS_AR=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+const DF_DAYS_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function dfPad(n){return String(n).padStart(2,'0')}
+function dfPopClose(){ const p=document.getElementById('dfPop'); if(p)p.remove() }
+function dfPopOpen(el){
+  dfPopClose();
+  const iso=el.dataset.iso||dfMaskToIso(el.value)||'';
+  const base=iso?new Date(iso+'T12:00:00'):new Date();
+  let y=base.getFullYear(), mo=base.getMonth();
+  const pop=document.createElement('div');
+  pop.id='dfPop'; pop.className='df-pop'; pop.setAttribute('role','dialog');
+  pop.setAttribute('aria-label',T('اختر التاريخ','Pick a date'));
+  const draw=()=>{
+    const first=new Date(y,mo,1), start=first.getDay(), days=new Date(y,mo+1,0).getDate();
+    const todayIso=(()=>{const d=new Date();return d.getFullYear()+'-'+dfPad(d.getMonth()+1)+'-'+dfPad(d.getDate())})();
+    const mName=(LANG==='en'?DF_MONTHS_EN:DF_MONTHS_AR)[mo];
+    const dNames=LANG==='en'?DF_DAYS_EN:DF_DAYS_AR;
+    let cells='';
+    for(let i=0;i<start;i++)cells+='<span class="df-cell df-empty"></span>';
+    for(let d=1;d<=days;d++){
+      const dIso=y+'-'+dfPad(mo+1)+'-'+dfPad(d);
+      cells+=`<button type="button" class="df-cell df-day${dIso===iso?' on':''}${dIso===todayIso?' today':''}" data-iso="${dIso}">${d}</button>`;
+    }
+    pop.innerHTML=`
+      <div class="df-head">
+        <button type="button" class="df-nav" data-mv="1" aria-label="${T('الشهر اللي بعده','Next month')}">‹</button>
+        <b>${mName} ${y}</b>
+        <button type="button" class="df-nav" data-mv="-1" aria-label="${T('الشهر اللي فاته','Previous month')}">›</button>
+      </div>
+      <div class="df-dow">${dNames.map(x=>`<span>${x}</span>`).join('')}</div>
+      <div class="df-grid">${cells}</div>
+      <div class="df-foot">
+        <button type="button" class="btn sec" data-today="1">${T('النهاردة','Today')}</button>
+        <button type="button" class="btn sec" data-close="1">${T('إلغاء','Cancel')}</button>
+      </div>`;
+    pop.querySelectorAll('[data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();mo+=+b.dataset.mv;if(mo<0){mo=11;y--}if(mo>11){mo=0;y++}draw()});
+    pop.querySelectorAll('.df-day').forEach(b=>b.onclick=e=>{
+      e.stopPropagation();
+      el.dataset.iso=b.dataset.iso;
+      el.value=dfIsoToMask(b.dataset.iso);
+      el.classList.remove('err');
+      if(typeof fieldClear==='function')fieldClear(el);
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      dfPopClose();
+    });
+    pop.querySelector('[data-today]').onclick=e=>{
+      e.stopPropagation();
+      const d=new Date(); const tIso=d.getFullYear()+'-'+dfPad(d.getMonth()+1)+'-'+dfPad(d.getDate());
+      el.dataset.iso=tIso; el.value=dfIsoToMask(tIso);
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+      dfPopClose();
+    };
+    pop.querySelector('[data-close]').onclick=e=>{e.stopPropagation();dfPopClose()};
+  };
+  draw();
+  document.body.appendChild(pop);
+  const r=el.getBoundingClientRect();
+  const w=pop.offsetWidth, h=pop.offsetHeight;
+  let left=Math.min(Math.max(8,r.left), innerWidth-w-8);
+  let top=r.bottom+6; if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
+  pop.style.left=left+'px'; pop.style.top=top+'px';
+  setTimeout(()=>{
+    const off=e=>{ if(!pop.contains(e.target)&&e.target!==el&&!e.target.classList.contains('df-btn'))dfPopClose() };
+    document.addEventListener('mousedown',off,{once:true});
+  },0);
+}
+function dfAttachBtn(el){
+  if(el.__dfbtn)return; el.__dfbtn=1;
+  const b=document.createElement('button');
+  b.type='button'; b.className='df-btn'; b.setAttribute('aria-label',T('افتح التقويم','Open calendar'));
+  b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  b.onclick=e=>{e.preventDefault();e.stopPropagation();dfPopOpen(el)};
+  const host=el.parentElement;
+  if(host){ host.classList.add('df-wrap'); host.appendChild(b) }
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')dfPopClose() });

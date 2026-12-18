@@ -352,11 +352,32 @@ const CHECKS = [
     for(const ch of '18122026'){ el.value+=ch; el.dispatchEvent(new Event('input',{bubbles:true})) }
     const goodShown=el.value, goodIso=el.dataset.iso;
     closeModal();
+    /* ومنتقي التقويم: زرار لكل حقل، بيفتح غامق، والنص مقروء */
+    go('acc','je'); await new Promise(r=>setTimeout(r,120));
+    openRecordForm('je'); await new Promise(r=>setTimeout(r,200));
+    const el2=document.getElementById('rf_dt');
+    const btn=el2&&el2.parentElement.querySelector('.df-btn');
+    if(btn){btn.click(); await new Promise(r=>setTimeout(r,150))}
+    const pop=document.getElementById('dfPop');
+    let pickerOk=false, popCs='', popContrast=0;
+    if(pop){
+      popCs=getComputedStyle(pop).colorScheme||'';
+      const dayEl=pop.querySelector('.df-day');
+      const nums=s=>String(s).replace('rgba(','').replace('rgb(','').replace(')','').split(',').slice(0,3).map(x=>+x);
+      const lum=arr=>{const f=x=>{x=x/255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)};return 0.2126*f(arr[0])+0.7152*f(arr[1])+0.0722*f(arr[2])};
+      const bg=nums(getComputedStyle(pop).backgroundColor), fg=nums(getComputedStyle(dayEl).color);
+      const l1=lum(fg), l2=lum(bg);
+      popContrast=+(((Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05)).toFixed(2));
+      pickerOk=/dark/.test(popCs)&&popContrast>=4.5&&pop.querySelectorAll('.df-day').length>27;
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    }
+    const allHaveBtn=(function(){let t=0,w=0;document.querySelectorAll('input.date-mask').forEach(i=>{t++;if(i.parentElement.querySelector('.df-btn'))w++});return t>0&&t===w})();
     const ok = native===0 && masked>0 && type==='text' && shown.length===10 && shown.charAt(2)==='/' && shown.charAt(5)==='/'
       && iso0==='2026-12-18' && badShown==='31/02/2026' && badIso==='' && badErr
-      && goodShown==='18/12/2026' && goodIso==='2026-12-18';
+      && goodShown==='18/12/2026' && goodIso==='2026-12-18' && pickerOk && allHaveBtn;
     return {ok, measured:'أصلي='+native+' · بقناع='+masked+' · النوع='+type+' · معروض='+shown+' · ISO='+iso0
-      +' · 31/02→ISO="'+badIso+'" أحمر='+badErr+' · 18/12→'+goodIso}`],
+      +' · 31/02→ISO="'+badIso+'" أحمر='+badErr+' · 18/12→'+goodIso
+      +' · تقويم: scheme='+popCs+' تباين='+popContrast+' · زرار لكل حقل='+allHaveBtn}`],
 
   ['٢٢) حقل فيه خطأ = إطار أحمر مش أخضر + رسالة، وبيتشال لما تكتب', `
     db.session='admin'; db.customers=[]; save();
