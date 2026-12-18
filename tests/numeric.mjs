@@ -62,7 +62,16 @@ async function page(){
     return r.result&&r.result.result?r.result.result.value:null;
   };
   const open=async()=>{ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
-    await send('Page.navigate',{url:URL_}); await sleep(2800); };
+    await send('Page.navigate',{url:URL_}); await sleep(2800);
+    /* الـinstallers بتضيف/تخفي تابات بعد أول رسم. من غير الاستنى ده القياس
+       بيشوف ٩٩ شاشة مرة و١٤٤ مرة تانية — رقم مش ثابت = رقم مش دليل. */
+    let prev=-1, stable=0;
+    for(let i=0;i<20&&stable<2;i++){
+      const n=await evalJs(`return (typeof MODS!=='undefined')?MODS.reduce((a,m)=>a+((m.tabs||[]).length),0):0`);
+      if(n===prev&&n>0)stable++; else stable=0;
+      prev=n; await sleep(300);
+    }
+  };
   return {evalJs, open, close:()=>{ws.close();chrome.kill()}};
 }
 

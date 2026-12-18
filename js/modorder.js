@@ -1,22 +1,23 @@
 /* ============================================================
    ترتيب الموديولات والتابات في مكان واحد
    ------------------------------------------------------------
-   كل وحدة ليها ترتيب منطقي: الأساسي الأول، المستندات بعده،
-   الأصول والفترات في النص، والتقارير والإعدادات في الآخر.
-   أي تاب مش مذكور بيتحط في الآخر بدل ما يضيع، وأي تاب مستثنى
-   (DIET_KEEP) بيبقى ظاهر في الشريط مش جوه «المزيد».
+   الترتيب مأخوذ من أطلس Pioneers (٤٣٩ شاشة) على النطاق المقفول:
+   بيانات أساسية → مستندات → أصول → تقارير.
+   الجدول الكامل بأرقام الشاشات في docs/PIONEERS_ORDER.md
+   اللي بايونيرز رتّبه بقائمة مش مسار عمل (فاتورة قبل أمر،
+   مجموعات أصناف قبل أصناف) سيبنا مسار العمل وشرحناه هناك.
    ============================================================ */
 const MOD_ORDER={
-  acc:['coa','je','ev','rv','chq','ch','tr','rec','cc',
-       'fa','fabuy','dep','deprun','disp',
-       'openbal','periods','cl','match','bank','ccp','expc','approvals','acfg',
+  acc:['coa','cc','ch','je','openbal','rv','tr','ev','rec','expc','match',
+       'fa','fabuy','dep','deprun','disp','chq','bank',
+       'periods','cl','ccp','approvals','acfg',
        'ledger','tb','is','bs','cf','farg','fadep','fanbv','vatr','tax'],
-  sales:['cu','sq','so','dd','si','sr','cn','col','pl','rp','prd','srep','scfg','cs'],
-  pur:['vn','pq','pqc','po','grn','pi','pr','pan','pay','vpl','prep','pcfg','vs'],
-  inv:['it','ig','igbal','wh','loc','lots','bal','kart','val','mv','wt','adj','ro','irep','ad'],
-  hr:['em','dp','at','sh','lv','pa','av','pb','co','in','reg','run'],
+  sales:['cu','pl','sq','so','dd','si','cn','eta','col','rp','srep','cs','prd','prodmargin','scfg','adv'],
+  pur:['vn','pq','pqc','po','grn','pi','pan','pay','vpl','prep','pmatch','reorder','pcfg','vs'],
+  inv:['it','ig','igbal','wh','loc','lots','bal','kart','mv','wt','adj','ad','val','ro','irep','stockage'],
+  hr:['dp','em','co','at','sh','reg','lv','lvapp','av','pb','pa','run','slip','in'],
   cmp:['prof','br','fy','pd','cur','ug','us'],
-  rep:['r1','r2','r3','r4','r5','r6','r7','bal','dyn'],
+  rep:['stmtC','stmtV','age','vat','r7','rb'],
   sys:['company','users','stypes','sinv','sui','shr','stax','sprint','ssec','sloc','logs','bk','cfields','clients','billing','lic']
 };
 /* أسماء أوضح للشاشات اللي محمد طلبها بالاسم */

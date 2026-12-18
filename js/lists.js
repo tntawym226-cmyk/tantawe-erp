@@ -333,7 +333,8 @@ function validateRecordRow(tb,fs,row){
   const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
   const isDocTab=!!tb.num||['invoices','bills','vouchers','journal','stockMoves','attendance','leaves','loans'].indexOf(tb.coll)>=0;
   for(const f of fs){
-    if(f.t==='n'&&f.k!=='disc'){
+    /* العملة رقم زي أي رقم: الحقل المالي السالب مرفوض برضه (كان بينفلت من الفحص) */
+    if((f.t==='n'||f.t==='c')&&f.k!=='disc'){
       const raw=row[f.k];
       if(raw===''||raw==null)continue;
       const v=+raw;
