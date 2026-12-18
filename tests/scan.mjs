@@ -1,0 +1,147 @@
+// مسح كل شاشة في كل موديول: مفيش كود HTML ظاهر كنص، ولا undefined/NaN،
+// ولا كارت فاضي، ولا قايمة منسدلة فاضية.
+//
+//   node tests/scan.mjs                     # كل الشاشات
+//   node tests/scan.mjs --prove             # بيحط العيوب بنفسه ويتأكد إن المسح بيمسكها
+//   node tests/scan.mjs --url=http://localhost:8899/index.html
+//
+// الحاجة اللي بتمسك عيب اليوم: <option> فيه أيقونة SVG مهرّبة بتظهر كنص
+// (<svg class="ic-svg sm" ...>) جوه القايمة المنسدلة.
+import { spawn } from 'child_process';
+import http from 'http';
+
+const args = process.argv.slice(2);
+const PROVE = args.includes('--prove');
+const URL_ = (args.find(a => a.startsWith('--url=')) || '').split('=')[1] || 'http://localhost:8899/index.html?demo=1';
+const PORT = 9700 + Math.floor(Math.random() * 200);
+const chrome = spawn('/usr/bin/google-chrome', ['--headless=new','--no-sandbox','--disable-gpu','--hide-scrollbars','--window-size=1440,900',
+  `--remote-debugging-port=${PORT}`,'--user-data-dir=/tmp/cdp-scan-'+PORT,'about:blank'], { stdio: 'ignore', env: {...process.env, TZ:'Africa/Cairo'} });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const getJSON = path => new Promise((res, rej) => {
+  http.get({ host: '127.0.0.1', port: PORT, path }, r => { let d=''; r.on('data',c=>d+=c); r.on('end',()=>{try{res(JSON.parse(d))}catch(e){rej(e)}}); }).on('error', rej);
+});
+
+// بيتقرأ جوه الصفحة: بيرجع قايمة العيوب في #main الحالي
+const SCAN = `
+  const bad=[];
+  const main=document.getElementById('main');
+  if(!main) return [{kind:'no-main',where:'#'}];
+  const txt=(main.innerText||'');
+  if(txt.indexOf('<svg')>=0) bad.push({kind:'svg-as-text',where:'نص الشاشة'});
+  if(txt.indexOf('undefined')>=0) bad.push({kind:'undefined',where:'نص الشاشة'});
+  if(txt.indexOf('NaN')>=0) bad.push({kind:'NaN',where:'نص الشاشة'});
+  if(txt.indexOf('[object Object]')>=0) bad.push({kind:'object-object',where:'نص الشاشة'});
+  [...main.querySelectorAll('option')].forEach(o=>{
+    const t=o.textContent||'';
+    if(t.indexOf('<')>=0||t.indexOf('>')>=0) bad.push({kind:'markup-in-option',where:(o.parentElement&&(o.parentElement.id||o.parentElement.className)||'select')+' :: '+t.replace(/\\s+/g,' ').slice(0,60)});
+    if(t.indexOf('undefined')>=0) bad.push({kind:'undefined-in-option',where:t.replace(/\\s+/g,' ').slice(0,60)});
+  });
+  [...main.querySelectorAll('.card')].forEach((c,i)=>{
+    if(!(c.innerText||'').trim()) bad.push({kind:'empty-card',where:'كارت رقم '+(i+1)+' '+(c.className||'')});
+  });
+  [...main.querySelectorAll('select')].forEach(s=>{
+    if(s.disabled||s.getAttribute('data-ok1')) return;
+    if(s.options.length===0) bad.push({kind:'empty-select',where:(s.id||s.className||'select')+' (صفر اختيارات)'});
+    else if(s.options.length===1&&!s.options[0].value) bad.push({kind:'empty-select',where:(s.id||s.className||'select')+' (عنوان بس)'});
+  });
+  return bad;
+`;
+
+async function page(){
+  let target=null;
+  for(let i=0;i<80;i++){ try{ const l=await getJSON('/json/list'); target=l.find(t=>t.type==='page'); if(target)break }catch(e){} await sleep(200) }
+  if(!target) throw new Error('chrome did not start');
+  const ws=new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise(r=>ws.addEventListener('open',r));
+  let id=0; const pending=new Map();
+  ws.addEventListener('message',ev=>{const m=JSON.parse(ev.data); if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id)}});
+  const send=(method,params={})=>new Promise(res=>{const i=++id;pending.set(i,res);ws.send(JSON.stringify({id:i,method,params}))});
+  const evalJs=async expr=>{
+    const r=await send('Runtime.evaluate',{expression:`(async()=>{${expr}})()`,awaitPromise:true,returnByValue:true});
+    if(r.result&&r.result.exceptionDetails){const d=r.result.exceptionDetails;throw new Error((d.exception&&d.exception.description)||d.text)}
+    return r.result&&r.result.result?r.result.result.value:null;
+  };
+  const open=async()=>{ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+    await send('Page.navigate',{url:URL_}); await sleep(2800); };
+  return {evalJs, open, close:()=>{ws.close();chrome.kill()}};
+}
+
+async function main(){
+  const p=await page();
+  let fails=0;
+  const line=(ok,msg)=>{ console.log((ok?'✔ ':'✘ ')+msg); if(!ok)fails++; };
+
+  await p.open();
+  const screens = await p.evalJs(`
+    const list=[];
+    (typeof MODS!=='undefined'?MODS:[]).forEach(m=>(m.tabs||[]).forEach(t=>list.push([m.id,t.id])));
+    return list;`);
+  console.log('شاشات هتتمسح: '+screens.length);
+
+  const broken=[];
+  for(const pair of screens){
+    const mod=pair[0], tab=pair[1];
+    let res=null;
+    try{
+      res=await p.evalJs(`
+        try{ go('${mod}','${tab}'); }catch(e){ return [{kind:'go-threw',where:String(e).slice(0,80)}] }
+        await new Promise(r=>setTimeout(r,320));
+        ${SCAN}`);
+    }catch(e){ res=[{kind:'scan-threw',where:String(e).slice(0,120)}]; }
+    if(res&&res.length) broken.push({screen:mod+'/'+tab, issues:res});
+  }
+  if(broken.length){
+    console.log('— شاشات فيها عيوب: '+broken.length);
+    broken.slice(0,40).forEach(b=>console.log('   '+b.screen+' → '+b.issues.map(i=>i.kind+' ['+i.where+']').join(' | ')));
+  }
+  line(broken.length===0, '١) كل الشاشات نضيفة: مفيش <svg> كنص، ولا undefined/NaN، ولا كارت فاضي، ولا قايمة فاضية ('+screens.length+' شاشة، '+broken.length+' فيها عيوب)');
+
+  // ---- الحاجات اللي عايزين نتأكد إنها موجودة أصلاً (مسح بيعدّي على شاشة فاضية ميفيدش) ----
+  const coverage = await p.evalJs(`
+    const opts=[]; let screensWithSelect=0;
+    for(const m of (typeof MODS!=='undefined'?MODS:[])){
+      for(const t of (m.tabs||[])){
+        try{ go(m.id,t.id) }catch(e){ continue }
+        await new Promise(r=>setTimeout(r,120));
+        const main=document.getElementById('main');
+        const sels=main?main.querySelectorAll('select'):[];
+        if(sels.length) screensWithSelect++;
+        sels.forEach(s=>opts.push(s.options.length));
+      }
+    }
+    return {screensWithSelect, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0)};`);
+  line(coverage.screensWithSelect>10 && coverage.selects>30,
+    '٢) المسح شاف قوايم فعلاً: '+coverage.screensWithSelect+' شاشة فيها قوايم، '+coverage.selects+' قايمة، '+coverage.optsSum+' اختيار');
+
+  if(PROVE){
+    // بنحط العيوب بإيدينا ونشوف المسح بيمسكها
+    const proveRes = await p.evalJs(`
+      go('rep','rb'); await new Promise(r=>setTimeout(r,400));
+      const out={};
+      const before=(function(){${SCAN}})();
+      out.before=before.length;
+      const sel=document.querySelector('#main select');
+      if(sel) sel.insertAdjacentHTML('beforeend','<option value="x">&lt;svg class="ic-svg sm"&gt; الدفعات&lt;/option&gt;</option>');
+      const h=document.querySelector('#main .card h3');
+      if(h) h.insertAdjacentText('beforeend',' undefined');
+      const card=document.createElement('div'); card.className='card'; document.getElementById('main').appendChild(card);
+      const empty=document.createElement('select'); document.getElementById('main').appendChild(empty);
+      await new Promise(r=>setTimeout(r,60));
+      const after=(function(){${SCAN}})();
+      out.kinds=after.map(i=>i.kind);
+      out.after=after.length;
+      return out;`);
+    const caught = (k)=> (proveRes.kinds||[]).includes(k);
+    line(proveRes.before===0 && proveRes.after>=4,
+      '٣) العيوب المزروعة اتلقطت: '+proveRes.before+' قبل → '+proveRes.after+' بعده');
+    line(caught('markup-in-option'), '٤) اتلقط markup جوه <option> (عيب النهاردة)');
+    line(caught('undefined'), '٥) اتلقط undefined في النص');
+    line(caught('empty-card'), '٦) اتلقط كارت فاضي');
+    line(caught('empty-select'), '٧) اتلقطت قايمة منسدلة فاضية');
+  }
+
+  p.close();
+  console.log(fails?('فشل '+fails+' فحص'):'كله عدّى');
+  process.exit(fails?1:0);
+}
+main().catch(e=>{ console.error('crash: '+(e&&e.message)); process.exit(1) });

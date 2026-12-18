@@ -195,7 +195,7 @@ const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',sh
   crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};
 /* تاب نادر = تحت «المزيد» · تاب مخفي = مش ظاهر خالص لكن لسه بيتفتح بالكود.
    الاستثناءات دي محمد طلبها ظاهرة دايمًا. */
-const DIET_KEEP=['fy','pd','pl','lots','deprun','cc'];   /* استثناءات محمد: ظاهرة دايمًا */
+const DIET_KEEP=['fy','pd','pl','lots','deprun','cc','fa','fabuy','dep','disp','periods','kart','igbal','pqc'];   /* استثناءات محمد: ظاهرة دايمًا */
 /* تاب مستثنى = ظاهر دايمًا: لا مخفي ولا جوه «المزيد»، في أي وحدة */
 function tabIsMore(m,t){
   const rare=RARE_TABS[m.id]||[];

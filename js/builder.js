@@ -82,11 +82,12 @@ function rbView(){
     <div class="ai-lim" style="margin:0 0 12px">${T('اختار الجدول والأعمدة والشروط من القوايم اللي تحت. مفيش كتابة كويري، فمستحيل تقرير يقرأ حاجة مش مسموح بيها.','Pick the table, the columns and the conditions from the lists below. There is no query to type, so a report cannot reach anything it is not allowed to.')}</div>
     <div class="grid">
       <div><label>${T('الجدول','Table')}</label><select id="rb_coll" class="inp">
-        <option value="">${T('— اختار جدول —','— pick a table —')}</option>
-        ${tables.map(x=>`<option value="${x.coll}" ${x.coll==RB.coll?'selected':''}>${esc(iconOf(x.icon))} ${esc(L(x.label))}</option>`).join('')}
+        <option value="">${T('— اختار جدول —','— pick a table —')} (${tables.length})</option>
+        ${tables.map(x=>`<option value="${x.coll}" ${x.coll==RB.coll?'selected':''}>${esc(L(x.label))}</option>`).join('')}
       </select></div>
-      <div><label>${T('اسم التقرير','Report name')}</label><input id="rb_name" class="inp" value="${esc(RB.name)}" placeholder="${T('مثال: أرصدة الأصناف','e.g. stock on hand')}"></div>
+      <div><label>${T('اسم التقرير','Report name')}</label><input id="rb_name" class="inp" value="${esc(RB.name)}" placeholder="${T('اكتب اسم التقرير، مثال: أرصدة الأصناف','Type a report name, e.g. stock on hand')}"></div>
     </div>
+    <div class="cmuted" style="font-size:11.5px;margin-top:8px">${T('فيه','There are')} <b>${tables.length}</b> ${T('جدول متاح، منها:','tables available, e.g.:')} ${tables.slice(0,8).map(x=>esc(L(x.label))).join(' · ')} …</div>
     ${t?`
     <div style="margin-top:14px"><label>${T('الأعمدة','Columns')}</label>
       <div class="rb-chks">${chips(t.fields)}</div>
@@ -123,10 +124,10 @@ function rbView(){
     ${RB.msg?`<div class="ob-ok" style="margin-top:10px">${esc(RB.msg)}</div>`:''}
   </div>
   ${saved.length?`<div class="card"><h3>📁 ${T('تقارير محفوظة','Saved reports')}</h3>
-    ${saved.map(({r,i})=>r.coll?`<div class="rb-saved"><div><b>${esc(r.name)}</b><span class="cmuted"> · ${esc(L((rbTable(r.coll)||{}).label||r.coll))}${r.group?' · '+T('تجميع','grouped'):''}</span></div>
+    ${saved.map(({r,i})=>r.coll?`<div class="rb-saved"><div><b>${esc(r.name||T('تقرير بدون اسم','Untitled report'))}</b><span class="cmuted"> · ${esc(L((rbTable(r.coll)||{}).label||r.coll))}${r.group?' · '+T('تجميع','grouped'):''}</span></div>
       <div style="display:flex;gap:6px"><button class="btn sec" style="padding:5px 10px" onclick="rbOpen(${i})">${T('افتح','open')}</button>
       <button class="btn sec" style="padding:5px 10px" onclick="rbDel(${i})">🗑️</button></div></div>`
-      :`<div class="rb-saved"><div><b>${esc(r.name)}</b><span class="cmuted"> · ${T('تقرير قديم بكويري — مش بيتنفّذ خلاص. اعمله من القوايم فوق واحفظه بنفس الاسم.','An old query report - it no longer runs. Rebuild it from the lists above and save it under the same name.')}</span></div>
+      :`<div class="rb-saved"><div><b>${esc(r.name||T('تقرير بدون اسم','Untitled report'))}</b><span class="cmuted"> · ${T('تقرير قديم بكويري — مش بيتنفّذ خلاص. اعمله من القوايم فوق واحفظه بنفس الاسم.','An old query report - it no longer runs. Rebuild it from the lists above and save it under the same name.')}</span></div>
       <div style="display:flex;gap:6px"><button class="btn sec" style="padding:5px 10px" onclick="rbDel(${i})">🗑️</button></div></div>`).join('')}
   </div>`:''}
   <div class="card"><h3>📄 ${T('النتيجة','Result')}</h3><div id="rb_out" class="tw">${RB.result?rbTableHtml():`<div class="cmuted" style="font-size:12px">${T('اختار الجدول والأعمدة وبعدها اضغط شغّل.','Pick a table and columns, then press run.')}</div>`}</div></div>`;

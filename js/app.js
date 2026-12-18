@@ -320,6 +320,7 @@ const MODS=[
  X('fa','الأصول الثابتة','🏢','fixedAssets',[
    t('code','كود الأصل'),
    t('name','اسم الأصل'),
+   s('grp','المجموعة',['أثاث','سيارات','أجهزة','مباني','أخرى']),
    r('acc','حساب الأصل',CO),
    r('depAcc','حساب مجمع الإهلاك',CO),
    r('wh','الموقع / المخزن',WH),
@@ -332,6 +333,9 @@ const MODS=[
    n('accDep','مجمع الإهلاك',0)
  ],{note:'سجل الأصول: بيسجّل بيانات الأصل من غير أي شراء ولا قيد. للشراء الفعلي اللي بيعمل قيد استخدم «شراء أصل ثابت».',noteEn:'The asset register: records the asset itself with no purchase and no entry. For an actual purchase that posts an entry use "Buy a fixed asset".',importFn:'faImportDialog'}),
  X('dep','إهلاك الأصول','📉','depreciations',[r('asset','الأصل',FA),d('dt','التاريخ'),n('amt','قيمة الإهلاك')]),
+ {id:'farg',title:'سجل الأصول',icon:'building',range:true,filters:['from','to'],rep:()=>faRegisterRep()},
+ {id:'fadep',title:'الإهلاك الدوري',icon:'chart',range:true,filters:['from','to'],rep:()=>faDepPeriodRep()},
+ {id:'fanbv',title:'صافي القيمة الدفترية',icon:'scale',rep:()=>faBookRep()},
  X('tax','الضرائب','％','taxes',[t('name','نوع الضريبة'),n('rate','النسبة %'),n('amt','المبلغ')]),
  {id:'cl',title:'إقفال السنة المالية',icon:'🔒',custom:(B)=>closingView(B)},
  {id:'ledger',title:'الأستاذ العام',icon:'📋'},
@@ -902,6 +906,7 @@ function boot(){
      if(u0){authBind(u0);db.authBoundAt=Date.now();try{audit('migrate','auth',String(u0.username),[{k:'bind',from:'',to:'first-load'}])}catch(e){}save()}
    }
  }catch(e){}
+ try{if(typeof applyModuleOrder==='function')applyModuleOrder()}catch(e){}
  applyTabDiet();
  try{relinkJournalRefs()}catch(e){}
  ensureDefaultChannel();
@@ -1423,7 +1428,7 @@ function cfAdminView(B){
   const list=cfFor(cur);
   B.innerHTML=`<div class="card"><h3>🧩 الحقول المخصصة — أضف حقلاً لأي شاشة بدون كود</h3>
    <div class="grid" style="margin-bottom:12px">
-     <div><label>الشاشة</label><select id="cf_ent" class="inp">${ents.map(e=>`<option value="${esc(e.coll)}" ${e.coll==cur?'selected':''}>${iconOf(e.icon)} ${esc(e.label)}</option>`).join('')}</select></div>
+     <div><label>الشاشة</label><select id="cf_ent" class="inp">${ents.map(e=>`<option value="${esc(e.coll)}" ${e.coll==cur?'selected':''}>${esc(e.label)}</option>`).join('')}</select></div>
    </div>
    <form id="cf_add" class="grid">
      <div><label>اسم الحقل</label><input id="cf_label" class="inp" placeholder="مثال: الرقم الضريبي" required></div>

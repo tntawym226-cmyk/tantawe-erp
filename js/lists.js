@@ -105,7 +105,7 @@ function crudView(B,tb){
           if(df)parts.push(`<input type="text" class="inp date-mask" data-iso="${esc2(st.to||'')}" value="${esc2(st.to?dfIsoToMask(st.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:130px" onchange="listFilterSet('${tb.id}','to',this.dataset.iso||'')">`);
           if(sf){
             const opts=[...new Set((db[tb.coll]||[]).map(r=>String(r[sf]||'')).filter(Boolean))].slice(0,20);
-            parts.push(`<select class="inp" style="max-width:150px" onchange="listFilterSet('${tb.id}','status',this.value)"><option value="">${T('كل الحالات','All statuses')}</option>${opts.map(o=>`<option value="${esc2(o)}"${st.status===o?' selected':''}>${esc2(o)}</option>`).join('')}</select>`);
+            parts.push(`<select class="inp" data-ok1="1" style="max-width:150px" onchange="listFilterSet('${tb.id}','status',this.value)"><option value="">${T('كل الحالات','All statuses')}</option>${opts.map(o=>`<option value="${esc2(o)}"${st.status===o?' selected':''}>${esc2(o)}</option>`).join('')}</select>`);
           }
           if(pf){
             const opts=[...new Set((db[tb.coll]||[]).map(r=>String(r[pf]||'')).filter(Boolean))].slice(0,200);
