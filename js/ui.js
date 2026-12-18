@@ -119,6 +119,9 @@ function toast(msg,type,action){
   el.innerHTML=`<span class="tx">${msg}</span>`+(action?`<button>${esc2(action.label)}</button>`:'');
   if(action)el.querySelector('button').onclick=()=>{try{action.fn()}finally{el.remove()}};
   host.appendChild(el);
+  /* سقف ٣ رسايل: الأقدم بيتشال، فالكومة ماتغطّيش نص الشاشة */
+  const all=[...host.querySelectorAll('.toast')];
+  if(all.length>3)all.slice(0,all.length-3).forEach(t=>t.remove());
   const life=action?7000:3600;
   setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .25s';setTimeout(()=>el.remove(),260)},life);
 }

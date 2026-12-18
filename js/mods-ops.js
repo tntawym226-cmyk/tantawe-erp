@@ -352,7 +352,7 @@ function installOpsTabs(){
   if(sales){
     put(sales,{id:'dd',title:'أوامر التسليم',icon:'truck',doc:true,docType:'delivery'},'so');
     put(sales,{id:'prd',title:'كتالوج المنتجات',icon:'box',custom:catalogueView},'invoice');
-    put(sales,{id:'srep',title:'تحليل المبيعات',icon:'chart',custom:salesAnalysisView},'prd');
+    put(sales,{id:'srep',title:'تحليل المبيعات',icon:'chart',chart:true,custom:salesAnalysisView},'prd');
     put(sales,{id:'scfg',title:'إعدادات المبيعات',icon:'settings',settings:'ssales'},'srep');
     sales.sub='العملاء، عروض الأسعار، أوامر البيع والتسليم، الفواتير والتحصيل';
   }
@@ -361,7 +361,7 @@ function installOpsTabs(){
     put(pur,{id:'vpl',title:'قوائم أسعار الموردين',icon:'file',coll:'vendorPrices',fields:[
       r('vnd','المورد',VN),r('item','الصنف',IT),n('price','السعر المتفق عليه'),n('minQty','أقل كمية',1),
       d('validTo','ساري حتى'),t('note','ملاحظات')]},'grn');
-    put(pur,{id:'prep',title:'تحليل المشتريات',icon:'chart',custom:purchaseAnalysisView},'vpl');
+    put(pur,{id:'prep',title:'تحليل المشتريات',icon:'chart',chart:true,custom:purchaseAnalysisView},'vpl');
     put(pur,{id:'pcfg',title:'إعدادات المشتريات',icon:'settings',settings:'spur'},'prep');
     pur.sub='الموردون، عروض الأسعار، أوامر الشراء، الاستلام، الفواتير والمدفوعات';
   }
@@ -374,7 +374,7 @@ function installOpsTabs(){
     put(inv,{id:'ro',title:'قواعد إعادة الطلب',icon:'arrow',coll:'reorderRules',fields:[
       r('item','الصنف',IT),r('wh','المخزن',WH),n('min','الحد الأدنى'),n('max','الحد الأقصى'),
       n('multiple','مضاعف الطلب',1),s('route','طريقة التوريد',['شراء','تحويل بين المخازن'])]},'bal');
-    put(inv,{id:'irep',title:'تقارير المخزون',icon:'chart',custom:inventoryAnalysisView},'val');
+    put(inv,{id:'irep',title:'تقارير المخزون',icon:'chart',chart:true,custom:inventoryAnalysisView},'val');
     inv.sub='الأصناف، المواقع، الدفعات، الأرصدة، الحركة والتقييم';
   }
 

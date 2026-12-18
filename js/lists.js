@@ -567,8 +567,11 @@ function genericTableTools(B,tb){
     <button class="btn sec" onclick="gtPrint(this)">🖨️ ${T('طباعة','Print')}</button>
     <span class="badge" id="${id}_c">${bodyRows().length}</span>
   </div>`;
-  /* رسم بياني بسيط من أعمدة الجدول نفسه (أول عمود = الاسم، آخر عمود رقمي = القيمة) */
+  /* رسم بياني بسيط من أعمدة الجدول نفسه — بس للشاشة اللي بتعلن إنه مفيد (tb.chart===true).
+     الشاشات اللي جدولها هو القايمة نفسها (شيكات، أرصدة، مستخدمين…) مابترسمش: المخطط
+     بيعيد نفس الصفوف كأعمدة فمش بيضيف معلومة وبياخد نص الشاشة. */
   try{
+    if(!(tb&&tb.chart===true))throw 0;
     const head=[...tbl.tHead.rows[0].cells].map(c=>c.innerText.trim());
     const data=bodyRows().slice(0,60).map(r=>{
       const cells=[...r.cells].map(c=>c.innerText.trim());

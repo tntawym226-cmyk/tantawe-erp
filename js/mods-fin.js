@@ -782,7 +782,7 @@ function installFinTabs(){
     put(crm,{id:'act',title:'الأنشطة',icon:'clock',custom:activitiesView},'leads');
     put(crm,{id:'lost',title:'أسباب الخسارة',icon:'close',coll:'lostReasons',fields:[
       t('name','سبب الخسارة'),t('note','ملاحظات')]},'act');
-    put(crm,{id:'crep',title:'تحليل الفرص',icon:'chart',custom:crmAnalysisView},'lost');
+    put(crm,{id:'crep',title:'تحليل الفرص',icon:'chart',chart:true,custom:crmAnalysisView},'lost');
   }
   if(hr){
     put(hr,{id:'lvapp',title:'اعتماد الإجازات',icon:'check',custom:leaveApprovalView},'lv');
