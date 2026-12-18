@@ -1107,4 +1107,6 @@ body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple
   #demoBar{flex-wrap:nowrap}
   /* زرار واتساب العايم كان بيتقطع تحت شريط الديمو — الشريط نفسه فيه نفس اللينك */
   #demoWa{display:none}
+  /* مساحة تحت آخر كارت عشان زرار المساعد ميغطيش محتوى */
+  body{padding-bottom:calc(64px + 56px)}
 }

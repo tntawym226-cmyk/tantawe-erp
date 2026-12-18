@@ -308,6 +308,7 @@ function screenPrint(el){
 
 function render(){
   const m=MODS.find(x=>x.id==view.m), tb=m&&m.tabs.find(x=>x.id==view.t);
+  try{ if(m&&tb&&tb.id)repTouch(m.id,tb) }catch(e){}
   const cr=$1('#crumb');
   if(cr){
     cr.innerHTML=`<a onclick="go()">${T('الرئيسية','Home')}</a>`+
@@ -368,6 +369,20 @@ function home(){
   main.innerHTML=`<div class="apps">${MODS.filter(m=>can(m.id)).map(m=>`<button class="app" style="--c:${m.color}" onclick="go('${m.id}')"><div class="ic">${iconOf(m.icon)}</div><b>${esc2(L(m.name))}</b></button>`).join('')}</div>`;
 }
 
+/* آخر التقارير اللي المستخدم فتحها — بنسجّلها وقت الفتح نفسه */
+function repTouch(mid,tab){
+  if(mid!=='rep'||!tab)return;
+  try{
+    const key='tantawe_rep_recent';
+    let arr=JSON.parse(localStorage.getItem(key)||'[]');
+    arr=arr.filter(x=>x&&x.id!==tab.id);
+    arr.unshift({id:tab.id,title:L(tab.title),when:new Date().toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})});
+    localStorage.setItem(key,JSON.stringify(arr.slice(0,8)));
+  }catch(e){}
+}
+function repRecent(){
+  try{ return JSON.parse(localStorage.getItem('tantawe_rep_recent')||'[]') }catch(e){ return [] }
+}
 function modHome(m){
   const main=$1('#main');
   const tabs=m.tabs.filter(t=>!t.hidden);
@@ -379,7 +394,24 @@ function modHome(m){
   <div class="tiles" style="--c:${m.color}">${prim.map(t=>
     `<button class="tile" style="--c:${m.color}" onclick="go('${m.id}','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div>
   ${extra.length?`<div class="more-tabs"><span class="mt-lb">${T('شاشات إضافية','More screens')}</span>
-    <div class="mt-list">${extra.map(t=>`<button onclick="go('${m.id}','${t.id}')">${esc2(L(t.title))}</button>`).join('')}</div></div>`:''}`;
+    <div class="mt-list">${extra.map(t=>`<button onclick="go('${m.id}','${t.id}')">${esc2(L(t.title))}</button>`).join('')}</div></div>`:''}
+  ${m.id==='rep'?repHomeExtra(tabs):''}`;
+}
+/* شاشة التقارير كانت ٦ بلاطات في نص صفحة فاضية — بنحط تحتها آخر اللي فتحته وعدّادين */
+function repHomeExtra(tabs){
+  const rec=repRecent();
+  const last=(db&&(db.updatedAt||db.savedAt))||today();
+  return `<div class="grid2" style="margin-top:14px">
+    <div class="card"><div class="card-h"><h3>${T('آخر التقارير اللي فتحتها','Recently opened reports')}</h3><span class="sp"></span><span class="badge">${rec.length}</span></div>
+      ${rec.length
+        ? `<table class="tbl"><tbody>${rec.slice(0,5).map(r=>`<tr><td><b>${esc2(r.title)}</b></td><td style="text-align:end;color:var(--muted);white-space:nowrap">${esc2(r.when)}</td></tr>`).join('')}</tbody></table>`
+        : `<div class="empty"><div class="e-ic">${icon('chart')}</div><b>${T('لسه مفتحتش تقرير','No report opened yet')}</b><div style="color:var(--muted);font-size:12px;margin-top:5px">${T('افتح أي تقرير من البلاطات اللي فوق وهتلاقيه هنا','Open any report above and it will show here')}</div></div>`}
+    </div>
+    <div class="card"><div class="card-h"><h3>${T('نظرة سريعة','At a glance')}</h3></div>
+      <div style="display:flex;flex-direction:column;gap:12px;padding:6px 2px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>${T('تقارير متاحة','Reports available')}</span><b class="mono">${tabs.length}</b></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>${T('آخر تحديث للبيانات','Data last updated')}</span><b class="mono">${esc2(String(last).slice(0,10))}</b></div>
+      </div></div></div>`;
 }
 
 /* ---------- navigation helpers ---------- */

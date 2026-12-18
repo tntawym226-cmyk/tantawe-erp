@@ -48,7 +48,16 @@ function demoData(){
         const m=ETA_UNITS.find(x=>String(x.ar||'').indexOf(key)>=0)||ETA_UNITS[0];
         return m.c+' — '+m.ar;
       };
-      d.items.forEach(i=>{ if(!i.codeType)i.codeType='EGS'; if(!i.etaUnit)i.etaUnit=pick(i.unit) });
+      d.items.forEach(i=>{
+        if(!i.codeType)i.codeType='EGS';
+        /* وحدة البوابة لازم تطابق وحدة الصنف. لو مفيش كود بيفسّرها، بنغيّر وحدة الصنف
+           نفسها لوحدة البوابة بدل ما نسيب تناقض (لفة مقابل قطعة) في نفس السطر. */
+        const ar=String(i.unit||'').trim();
+        const exact=ETA_UNITS.find(x=>String(x.ar||'').trim()===ar);
+        if(exact){ i.etaUnit=exact.c+' — '+exact.ar; return }
+        const m=ETA_UNITS.find(x=>String(x.ar||'').indexOf(ar.slice(0,2))>=0)||ETA_UNITS[0];
+        i.etaUnit=m.c+' — '+m.ar; i.unit=m.ar;
+      });
     }
   }catch(e){}
   /* the stock the company already had is an opening balance, so the

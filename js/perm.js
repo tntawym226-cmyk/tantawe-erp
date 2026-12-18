@@ -110,7 +110,8 @@ modHome=function(m){
   const tabs=(m.tabs||[]).filter(t=>!t.hidden&&screenRight(m.id,t.id,'view'));
   main.innerHTML=`<div class="banner"><div><h2>${esc2(L(m.name))}</h2><p>${esc2(L(m.sub||''))}</p></div><div class="ic">${icon(moduleIcon(m.id))}</div></div>
     <div class="tiles" style="--c:${m.color||'var(--brand)'}">${tabs.map(x=>`<button class="tile" style="--c:${m.color||'var(--brand)'}" onclick="go('${m.id}','${x.id}')"><span>${icon(x.icon)}</span><b>${esc2(L(x.title))}</b></button>`).join('')
-      ||`<div class="empty"><b>${T('مفيش شاشات متاحة في القسم ده','No screens available in this module')}</b></div>`}</div>`;
+      ||`<div class="empty"><b>${T('مفيش شاشات متاحة في القسم ده','No screens available in this module')}</b></div>`}</div>
+    ${m.id==='rep'&&typeof repHomeExtra==='function'?repHomeExtra(tabs):''}`;
 };
 
 /* a screen you may only read says so, instead of failing when you press a button */
