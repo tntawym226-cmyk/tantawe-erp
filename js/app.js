@@ -202,7 +202,7 @@ const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(type
     if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
   if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
-const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+S().currency;
+const money=n=>{const d=Math.min(4,Math.max(0,+(S().decimals===undefined?2:+S().decimals)));return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+' '+S().currency};
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
 
 /* ---------- تعريف الحقول ---------- */
@@ -317,7 +317,20 @@ const MODS=[
 
 /* ---------- الإعدادات الموسعة ---------- */
 const SET=[
-{id:'general',title:'الإعدادات العامة',icon:'🎛️',f:[t('currency','رمز العملة المعروضة'),t('invFooter','ملاحظة أسفل المستندات'),b('confirmSave','تأكيد منبثق عند حفظ أي مستند')]},
+{id:'general',title:'الإعدادات العامة',icon:'🎛️',f:[
+ t('currency','رمز العملة المعروضة'),
+ s('dateFmt','صيغة التاريخ',['DD/MM/YYYY','YYYY-MM-DD']),
+ d('fyStart','بداية السنة المالية'),
+ s('decimals','عدد الخانات العشرية',['0','1','2','3','4']),
+ r('defWh','المخزن الافتراضي',WH),
+ r('defSalesAcc','حساب المبيعات الافتراضي',CO),
+ r('defPurAcc','حساب المشتريات الافتراضي',CO),
+ r('defTaxAcc','حساب الضريبة الافتراضي',CO),
+ t('unit','الوحدة الافتراضية','قطعة'),
+ t('baseCur','العملة الأساسية'),
+ n('fxRate','سعر الصرف مقابل الجنيه',1),
+ t('invFooter','ملاحظة أسفل المستندات'),
+ b('confirmSave','تأكيد منبثق عند حفظ أي مستند')]},
 {id:'stypes',title:'أنواع المصروفات والإيرادات',icon:'🏷️',f:[],customSettings:typesSettingsView},
 {id:'sacc',title:'إعدادات الحسابات',icon:'🧮',f:[r('revAcc','حساب الإيرادات الافتراضي',CO),r('expAcc','حساب المصروفات الافتراضي',CO),b('autoJournal','قيد تلقائي مع الفواتير'),t('fyStart','بداية السنة المالية (شهر)')]},
 {id:'ssales',title:'إعدادات المبيعات',icon:'🛒',f:[s('salesPay','طريقة الدفع الافتراضية',['آجل','نقدي','تحويل بنكي']),n('maxDisc','أقصى خصم مسموح %'),b('lockPrice','منع تعديل سعر البيع'),b('creditCheck','منع البيع عند تجاوز حد الائتمان'),b('autoInvMove','توليد إذن المخزن (صرف/إضافة) تلقائياً مع الفاتورة')]},
@@ -327,8 +340,24 @@ const SET=[
 {id:'shr',title:'إعدادات الموارد البشرية',icon:'👥',f:[n('workDays','أيام العمل في الشهر'),n('insRate','نسبة التأمينات %'),n('otRate','معدل الإضافي'),b('hrAdj','احتساب السلف والخصومات في المسير')]},
 {id:'stax',title:'إعدادات الضرائب',icon:'％',f:[n('taxRate','نسبة ضريبة القيمة المضافة %'),n('whRate','ضريبة الخصم والإضافة %'),b('taxIncl','الأسعار شاملة الضريبة')]},
 {id:'snum',title:'ترقيم المستندات',icon:'🔢',f:[t('sinvPrefix','بادئة فواتير المبيعات'),t('pinvPrefix','بادئة فواتير المشتريات'),t('docPrefix','بادئة باقي المستندات')]},
-{id:'sprint',title:'إعدادات الطباعة',icon:'🖨️',f:[b('askPrint','سؤال الطباعة بعد كل حفظ'),s('paper','حجم الورق',['A4','A5','إيصال 80mm']),n('copies','عدد النسخ'),b('showLogo','إظهار اسم الشركة بالترويسة')]},
-{id:'ssec',title:'الأمان',icon:'🔐',f:[n('sessionMin','مدة الجلسة (دقيقة)'),n('minPwd','أقل طول لكلمة المرور')]},
+{id:'sprint',title:'إعدادات الطباعة',icon:'🖨️',f:[
+ b('askPrint','سؤال الطباعة بعد كل حفظ'),
+ s('paper','حجم الورق',['A4','A5','إيصال 80mm']),
+ n('copies','عدد النسخ'),
+ b('showLogo','إظهار اسم الشركة بالترويسة'),
+ n('marginMm','هامش الورق (مم)',12),
+ s('logoPos','مكان اللوجو',['يمين','وسط','شمال']),
+ n('logoMm','حجم اللوجو (مم)',18),
+ b('showTaxNo','إظهار الرقم الضريبي في الترويسة'),
+ b('showTaxLine','إظهار سطر الضريبة في المستند'),
+ s('docTemplate','قالب المستند',['كلاسيك','مودرن','مبسط'])]},
+{id:'ssec',title:'الأمان',icon:'🔐',f:[
+ n('sessionMin','مدة الجلسة (دقيقة)'),
+ n('minPwd','أقل طول لكلمة المرور'),
+ n('lockAfter','قفل الحساب بعد كام محاولة فاشلة',5),
+ n('pwdDays','صلاحية كلمة المرور (يوم)',0),
+ b('loginLog','تسجيل كل عملية دخول في سجل العمليات'),
+ b('singleSession','منع تسجيل الدخول من أكتر من جهاز')]},
 {id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[s('lang','اللغة',['العربية (RTL)']),t('tz','المنطقة الزمنية'),s('dateFmt','صيغة التاريخ',['YYYY-MM-DD','DD/MM/YYYY'])]}];
 function b(k,l){return{k,l,t:'b'}}
 /* كل مجموعة إعدادات ليها باب واحد. المجموعات اللي ليها شاشة جوه الموديول
@@ -929,6 +958,7 @@ function setView(B,tb){
   const hint=k=>SET_HINTS[k]?'<div class="set-hint">'+SET_HINTS[k]+'</div>':'';
   const cell=f=>{
     if(f.t=='b')return '<div class="set-cell"><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'>'+esc(f.l)+'</label>'+hint(f.k)+'</div>';
+    if(f.t=='d'){const dv=String(S()[f.k]||'');return '<div class="set-cell"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
     return '<div class="set-cell">'+inp(f,tb,'s_',S()[f.k]??'')+hint(f.k)+'</div>';
   };
   let body='';
@@ -945,7 +975,7 @@ function setView(B,tb){
     body='<div class="grid">'+g.f.map(cell).join('')+'</div>';
   }
   B.innerHTML=`<div class="card"><h3>${iconOf(g.icon)} ${g.title}</h3><form id="sf">${body}<div class="set-actions"><button class="btn">حفظ الإعدادات</button></div></form></div>`;
-  $('#sf').onsubmit=e=>{e.preventDefault();g.f.forEach(f=>{const el=$('#s_'+f.k);S()[f.k]=f.t=='b'?el.checked:f.t=='n'?+el.value:el.value});log('تعديل '+g.title);save();cname.textContent=S().name;alert('تم حفظ الإعدادات وتطبيقها')};
+  $('#sf').onsubmit=e=>{e.preventDefault();g.f.forEach(f=>{const el=$('#s_'+f.k);if(!el)return;S()[f.k]=f.t=='b'?el.checked:f.t=='n'?+el.value:(f.t=='d'?(el.dataset.iso||''):el.value)});log('تعديل '+g.title);save();cname.textContent=S().name;alert('تم حفظ الإعدادات وتطبيقها')};
 }
 
 /* ---------- إعدادات أنواع المصروفات والإيرادات ---------- */
@@ -1166,7 +1196,7 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
 function plainDocHtml(title,body){
-  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':'12mm'}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${S().taxNo?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
+  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':((+S().marginMm||12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
 }
 function printHtml(title,body,chainCall){
   const w=window.open('','_blank');

@@ -218,8 +218,8 @@ function docNew(type,fromDoc){
   /* الاستحقاق = تاريخ الفاتورة المحلي + شروط الدفع، مش Date.now() بتوقيت UTC */
   const due=dueFrom(today(),30);
   DOC={id:n,no:n,type,date:today(),due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
-    warehouse:(db.warehouses[0]||{}).name||'',ref:'',terms:30,pay:'آجل',
-    lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(db.warehouses[0]||{}).name||''}],
+    warehouse:(S().defWh||((db.warehouses[0]||{}).name||'')),ref:'',terms:30,pay:'آجل',
+    lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(S().defWh||((db.warehouses[0]||{}).name||''))}],
     status:'draft',notes:'',source:fromDoc?fromDoc.id:''};
   if(fromDoc){DOC.lines=JSON.parse(JSON.stringify(fromDoc.lines));DOC.partner=fromDoc.partner;DOC.warehouse=fromDoc.warehouse;DOC.ref=fromDoc.no}
   docPaint();
