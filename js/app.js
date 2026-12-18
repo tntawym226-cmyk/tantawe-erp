@@ -1072,7 +1072,58 @@ function exportBk(){
   a.href=URL.createObjectURL(new Blob([JSON.stringify(clean,null,1)],{type:'application/json'}));
   a.download='tantawe-backup-'+today()+'.json';a.click();
 }
-function importBk(el){const f=el.files[0];if(!f)return;f.text().then(x=>{try{db={...seed(),...JSON.parse(x)};save();boot();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح')}})}
+/* استيراد نسخة: معاينة الأول، وبعدين نتأكد إن الكتابة حصلت فعلًا قبل ما نقول «تم» */
+function importBk(el){
+  const f=el.files&&el.files[0]; if(!f)return;
+  f.text().then(txt=>{
+    let data=null;
+    try{data=JSON.parse(txt)}catch(e){toast(T('الملف مش نسخة صالحة','That file is not a valid backup'),'bad');return}
+    if(!data||typeof data!=='object'){toast(T('الملف مش نسخة صالحة','That file is not a valid backup'),'bad');return}
+    const prof=((data.license||{}).profile)||{};
+    const name=(data.settings||{}).name||prof.company||'—';
+    const docs=(data.docs||[]).length, jr=(data.journals||[]).length, cust=(data.customers||[]).length;
+    const when=(data.license&&data.license.savedAt)?new Date(data.license.savedAt).toLocaleString('ar-EG'):'';
+    const mail=String(prof.email||'').trim();
+    const su=(typeof sessGet==='function')?sessGet():null;
+    const sessMail=String((su&&su.user&&su.user.email)||'').trim().toLowerCase();
+    const otherAccount=!!(sessMail&&mail&&mail.toLowerCase()!==sessMail);
+    if(otherAccount){
+      toast(T('الملف ده بتاع حساب تاني (','This file belongs to another account (')+mail+'). '+T('سجّل دخول بالحساب صاحبه الأول.','Sign in with the account that owns it first.'),'bad');
+      el.value='';
+      return;
+    }
+    confirmDialog(T('استيراد نسخة','Import a backup'),
+      `<div style="line-height:1.9">${T('الشركة','Company')}: <b>${esc2(name)}</b><br>
+       ${T('المستندات','Documents')}: <b>${docs}</b> · ${T('القيود','Entries')}: <b>${jr}</b> · ${T('العملاء','Customers')}: <b>${cust}</b>
+       ${when?`<br>${T('تاريخ النسخة','Backup date')}: <b>${esc2(when)}</b>`:''}
+       <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}</div></div>`,
+      ()=>doImport(data), T('استيراد','Import'), 'danger');
+  }).catch(()=>toast(T('مقدرتش أقرا الملف','Could not read the file'),'bad'));
+}
+function doImport(data){
+  const prev=db;
+  const wanted=(data.docs||[]).length;
+  db={...seed(),...data};
+  try{save()}catch(e){}
+  /* التأكيد من التخزين نفسه: لو save() رفضت (دفتر حساب تاني) مفيش حاجة اتكتبت */
+  let stored=null; try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
+  const landed=stored?((stored.docs||[]).length===wanted):false;
+  if(!landed){
+    db=prev;
+    const su=(typeof sessGet==='function')?sessGet():null;
+    const sessMail=String((su&&su.user&&su.user.email)||'').toLowerCase();
+    const fileMail=String((((data.license||{}).profile||{}).email)||'').toLowerCase();
+    if(sessMail&&fileMail&&sessMail!==fileMail){
+      toast(T('الملف ده بتاع حساب تاني — سجّل دخول بالحساب صاحبه الأول.','This file belongs to another account - sign in with the account that owns it first.'),'bad');
+    }else{
+      toast(T('الاستيراد ماتمّش — البيانات زي ما هي','The import did not happen - your data is unchanged'),'bad');
+    }
+    return false;
+  }
+  boot();
+  toast(T('تم الاستيراد: ','Imported: ')+wanted+' '+T('مستند','documents'),'ok');
+  return true;
+}
 function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';save();boot()}}
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
