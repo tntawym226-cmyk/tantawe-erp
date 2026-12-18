@@ -31,7 +31,7 @@ const SCAN = `
   if(txt.indexOf('undefined')>=0) bad.push({kind:'undefined',where:'نص الشاشة'});
   if(txt.indexOf('NaN')>=0) bad.push({kind:'NaN',where:'نص الشاشة'});
   if(txt.indexOf('[object Object]')>=0) bad.push({kind:'object-object',where:'نص الشاشة'});
-  [...main.querySelectorAll('option')].forEach(o=>{
+  [...document.querySelectorAll('option')].forEach(o=>{
     const t=o.textContent||'';
     if(t.indexOf('<')>=0||t.indexOf('>')>=0) bad.push({kind:'markup-in-option',where:(o.parentElement&&(o.parentElement.id||o.parentElement.className)||'select')+' :: '+t.replace(/\\s+/g,' ').slice(0,60)});
     if(t.indexOf('undefined')>=0) bad.push({kind:'undefined-in-option',where:t.replace(/\\s+/g,' ').slice(0,60)});

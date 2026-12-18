@@ -1977,7 +1977,7 @@ function aiShowLog(){
 function aiFieldForm(){
   const ents=cfEntities();
   aiSay('<h4>🧩 إضافة حقل لشاشة</h4>'+
-   '<div class="ai-field"><label>الشاشة</label><select id="af_ent">'+ents.map(e=>'<option value="'+esc(e.coll)+'">'+iconOf(e.icon)+' '+esc(e.label)+'</option>').join('')+'</select></div>'+
+   '<div class="ai-field"><label>الشاشة</label><select id="af_ent">'+ents.map(e=>'<option value="'+esc(e.coll)+'">'+esc(e.label)+'</option>').join('')+'</select></div>'+
    '<div class="ai-field"><label>اسم الحقل</label><input id="af_label" placeholder="مثال: الرقم الضريبي"></div>'+
    '<div class="ai-row2"><div class="ai-field"><label>النوع</label><select id="af_type">'+Object.keys(CF_TYPES).map(k=>'<option value="'+k+'">'+CF_TYPES[k]+'</option>').join('')+'</select></div>'+
    '<div class="ai-field"><label>خيارات (للقائمة)</label><input id="af_opts" placeholder="أ, ب, ج"></div></div>'+
