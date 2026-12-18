@@ -580,7 +580,7 @@ const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 /* ---- tab diet (round 2): hidden from the strip and the module home, still
    reachable by go(m,id) so no existing button turns into a dead end. ---- */
 const HIDDEN_TABS={
-  acc:['match','bank','ccp','expc','tr','approvals','periods','deprun','fabuy','dep','disp','cl'],
+  acc:[],
   sales:['prodmargin','prd','rp','adv','scfg'],
   pur:['vpl','pmatch','prep','reorder','pcfg'],
   inv:['loc','irepo','irep','stockage','ro'],

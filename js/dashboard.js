@@ -319,7 +319,14 @@ function dashHome(){
       <div class="h-num"><span class="hero-num" data-to="${Math.round(salesNow)}">${fmtNum(0)}</span><small>${curSym()}</small></div>
       <div class="h-delta">${chip(dS)} ${dS==null?'':cmpLab}</div>
     </div>
-    <div class="h-spark">${lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:112,mini:true})}</div>
+    <div class="h-spark">${(()=>{
+      /* سبارك لاين بنقطة أو اتنين بيرسم شكل مفلطح بيبان كأن الشاشة فاضية —
+         بنحط جملة مفهومة بدلها لحد ما يبقى فيه ٣ شهور فيها حركة فعلاً */
+      const vals=(mt.sales||[]).map(v=>+v||0);
+      const live=vals.filter(v=>v>0).length;
+      if(live<3)return `<div class="h-empty"><b>${T('لسه مفيش اتجاه','No trend yet')}</b><span>${T('محتاج ٣ شهور فيها حركة عشان أرسم الاتجاه. أول فاتورة هتبان هنا.','Three months with movement are needed before a trend can be drawn. The first invoice shows up here.')}</span></div>`;
+      return lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:112,mini:true});
+    })()}</div>
     <div class="h-acts">
       <button class="btn" onclick="go('sales','si')">${icon('plus')} ${T('فاتورة مبيعات','New invoice')}</button>
       <button class="btn sec" onclick="go('pur','pi')">${T('فاتورة مشتريات','New bill')}</button>

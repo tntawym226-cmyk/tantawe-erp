@@ -15,7 +15,17 @@ function audit(action,coll,id,changes){
 }
 function fLabel(f){return L(f.l)}
 function cellText(f,row){
-  const v=row[f.k];
+  let v=row[f.k];
+  /* القيد اليومي متخزّن بسطور (lines[]) مش خانات مسطحة، فالقايمة كانت بتعرض
+     أعمدة المدين/الدائن/المبلغ/مركز التكلفة فاضية. بنحسبها من السطور. */
+  if((v===undefined||v===null||v==='')&&Array.isArray(row.lines)&&row.lines.length){
+    const sum=k=>row.lines.reduce((a,l)=>a+(+l[k]||0),0);
+    const accs=k=>row.lines.filter(l=>(+l[k]||0)>0).map(l=>l.acc).filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ');
+    if(f.k==='dr')v=accs('dr');
+    else if(f.k==='cr')v=accs('cr');
+    else if(f.k==='amt')v=sum('dr');
+    else if(f.k==='cc')v=(row.lines.find(l=>l.cc)||{}).cc||'';
+  }
   if(v===undefined||v===null||v==='')return '';
   if(f.t=='b')return v?'✓':'';
   if(f.t=='n'||f.t=='c'){
