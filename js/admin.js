@@ -51,6 +51,13 @@ function canDo(mid,action){
   if(!db.session)return true;                   /* مفيش جلسة أصلًا: الشاشة مش بتفتح */
   const u=users.find(x=>x.username===db.session);
   if(!u)return false;                          /* اسم مستخدم غلط = مفيش صلاحيات */
+  /* لو بنسأل عن الشاشة المفتوحة حاليًا، قاعدة الشاشة هي اللي بتحكم —
+     من غير كده تعليم شاشة بالعرض بس ماكانش بيمنع الإضافة والتعديل */
+  try{
+    const cur=(typeof view!=='undefined'&&view&&view.t)?view.t:null;
+    if(cur&&typeof modOf==='function'&&modOf(cur)===mid&&typeof screenRight==='function')
+      return screenRight(mid,cur,action||'view');
+  }catch(e){}
   const r=rightsOf(groupOf(u));
   return !!(r[mid]&&r[mid][action||'view']);
 }

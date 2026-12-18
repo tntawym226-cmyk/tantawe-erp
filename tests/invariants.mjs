@@ -332,6 +332,20 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٣٢) شاشة معاها «عرض» بس: الكتابة عليها مرفوضة (canDo + guardWrite)', `
+    const keepU=db.users, keepG=db.groups, keepS=db.session, keepV=(typeof view!=='undefined')?{...view}:null;
+    db.groups=[...(keepG||[]),{name:'مشاهدة فقط',perms:'sales',screens:{si:{view:true,create:false,edit:false,delete:false}}}];
+    db.users=[...(keepU||[]),{username:'viewer',group:'مشاهدة فقط'}];
+    db.session='viewer'; go('sales','si'); await new Promise(r=>setTimeout(r,200));
+    const v1=canDo('sales','view'), c1=canDo('sales','create'), e1=canDo('sales','edit'), d1=canDo('sales','delete');
+    const g1=guardWrite('create','sales'), g2=guardWrite('delete','sales');
+    db.session='admin'; go('sales','si'); await new Promise(r=>setTimeout(r,120));
+    const c2=canDo('sales','create'), g3=guardWrite('create','sales');
+    db.users=keepU; db.groups=keepG; db.session=keepS;
+    const ok = v1===true && c1===false && e1===false && d1===false && g1===false && g2===false && c2===true && g3===true;
+    return {ok, measured:'مشاهدة فقط على الفاتورة: عرض='+v1+' إضافة='+c1+' تعديل='+e1+' حذف='+d1
+      +' · guardWrite(إضافة)='+g1+' guardWrite(حذف)='+g2+' · المدير: إضافة='+c2+' guard='+g3}`],
+
   ['٣١) مستخدم من غير مجموعة مايشوفش كل حاجة، والمجموعة المحدودة بتحدد شاشاتها', `
     const keepUsers=db.users, keepGroups=db.groups, keepSess=db.session;
     db.groups=[{name:'محاسب',perms:'acc'}];
@@ -737,7 +751,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0||name.indexOf('٣٠')===0||name.indexOf('٣١')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0||name.indexOf('٣٠')===0||name.indexOf('٣١')===0||name.indexOf('٣٢')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

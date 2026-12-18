@@ -6,9 +6,11 @@
 const PT_OPS=[['view','عرض','View'],['create','إضافة','Create'],['edit','تعديل','Edit'],['delete','حذف','Delete']];
 
 function ptState(){
-  if(!window.__pt)window.__pt={mode:'group',group:(db.groups||[])[0]?db.groups[0].name:'',user:(db.users||[])[0]?db.users[0].username:'',q:''};
+  if(!window.__pt)window.__pt={mode:'group',group:(db.groups||[])[0]?db.groups[0].name:'',user:(db.users||[])[0]?db.users[0].username:'',q:'',open:{}};
+  if(!window.__pt.open)window.__pt.open={};
   return window.__pt;
 }
+function ptOpen(mid){ const s=ptState(); s.open[mid]=!s.open[mid]; render() }
 function ptSet(k,v){ const s=ptState(); s[k]=v; render() }
 
 /* الصلاحيات الفعلية لطرف (مجموعة أو مستخدم) على مستوى الشاشة */
@@ -118,17 +120,21 @@ function permTreeView(B,tb){
     const allOn=tabs.every(t=>eff[t.id]&&eff[t.id].ops.view);
     shown+=tabs.length;
     opened+=tabs.filter(t=>eff[t.id]&&eff[t.id].ops.view).length;
+    const onCount=tabs.filter(t=>eff[t.id]&&eff[t.id].ops.view).length;
+    const open=!!ptState().open[m.id]||!!q;
     return `<div class="card tight" style="margin-bottom:8px">
-      <div class="card-h" style="padding:10px 14px">
-        <label class="chk" style="font-weight:800"><input type="checkbox" ${allOn?'checked':''} onchange="ptToggleModule('${m.id}',this.checked)"> ${esc2(L(m.name))}</label>
-        <span class="sp"></span><span class="badge">${tabs.length}</span>
+      <div class="card-h" style="padding:10px 14px;cursor:pointer" onclick="if(event.target.tagName!=='INPUT')ptOpen('${m.id}')">
+        <label class="chk" style="font-weight:800" onclick="event.stopPropagation()"><input type="checkbox" ${allOn?'checked':''} onchange="ptToggleModule('${m.id}',this.checked)"> ${esc2(L(m.name))}</label>
+        <span class="sp"></span>
+        <span class="badge ${onCount?'brand':''}">${onCount} ${T('من','of')} ${tabs.length} ${T('شاشة مفعّلة','screens on')}</span>
+        <span class="badge">${open?'▾':'▸'}</span>
       </div>
-      <div class="table-wrap" style="border:0">
+      ${open?`<div class="table-wrap" style="border:0">
       <table class="tbl compact"><thead><tr><th>${T('الشاشة','Screen')}</th>${PT_OPS.map(([op,ar,en])=>`<th style="text-align:center;width:70px">${T(ar,en)}</th>`).join('')}</tr></thead>
         <tbody>${tabs.map(t=>{const o=(eff[t.id]||{ops:{}}).ops;return `<tr>
           <td style="padding-inline-start:26px">${esc2(L(t.title))}</td>
           ${PT_OPS.map(([op])=>`<td style="text-align:center"><input type="checkbox" ${o[op]?'checked':''} onchange="ptToggle('${m.id}','${t.id}','${op}')"></td>`).join('')}
-        </tr>`}).join('')}</tbody></table></div></div>`;
+        </tr>`}).join('')}</tbody></table></div>`:''}</div>`;
   }).join('');
   B.innerHTML=`${pageHead(T('شجرة الصلاحيات','Permission tree'),
     T('علّم الموديول فيتعلّم كل شاشاته، أو افتحه وشيل شاشة معينة. استثناء المستخدم بيغلب المجموعة.',
