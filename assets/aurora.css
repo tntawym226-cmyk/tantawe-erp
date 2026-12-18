@@ -1090,3 +1090,9 @@ body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple
 .dash-empty{height:100%;min-height:120px;display:flex;flex-direction:column;gap:6px;justify-content:center;text-align:center;border:1px dashed rgba(255,255,255,.14);border-radius:14px;padding:14px 16px}
 .dash-empty b{font-size:13.5px;font-weight:800}
 .dash-empty span{font-size:11.5px;line-height:1.7;color:var(--muted,#9fb3ac)}
+
+/* ===== ٣٩٠: صندوق الشبكة لازم يسمح بالتصغير، والجدول الواسع ياخد سكرول جواه
+   مش يسحب الصفحة كلها (كان بيطلع ٦٧٠px في شاشة ٣٩٠) ===== */
+.grid2>*, .grid3>*, .grid2.even>*, .tw{min-width:0}
+.card{max-width:100%}
+@media (max-width:700px){ .tw{max-width:100%} }

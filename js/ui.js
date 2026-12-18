@@ -348,6 +348,15 @@ function render(){
   initCombos();
   try{ hideForbiddenWrites() }catch(e){}
   try{ labelTableCells(B) }catch(e){}
+  /* أي جدول مش جوه سكرول بيلف في .tw: على ٣٩٠ الجدول الواسع كان بيسحب الصفحة */
+  try{
+    B.querySelectorAll('table.tbl').forEach(t=>{
+      const pa=t.parentElement;
+      if(!pa||pa.classList.contains('tw'))return;
+      const w=document.createElement('div'); w.className='tw';
+      pa.insertBefore(w,t); w.appendChild(t);
+    });
+  }catch(e){}
   try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
   try{licPaint()}catch(e){}
   try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}
