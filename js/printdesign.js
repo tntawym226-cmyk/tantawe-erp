@@ -57,7 +57,19 @@ function prPaint(){
   if(!box)return;
   if(!doc){ box.innerHTML=`<div style="padding:20px;color:#64748b">${T('مفيش مستند من النوع ده لمعاينته — أنشئ مستند واحد وشوفه هنا.','No document of this type yet - create one to preview it here.')}</div>`; return }
   const html=docHtml(doc.id);
-  box.innerHTML=`<iframe srcdoc="${esc2(html)}" style="width:100%;height:520px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>`;
+  /* المعاينة بنفس مقاس الورق الحقيقي، ومتحجّمة لتدخل اللوحة — ممنوع أي قص */
+  const t=tplOf(d.type);
+  const W={'A4':794,'A5':559,'80mm':302}[t.paper]||794;
+  const H=Math.round(W*1.414);
+  const cap=640;
+  const boxW=Math.max(240,(box.clientWidth||560)-16);
+  const scale=Math.min(1,boxW/W);
+  box.innerHTML=`<div style="width:${boxW}px;overflow:hidden;margin:0 auto">
+    <div style="width:${Math.round(W*scale)}px;height:${Math.round(Math.min(H,cap)*1)}px;overflow:hidden">
+      <iframe srcdoc="${esc2(html)}" style="width:${W}px;height:${Math.min(H,cap)}px;border:0;background:#fff;transform:scale(${scale});transform-origin:top right"></iframe>
+    </div>
+    <div style="text-align:center;font-size:11px;color:var(--ink-2);padding:4px 0">${t.paper} · ${Math.round(scale*100)}%</div>
+  </div>`;
   const meta=document.getElementById('pr_meta');
   if(meta)meta.textContent=T('معاينة على: ','Previewing: ')+doc.no;
 }
