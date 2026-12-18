@@ -258,7 +258,11 @@ function statementView(B,tb,side){
     <div class="field"><label>${T('من تاريخ','From')}</label><input class="inp date-mask" type="text" value="${from}" onchange="stmtRange('from',this.value)"></div>
     <div class="field"><label>${T('إلى تاريخ','To')}</label><input class="inp date-mask" type="text" value="${to}" onchange="stmtRange('to',this.value)"></div>
     <div class="field"><label>${T('الرصيد في نهاية الفترة','Balance at the end')}</label>
-      <div style="font-size:20px;font-weight:900;padding-top:4px;color:${bal<0?'var(--bad)':'var(--brand)'}">${money2(bal)}</div></div>
+      <div style="font-size:20px;font-weight:900;padding-top:4px;color:${bal<0?'var(--bad)':'var(--brand)'}">${money2(bal)}</div>
+      ${(()=>{const led=Math.round((typeof lfPartyOpen==='function'?(lfPartyOpen(partner,side)||0):0)*100)/100;
+        const d=Math.round((bal-led)*100)/100; const ok=Math.abs(d)<1;
+        return `<div style="margin-top:4px">${ok?badge(T('مطابق للأستاذ','Ties to the ledger'),'ok'):badge(T('فرق عن الأستاذ: ','Diff vs ledger: ')+money2(d),'warn')}</div>`})()}
+    </div>
   </div>
   <div style="margin-top:10px">${periodChips('stmtPreset',from,to)}</div></div>
   <div class="card tight"><div class="table-wrap" style="border:0">

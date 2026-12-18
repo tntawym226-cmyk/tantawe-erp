@@ -35,10 +35,20 @@ function ccReport(){
 function ccView(B,tb){
   const rows=ccReport();
   const tot=rows.reduce((s,r)=>({rev:s.rev+r.rev,cost:s.cost+r.cost,exp:s.exp+r.exp,net:s.net+r.net,budget:s.budget+r.budget}),{rev:0,cost:0,exp:0,net:0,budget:0});
+  /* المطابقة: مجموع صافي المراكز لازم يساوي صافي الربح في قائمة الدخل */
+  let ccTie='';
+  try{
+    const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():{from:'',to:''};
+    const pnl=Math.round(lfPnl(fy.from,fy.to).net*100)/100;
+    const sum=Math.round(tot.net*100)/100;
+    const d=Math.round((sum-pnl)*100)/100;
+    ccTie=Math.abs(d)<1?badge(T('مطابق لصافي الربح في قائمة الدخل','Ties to the P&L net'),'ok')
+      :badge(T('فرق عن قائمة الدخل: ','Diff vs P&L: ')+money2(d),'warn');
+  }catch(e){}
   B.innerHTML=`${pageHead(T('الربحية حسب مركز التكلفة','Profit by cost centre'),
     T('الإيراد والتكلفة والمصروف لكل مركز، ومقارنة المصروف بالموازنة. المستندات من غير مركز بتظهر في سطر لوحدها.',
       'Revenue, cost and expenses for each centre, against its budget. Documents with no centre show on their own line.'),
-    '', 'coins')}
+    ccTie, 'coins')}
   <div class="kpis">
     <div class="kpi"><small>${T('الإيرادات','Revenue')}</small><b>${money2(tot.rev)}</b></div>
     <div class="kpi"><small>${T('تكلفة المبيعات','Cost of sales')}</small><b>${money2(tot.cost)}</b></div>
