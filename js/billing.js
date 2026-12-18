@@ -66,6 +66,42 @@ const BILL={
     if(typeof toast==='function')toast(T('الاشتراك انتهى — البيانات للقراءة بس. التجديد من «الحساب والمزامنة».','Subscription ended — read only. Renew from the account screen.'),'err');
     return false;
   },
+  /* الباقات اللي صاحب النظام قررها. الأرقام دي **إعداد** بيتخزن في الدفتر
+     (وبيتقرا من السيرفر لو موجود)، مش شرط في الكود: تتعدل من الشاشة.
+     وفي الديمو مابنكتبش سعر خالص — الصفحة العامة والديمو من غير أرقام. */
+  planDefaults(){
+    return [
+      {id:'monthly', label:'اشتراك شهري', price:10, currency:'USD', period:'month'},
+      {id:'lifetime',label:'ترخيص دائم',  price:350,currency:'USD', period:'once'}
+    ];
+  },
+  ensurePlans(){
+    if(typeof DEMO!=='undefined'&&DEMO)return [];
+    db.settings=db.settings||{};
+    const b=db.settings.billing=Object.assign(this.def(),db.settings.billing||{});
+    if(!Array.isArray(b.plans)||!b.plans.length){
+      b.plans=this.planDefaults();
+      if(b.price==null||b.price===''){b.price=b.plans[0].price;b.currency=b.plans[0].currency;b.period=b.plans[0].period}
+      try{if(typeof save==='function')save()}catch(e){}
+    }
+    return b.plans;
+  },
+  plans(){
+    const srv=this.serverBilling();
+    if(srv&&Array.isArray(srv.plans)&&srv.plans.length)return srv.plans;
+    return this.ensurePlans();
+  },
+  planLine(p){
+    const n=Number(p.price);
+    if(!isFinite(n)||n<=0)return T('لسه ما اتحددش','not set');
+    return n.toLocaleString('en-US')+' '+(p.currency||'USD')+' '+this.periodWord(p.period);
+  },
+  setPlan(id,patch){
+    const list=this.plans().map(p=>p.id===id?Object.assign({},p,patch):p);
+    db.settings.billing.plans=list;
+    if(typeof save==='function')save();
+    return list;
+  },
   hasPrice(){const p=this.eff().price;return p!=null&&String(p).trim()!==''&&isFinite(Number(p))&&Number(p)>0},
   periodWord(p){return p==='month'?T('شهريًا','per month'):p==='once'?T('مرة واحدة','one time'):T('سنويًا','per year')},
   priceLabel(){
@@ -237,6 +273,15 @@ const BILL={
         <div class="cmuted" style="font-size:11.5px;margin-top:4px">${T('لو سيبته فاضي، زرار الدفع عند العميل مش هيظهر وهيقول إن اللينك هيوصله.','Left empty, the customer sees no pay button and is told the link will reach them.')}</div></div>
       <div style="margin-top:10px"><label>${T('ملاحظة تظهر للعميل','A note for the customer')}</label>
         <input id="bl_note" class="inp" value="${esc(c.note)}"></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="tbl"><thead><tr>
+        <th>${T('الباقة','Plan')}</th><th>${T('السعر','Price')}</th><th>${T('العملة','Currency')}</th><th>${T('الدورة','Period')}</th><th></th></tr></thead>
+        <tbody>${this.plans().map(p=>`<tr>
+          <td>${esc(p.label)}</td>
+          <td><input class="inp" type="number" step="any" style="max-width:120px" value="${p.price==null?'':esc(p.price)}" onchange="BILL.setPlan('${esc(p.id)}',{price:(this.value===''?null:Number(this.value))});go('sys','billing')"></td>
+          <td>${esc(p.currency||'USD')}</td>
+          <td>${esc(this.periodWord(p.period))}</td>
+          <td class="cmuted">${esc(this.planLine(p))}</td></tr>`).join('')}</tbody></table></div>
+      <div class="cmuted" style="font-size:11.5px;margin-top:4px">${T('دي الأسعار اللي قررتها. عدّلها من هنا — والتعديل بيتحفظ في إعدادات النظام، ولو مسجّل دخول بيتبعت للسيرفر مع الحفظ.','These are your decided prices. Edit them here - they save into the system settings, and go to the server with save when you are signed in.')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button class="btn" onclick="billSave()">💾 ${T('احفظ','save')}</button>
         <span class="cmuted" style="font-size:12px;align-self:center">${T('المعروض للعميل دلوقتي:','What the customer sees now:')} <b>${esc(this.priceLabel())}</b></span>
