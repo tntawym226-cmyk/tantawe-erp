@@ -582,8 +582,8 @@ const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
 const HIDDEN_TABS={
   acc:['match','bank','ccp','expc','tr','approvals','periods','deprun','fabuy','dep','disp','cl'],
   sales:['prodmargin','prd','rp','adv','scfg'],
-  pur:['pq','vpl','pmatch','prep','reorder','pcfg'],
-  inv:['ig','loc','irepo','irep','stockage','ro'],
+  pur:['vpl','pmatch','prep','reorder','pcfg'],
+  inv:['loc','irepo','irep','stockage','ro'],
   hr:['dp','sh','lvapp','slip','pb','in','reg'],
   cmp:['cur'],
   sys:['stypes','sinv','sui','shr','stax','snum','sloc'],

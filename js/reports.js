@@ -191,8 +191,10 @@ function agingView(B,tb){
     /* take it off the newest bucket first, the way an accountant would */
     let left=off;
     for(let i=0;i<x.b.length&&left>0;i++){const take=Math.min(x.b[i],left);x.b[i]-=take;left-=take}
-    x.total=Math.max(0,x.total-off);
-    if(x.total<0.5)delete byPartner[p];
+    /* رصيد الطرف اللي بقى دائن (دفعة مقدمة/إشعار أكتر من المستحق) ميتشالش من
+       التقرير — بيتعرض بالسالب. الشيل هنا كان بيخفي فلوس العميل اللي علينا. */
+    x.total=x.total-off;
+    if(Math.abs(x.total)<0.5)delete byPartner[p];
   });
   const list=Object.values(byPartner).sort((a,b)=>b.total-a.total);
   const colT=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.b[i],0));
@@ -203,13 +205,14 @@ function agingView(B,tb){
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الطرف','Party')}</th><th style="text-align:end">0-30</th><th style="text-align:end">31-60</th>
       <th style="text-align:end">61-90</th><th style="text-align:end">+90</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
-      <tbody>${list.map(x=>`<tr><td><b>${esc2(x.p)}</b></td>${x.b.map(v=>`<td class="num" style="text-align:end">${v?money2(v):'—'}</td>`).join('')}
+      <tbody>${list.map(x=>`<tr${x.total<0?' class="credit-row"':''}><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="cmuted" style="font-size:11px">(${T('رصيد دائن — دفعة مقدمة','credit balance - advance')})</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${v?money2(v):'—'}</td>`).join('')}
         <td class="num" style="text-align:end;font-weight:900">${money2(x.total)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا مستحقات','Nothing outstanding'))}</td></tr>`}</tbody>
       ${list.length?`<tfoot><tr><td>${T('الإجمالي','Total')}</td>${colT.map(v=>`<td class="num" style="text-align:end">${money2(v)}</td>`).join('')}
-        <td class="num" style="text-align:end">${money2(colT.reduce((a,b)=>a+b,0))}</td></tr></tfoot>`:''}
+        <td class="num" style="text-align:end">${money2(list.reduce((a,x)=>a+x.total,0))}</td></tr></tfoot>`:''}
     </table></div></div>`;
   window.__rep={cols:[T('الطرف','Party'),'0-30','31-60','61-90','+90',T('الإجمالي','Total')],rows:list.map(x=>[x.p,...x.b,x.total])};
+  window.__age={total:list.reduce((a,x)=>a+x.total,0),credits:list.filter(x=>x.total<0).reduce((a,x)=>a+x.total,0),parties:list.length};
 }
 function ageSet(s){window.__ageSide=s;render()}
 

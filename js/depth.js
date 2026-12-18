@@ -305,8 +305,11 @@ agingView=function(B,tb){
     let off=notesOff[p]||0; if(!off)return;
     const x=byPartner[p]; let left=off;
     for(let i=0;i<x.b.length&&left>0;i++){const take=Math.min(x.b[i],left);x.b[i]-=take;left-=take}
-    x.total=Math.max(0,x.total-off);
-    if(x.total<0.5)delete byPartner[p];
+    /* الطرف اللي رصيده بقى دائن (دفعة مقدمة أو إشعار أكبر من المستحق) ميتشالش
+       من التقرير — كان الشيل ده بيخفي فلوس العميل اللي علينا ويخلّي الفرق
+       الدائم مع الأستاذ. بيتعرض بالسالب. */
+    x.total=x.total-off;
+    if(Math.abs(x.total)<0.5)delete byPartner[p];
     let rem=off;
     detail.filter(d=>d.p===p).sort((a,b)=>String(b.dt).localeCompare(String(a.dt))).forEach(d=>{
       if(rem<=0)return; const take=Math.min(d.open,rem); d.open=+(d.open-take).toFixed(2); rem-=take;
@@ -316,7 +319,9 @@ agingView=function(B,tb){
   const list=Object.values(byPartner).sort((a,b)=>b.total-a.total);
   const colT=[0,1,2,3].map(i=>list.reduce((s,x)=>s+x.b[i],0));
   /* المطابقة: مجموع الأعمار لازم يساوي أرصدة الأطراف في الأستاذ */
-  const grand=Math.round(colT.reduce((a,b)=>a+b,0)*100)/100;
+  /* الإجمالي لازم يشمل الأرصدة الدائنة كمان، مش الفترات لوحدها */
+  const grand=Math.round(list.reduce((a,x)=>a+x.total,0)*100)/100;
+  const creditsTotal=Math.round(list.filter(x=>x.total<0).reduce((a,x)=>a+x.total,0)*100)/100;
   const control=Math.round((side==='sales'?(db.customers||[]):(db.vendors||[]))
     .reduce((s,x)=>s+(typeof lfPartyOpen==='function'?(lfPartyOpen(x.name,side)||0):0),0)*100)/100;
   const tied=Math.abs(grand-control)<1;
@@ -328,6 +333,7 @@ agingView=function(B,tb){
   <div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
     <div><small style="color:var(--muted);font-weight:800">${T('إجمالي الأعمار','Aging total')}</small><div style="font-size:19px;font-weight:900">${money2(grand)}</div></div>
     <div><small style="color:var(--muted);font-weight:800">${T('أرصدة الأطراف في الأستاذ','Party balances in the ledger')}</small><div style="font-size:19px;font-weight:900">${money2(control)}</div></div>
+    ${creditsTotal?`<div><small style="color:var(--muted);font-weight:800">${T('منها أرصدة دائنة لصالح الأطراف','of which credit balances owed to parties')}</small><div style="font-size:19px;font-weight:900">${money2(creditsTotal)}</div></div>`:''}
     <div style="margin-inline-start:auto">${tieBadge(tied,grand-control,T('مع الأستاذ','with the ledger'))}</div>
   </div>
   <div class="kpis k4">
