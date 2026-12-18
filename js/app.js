@@ -344,6 +344,24 @@ const MODS=[
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
  {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(typeof itemCost==='function'?itemCost(i.name):(i.cost||0)),money((+i.qty||0)*(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0))),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
+ {id:'val',title:'تقييم المخزون',icon:'scale',rep:()=>{
+   const cost=i=>(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0));
+   const rows=(db.items||[]).map(i=>{
+     const q=+i.qty||0, c=cost(i), v=Math.round(q*c*100)/100;
+     return {code:i.code||'',name:i.name||'',wh:i.wh||'—',qty:q,cost:c,val:v};
+   }).filter(r=>Math.abs(r.qty)>0.0001);
+   const total=Math.round(rows.reduce((s,r)=>s+r.val,0)*100)/100;
+   const acc=(db.coa||[]).find(x=>x.name==='المخزون');
+   const accBal=acc?Math.round(accTotalsRange(acc.name,'','').net*100)/100:null;
+   const tied=accBal!==null&&Math.abs(total-accBal)<1;
+   const body=rows.sort((a,b)=>b.val-a.val).map(r=>[
+     r.code,r.name,r.wh,String(r.qty),money2(r.cost),money2(r.val),
+     total?Math.round(r.val/total*1000)/10+'%':'—']);
+   body.push([T('الإجمالي','Total'),'','',String(rows.reduce((s,r)=>s+r.qty,0)),'',money2(total),'100%']);
+   body.push([tied?T('مطابق لحساب المخزون في القيود','Ties to the inventory account'):T('فرق عن حساب المخزون: ','Diff vs inventory account: ')+money2(total-(accBal||0)),
+     '','','','',money2(accBal||0),'']);
+   return{cols:[T('الكود','Code'),T('الصنف','Item'),T('المخزن','Warehouse'),T('الكمية','Qty'),T('تكلفة الوحدة','Unit cost'),T('القيمة','Value'),T('النسبة','Share')],rows:body};
+ }},
  X('ad','أذون الإضافة والصرف','📥','invMoves',[d('dt','التاريخ'),s('type','نوع الإذن',['إذن إضافة','إذن صرف']),r('item','الصنف',IT),r('wh','المخزن',WH),n('qty','الكمية',1),t('note','البيان')],{num:1,pf:'docPrefix'}),
  X('wt','التحويل بين المخازن','🔄','whTransfers',[d('dt','التاريخ'),r('from','من مخزن',WH),r('to','إلى مخزن',WH),r('item','الصنف',IT),n('qty','الكمية',1)],{num:1,pf:'docPrefix'}),
  X('adj','الجرد وتسوية المخزون','📋','adjustments',[d('dt','التاريخ'),r('item','الصنف',IT),n('qty','الرصيد الفعلي بعد الجرد'),t('reason','سبب التسوية')],{num:1,pf:'docPrefix'}),
