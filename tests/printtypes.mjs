@@ -100,22 +100,28 @@ const CHECKS = [
     });
     return {ok: bad.length===0, measured: JSON.stringify({out, bad})}`],
 
-  ['٢) QR على المستندات الضريبية بس، وخيار في المصمم', `
+  ['٢) QR على المستندات الضريبية بس، وخيار في المصمم، ومش بيتطبع من غير رقم ضريبي', `
     const has=h=>String(h).indexOf('class="qr"')>=0;
     const tax=['invoice','bill','credit'], nonTax=['quote','so','po','debit'];
+    /* مستأجر مسجّل رقم ضريبي: رمز على الضريبي بس */
+    S().taxNo='310-123-456'; S().legal='شركة الفحص'; save();
     const r={};
     tax.forEach(t=>r[t]=has(docHtml('PT-'+t)));
     nonTax.forEach(t=>r[t]=has(docHtml('PT-'+t)));
-    /* الخيار في المصمم: نقفله على فاتورة → يختفي، ونفتحه على عرض سعر → يظهر */
     prSetType('invoice'); prSet('qr',false); prSave();
     const off=has(docHtml('PT-invoice'));
     prSetType('quote'); prSet('qr',true); prSave();
-    const onQuote=has(docHtml('PT-quote'));
+    const onQuote=has(docHtml('PT-quote'));       /* مستند مش ضريبي: الخيار مش بيفتحه */
     prSetType('quote'); prSet('qr',false); prSave();
     prSetType('invoice'); prSet('qr',true); prSave();
+    /* من غير رقم ضريبي: مفيش رمز خالص، حتى على فاتورة مبيعات */
+    S().taxNo=''; save();
+    const noTaxInv=has(docHtml('PT-invoice'));
+    const noTaxText=(typeof docQrText==='function')?docQrText(db.docs.find(x=>x.id==='PT-invoice')):'';
+    S().taxNo='310-123-456'; save();
     const okTax=tax.every(t=>r[t]===true), okNon=nonTax.every(t=>r[t]===false);
-    return {ok: okTax&&okNon&&off===false&&onQuote===false,
-      measured: JSON.stringify({byType:r, invoiceAfterOff:off, quoteForcedOn:onQuote})}`],
+    return {ok: okTax&&okNon&&off===false&&onQuote===false&&noTaxInv===false&&noTaxText==='',
+      measured: JSON.stringify({byType:r, invoiceAfterOff:off, quoteForcedOn:onQuote, noTaxInvoiceQR:noTaxInv, noTaxText})}`],
 
   ['٣) حفظ قالب نوع مش بيغيّر طباعة نوع تاني', `
     prSetType('quote'); prSet('marginMm',30); prSet('fontPx',22); prSave();

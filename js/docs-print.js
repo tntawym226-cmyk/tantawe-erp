@@ -201,7 +201,7 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
 <div class="tot">
   <div class="r"><span>${T('الإجمالي قبل الضريبة','Subtotal')}</span><b>${fmtNum(t.untaxed)}</b></div>
   ${t.disc?`<div class="r"><span>${T('الخصم','Discount')}</span><b>- ${fmtNum(t.disc)}</b></div>`:''}
-  <div class="r"><span>${T('ضريبة القيمة المضافة','VAT')} (${fmtNum(st.taxRate||0,0)}%)</span><b>${fmtNum(t.tax)}</b></div>
+  ${t.tax?`<div class="r"><span>${T('ضريبة القيمة المضافة','VAT')} (${fmtNum(numOr(st.taxRate,0),0)}%)</span><b>${fmtNum(t.tax)}</b></div>`:''}
   <div class="r big"><span>${T('الإجمالي','Total')}</span><b>${fmtNum(t.total)} ${esc2(st.currency||'')}</b></div>
 </div>
 <div class="words">${esc2(amountWords(t.total))}</div>
