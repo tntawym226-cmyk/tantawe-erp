@@ -98,7 +98,7 @@ function adoptPendingBook(){
   const b=bookOf(pb.key); if(!b){AUTH.pendingBook=null;authRender();return}
   if(uid)b.ownerUserId=uid;
   try{localStorage.setItem(storeKey(pb.key),JSON.stringify(b))}catch(e){}
-  db=b; db.tenantKey=pb.key; db.session=db.session||'admin';
+  db=b; db.tenantKey=pb.key; db.session=db.session||((db.users&&db.users.length)?null:'admin');
   try{localStorage.setItem(ACTIVE_KEY,pb.key)}catch(e){}
   AUTH.pendingBook=null; AUTH.open=false; save(); boot();
 }
@@ -107,7 +107,7 @@ function pickBook(key){
   const uid=(su&&su.user&&su.user.id)||'', mail=(su&&su.user&&su.user.email)||'';
   const b=bookOf(key); if(!b)return;
   AUTH.pickBook=null; AUTH.open=false;
-  db=b; db.tenantKey=key; db.session=db.session||'admin';
+  db=b; db.tenantKey=key; db.session=db.session||((db.users&&db.users.length)?null:'admin');
   bindBookToUser(key,uid,mail);
   try{localStorage.setItem(ACTIVE_KEY,key)}catch(e){}
   save(); boot();
@@ -120,7 +120,7 @@ function switchBook(key){
     const owner=String(b.ownerUserId||''), bem=String((((b.license||{}).profile||{}).email)||'').toLowerCase();
     if(owner!==uid && !(mail&&bem===mail)){ toast('الدفتر ده مش بتاع الحساب اللي داخل','bad'); return; }
   }
-  db=b; db.tenantKey=key; db.session=db.session||'admin';
+  db=b; db.tenantKey=key; db.session=db.session||((db.users&&db.users.length)?null:'admin');
   try{localStorage.setItem(ACTIVE_KEY,key)}catch(e){}
   save(); toast('اتحوّلت لنشاط: '+((db.settings||{}).name||''),'ok'); boot();
 }
@@ -210,7 +210,7 @@ function ownerName(){
    عليها، لكنها مش كتابة بيانات. الحماية بتتعرف من **مين بينادي** — من الـstack
    — مش من بارامتر يقدر أي حد يبعته. نداء من الـconsole بيدخل باسم دالة مش من
    ملفات البرنامج، فبيترفض. اللستة دي أقصر ما يمكن، وكل اسم فيها ليه سبب. */
-const SYS_WRITERS=['logout','boot','resetAll','snapRestore','cloudApply','cloudPush',
+const SYS_WRITERS=['localSignIn','logout','boot','resetAll','snapRestore','cloudApply','cloudPush',
   'enforceSingleSession','migrateDocs','migratePasswords','reconcileSettlements','relinkJournalRefs',
   'ensureDefaultChannel','linkOrphanAccounts','accAfterSave','applyRemoteBook','loadBook'];
 function sysCaller(){
@@ -865,7 +865,7 @@ function boot(){
    بندبّته مرة واحدة، وبعد كده السجل ثابت — تغيير db.session بعدها مش بيفتح كتابة. */
  try{
    if(!DEMO&&db.users&&db.users.length&&!db.auth&&!db.authBoundAt){
-     const u0=db.users.find(x=>x.username===db.session)||db.users.find(x=>x.owner===true)||db.users[0];
+     const u0=db.users.find(x=>x.username===db.session);
      if(u0){authBind(u0);db.authBoundAt=Date.now();try{audit('migrate','auth',String(u0.username),[{k:'bind',from:'',to:'first-load'}])}catch(e){}save()}
    }
  }catch(e){}
@@ -929,7 +929,7 @@ function boot(){
    }
    if(found){
      /* دفتر الحساب نفسه: يتفتح بشغله، والربط يتسجل على الإيميل المطابق بس */
-     db=found.book; db.tenantKey=found.key; db.session=db.session||'admin';
+     db=found.book; db.tenantKey=found.key; db.session=db.session||((db.users&&db.users.length)?null:'admin');
      bindBookToUser(found.key,sessUid,(sess.user||{}).email);
      try{localStorage.setItem(ACTIVE_KEY,found.key)}catch(e){}
      save();
@@ -937,7 +937,7 @@ function boot(){
      login.classList.toggle('hidden',on2);app.classList.toggle('hidden',!on2);
      if(on2){cname.textContent=S().name;
        who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
-       view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
+       view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
        render();licPaint();cloudSyncOnBoot();}
      return;
    }
@@ -959,7 +959,7 @@ function boot(){
        AUTH.pickBook=better.candidates.map(x=>({key:x.key,name:x.name,docs:x.docs,rows:x.rows}));
        login.classList.add('hidden');app.classList.add('hidden');AUTH.err='';authShow('signin');return;
      }
-     db=better.book; db.tenantKey=better.key; db.session=db.session||'admin';
+     db=better.book; db.tenantKey=better.key; db.session=db.session||((db.users&&db.users.length)?null:'admin');
      bindBookToUser(better.key,sessUid,(sess.user||{}).email);
      try{localStorage.setItem(ACTIVE_KEY,better.key)}catch(e){}
      save();
@@ -972,7 +972,7 @@ function boot(){
  login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
  cname.textContent=S().name;
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
- view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
+ view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
  render();licPaint();cloudSyncOnBoot();
 }
 function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
@@ -2720,7 +2720,7 @@ async function accAfterSignIn(isNew){
   /* مفيش جلسة سحابية خالص (نشاط محلي): منطفيش جلسة موجودة — ده كان بيطفي
      صاحب نشاط لسه مسجّل، وأول كتابة بعدها كانت بتترفض */
   if(!s||!s.user){ save(); return }
-  if(owns) db.session=db.session||'admin';
+  if(owns) db.session=db.session||((db.users&&db.users.length)?null:'admin');
   else if(byMail) db.session=byMail.username;
   else db.session=null;
   if(!db.license)db.license={};

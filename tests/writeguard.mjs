@@ -188,6 +188,29 @@ const CHECKS = [
     return {ok: refusals===0 && d.status==='confirmed' && (+d.total===228) && !!je && rows>0 && afterLogout===null,
       measured: JSON.stringify({refusals, status:d.status, total:d.total, je:!!je, ledgerRows:rows, sessionAfterLogout:afterLogout})}`],
 
+  ['٩) دخول الموظف من شاشة الدخول: جلسته تبقى هو، ومش بتبقى مالك', `
+    __fresh();
+    db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true}];
+    db.groups=[{name:'المدير العام',perms:'all'},{name:'مبيعات',rights:{sales:{view:true,create:true,edit:true,delete:false}}}];
+    db.setupDone=true; db.session='admin'; authBind(db.users[0]); save();
+    const emp={name:'موظف',username:'emp',group:'مبيعات'};
+    await pwdSet(emp,'secret1');
+    db.users.push(emp); save();
+    db.session=null;
+    const el=(id,v)=>{const e=document.createElement('input'); e.id=id; e.value=v; document.body.appendChild(e); return e};
+    el('lu_name','emp'); el('lu_pass','secret1');
+    await localSignIn();
+    const after={session:db.session, auth:db.auth&&db.auth.user};
+    try{ view={m:'sales',t:'si'} }catch(e){}
+    const wa=writeAuthority();
+    /* وكلمة سر غلط مالهاش جلسة */
+    db.session=null;
+    document.querySelector('#lu_pass').value='wrong';
+    await localSignIn();
+    const bad={session:db.session};
+    return {ok: after.session==='emp' && after.auth==='emp' && wa.ok===true && wa.why==='rights' && bad.session===null,
+      measured: JSON.stringify({after, wa, bad})}`],
+
   ['٥) زائر من غير جلسة → مرفوض', `
     __fresh();
     db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true}];
