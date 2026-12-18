@@ -109,6 +109,11 @@ function docHtml(id){
     if(tpl.showTaxNo!==undefined)merged.showTaxNo=tpl.showTaxNo;
     if(tpl.footer!==undefined&&tpl.footer!=='')merged.invFooter=tpl.footer;
     if(tpl.fontPx)merged.fontPx=tpl.fontPx;
+    /* كل مفاتيح القالب بتتنقل، مش لستة مختارة: قالب بيحفظ حاجة والطباعة
+       مابتشوفهاش = وعد مش بيتنفذ */
+    ['qr','showCompany','showAddr','logo','logoPos','logoMm','paper','marginMm','fontPx','footer'].forEach(function(k){
+      if(tpl[k]!==undefined&&tpl[k]!==null&&tpl[k]!=='')merged[k]=tpl[k];
+    });
     merged.__cols=(tpl&&tpl.cols)||null;
     return merged;
   })();
@@ -121,7 +126,7 @@ function docHtml(id){
 @page{size:${st.paper==='A5'?'A5':(String(st.paper||'').indexOf('80')>=0?'80mm 297mm':'A4')};margin:${String(st.paper||'').indexOf('80')>=0?'3mm':(numOr(st.marginMm,12)+'mm')}}
 
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
-body{margin:0 auto;width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};max-width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};box-sizing:border-box;color:#0f1a2b;font-size:${String(st.paper||'').indexOf('80')>=0?'10.5px':(st.paper==='A5'?'11px':'12px')};line-height:${String(st.paper||'').indexOf('80')>=0?'1.5':'1.65'}}
+body{margin:0 auto;font-size:${numOr(st.fontPx,String(st.paper||'').indexOf('80')>=0?10.5:(st.paper==='A5'?11:12))+'px'};width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};max-width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};box-sizing:border-box;color:#0f1a2b;line-height:${String(st.paper||'').indexOf('80')>=0?'1.5':'1.65'}}
 ${narrow?`table.lines{width:100%;table-layout:fixed}table.lines th:nth-child(1),table.lines td:nth-child(1),table.lines th:nth-child(5),table.lines td:nth-child(5),table.lines th:nth-child(6),table.lines td:nth-child(6){display:none}table.lines th,table.lines td{padding:3px 4px !important;font-size:9.5px !important;word-break:break-word}table.lines th:nth-child(2),table.lines td:nth-child(2){width:46%}table.lines th:nth-child(3),table.lines td:nth-child(3){width:14%}table.lines th:nth-child(4),table.lines td:nth-child(4){width:18%}table.lines th:nth-child(7),table.lines td:nth-child(7){width:22%}.meta{flex-direction:column;gap:6px}.meta .box{min-width:0;width:100%;flex:1 1 auto}.tot{font-size:11px}`:''}
 .head{display:flex;${String(st.paper||'').indexOf('80')>=0?'flex-direction:column;gap:6px;':'justify-content:space-between;align-items:flex-start;gap:18px;'}border-bottom:2px solid #0d1727;padding-bottom:12px}
 .co b{font-size:17px;display:block}
@@ -202,6 +207,14 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
 <div class="words">${esc2(amountWords(t.total))}</div>
 ${d.notes?`<div class="notes"><b>${T('ملاحظات','Notes')}:</b> ${esc2(d.notes)}</div>`:''}
 ${(function(){
+  /* رمز الفاتورة الإلكترونية لمستند ضريبي بس: فاتورة مبيعات، فاتورة مشتريات، إشعار دائن.
+     عرض سعر وأمر بيع/شراء مش مستندات ضريبية، فمفيش QR ولا كلام ضريبي عليها. */
+  const taxDoc=(d.type==='invoice'||d.type==='bill'||d.type==='credit');
+  const showQR=(st.qr===undefined)?taxDoc:(st.qr===true&&taxDoc);
+  /* من غير رقم ضريبي متسجل مفيش رمز خالص: رمز برقم فاضي وإجمالي صفر
+     بيوهم إن المستند إلكتروني سليم، وده أسوأ من إنه يختفي */
+  const taxNoNow=String(st.taxNo||'').trim();
+  if(!showQR||!taxNoNow)return '';
   let url=''; try{ url=docQrUrl(d,150) }catch(e){}
   if(!url)return '';
   const t2=(function(){try{return docTotals(d)}catch(e){return {total:0,tax:0}}})();

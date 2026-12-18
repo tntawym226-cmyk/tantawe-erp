@@ -46,6 +46,8 @@ function qrDataUrl(text,size){
 }
 function docQrText(d){
   const st=(()=>{try{return S()}catch(e){return {}}})();
+  /* مستند من غير رقم ضريبي متسجل مالوش رمز: TLV برقم فاضي مش مستند سليم */
+  if(!String(st.taxNo||'').trim())return '';
   const t=(()=>{try{return docTotals(d)}catch(e){return {total:0,tax:0}}})();
   let iso='';
   try{iso=new Date(d.confirmedAt||d.date||Date.now()).toISOString()}catch(e){iso=String(d.date||'')}

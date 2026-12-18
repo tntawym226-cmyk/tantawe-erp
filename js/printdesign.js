@@ -2,30 +2,32 @@
    مصمم الطباعة — قالب لكل نوع مستند، معاينة حية على مستند حقيقي،
    وحفظ لكل مستأجر (الإعداد جوه دفتر المستأجر نفسه).
    ============================================================ */
+/* نفس مفاتيح DOCS بالحرف — أي فرق في الاسم معناه قالب محفوظ مش بيتقرأ */
 const PR_TYPES=[
   ['invoice','فاتورة مبيعات','Sales invoice'],
   ['bill','فاتورة مشتريات','Purchase bill'],
   ['quote','عرض سعر','Quotation'],
-  ['order','أمر بيع','Sales order'],
-  ['return','مرتجع مبيعات','Sales return'],
-  ['credit','إشعار دائن','Credit note'],
-  ['porder','أمر شراء','Purchase order']
+  ['so','أمر بيع','Sales order'],
+  ['credit','إشعار دائن (مرتجع)','Credit note'],
+  ['debit','إشعار مدين (مرتجع شراء)','Debit note'],
+  ['po','أمر شراء','Purchase order']
 ];
 const PR_COLS=[['item','الصنف','Item'],['qty','الكمية','Qty'],['price','السعر','Price'],['disc','خصم','Disc'],['tax','ضريبة','Tax'],['total','الإجمالي','Total']];
 
-function prDefaults(){
+function prDefaults(type){
   const s=(typeof S==='function')?S():{};
   return {
     logo:true, logoPos:'يمين', logoMm:18,
     showCompany:true, showTaxNo:true, showAddr:true,
     paper:s.paper||'A4', marginMm:(typeof numOr==='function'?numOr(s.marginMm,12):12), fontPx:(typeof numOr==='function'?numOr(s.fontPx,12):12),
     footer:(s.invFooter||''), footerAlign:'وسط',
+    qr:(type==='invoice'||type==='bill'||type==='credit'),
     cols:{item:true,qty:true,price:true,disc:true,tax:true,total:true}
   };
 }
 function prAll(){ db.printTpl=db.printTpl||{}; return db.printTpl }
 function tplOf(type){
-  const base=prDefaults();
+  const base=prDefaults(type);
   const saved=(prAll()[type])||{};
   const draft=(window.__prDraft&&window.__prDraft.type===type)?window.__prDraft.tpl:null;
   const t=Object.assign({},base,saved,draft||{});
@@ -79,8 +81,10 @@ function prSave(){
   /* الهامش ومقاس الورق إعداد واحد مش اتنين: تقرير بيتطبع بعد ما المستخدم ظبط
      المصمم لازم يطلع بنفس الهامش اللي المستند بيطلع بيه، وإلا الحقل بيوعد
      بحاجة والطباعة بتعمل حاجة تانية */
+  /* القالب لكل نوع على حدة. الإعدادات العامة بتتغيّر من قالب الفاتورة بس
+     (هو المرجع الافتراضي)، فحفظ قالب عرض سعر مش بيغيّر طباعة الفواتير. */
   try{
-    if(db.settings){
+    if(db.settings&&d.type==='invoice'){
       if(d.tpl.marginMm!==undefined)db.settings.marginMm=+d.tpl.marginMm;
       if(d.tpl.paper)db.settings.paper=d.tpl.paper;
     }
@@ -116,7 +120,7 @@ function prImport(){
       try{
         const j=JSON.parse(String(rd.result||'{}'));
         const type=j.type||prDraft().type, tpl=j.tpl||j;
-        prAll()[type]=Object.assign({},prDefaults(),tpl);
+        prAll()[type]=Object.assign({},prDefaults(type),tpl);
         save(); window.__prType=type; window.__prDraft={type,tpl:JSON.parse(JSON.stringify(prAll()[type]))};
         toast(T('اتستورد القالب','Template imported'),'ok'); render();
       }catch(e){ toast(T('ملف القالب غير صالح','Invalid template file'),'bad') }
@@ -153,6 +157,8 @@ function printDesignView(B,tb){
       ${sw('showCompany',T('اسم الشركة','Company name'))}
       ${sw('showAddr',T('العنوان والتليفون','Address and phone'))}
       ${sw('showTaxNo',T('الرقم الضريبي','Tax number'))}
+      ${sw('qr',T('رمز الفاتورة الإلكترونية (QR)','Electronic invoice QR'))}
+      <div style="color:var(--muted);font-size:11px;margin:-4px 0 8px">${T('بيتطبع على المستندات الضريبية بس: فاتورة مبيعات، فاتورة مشتريات، إشعار دائن.','Only on tax documents: sales invoice, purchase bill, credit note.')}</div>
       <div style="margin:10px 0 4px;font-weight:800;font-size:12.5px">${T('أعمدة الجدول','Table columns')}</div>
       ${PR_COLS.map(([k,ar,en])=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:4px 0">
         <input type="checkbox" ${t.cols[k]?'checked':''} onchange="prSet('cols.${k}',this.checked)"> ${T(ar,en)}</label>`).join('')}
