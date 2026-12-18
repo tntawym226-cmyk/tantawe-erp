@@ -1096,3 +1096,15 @@ body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple
 .grid2>*, .grid3>*, .grid2.even>*, .tw{min-width:0}
 .card{max-width:100%}
 @media (max-width:700px){ .tw{max-width:100%} }
+
+/* ===== الموبايل: التابات صف واحد (النشط + المزيد) وشريط الديمو سطر واحد ===== */
+@media (max-width:700px){
+  .strip{flex-wrap:nowrap;overflow-x:auto;row-gap:0}
+  .strip button{display:none}
+  .strip button.on,.strip .strip-more{display:inline-flex}
+  #demoBar{gap:8px;padding:7px 10px;font-size:12px}
+  #demoBar .demo-long,#demoBar .demo-wa--own,#demoBar>button,#demoBar .demo-short{display:none}
+  #demoBar{flex-wrap:nowrap}
+  /* زرار واتساب العايم كان بيتقطع تحت شريط الديمو — الشريط نفسه فيه نفس اللينك */
+  #demoWa{display:none}
+}
