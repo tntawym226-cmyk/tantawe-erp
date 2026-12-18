@@ -59,6 +59,29 @@ function moduleIcon(id){return MOD_ICON[id]||'box'}
 /* شارة مطابقة واحدة في كل التقارير: كلمة واحدة، وتقلب تحذير بالفرق لما يبقى فيه فرق */
 /* زرار بيعمل كتابة والمستخدم مش مسموح له: يتعطّل من الأول بدل ما يدوس ويترفض.
    بيتعرف من الـonclick نفسه مقابل لستة PERM_WRITE، فالغطاء بيشمل كل الشاشات. */
+/* ---------- جداول الموبايل: كل صف كارت ----------
+   أقل من ٦٤٠ بكسل الجدول بيتقلب كروت (CSS)، والخانة بتعرف اسمها من عنوان
+   عمودها. بنحط الاسم مرة واحدة هنا لكل جدول في النظام، مش في كل شاشة. */
+function labelTableCells(root){
+  let n=0;
+  (root||document).querySelectorAll('table').forEach(function(t){
+    const head=t.tHead&&t.tHead.rows&&t.tHead.rows[t.tHead.rows.length-1];
+    if(!head)return;
+    const labels=[...head.cells].map(c=>(c.innerText||'').replace(/\s+/g,' ').trim());
+    if(!labels.length)return;
+    [...t.tBodies].forEach(function(tb){
+      [...tb.rows].forEach(function(tr){
+        [...tr.cells].forEach(function(td,i){
+          if(td.colSpan>1)return;
+          const lb=labels[i]||'';
+          if(lb&&td.getAttribute('data-l')!==lb){td.setAttribute('data-l',lb);n++}
+        });
+      });
+    });
+  });
+  return n;
+}
+
 function hideForbiddenWrites(root){
   const m=(typeof view!=='undefined'&&view&&view.m)||null;
   if(!m)return 0;
@@ -139,6 +162,7 @@ function openModal(html,opts){
   m.classList.remove('hidden');
   /* أي حقل تاريخ جوه المودال يتظبط على طول — مش بعد دورة الفحص الدورية */
   try{if(typeof dfScan==='function')dfScan(m)}catch(e){}
+  try{if(typeof labelTableCells==='function')labelTableCells(m)}catch(e){}
   m.onclick=e=>{if(e.target===m)closeModal()};
   if(opts.after)setTimeout(()=>opts.after(m),0);
   return m;
@@ -323,6 +347,7 @@ function render(){
   try{screenTools(B,tb)}catch(e){console.error('tools',e)}
   initCombos();
   try{ hideForbiddenWrites() }catch(e){}
+  try{ labelTableCells(B) }catch(e){}
   try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
   try{licPaint()}catch(e){}
   try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}

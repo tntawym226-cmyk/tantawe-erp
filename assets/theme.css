@@ -358,7 +358,8 @@ table.tbl input.inp{min-height:34px;padding:6px 9px;border-radius:9px;font-size:
 #demoBar .demo-wa--own{background:rgba(255,255,255,.1);color:#eaf5f0;border:1px solid rgba(255,255,255,.18)}
 #demoWa{position:fixed;inset-inline-start:16px;bottom:74px;z-index:9997;width:52px;height:52px;border-radius:50%;background:#25D366;color:#062b16;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.55);text-decoration:none}
 #demoWa:active{transform:scale(.96)}
-@media (max-width:520px){#demoWa{width:56px;height:56px}}
+/* على الموبايل الشريط تحت فيه الزرارين، فالزرار العايم بيتشال عشان مايغطيش المحتوى */
+@media (max-width:640px){#demoWa{display:none}}
 body.demo{padding-bottom:54px}
 body.demo .side{height:calc(100vh - 52px)}
 body.demo .work{min-height:calc(100vh - 52px)}
@@ -542,3 +543,30 @@ body.demo .work{min-height:calc(100vh - 52px)}
 .pipe-foot .mono{white-space:nowrap;font-size:10.8px;letter-spacing:-.03em}
 .pipe-foot .badge{font-size:10px;padding:2px 7px;flex:0 0 auto}
 .pipe-card{padding:9px}
+
+/* ============================================================
+   الموبايل: كل جدول بيبقى كروت
+   ------------------------------------------------------------
+   الجدول بعرض ثابت على شاشة ٣٩٠ بيدغدغ الأعمدة واسم الطرف بينزل ٤ سطور.
+   أقل من ٦٤٠ بكسل الصف بيبقى كارت: كل خانة سطر «اسمها … قيمتها»،
+   والمبلغ والزرار في آخر الكارت. ده لكل جداول النظام من مكان واحد.
+   ============================================================ */
+@media (max-width:640px){
+  .table-wrap{overflow-x:visible!important}
+  .table-wrap table,.tw table{display:block;width:100%;border:0;background:none}
+  .table-wrap table thead,.tw table thead{display:none}
+  .table-wrap table tbody,.tw table tbody{display:block}
+  .table-wrap table tr,.tw table tr{display:block;border:1px solid var(--line);border-radius:14px;
+    padding:10px 12px;margin:0 0 10px;background:var(--card,#0d1512)}
+  .table-wrap table td,.tw table td{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    padding:4px 0;border:0;text-align:start!important;white-space:normal!important;font-size:13px}
+  .table-wrap table td:before,.tw table td:before{content:attr(data-l);color:var(--muted);
+    font-size:11.5px;font-weight:700;flex:0 0 auto;max-width:45%}
+  .table-wrap table td:empty,.tw table td:empty{display:none}
+  .table-wrap table td[colspan],.tw table td[colspan]{display:block;text-align:center!important}
+  .table-wrap table td[colspan]:before,.tw table td[colspan]:before{content:none}
+  .table-wrap table td.num,.tw table td.num{font-weight:800;font-size:14px}
+  .table-wrap table td.act,.tw table td.act{flex-wrap:wrap;justify-content:flex-start;padding-top:8px}
+  .table-wrap table td.act:before,.tw table td.act:before{content:none}
+  .table-wrap table td.mono,.tw table td.mono{font-size:12.5px}
+}
