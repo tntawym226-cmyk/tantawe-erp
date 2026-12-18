@@ -8,6 +8,14 @@
 const OC={view:'list',tenants:null,tenant:null,book:null,coll:'',audit:[],err:'',msg:'',busy:false,q:'',edit:null,note:'',demo:null,sub:null,mem:null};
 const ocAllowed=()=>DEMO||!!(typeof OWN!=='undefined'&&OWN.isOwner);
 const ocMoney=v=>typeof money==='function'?money(v):v;
+/* كود المستأجر: العمود code بعد ما يتشغّل tenant_code.sql، وإلا بنبنيه من الـslug
+   بنفس القاعدة (حروف/أرقام كبيرة، 8 خانات) عشان يبقى قابل للقراءة من أول يوم */
+function ocCode(t){
+  t=t||{};
+  if(t.code)return String(t.code);
+  const base=String(t.slug||t.name||'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase().slice(0,8);
+  return base||'TNT';
+}
 
 /* ---------- demo data: three customers so a visitor sees the whole thing ---------- */
 function ocSeedDemo(){
@@ -29,9 +37,9 @@ function ocSeedDemo(){
     vendors:[],channels:[{name:'الخزينة',type:'نقدية',balance:15400}]};
   OC.demo={
     tenants:[
-      {tenant_id:'demo-1',name:(db.settings&&db.settings.name)||'شركة تنتوي',slug:'tantawe',status:'active',books:1,last_change:'2026-12-17T09:20:00',plan:'نسخة كاملة',paid_until:'2027-06-30'},
-      {tenant_id:'demo-2',name:'شركة الدلتا للمقاولات',slug:'delta',status:'active',books:1,last_change:'2026-12-16T15:05:00',plan:'نسخة كاملة',paid_until:'2026-11-30'},
-      {tenant_id:'demo-3',name:'مطعم البركة',slug:'baraka',status:'active',books:1,last_change:'2026-12-11T11:40:00',plan:null,paid_until:null}
+      {tenant_id:'demo-1',code:'TANTAWE',name:(db.settings&&db.settings.name)||'شركة تنتوي',slug:'tantawe',status:'active',books:1,last_change:'2026-12-17T09:20:00',plan:'نسخة كاملة',paid_until:'2027-06-30'},
+      {tenant_id:'demo-2',code:'DELTA',name:'شركة الدلتا للمقاولات',slug:'delta',status:'active',books:1,last_change:'2026-12-16T15:05:00',plan:'نسخة كاملة',paid_until:'2026-11-30'},
+      {tenant_id:'demo-3',code:'BARAKA',name:'مطعم البركة',slug:'baraka',status:'active',books:1,last_change:'2026-12-11T11:40:00',plan:null,paid_until:null}
     ],
     books:{'demo-1':main,'demo-2':second,'demo-3':third},
     audit:[
@@ -88,7 +96,7 @@ function ocPaint(){
 }
 function ocListHtml(){
   const q=(OC.q||'').toLowerCase();
-  const rows=(OC.tenants||[]).filter(t=>!q||String(t.name||'').toLowerCase().includes(q)||String(t.slug||'').toLowerCase().includes(q));
+  const rows=(OC.tenants||[]).filter(t=>!q||String(t.name||'').toLowerCase().includes(q)||String(t.slug||'').toLowerCase().includes(q)||String(ocCode(t)).toLowerCase().includes(q));
   return `<div class="card"><h3>🔐 ${T('عملاء النظام','Customers')}</h3>
     <div class="ai-lim" style="margin:0 0 12px">${T('كل عميل له مساحة معزولة في قاعدة البيانات. من هنا تفتح مساحة أي عميل، تشوف بياناته، وتصحح صف واحد لو لازم — وكل تصحيح بيتسجل باسمك ووقته والقيمة القديمة والجديدة.','Each customer has its own isolated space in the database. From here you open any customer, look at their data, and correct a single row when needed - and every correction is recorded with your name, the time, and the old and new value.')}</div>
     ${OC.err?`<div class="ob-err" style="margin-bottom:10px">${esc(OC.err)}</div>`:''}
@@ -97,9 +105,10 @@ function ocListHtml(){
     <div id="ocSoon"></div>
     <input class="inp" style="max-width:320px" placeholder="${T('دوّر باسم العميل...','search a customer...')}" value="${esc(OC.q)}" oninput="OC.q=this.value;ocPaint()">
     <div class="tw" style="margin-top:12px"><table class="tbl cards"><thead><tr>
-      <th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('الاشتراك','Subscription')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
+      <th>${T('الكود','Code')}</th><th>${T('العميل','Customer')}</th><th>${T('اللينك','Link')}</th><th>${T('الحالة','Status')}</th><th>${T('الاشتراك','Subscription')}</th><th>${T('دفاتر','Books')}</th><th>${T('آخر تغيير','Last change')}</th><th></th>
     </tr></thead><tbody>
     ${rows.length?rows.map(t=>`<tr>
+      <td data-label="${T('الكود','Code')}" dir="ltr"><b class="mono">${esc(ocCode(t))}</b></td>
       <td data-label="${T('العميل','Customer')}"><b>${esc(t.name)}</b></td>
       <td data-label="${T('اللينك','Link')}" dir="ltr" style="font-size:11.5px;color:#64748b">${esc(t.slug||'')}</td>
       <td data-label="${T('الحالة','Status')}"><span class="pill ${t.status==='active'?'on':'off'}">${t.status==='active'?T('مفتوح','active'):T('موقوف','paused')}</span></td>
@@ -109,7 +118,7 @@ function ocListHtml(){
       <td class="acts" data-label="" style="white-space:nowrap"><button class="btn sec" style="padding:5px 10px" onclick="ocOpen('${esc(t.tenant_id)}')">${T('افتح بياناته','open')}</button>
         <button class="btn sec" style="padding:5px 10px" onclick="ocSubEdit('${esc(t.tenant_id)}')">${T('الاشتراك','subscription')}</button>
         <button class="btn sec" style="padding:5px 10px" onclick="ocMemOpen('${esc(t.tenant_id)}')">${T('الأعضاء','members')}</button></td>
-    </tr>`).join(''):`<tr><td colspan="7" class="empty">${T('مفيش عملاء مطابقين','No customers match')}</td></tr>`}
+    </tr>`).join(''):`<tr><td colspan="8" class="empty">${T('مفيش عملاء مطابقين','No customers match')}</td></tr>`}
     </tbody></table></div>
     ${OC.sub?ocSubPanel():''}
     ${OC.mem?ocMemPanel():''}
