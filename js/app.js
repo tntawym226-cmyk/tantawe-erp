@@ -555,6 +555,7 @@ function logout(){
  const keep=db.tenantKey;
  db.session=null; save();
  if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}
+ forgetTenant();   /* الحساب اللي بعده ليه مستأجره هو */
  /* leaving must not leave a pointer behind: the next person opening the browser
     would land inside somebody else's book */
  try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
@@ -2451,11 +2452,28 @@ async function cloudRestoreNow(){
       },T('استعادة','Restore'),'danger');
   }catch(e){toast(T('تعذر الاستعادة: ','Restore failed: ')+e.message,'bad')}
 }
+/* المستأجر بتاع الحساب: بنجيبه مرة واحدة من السيرفر (ensure_my_tenant) وبنبعته
+   مع كل رفع. الاعتماد على التريجر وحده كان بيخلي أي حساب من غير عضوية يفشل بـ42501. */
+let TENANT_CACHE=null, TENANT_UID='';
+async function myTenant(s){
+  const uid=String((s&&s.user&&s.user.id)||'');
+  if(!uid)return null;
+  if(TENANT_CACHE&&TENANT_UID===uid)return TENANT_CACHE;
+  try{
+    const r=await rpc('ensure_my_tenant',{},s.access_token);
+    const t=Array.isArray(r)?r[0]:r;
+    if(typeof t==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)){TENANT_CACHE=t;TENANT_UID=uid;return t}
+  }catch(e){/* الدالة لسه مش متثبتة على القاعدة — التريجر بيملا tenant_id */ }
+  return null;
+}
+function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
 async function cloudPush(){
   const s=await accEnsure();if(!s||!s.user)return false;
   if(OWN.support)return await pushSupport(s);
+  const body={user_id:s.user.id,data:db,updated_at:new Date().toISOString()};
+  const tid=await myTenant(s); if(tid)body.tenant_id=tid;
   await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,prefer:'resolution=merge-duplicates,return=minimal',
-    body:{user_id:s.user.id,data:db,updated_at:new Date().toISOString()}});
+    body:body});
   if(db.license){db.license.syncAt=Date.now();try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   return true;
 }
