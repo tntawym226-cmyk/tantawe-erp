@@ -37,3 +37,49 @@
 
 ### تيست الصلاحيات
 الديمو (`?demo=1`) **مالوش تسجيل دخول** بالتصميم: `save()` بترجع فورًا من غير ما تكتب، و`boot()` بتحط `db.session='admin'`. فأي تيست صلاحيات لازم يتعمل على **مستأجر حقيقي** (`index.html` بدون `demo=1`) مع مستخدمين ومجموعات، وإلا النتيجة بتضلّل. التيستات: `tests/writeguard.mjs` (٨ حالات) لازم تتشغّل بـ`--url=http://localhost:8899/index.html`.
+
+
+## حالة التنفيذ (آخر تحديث: 18 ديسمبر 2026)
+
+### اللي اتنفّذ واتجرّب
+| البند | الحالة | الدليل |
+|---|---|---|
+| نقطة حماية واحدة لكل كتابة (`writeAuthority` في `save()`) | ✅ منشور | `tests/writeguard.mjs` ٩/٩ |
+| المالك بيكتب دايمًا (جلسة سوبابيز أو أول مستخدم داخل بكلمة مروره) | ✅ | writeguard ١ و٨ |
+| الموظف بيكتب حسب شاشته، والصلاحيات من **لقطة وقت الدخول** (`db.auth.rights`) | ✅ | writeguard ٤ و٩ |
+| أي حالة مش معروفة = رفض (مفيش جلسة، جلسة مش معروفة، مفيش سياق شاشة) | ✅ | writeguard ٢ و٣ و٥ |
+| كتابة النظام من لستة مقفولة `SYS_WRITERS` بالـstack، مش ببارامتر | ✅ | writeguard ٧ (`save({sys:true})` مرفوض) |
+| fail-closed في `canDo` · `perms` · `permGroup` · `can` · `guardWrite` | ✅ | مسح ١٥ دالة قرار |
+| الجلسة مش بتتحول لـadmin لدفتر فيه مستخدمين | ✅ | writeguard ٩ + تجربة reload |
+| أزرار الكتابة تتعطّل من الأول لمن مش مسموح له | ✅ | `tests/buttons.mjs` ٣/٣ |
+| استيراد قالب JSON بيتحقق من كل خانة | ✅ | `tests/primport.mjs` ٢/٢ |
+
+### القرار في ١٥ دالة
+`canDo` · `perms` · `rightsOf` · `groupOf` · `permGroup` · `screenRight` · `screenRightG` ·
+`modRightG` · `canScreen` · `can` · `guardWrite` · `permGuardInstall` · `writeAuthority` ·
+`authValid` · `curUser`.
+
+### اللي **لسه مش محمي** — بصراحة
+1. **`localStorage` مباشرة**: أي حد عنده المتصفح يقدر يعدّل الدفتر ويحفظ. الحماية دي بترفع التكلفة على الاستخدام العادي، مش على اللي فاتح devtools.
+2. **مفيش فحص على السيرفر خالص**: الدفتر كله مستند JSON واحد في `workspaces.data`، و`cloudPush` بيرفع المستند بتوكن صاحب الحساب. السيرفر مابيعرفش موظف من مالك.
+3. **مفيش مستوى موظف في قاعدة البيانات**: RLS على `workspaces` شرطه `auth.uid() = user_id` — بيعزل شركة عن شركة، ومش بيعزل موظف عن صاحب الحساب. `supabase/user_rights.sql` مكتوب و**لم يُنفَّذ ولم يُجرَّب**.
+4. **الـEdge Function `book`** مسودة ومش موصولة بأي كود في الواجهة.
+5. **كلمات السر**: hash+salt بعد أول دخول (`pwdSet`)، لكن القديمة النصية بتفضل نص لحد أول دخول ناجح.
+
+### قبل أول عميل
+`supabase/install.sql` لازم يتنفّذ **مرة واحدة** على مشروع Supabase (البرنامج مابيعملش جداول — المفتاح العام مش قادر يعمل DDL). الملف آمن يتنفّذ أكتر من مرة (١١ `create table if not exists` + ١٥ `create or replace function`).
+
+### تشغيل التيستات
+```
+node tests/invariants.mjs                                  # ٢٩ تشييك على ?demo=1
+node tests/writeguard.mjs  --url=http://localhost:8899/index.html   # ٩
+node tests/buttons.mjs     --url=http://localhost:8899/index.html   # ٣
+node tests/onboard.mjs     --url=http://localhost:8899/index.html   # ١
+node tests/primport.mjs    --url=http://localhost:8899/index.html   # ٢
+node tests/printtypes.mjs  --url=http://localhost:8899/index.html   # ٣
+node tests/printmargin.mjs --url=http://localhost:8899/index.html   # ٣
+node tests/counters.mjs    --url=http://localhost:8899/index.html   # ٢
+node tests/ties.mjs        --url=http://localhost:8899/index.html   # ٢
+node tests/dups.mjs
+```
+أي تيست صلاحيات لازم يتشغّل على **مستأجر حقيقي** (بدون `?demo=1`) — الديمو مالوش تسجيل دخول بالتصميم.

@@ -73,7 +73,7 @@ const CHECKS = [
     db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true},
               {name:'قارئ',username:'ro',passHash:'H2',salt:'S2',group:'عرض بس'}];
     db.groups=[{name:'المدير العام',perms:'all'},
-               {name:'عرض بس',rights:{sales:{view:true,create:false,edit:false,delete:false}}}];
+               {name:'عرض بس',rights:{sales:{view:true,create:false,edit:false,delete:false},pur:{view:true,create:false,edit:false,delete:false}}}];
     db.setupDone=true;
     const count=()=>{
       const all=[...document.querySelectorAll('[onclick]')];
@@ -97,7 +97,18 @@ const CHECKS = [
     return {ok: asOwner.addOff===0 && asReader.add>0 && asReader.addOff===asReader.add && asReader.editOff===asReader.edit,
       measured: JSON.stringify({asOwner, asReader})}`],
 
-  ['٢) المالك لسه بيشوف أزراره شغالة (مفيش تعطيل زيادة)', `
+  ['٢) «مستند جديد» في فاتورة المشتريات معطّل لمستخدم عرض-بس', `
+    const find=()=>[...document.querySelectorAll('[onclick]')].filter(e=>String(e.getAttribute('onclick')||'').indexOf('docNew(')===0||String(e.getAttribute('onclick')||'').indexOf('docNew(')>-1);
+    db.session='ro'; authBind(db.users[1]); save();
+    go('pur','pi'); await new Promise(r=>setTimeout(r,400));
+    const ro=find().map(e=>({t:(e.textContent||'').trim().slice(0,20), off:e.getAttribute('disabled')==='disabled'}));
+    db.session='admin'; authBind(db.users[0]); save();
+    go('pur','pi'); await new Promise(r=>setTimeout(r,400));
+    const ow=find().map(e=>e.getAttribute('disabled')==='disabled');
+    return {ok: ro.length>0 && ro.every(x=>x.off===true) && ow.every(x=>x===false),
+      measured: JSON.stringify({asReader:ro, ownerDisabled:ow})}`],
+
+  ['٣) المالك لسه بيشوف أزراره شغالة (مفيش تعطيل زيادة)', `
     go('sales','cu'); await new Promise(r=>setTimeout(r,200));
     const off=[...document.querySelectorAll('[onclick]')].filter(e=>e.getAttribute('disabled')==='disabled').length;
     return {ok: off===0, measured: JSON.stringify({disabledButtons:off})}`]
