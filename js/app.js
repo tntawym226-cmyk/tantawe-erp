@@ -358,12 +358,9 @@ const HIDDEN_TABS={
   sys:['stypes','sinv','sui','shr','stax','snum','sloc'],
   crm:['act','lost','crep']
 };
-function applyTabDiet(){
-  Object.keys(HIDDEN_TABS).forEach(mid=>{
-    const m=MODS.find(x=>x.id===mid); if(!m)return;
-    HIDDEN_TABS[mid].forEach(id=>{const t=(m.tabs||[]).find(x=>x.id===id); if(t)t.hidden=true});
-  });
-}
+/* التطبيق الفعلي في js/ui.js — النسخة القديمة دي كانت بتتلغي (نفس الاسم،
+   والملف اللي بيحمّل بعدها بيكسب) فكانت التابات المخفية بتظهر. سيبنا القايمة
+   HIDDEN_TABS هنا وهي اللي ui.js بيقراها. */
 const visibleTabs=m=>(m.tabs||[]).filter(t=>!t.hidden);
 
 /* ---------- ربط شجرة الحسابات والبيانات ---------- */

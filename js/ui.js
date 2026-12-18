@@ -125,10 +125,19 @@ const RARE_TABS={
 };
 const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',shop:'box2',
   crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};
+/* تاب نادر = تحت «المزيد» · تاب مخفي = مش ظاهر خالص لكن لسه بيتفتح بالكود.
+   الاستثناءات دي محمد طلبها ظاهرة دايمًا. */
+const DIET_KEEP=['fy','pd','pl','lots','run','cc'];
 function applyTabDiet(){
   MODS.forEach(m=>{
-    const rare=RARE_TABS[m.id]; if(!rare)return;
-    m.tabs.forEach(t=>{ t.more=rare.includes(t.id) });
+    const rare=RARE_TABS[m.id];
+    if(rare) m.tabs.forEach(t=>{ t.more=rare.includes(t.id) });
+    const hid=(typeof HIDDEN_TABS!=='undefined'&&HIDDEN_TABS[m.id])||null;
+    if(hid) hid.forEach(id=>{
+      if(DIET_KEEP.indexOf(id)>=0)return;
+      const t=(m.tabs||[]).find(x=>x.id===id);
+      if(t)t.hidden=true;
+    });
   });
   /* one distinct icon per module, so the rail reads at a glance */
   Object.assign(MOD_ICON,NAV_ICONS);
