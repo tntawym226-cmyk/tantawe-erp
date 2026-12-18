@@ -642,6 +642,8 @@ function boot(){
  try{relinkJournalRefs()}catch(e){}
  ensureDefaultChannel();
  linkOrphanAccounts();
+ /* كلمات السر القديمة المكتوبة نص بتتحول هاش أول ما الجهاز يفتح */
+ try{if(typeof migratePasswords==='function')migratePasswords()}catch(e){}
  /* أي تحصيل/دفعة اتسجلت قبل كده من غير توزيع بتتوزّع على الفواتير المفتوحة */
  try{if(typeof reconcileSettlements==='function'&&db&&db.tenantKey&&db.tenantKey!=='pending'&&!DEMO)reconcileSettlements()}catch(e){}
  if(DEMO){
@@ -650,7 +652,7 @@ function boot(){
   ['#login','#onboard','#auth'].forEach(q=>{const e=document.querySelector(q);if(e)e.classList.add('hidden')});
   const ap=document.querySelector('#app');if(ap)ap.classList.remove('hidden');
   document.querySelector('#cname').textContent=S().name;
-  document.querySelector('#who').textContent='👤 '+((db.license.profile&&db.license.profile.person)||'');
+  document.querySelector('#who').textContent='👤 '+((((db.license||{}).profile||{}).person)||'');
   view={m:null,t:null};render();licPaint();
   const lo=document.querySelector('.top button[onclick*="logout"]');
   if(lo){lo.textContent='ابدأ بنشاطك';lo.setAttribute('onclick','demoExit()')}
@@ -700,7 +702,7 @@ function boot(){
      const on2=!!db.session;
      login.classList.toggle('hidden',on2);app.classList.toggle('hidden',!on2);
      if(on2){cname.textContent=S().name;
-       who.textContent='👤 '+((db.license.profile&&db.license.profile.person)||db.session);
+       who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
        view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
        render();licPaint();cloudSyncOnBoot();}
      return;
@@ -735,7 +737,7 @@ function boot(){
  if(!on&&cloudReady()){login.classList.add('hidden');app.classList.add('hidden');authShow('signin');return}
  login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
  cname.textContent=S().name;
- who.textContent='👤 '+((db.license.profile&&db.license.profile.person)||db.session);
+ who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,(+S().sessionMin||60)*60000);
  render();licPaint();cloudSyncOnBoot();
 }
@@ -1059,7 +1061,14 @@ function delCoa(code){
 
 /* ---------- التقارير الديناميكية ---------- */
 function backupView(B){B.innerHTML=`<div class="card"><h3>💾 النسخ الاحتياطي</h3><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportBk()">تصدير نسخة JSON</button><label class="btn sec" style="cursor:pointer">استيراد نسخة<input type="file" accept=".json" hidden onchange="importBk(this)"></label><button class="btn red" onclick="resetAll()">تفريغ النظام</button></div></div>`}
-function exportBk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='tantawe-backup-'+today()+'.json';a.click()}
+function exportBk(){
+  /* ملف النسخة بيتنقل بين الأجهزة، فمينفعش يطلع فيه أي سر: لا كلمات سر ولا هاش */
+  const clean=JSON.parse(JSON.stringify(db));
+  (clean.users||[]).forEach(u=>{delete u.password;delete u.passHash;delete u.salt});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(clean,null,1)],{type:'application/json'}));
+  a.download='tantawe-backup-'+today()+'.json';a.click();
+}
 function importBk(el){const f=el.files[0];if(!f)return;f.text().then(x=>{try{db={...seed(),...JSON.parse(x)};save();boot();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح')}})}
 function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';save();boot()}}
 
@@ -2246,6 +2255,49 @@ async function accEnsure(){
   try{const j=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}});const ns=sessFrom(j);ns.user=ns.user||s.user;sessSet(ns);return ns}
   catch(e){sessSet(null);return null}
 }
+/* ---------- كلمات السر: هاش + salt، مش نص صريح ---------- */
+async function migratePasswords(){
+  if(DEMO)return 0;
+  let n=0;
+  for(const u of (db.users||[])){
+    if(u&&u.password!=null&&String(u.password)!==''&&!u.passHash){ await pwdSet(u,u.password); n++ }
+  }
+  if(n){ try{save()}catch(e){} }
+  return n;
+}
+async function pwdHash(pass,salt){
+  const data=new TextEncoder().encode(String(salt||'')+'|'+String(pass||''));
+  try{
+    const buf=await crypto.subtle.digest('SHA-256',data);
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){ return 'plain:'+String(pass||'') }   /* متصفح قديم: بنرجع للنص بدل ما نقع */
+}
+function newSalt(){try{return crypto.randomUUID().replace(/-/g,'').slice(0,16)}catch(e){return String(Date.now())}}
+async function pwdSet(user,pass){
+  if(!user)return;
+  user.salt=newSalt();
+  user.passHash=await pwdHash(pass,user.salt);
+  delete user.password;
+}
+async function pwdCheck(user,pass){
+  if(!user)return false;
+  if(user.passHash)return (await pwdHash(pass,user.salt))===user.passHash;
+  /* كلمة سر قديمة مكتوبة نص: بنقبلها مرة واحدة وبعدها بقت هاش */
+  if(user.password!=null&&String(user.password)!==''){
+    if(String(user.password)===String(pass)){await pwdSet(user,pass);try{save()}catch(e){};return true}
+  }
+  return false;
+}
+/* دخول بمستخدم محلي داخل نفس النشاط (مش حساب سحابي) */
+async function localSignIn(){
+  const u=String((document.getElementById('lu_name')||{}).value||'').trim();
+  const p=String((document.getElementById('lu_pass')||{}).value||'');
+  const rec=(db.users||[]).find(x=>String(x.username||'').toLowerCase()===u.toLowerCase());
+  if(!rec||!(await pwdCheck(rec,p))){AUTH.err='اسم المستخدم أو كلمة المرور غير صحيحة';authRender();return}
+  AUTH.err='';AUTH.open=false;db.session=rec.username;
+  save();boot();
+  toast(T('أهلاً ','Welcome ')+rec.username,'ok');
+}
 async function accSignIn(email,password){
   const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
   const sess=sessFrom(j);
@@ -2324,7 +2376,15 @@ function accAfterSave(){
 }
 async function accAfterSignIn(isNew){
   const s=sessGet();
-  db.session='admin';
+  /* الجلسة بتيجي من الدور الفعلي: صاحب الدفتر بس هو اللي بيبقى مدير عام.
+     أي حساب تاني على نفس الجهاز لازم يدخل بمستخدم محلي من شاشة الدخول. */
+  const uid=(s&&s.user&&s.user.id)||'';
+  const mail=String((s&&s.user&&s.user.email)||'').trim().toLowerCase();
+  const owns=!!uid&&String(db.ownerUserId||'')===String(uid);
+  const byMail=(db.users||[]).find(u=>String(u.email||'').trim().toLowerCase()&&String(u.email||'').trim().toLowerCase()===mail);
+  if(owns) db.session=db.session||'admin';
+  else if(byMail) db.session=byMail.username;
+  else db.session=null;
   if(!s||!s.user){save();return}
   if(!db.license)db.license={};
   const meta=s.user.user_metadata||{};
@@ -2381,7 +2441,14 @@ function accPaint(state){
 const AUTH={view:'signin',msg:'',err:'',open:false};
 function authShow(v){AUTH.view=v||'signin';AUTH.err='';AUTH.msg='';AUTH.open=true;authRender();boot()}
 function authBack(){AUTH.open=false;AUTH.err='';AUTH.msg='';boot()}
-function accLocalOnly(){if(!db.license)db.license={};db.license.localOnly=true;db.session='admin';AUTH.open=false;save();boot()}
+/* كان باب خلفي: أي حد يفتح البرنامج على جهاز المكتب يدخل مدير عام بضغطة.
+   بقى بيودّي على دخول مستخدم محلي باسم وكلمة سر — مفيش دخول من غير هوية. */
+function accLocalOnly(){
+  if(!db.license)db.license={};
+  db.license.localOnly=true;
+  AUTH.open=true; AUTH.err='';
+  authShow('local');
+}
 function authRender(){
   const lang=obLang(),el=document.querySelector('#auth');if(!el)return;
   const TX=OB_TXT[lang];
@@ -2411,7 +2478,15 @@ function authRender(){
           <button class="btn" onclick="adoptPendingBook()">${T('افتحه','Open it')}</button>
           <button class="btn sec" onclick="AUTH.pendingBook=null;authRender()">${T('لا، ابدأ نضيف','No, start clean')}</button>
         </div></div>`:'')+
+      '<div class="ob-alt"><a onclick="authShow(\'local\')">'+T('الدخول بمستخدم محلي','Sign in with a local user')+'</a></div>'+
       '<div class="ob-alt"><a onclick="authShow(\'invite\')">عندك كود دعوة من الشركة؟</a></div>'+env+'</div>';
+  }else if(AUTH.view=='local'){
+    body='<div class="ob-form"><h2>'+T('دخول مستخدم','User sign-in')+'</h2><p class="sub">'+T('بمستخدم وكلمة سر من داخل النشاط.','With a user and password from inside this activity.')+'</p>'+
+      (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
+      '<div class="ob-field"><label>'+T('اسم المستخدم','Username')+'</label><input id="lu_name" value=""></div>'+
+      '<div class="ob-field"><label>'+T('كلمة المرور','Password')+'</label><input id="lu_pass" type="password" autocomplete="current-password"></div>'+
+      '<button class="btn" style="padding:12px" onclick="localSignIn()">'+T('دخول','Sign in')+'</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'signin\')">'+T('رجوع','Back')+'</a></div>'+env+'</div>';
   }else if(AUTH.view=='invite'){
     body='<div class="ob-form"><h2>كود الدعوة</h2><p class="sub">اكتب الكود اللي وصلك من الشركة، ونربط حسابك ببياناتها.</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+

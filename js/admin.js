@@ -10,7 +10,10 @@ function rightsOf(g){
   const out={};
   MODS.forEach(m=>{
     const on=mods.includes('all')||mods.includes(m.id);
-    out[m.id]={view:on,create:on,edit:on,delete:on};
+    /* الحذف مش جزء من «تعديل»: بيمسح بيانات نهائيًا، فبيبقى للمدير العام
+       إلا لو المجموعة أعطته صلاحية حذف صريحة */
+    const canDel=mods.includes('all')||!!(g&&g.rights&&g.rights[m.id]&&g.rights[m.id].delete===true);
+    out[m.id]={view:on,create:on,edit:on,delete:canDel};
   });
   return out;
 }
@@ -46,16 +49,19 @@ function userForm(i){
   const u=i!==undefined?(db.users[i]||{}):{username:'',password:'',group:(db.groups[0]||{}).name};
   openModal(`<div class="form-grid">
     <div class="field"><label>${T('اسم المستخدم','Username')}</label><input id="u_name" class="inp" value="${esc2(u.username)}"></div>
-    <div class="field"><label>${T('كلمة المرور','Password')}</label><input id="u_pw" class="inp" value="${esc2(u.password||'')}"></div>
+    <div class="field"><label>${T('كلمة المرور','Password')}</label><input id="u_pw" class="inp" value="" placeholder="${u.passHash?T('سيبة فاضي لو مش عايز تغيّرها','leave blank to keep it'):''}"></div>
     <div class="field"><label>${T('المجموعة','Group')}</label><select id="u_grp" class="select">${(db.groups||[]).map(g=>`<option ${g.name===u.group?'selected':''}>${esc2(g.name)}</option>`).join('')}</select></div>
   </div>`,{title:T('مستخدم','User'),width:520,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button><button class="btn" onclick="userSave(${i===undefined?'null':i})">${T('حفظ','Save')}</button>`});
 }
-function userSave(i){
+async function userSave(i){
   const name=$1('#u_name').value.trim(),pw=$1('#u_pw').value,grp=$1('#u_grp').value;
   if(!name||!pw){toast(T('اكتب الاسم وكلمة المرور','Enter a name and password'),'bad');return}
-  if(i===null)db.users.push({username:name,password:pw,group:grp});
-  else Object.assign(db.users[i],{username:name,password:pw,group:grp});
+  /* كلمة السر بتتخزن هاش + salt، مش نص صريح */
+  const rec=(i===null)?{username:name,group:grp}:db.users[i];
+  rec.username=name; rec.group=grp;
+  if(typeof pwdSet==='function')await pwdSet(rec,pw); else rec.password=pw;
+  if(i===null)db.users.push(rec);
   audit(i===null?'create':'edit','users',name,[]);save();closeModal();render();toast(T('تم الحفظ','Saved'),'ok');
 }
 function userDelete(i){
