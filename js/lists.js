@@ -329,9 +329,13 @@ function dfBindForm(){ try{ if(typeof dfScan==='function')dfScan(document) }catc
    شاشة بتفلت من غير قرار صريح. بترجع {k,msg} أو null. */
 const NEG_OK_COLLS=['creditNotes','debitNotes','returns','invCounts','stockCounts'];
 const FUTURE_OK_COLLS=['contracts','budgets','fiscalYears','periods','periodsAcc','leases'];
+/* مستندات مالية بتتسجل بتاريخ حصل: قيود، تحويلات، تسويات، إهلاك، كشوف بنك، أصول.
+   الحقول اللي بطبيعتها بتبص للمستقبل (بداية الإهلاك) مستثناة بالاسم. */
+const FUTURE_GUARD_COLLS=['journals','transfers','reconciles','depreciations','bankStatements','fixedAssets'];
+const FUTURE_OK_FIELDS=['inService'];
 function validateRecordRow(tb,fs,row){
   const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
-  const isDocTab=!!tb.num||['invoices','bills','vouchers','journal','stockMoves','attendance','leaves','loans'].indexOf(tb.coll)>=0;
+  const isDocTab=!!tb.num||['invoices','bills','vouchers','journal','stockMoves','attendance','leaves','loans'].concat(FUTURE_GUARD_COLLS).indexOf(tb.coll)>=0;
   for(const f of fs){
     /* العملة رقم زي أي رقم: الحقل المالي السالب مرفوض برضه (كان بينفلت من الفحص) */
     if((f.t==='n'||f.t==='c')&&f.k!=='disc'){
@@ -345,7 +349,7 @@ function validateRecordRow(tb,fs,row){
       const v=+row[f.k];
       if(isFinite(v)&&v>100)return {k:f.k,msg:T('الخصم أكبر من ١٠٠٪','Discount is over 100%')};
     }
-    if(f.t==='d'&&isDocTab&&FUTURE_OK_COLLS.indexOf(tb.coll)<0){
+    if(f.t==='d'&&isDocTab&&FUTURE_OK_COLLS.indexOf(tb.coll)<0&&FUTURE_OK_FIELDS.indexOf(f.k)<0){
       const v=String(row[f.k]||'').slice(0,10);
       if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)&&v>todayStr)
         return {k:f.k,msg:fLabel(f)+T(' تاريخ في المستقبل — المستندات بتتسجل بتاريخ حصل',' is a future date - documents are recorded on a date that happened')};
@@ -378,6 +382,20 @@ function saveRecordForm(tbId,index){
       toast(T('اكتب ','Enter ')+fLabel(f)+T(' الأول — مش ممكن نحفظ سجل من غير اسم',' first - a record cannot be saved without a name'),'bad');
       const el=document.getElementById('rf_'+k);
       fieldError(el, T('اكتب ','Enter ')+fLabel(f)+T(' — الحقل ده مطلوب',' - this field is required'));
+      return;
+    }
+  }
+  /* الاسم مكرر مرفوض: الصنف/العميل/المورد معرّفين بالاسم في كل النظام،
+     فسجلين بنفس الاسم بيفرّقوا الأرصدة على اتنين ومحدش يعرف ليه. */
+  const UNIQ_NAME=['items','customers','vendors','itemGroups','warehouses'];
+  if(UNIQ_NAME.indexOf(tb.coll)>=0){
+    const nm=String(row.name||'').trim().replace(/\s+/g,' ').toLowerCase();
+    const idx=index;
+    const dup=(db[tb.coll]||[]).some((r,i)=>i!==idx&&String(r.name||'').trim().replace(/\s+/g,' ').toLowerCase()===nm);
+    if(dup){
+      const f=fs.find(x=>x.k==='name')||{l:'الاسم'};
+      toast(T('الاسم ده موجود بالفعل — ','That name already exists - ')+T('اختار اسم تاني','pick another name'),'bad');
+      fieldError(document.getElementById('rf_name'), T('مكرر: ','Duplicate: ')+String(row.name||'').trim());
       return;
     }
   }
