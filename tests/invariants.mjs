@@ -332,6 +332,38 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢١) كل عنصر ليه نافذة أصلية (select/input/textarea) بـcolor-scheme غامق', `
+    const bad=[]; let total=0, screens=0;
+    for(const m of MODS){
+      for(const tb of (m.tabs||[])){
+        try{ go(m.id,tb.id) }catch(e){ continue }
+        await new Promise(r=>setTimeout(r,15));
+        screens++;
+        document.querySelectorAll('select,input,textarea').forEach(el=>{
+          total++;
+          const cs=getComputedStyle(el).colorScheme||'';
+          if(!/dark/.test(cs))bad.push(m.id+'/'+tb.id+' '+el.tagName.toLowerCase()+(el.type?'['+el.type+']':'')+'='+cs);
+        });
+      }
+    }
+    /* وكمان اللي بيتولد وقت التشغيل: نماذج الإضافة (مودالات) والصفوف الجديدة */
+    const forms=[['acc','coa'],['acc','je'],['sales','si'],['inv','wt'],['pur','po'],['sales','col']];
+    for(const [mid,tid] of forms){
+      try{
+        go(mid,tid); await new Promise(r=>setTimeout(r,60));
+        if(typeof openRecordForm==='function'){ openRecordForm(tid); await new Promise(r=>setTimeout(r,120)); }
+        document.querySelectorAll('select,input,textarea').forEach(el=>{
+          total++;
+          const cs=getComputedStyle(el).colorScheme||'';
+          if(!/dark/.test(cs))bad.push('form '+mid+'/'+tid+' '+el.tagName.toLowerCase()+'='+cs);
+        });
+        if(typeof closeModal==='function')closeModal();
+      }catch(e){}
+    }
+    const rootCs=getComputedStyle(document.documentElement).colorScheme||'';
+    return {ok: total>0 && bad.length===0 && /dark/.test(rootCs),
+            measured:'شاشات='+screens+' · عناصر='+total+' (منها نماذج إضافة) · مخالفة='+bad.length+' · :root='+rootCs+(bad.length?(' · أول مخالفة: '+bad[0]):'')}`],
+
   ['٢٠) الخروج ميمسحش شغل العميل', `
     localStorage.clear();
     db=seed(); db.tenantKey=newTenantKey();
@@ -445,7 +477,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

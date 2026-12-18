@@ -3,6 +3,7 @@
    ink + paper + one loud accent. Built for Arabic first.
    ============================================================ */
 :root{
+  color-scheme: light;   /* الثيم الفاتح: نوافذ المتصفح تطلع فاتحة */
   --ink:#12141a; --ink-2:#3d434e; --muted:#7a8393;
   --paper:#f4f1ea; --paper-2:#efeae1; --surface:#ffffff;
   --line:#e6dfd2; --line-2:#f0ece3;

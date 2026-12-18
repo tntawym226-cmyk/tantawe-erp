@@ -385,6 +385,8 @@ function __docConfirmSave(){
   DOC=null;
   confirmDoc(id);
   const d=db.docs.find(x=>x.id===id);
+  /* تنبيه غير مانع: الفاتورة اتحفظت، بس ناقصة للبوابة */
+  if(typeof etaWarnAfterSave==='function')etaWarnAfterSave(d);
   if(d&&d.status==='confirmed'){ if(S().askPrint)docPrint(id); go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab); }
   else { DOC=d;docPaint(); }
 }

@@ -35,6 +35,7 @@
   try{installPosModule()}catch(e){console.error('pos',e)}
   try{installShopModule()}catch(e){console.error('shop',e)}
   try{applyTabDiet()}catch(e){console.error('diet',e)}
+  try{if(typeof installEtaTab==='function')installEtaTab()}catch(e){console.error('eta',e)}
   try{if(!DEMO)shopProcessPending()}catch(e){console.error('shopPending',e)}
   }catch(e){console.error('install',e)}
   /* every module's demo seeder runs once, after the screens are installed and

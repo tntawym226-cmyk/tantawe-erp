@@ -4,6 +4,9 @@
    Arabic RTL first, English toggle unchanged.
    ============================================================ */
 :root{
+  /* نوافذ المتصفح الأصلية (قايمة الـselect، منتقي التاريخ، شريط التمرير، autofill)
+     بتتلوّن من color-scheme مش من CSS العادي — من غيرها القايمة بتطلع بيضا */
+  color-scheme: dark;
   --bg:#050d0c; --bg-2:#071411;
   --ink:#e9f2ef; --ink-2:#b6c8c3; --muted:#7f938e;
   --paper:#050d0c; --paper-2:rgba(255,255,255,.055);
@@ -997,3 +1000,22 @@ tr:hover td{background:rgba(255,255,255,.06)}
 /* ---- toasts sit above the fixed demo bar, and clear of it on phones ---- */
 .toasts{z-index:10050}
 @media (max-width:520px){.toasts{bottom:calc(var(--bottombar-h,0px) + 12px)}}
+
+/* أي عنصر ليه نافذة أصلية: يورّث الوضع الغامق صريح كمان */
+select,input,textarea,button{color-scheme:dark}
+select option{background:#0b1512;color:#e9f2ef}
+
+/* ============================================================
+   نصوص من الثيم القديم كانت بألوان غامقة ثابتة (#0b1f44 للعناوين و
+   #475569 للّيبلز) — على الخلفية الغامقة تباينها 1.12 و2.39، يعني مش
+   مقروءة. كلها بقت على متغيرات الثيم: --ink للعناوين و--ink-2 للّيبلز.
+   ============================================================ */
+h1,h2,h3,h4,h5,h6,.page-head h1,.ph-t h1,.ob-form h2,.lic-kv b,.card h3,.sec-t h2{color:var(--ink)}
+label,.grid label,.ob-field label,.ai-field label,.tbl th,.tbl thead th,.tbl thead td,
+.f-label,.field label,.set-row label,.kv span,.lic-kv span,.muted,.sub{color:var(--ink-2)}
+.tbl td{color:var(--ink)}
+
+/* قواعد الثيم القديم بتحدد اللون بمتغير --n (#0b1f44) — على الدارك يبقى غامق على غامق */
+#body .tbl td,#body .tbl td b,#body .tbl th,#body .tbl tbody td,#body .tbl tbody td b,
+.kpi b,.card h3,.tree .nd b,.lform h2,.ai-msg h4,.ai-logrow b,.lic-kv b,.page-head h1,.ph-t h1{color:var(--ink)}
+#body .tbl td,#body .tbl tbody td{color:var(--ink)}
