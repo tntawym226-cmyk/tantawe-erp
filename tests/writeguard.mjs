@@ -146,6 +146,48 @@ const CHECKS = [
     window.accAfterSave=orig;
     return {ok: refusedPushes===0 && ownerPushes===1, measured: JSON.stringify({refusedPushes, ownerPushes})}`],
 
+  ['٧) موظف بيبعت save({sys:true}) من الـconsole → مرفوض زي save() العادي', `
+    __fresh();
+    db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true},
+              {name:'موظف',username:'emp',passHash:'H2',salt:'S2',group:'عرض بس'}];
+    db.groups=[{name:'المدير العام',perms:'all'},{name:'عرض بس',rights:{sales:{view:true,create:false,edit:false,delete:false}}}];
+    db.setupDone=true; db.session='emp'; authBind(db.users[1]);
+    try{ view={m:'sales',t:'si'} }catch(e){}
+    const disk=()=>{try{return localStorage.getItem(storeKey(db.tenantKey))||''}catch(e){return ''}};
+    const before=disk();
+    db.customers.push({name:'أ'}); save({sys:true});
+    const afterSys=disk();
+    db.customers.push({name:'ب'}); save();
+    const afterPlain=disk();
+    const waSys=writeAuthority();
+    return {ok: afterSys===before && afterPlain===before && waSys.ok===false,
+      measured: JSON.stringify({sysChanged:afterSys!==before, plainChanged:afterPlain!==before, wa:waSys})}`],
+
+  ['٨) المالك دورة كاملة (فاتورة + قيد + أستاذ + خروج + دخول) = صفر رفض', `
+    __fresh();
+    db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true}];
+    db.groups=[{name:'المدير العام',perms:'all'}];
+    db.setupDone=true; db.session='admin'; authBind(db.users[0]); save();
+    db.settings.lockUntil='';
+    db.license={profile:{company:'شركة المالك',email:'owner@x.test'},start:Date.now(),trialDays:15};
+    let refusals=0; const origRef=window.writeRefused;
+    window.writeRefused=function(wa){refusals++; return origRef(wa)};
+    const it=(db.items[0]||{}).name, cu=(db.customers[0]||{}).name;
+    db.docs.push({id:'OWN1',type:'invoice',no:'INV-OWN1',date:today(),partner:cu,status:'draft',
+      lines:[{item:it,qty:2,price:100,disc:0,tax:true,wh:(db.warehouses[0]||{}).name}],
+      warehouse:(db.warehouses[0]||{}).name});
+    save();
+    confirmDoc('OWN1');
+    const d=db.docs.find(x=>x.id==='OWN1');
+    const je=(db.journals||[]).find(j=>j.ref==='INV-OWN1');
+    let rows=0; try{ rows=ledgerFlat().length }catch(e){ rows=-1 }
+    logout(); await new Promise(r=>setTimeout(r,150));
+    const afterLogout=db.session;
+    db.session='admin'; authBind(db.users[0]); save();
+    window.writeRefused=origRef;
+    return {ok: refusals===0 && d.status==='confirmed' && (+d.total===228) && !!je && rows>0 && afterLogout===null,
+      measured: JSON.stringify({refusals, status:d.status, total:d.total, je:!!je, ledgerRows:rows, sessionAfterLogout:afterLogout})}`],
+
   ['٥) زائر من غير جلسة → مرفوض', `
     __fresh();
     db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true}];

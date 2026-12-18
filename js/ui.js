@@ -67,7 +67,7 @@ function guardWrite(action,mid){
       toast(T('ليس لديك صلاحية لهذا الإجراء. راجع صلاحيات مجموعتك.','You do not have permission for this action. Check your group rights.'),'bad');
       return false;
     }
-  }catch(e){}
+  }catch(e){ return false }   /* خطأ في الفحص مش دليل سماح */
   return true;
 }
 function toast(msg,type,action){

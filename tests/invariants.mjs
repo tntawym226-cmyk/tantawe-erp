@@ -157,7 +157,7 @@ const CHECKS = [
 
   ['١٢) مستأجر جديد على متصفح مستعمل = كل العدادات صفر', `
     // book A with real rows on this browser
-    db=seed(); db.tenantKey=newTenantKey();
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){}
     db.license={profile:{company:'مخبز النور',email:'a@x.test',person:'أ'},start:Date.now(),trialDays:15};
     db.customers=[{name:'عميل أ'}]; db.items=[{name:'صنف أ',code:'A-1',qty:3,price:10}];
     db.docs=[{id:'D1',type:'invoice',no:'INV-A1',date:today(),partner:'عميل أ',status:'confirmed',lines:[],total:10}];
@@ -166,7 +166,7 @@ const CHECKS = [
     logout(); await new Promise(r=>setTimeout(r,200));
     const pointerAfterLogout=localStorage.getItem('tantawe_erp_v2:active');
     // book B: a brand-new activity on the same browser
-    db=seed(); db.tenantKey=newTenantKey();
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){}
     db.license={profile:{company:'شركة ب',email:'b@x.test'}}; save();
     const bKey=db.tenantKey;
     /* measure what actually landed in storage for B, not just memory */
@@ -208,7 +208,7 @@ const CHECKS = [
     }
     localStorage.setItem('__iso_phase','after');
     localStorage.clear(); localStorage.setItem('__iso_phase','after');
-    db=seed(); db.tenantKey=newTenantKey(); db.ownerUserId='user-B';
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){} db.ownerUserId='user-B';
     db.license={profile:{company:'شركة الدلتا',email:'b@x.test'}};
     db.customers=[{name:'عميل ب'}];
     db.docs=[{id:'D1',type:'invoice',no:'INV-B1',date:today(),partner:'عميل ب',status:'confirmed',lines:[],total:10}];
@@ -218,7 +218,7 @@ const CHECKS = [
     return {ok:true, measured:'seeded', reload:true}`],
 
   ['١٥) نسخة احتياطية: بتتعمل، والرجوع بيرجّع البيانات زي ما كانت', `
-    db=seed(); db.tenantKey=newTenantKey();
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){}
     db.license={profile:{company:'شركة نسخ',email:'bk@x.test'}};
     db.customers=[{name:'أ'},{name:'ب'}]; save();
     const took=snapTake(true); await new Promise(r=>setTimeout(r,500));
@@ -242,7 +242,7 @@ const CHECKS = [
     const beforeMid=typeof today==='function'?today():'?';
     // فاتورة + نسخة احتياطية بنفس اللحظة اللي UTC فيها 17
     at('2026-12-17T22:30:00Z');
-    db=seed(); db.tenantKey=newTenantKey(); db.license={profile:{company:'شركة تاريخ',email:'tz@x.test'}};
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){} db.license={profile:{company:'شركة تاريخ',email:'tz@x.test'}};
     const id=__mk('invoice',[{item:__item(),qty:1,price:10}],__party('cust'));
     const docDate=(db.docs.find(x=>x.id===id)||{}).date||'';
     snapTake(true); await new Promise(r=>setTimeout(r,400));
@@ -274,7 +274,7 @@ const CHECKS = [
             measured: 'قبل='+before+' · بعد الترحيل='+after+' · صفوف legacy مضافة='+legacy+' · أرقام فريدة='+uniq}`],
 
   ['١٨) استحقاق محلي + تحصيل بيتوزّع على الفاتورة + مفيش float في القيود', `
-    db=seed(); db.tenantKey=newTenantKey();
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){}
     db.license={profile:{company:'شركة تحصيل',email:'rc@x.test'},start:Date.now(),trialDays:15};
     if(!db.customers.length)db.customers.push({name:'عميل تحصيل'});
     if(!db.items.length)db.items.push({name:'صنف تحصيل',code:'RC-1',qty:10,price:200,cost:100,wh:(db.warehouses[0]||{}).name||''});
@@ -297,7 +297,7 @@ const CHECKS = [
               +' · مدفوع='+paid+' · سجلات وزّعت='+rec.records+' · أسطر فيها float='+bad.length}`],
 
   ['١٩) الصلاحيات: موظف مبيعات ميقدرش يكتب في وحدة تانية', `
-    db=seed(); db.tenantKey=newTenantKey();
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){}
     db.license={profile:{company:'شركة صلاحيات',email:'pm@x.test'},start:Date.now(),trialDays:15};
     db.groups=[{name:'مدير عام',perms:'all'},{name:'مبيعات فقط',perms:'sales'}];
     db.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'sales1',password:'123',group:'مبيعات فقط'}];
@@ -640,7 +640,7 @@ const CHECKS = [
 
   ['٢٠) الخروج ميمسحش شغل العميل', `
     localStorage.clear();
-    db=seed(); db.tenantKey=newTenantKey();
+    db=seed(); db.tenantKey=newTenantKey(); db.session=db.session||'admin'; try{authBind(db.users.find(u=>u.username===db.session)||db.users[0])}catch(e){}
     db.license={profile:{company:'شركة الخروج',email:'lo@x.test'},start:Date.now(),trialDays:15};
     db.session='admin';
     db.customers=[{name:'عميل خروج'}];

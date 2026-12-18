@@ -23,8 +23,9 @@ function rightsOf(g){
 }
 function perms(){
   const users=db.users||[];
-  if(!users.length)return 'acc,sales,pur,inv,hr,cmp,rep,sys'.split(',');
-  if(!db.session)return 'acc,sales,pur,inv,hr,cmp,rep,sys'.split(',');
+  /* رفض مش سماح: مفيش مستخدمين ولا جلسة = مفيش وحدات ظاهرة (إلا أول تشغيل) */
+  if(!users.length)return db.setupDone?[]:'acc,sales,pur,inv,hr,cmp,rep,sys'.split(',');
+  if(!db.session)return [];
   const u=users.find(x=>x.username===db.session);
   if(!u)return [];                              /* جلسة مش معروفة = مفيش وحدات */
   const r=rightsOf(groupOf(u));

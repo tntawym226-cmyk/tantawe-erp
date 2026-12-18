@@ -206,8 +206,24 @@ function ownerName(){
   if(o)return o.username;
   return users.length?(users[0].username||''):'';
 }
+/* كتابة النظام (خروج، بوت، ترحيل، مزامنة، تبديل دفاتر): مفيش مستخدم داخل
+   عليها، لكنها مش كتابة بيانات. الحماية بتتعرف من **مين بينادي** — من الـstack
+   — مش من بارامتر يقدر أي حد يبعته. نداء من الـconsole بيدخل باسم دالة مش من
+   ملفات البرنامج، فبيترفض. اللستة دي أقصر ما يمكن، وكل اسم فيها ليه سبب. */
+const SYS_WRITERS=['logout','boot','resetAll','snapRestore','cloudApply','cloudPush',
+  'enforceSingleSession','migrateDocs','migratePasswords','reconcileSettlements','relinkJournalRefs',
+  'ensureDefaultChannel','linkOrphanAccounts','accAfterSave','applyRemoteBook','loadBook'];
+function sysCaller(){
+  let st=''; try{ st=String((new Error()).stack||'') }catch(e){ return false }
+  const lines=st.split('\n').slice(2,7);
+  return lines.some(l=>{
+    if(l.indexOf('/js/')<0&&l.indexOf('app.js')<0)return false;
+    return SYS_WRITERS.some(n=>new RegExp('(^|[ .])'+n+'\\s*\\(').test(l));
+  });
+}
 function writeAuthority(){
   if(DEMO)return {ok:true,why:'demo'};
+  if(sysCaller())return {ok:true,why:'sys'};
   const users=db.users||[];
   /* أول تشغيل: مفيش مستخدمين أصلًا ولسه مفيش إعداد خالص */
   if(!users.length)return db.setupDone?{ok:false,why:'no-users'}:{ok:true,why:'setup'};
