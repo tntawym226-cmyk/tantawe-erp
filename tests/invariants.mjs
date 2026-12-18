@@ -332,6 +332,37 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٨) القوائم الأربعة بيتوازنوا مع بعض، والتدفق النقدي = حركة النقد في الأستاذ', `
+    const R2=v=>Math.round(v*100)/100;
+    /* حركات معروفة: تحصيل ٥٠٠٠ · سداد ٢٠٠٠ · مصروف ٨٠٠ · تحويل داخلي ١٠٠٠ (مالوش أثر على التدفق) */
+    db.coa=[{code:'1101',name:'الخزينة',type:'أصول',parent:'1'},{code:'1102',name:'البنوك',type:'أصول',parent:'1'},
+      {code:'1201',name:'العملاء',type:'أصول',parent:'1'},{code:'2101',name:'الموردون',type:'التزامات',parent:'2'},
+      {code:'3101',name:'رأس المال',type:'حقوق ملكية',parent:'3'},{code:'4101',name:'إيرادات المبيعات',type:'إيرادات',parent:'4'},
+      {code:'5101',name:'مصروفات عمومية',type:'مصروفات',parent:'5'}];
+    db.journals=[]; db.channels=[{name:'الخزينة',type:'نقدية',balance:0}];
+    postJE('2026-12-01','T-RC','تحصيل',[{acc:'الخزينة',dr:5000,cr:0},{acc:'إيرادات المبيعات',dr:0,cr:5000}]);
+    postJE('2026-12-05','T-PV','سداد مورد',[{acc:'الموردون',dr:2000,cr:0},{acc:'الخزينة',dr:0,cr:2000}]);
+    postJE('2026-12-10','T-EX','مصروف',[{acc:'مصروفات عمومية',dr:800,cr:0},{acc:'الخزينة',dr:0,cr:800}]);
+    postJE('2026-12-11','T-BN','تحويل للبنك',[{acc:'الخزينة',dr:0,cr:1000},{acc:'البنوك',dr:1000,cr:0}]);
+    save();
+    const f=lfCashFlow('2026-12-01','2026-12-31');
+    const rows=lfRows();
+    const cashSet=new Set(['الخزينة','البنوك']);
+    const cashMove=R2(rows.filter(r=>cashSet.has(r.acc)).reduce((s,r)=>s+(+r.dr||0)-(+r.cr||0),0));
+    const dr=R2(rows.reduce((s,r)=>s+(+r.dr||0),0)), cr=R2(rows.reduce((s,r)=>s+(+r.cr||0),0));
+    const p=lfPnl('2026-12-01','2026-12-31');
+    const get=t=>accByType(t).filter(a=>a.parent).map(a=>{const r=accTotalsRange(a.name,'','2026-12-31');return {v:t==='أصول'?r.net:-r.net}});
+    const ta=R2(get('أصول').reduce((s,x)=>s+x.v,0)), tl=R2(get('التزامات').reduce((s,x)=>s+x.v,0)), te=R2(get('حقوق ملكية').reduce((s,x)=>s+x.v,0));
+    const pl=R2(p.net);
+    const okCF = Math.abs(f.inn-5000)<0.01 && Math.abs(f.out-2800)<0.01 && Math.abs(f.net-2200)<0.01;
+    const okMove = Math.abs(cashMove-2200)<0.01;
+    const okTB = Math.abs(dr-cr)<0.01;
+    const okBS = Math.abs(ta-(tl+te+pl))<1;
+    const okPL = Math.abs(pl-4200)<0.01;   /* ٥٠٠٠ إيراد - ٨٠٠ مصروف */
+    return {ok: okCF&&okMove&&okTB&&okBS&&okPL, measured:'داخل='+f.inn+' خارج='+f.out+' صافي='+f.net
+      +' · حركة النقد في الأستاذ='+cashMove+' · ميزان '+dr+'/'+cr+' · أصول='+ta+' = '+tl+'+'+te+'+'+pl
+      +' · صافي الدخل='+pl}`],
+
   ['٢٧) مصطلح واحد: مفيش «فتح/افتح» في أي شاشة، والمستند المحاسبي بيتلغى مش بيتحذف', `
     db.session='admin';
     db.customers=[{name:'عميل ت'}]; db.items=[{name:'صنف ت',price:10,cost:5,qty:5}];
@@ -633,7 +664,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check
