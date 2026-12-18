@@ -54,7 +54,7 @@ const CHECKS=[
     const acc=Math.round(accTotalsRange('مجمع إهلاك الأصول الثابتة','','').net*100)/100;
     const exp=Math.round(accTotalsRange('مصروف إهلاك الأصول','','').net*100)/100;
     const dep=(db.depreciations||[])[0]||{};
-    return {ok: monthly===2000 && posted===1 && a.accDep===2000 && Math.abs(acc-before-2000)<0.01
+    return {ok: monthly===2000 && posted===1 && a.accDep===2000 && Math.abs(acc-(before-2000))<0.01
         && Math.abs(exp-2000)<0.01 && (120000-(+a.accDep||0))===118000 && dep.amt===2000,
       measured: JSON.stringify({monthly, posted, accDep:a.accDep, ledgerAcc:acc, exp, book:120000-a.accDep, dep})}`],
 
@@ -81,7 +81,9 @@ const CHECKS=[
     for(const t of ['fa','deprun','farg','fadep','fanbv']){
       go('acc',t); await new Promise(r=>setTimeout(r,350));
       const txt=(document.getElementById('main')||{}).innerText||'';
-      if(/⚠️|undefined|NaN|\[object/.test(txt))bad.push(t);
+      /* مقارنة نص عادية بدل regex: الحرف التعبيري جوه الـtemplate كان بيكسر الـeval */
+      const marks=['⚠️','undefined','NaN','[object'];
+      if(marks.some(m=>txt.indexOf(m)>=0))bad.push(t);
     }
     return {ok: bad.length===0, measured: JSON.stringify({screensChecked:5, bad})}`]
 ];
