@@ -332,6 +332,29 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٩) كل حقل تاريخ في أي شاشة أو مودال: type=text + قناع + data-iso، ومفيش تاريخ أصلي', `
+    let native=0, unmasked=[], checked=0;
+    const look=(root,where)=>{
+      (root||document).querySelectorAll('input').forEach(el=>{
+        const isDate=(el.type==='date')||el.classList.contains('date-mask')||/date|_dt|chqd/i.test(el.id||'');
+        if(!isDate)return; checked++;
+        if(el.type==='date'){native++;return}
+        if(!el.classList.contains('date-mask')||!el.hasAttribute('data-iso')||el.type!=='text'){
+          if(unmasked.length<6)unmasked.push(where+':'+(el.id||el.className));
+        }
+      });
+    };
+    /* شاشة فيها حقول تاريخ */
+    go('acc','fa'); await new Promise(r=>setTimeout(r,120)); look(document.body,'screen/fa');
+    /* نموذج إضافة */
+    if(typeof openRecordForm==='function'){openRecordForm('fa'); await new Promise(r=>setTimeout(r,150)); look(document.getElementById('modal'),'form/fa'); if(typeof closeModal==='function')closeModal()}
+    /* مودال التحصيل */
+    const c=(db.customers||[])[0];
+    if(c&&typeof openSettlement==='function'){openSettlement('in',c.name); await new Promise(r=>setTimeout(r,150));
+      look(document.getElementById('modal'),'modal/settlement'); if(typeof closeModal==='function')closeModal()}
+    const ok=native===0&&unmasked.length===0&&checked>=2;
+    return {ok, measured:'حقول تاريخ مفحوصة='+checked+' · تاريخ أصلي='+native+' · مش مقنّع='+unmasked.length+(unmasked.length?(' ('+unmasked[0]+')'):'')}`],
+
   ['٢٨) القوائم الأربعة بيتوازنوا مع بعض، والتدفق النقدي = حركة النقد في الأستاذ', `
     const R2=v=>Math.round(v*100)/100;
     /* حركات معروفة: تحصيل ٥٠٠٠ · سداد ٢٠٠٠ · مصروف ٨٠٠ · تحويل داخلي ١٠٠٠ (مالوش أثر على التدفق) */
@@ -664,7 +687,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0||name.indexOf('٢٨')===0||name.indexOf('٢٩')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

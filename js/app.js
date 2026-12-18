@@ -863,7 +863,8 @@ function inp(f,tb,prefix='f_',valOverride){
   if(f.t=='n')return`<div><label>${L(f.l)}</label><input id="${id}" type="number" step="any" class="inp" value="${esc(v)}"></div>`;
   if(f.t=='c')return`<div><label>${L(f.l)}</label><input id="${id}" type="number" class="inp" readonly style="font-weight:900;color:var(--b)" value="${esc(v||0)}"></div>`;
   if(f.t=='b')return`<div><label>${L(f.l)}</label><label class="chk"><input type="checkbox" id="${id}" ${v?'checked':''}><span style="font-size:11.5px;color:#64748b">${T('مُفعّل','on')}</span></label></div>`;
-  return`<div><label>${L(f.l)}</label><input id="${id}" type="${f.t=='d'?'date':'text'}" class="inp" value="${esc(v)}"></div>`;
+  if(f.t=='d')return`<div><label>${L(f.l)}${f.req?' <span class="req">(إجباري)</span>':''}</label><input id="${id}" type="text" class="inp date-mask" data-iso="${esc(String(v||'').slice(0,10))}" value="${esc(typeof dfIsoToMask==='function'?dfIsoToMask(String(v||'').slice(0,10)):v)}" placeholder="DD/MM/YYYY"></div>`;
+  return`<div><label>${L(f.l)}</label><input id="${id}" type="text" class="inp" value="${esc(v)}"></div>`;
 }
 
 /* ---------- استدعاء السجلات والربط بين الدورات ---------- */

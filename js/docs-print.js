@@ -232,9 +232,9 @@ function openSettlement(kind,partner,docId){
           <option value="شيك">${T('شيك','Cheque')}</option>
           <option value="محفظة إلكترونية">${T('محفظة إلكترونية','Wallet')}</option>
         </select></div>
-      <div class="field" id="st_chq_wrap" style="display:none"><label>${T('رقم الشيك *','Cheque no. *')}</label>
+      <div class="field" id="st_chq_wrap" style="display:none"><label>${T('رقم الشيك (إجباري)','Cheque no. (required)')}</label>
         <input id="st_chq" class="inp" placeholder="${T('إجباري مع الشيك','Required for a cheque')}"></div>
-      <div class="field" id="st_chqd_wrap" style="display:none"><label>${T('تاريخ استحقاق الشيك *','Cheque due date *')}</label>
+      <div class="field" id="st_chqd_wrap" style="display:none"><label>${T('تاريخ استحقاق الشيك (إجباري)','Cheque due date (required)')}</label>
         <input id="st_chqd" class="inp date-mask" type="text" placeholder="DD/MM/YYYY"></div>
       <div class="field"><label>${T('المرجع','Reference')}</label><input id="st_ref" class="inp" placeholder="${T('رقم التحويل أو الإيصال','Transfer or receipt no.')}"></div>
     </div>

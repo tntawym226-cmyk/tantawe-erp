@@ -35,6 +35,8 @@ function dfBind(el){
   /* القيمة الأولية بتيجي ISO في value= */
   const initAttr=el.getAttribute('value')||'';
   if(!el.dataset.iso&&/^\d{4}-\d{2}-\d{2}/.test(initAttr)){el.dataset.iso=initAttr.slice(0,10);el.value=dfIsoToMask(initAttr)}
+  /* كل حقل مقنّع لازم يكون له data-iso حتى لو فاضي — عشان أي قراءة تبقى موحّدة */
+  if(!el.hasAttribute('data-iso'))el.setAttribute('data-iso','');
   /* أي onchange مضمّن بياخد this.value — لازم ياخده ISO مش القناع */
   const orig=el.getAttribute('onchange');
   if(orig){

@@ -97,6 +97,8 @@ function openModal(html,opts){
     ${opts.footer?`<div class="m-f">${opts.footer}</div>`:''}
   </div>`;
   m.classList.remove('hidden');
+  /* أي حقل تاريخ جوه المودال يتظبط على طول — مش بعد دورة الفحص الدورية */
+  try{if(typeof dfScan==='function')dfScan(m)}catch(e){}
   m.onclick=e=>{if(e.target===m)closeModal()};
   if(opts.after)setTimeout(()=>opts.after(m),0);
   return m;
