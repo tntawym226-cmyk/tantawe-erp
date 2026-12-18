@@ -328,7 +328,7 @@ agingView=function(B,tb){
   <div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
     <div><small style="color:var(--muted);font-weight:800">${T('إجمالي الأعمار','Aging total')}</small><div style="font-size:19px;font-weight:900">${money2(grand)}</div></div>
     <div><small style="color:var(--muted);font-weight:800">${T('أرصدة الأطراف في الأستاذ','Party balances in the ledger')}</small><div style="font-size:19px;font-weight:900">${money2(control)}</div></div>
-    <div style="margin-inline-start:auto">${tied?badge(T('مطابق للأستاذ','Ties to the ledger'),'ok'):badge(T('فرق: ','Diff: ')+money2(grand-control),'warn')}</div>
+    <div style="margin-inline-start:auto">${tieBadge(tied,grand-control,T('مع الأستاذ','with the ledger'))}</div>
   </div>
   <div class="kpis k4">
     ${bLabels.map((l,i)=>`<div class="kpi"><small>${l} ${T('يوم','days')}</small><b>${money2(colT[i])}</b>

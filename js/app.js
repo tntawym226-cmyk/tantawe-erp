@@ -386,11 +386,17 @@ const MODS=[
    });
    return{cols:[T('البند','Item'),T('المبلغ','Amount')],rows};
  }},
- {id:'tb',title:'ميزان المراجعة',icon:'⚖️',range:true,rep:trial},
+ {id:'tb',title:'ميزان المراجعة',icon:'⚖️',range:true,rep:()=>{
+   const r=(window.__repR&&window.__repR['tb'])||{}; const fy=lfFiscalYear();
+   const out=trial();
+   try{ out.tie=lfTies(r.from||fy.from||'',r.to||fy.to||'').tb }catch(e){}
+   return out;
+ }},
  {id:'is',title:'قائمة الدخل',icon:'📊',range:true,rep:()=>{
    const r=(window.__repR&&window.__repR['is'])||{}; const fy=lfFiscalYear();
    const from=r.from||fy.from, to=r.to||fy.to; const p=lfPnl(from,to);
-   return{cols:['البند','المبلغ'],rows:[...p.rev.map(x=>[x.name,money(x.v)]),['إجمالي الإيرادات',money(p.totalRevenue)],
+   const tie=(typeof lfTies==='function')?lfTies(from,to).is:null;
+   return{cols:['البند','المبلغ'],tie:tie,rows:[...p.rev.map(x=>[x.name,money(x.v)]),['إجمالي الإيرادات',money(p.totalRevenue)],
      ...p.cogs.map(x=>[x.name,money(x.v)]),['إجمالي الربح',money(p.gross)],
      ...p.opex.map(x=>[x.name,money(x.v)]),['صافي الربح / الخسارة',money(p.net)]]}
  }},
@@ -403,7 +409,8 @@ const MODS=[
    Object.keys(f.byWhy).sort((x,y)=>Math.abs(f.byWhy[y])-Math.abs(f.byWhy[x])).forEach(k=>{
      if(!k)return; rows.push(['  '+k,money(Math.round(f.byWhy[k]*100)/100)]);
    });
-   return{cols:['البند','المبلغ'],rows}}}]},
+   const tie=(typeof lfTies==='function')?lfTies(r.from||fy.from||'',r.to||fy.to||'').cf:null;
+   return{cols:['البند','المبلغ'],tie:tie,rows}}}]},
 {id:'sales',name:'المبيعات',icon:'🛒',color:'#0891b2',sub:'العملاء، الفواتير والتحصيل',tabs:[
  X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),s('ctype','نوع العميل (للبوابة)',['B شركة','P فرد','F أجنبي']),t('natId','الرقم القومي (للفرد)'),t('gov','المحافظة'),t('city','المدينة/المنطقة'),n('limit','حد الائتمان',0),r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)]),
  X('sq','عروض الأسعار','📄','quotes',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1}),
@@ -445,7 +452,7 @@ const MODS=[
      r.code,r.name,r.wh,String(r.qty),money2(r.cost),money2(r.val),
      total?Math.round(r.val/total*1000)/10+'%':'—']);
    body.push([T('الإجمالي','Total'),'','',String(rows.reduce((s,r)=>s+r.qty,0)),'',money2(total),'100%']);
-   body.push([tied?T('مطابق لحساب المخزون في القيود','Ties to the inventory account'):T('فرق عن حساب المخزون: ','Diff vs inventory account: ')+money2(total-(accBal||0)),
+   body.push([tied?T('مطابق','Ties')+' · '+T('مع حساب المخزون','with the inventory account'):T('فرق: ','Diff: ')+money2(Math.abs(total-(accBal||0)))+' · '+T('مع حساب المخزون','with the inventory account'),
      '','','','',money2(accBal||0),'']);
    return{cols:[T('الكود','Code'),T('الصنف','Item'),T('المخزن','Warehouse'),T('الكمية','Qty'),T('تكلفة الوحدة','Unit cost'),T('القيمة','Value'),T('النسبة','Share')],rows:body};
  }},

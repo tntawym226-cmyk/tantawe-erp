@@ -193,6 +193,28 @@ function lfPartyDocs(partner,side){
 
 /* what a party actually owes: open documents less notes and less the advances
    already applied, the same rule the statements and the aging report use */
+/* كل مطابقات التقارير في مكان واحد، بنفس الحساب اللي التيست بيتأكد منه */
+function lfTies(from,to){
+  const R2=v=>Math.round((+v||0)*100)/100;
+  const rows=(typeof lfRows==='function')?lfRows(from,to):[];
+  const dr=R2(rows.reduce((s,r)=>s+(+r.dr||0),0)), cr=R2(rows.reduce((s,r)=>s+(+r.cr||0),0));
+  const p=(typeof lfPnl==='function')?lfPnl(from||'',to||''):{net:0};
+  const byType=t=>(typeof accByType==='function'?accByType(t):[]).filter(a=>a.parent);
+  const rev=R2(byType('إيرادات').reduce((s,a)=>s-accTotalsRange(a.name,from||'',to||'').net,0));
+  const exp=R2(byType('مصروفات').reduce((s,a)=>s+accTotalsRange(a.name,from||'',to||'').net,0));
+  const plLedger=R2(rev-exp);
+  const bal=t=>R2(byType(t).reduce((s,a)=>s+(t==='أصول'?accTotalsRange(a.name,'',to||'').net:-accTotalsRange(a.name,'',to||'').net),0));
+  const ta=bal('أصول'), tl=bal('التزامات'), te=bal('حقوق ملكية'), pl=R2(p.net);
+  const cashSet=new Set((db.channels||[]).map(c=>c.acc||'').filter(Boolean).concat(['الخزينة','البنوك']));
+  const cashMove=R2(rows.filter(r=>cashSet.has(r.acc)).reduce((s,r)=>s+(+r.dr||0)-(+r.cr||0),0));
+  const f=(typeof lfCashFlow==='function')?lfCashFlow(from||'',to||''):{net:0};
+  return {
+    tb:{ok:Math.abs(dr-cr)<0.01, diff:R2(dr-cr), what:T('مع القيود','with the entries')},
+    is:{ok:Math.abs(pl-plLedger)<1, diff:R2(pl-plLedger), what:T('مع الأستاذ','with the ledger')},
+    bs:{ok:Math.abs(ta-(tl+te+pl))<1, diff:R2(ta-(tl+te+pl)), what:T('الأصول = الالتزامات + الملكية','assets = liabilities + equity')},
+    cf:{ok:Math.abs(f.net-cashMove)<1, diff:R2(f.net-cashMove), what:T('مع حركة النقد في الأستاذ','with cash movement in the ledger')}
+  };
+}
 function lfPartyOpen(partner,side){
   try{
     const open=(typeof settlementOutstanding==='function'?settlementOutstanding():[])

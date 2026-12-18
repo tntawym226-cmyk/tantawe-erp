@@ -521,6 +521,7 @@ function repListTable(B,tb){
   ${pageHead(L(tb.title),T('تقرير مبني على بياناتك الحالية.','Report built from your current data.'),`
     <button class="btn sec" onclick="exportReport('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printReport('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,tb.icon)}
+  ${R.tie?`<div style="margin-bottom:8px">${tieBadge(R.tie.ok,R.tie.diff,R.tie.what)}</div>`:''}
   ${tb.chart===false?'':repChartSvg(FR)}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">
     <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(st.q||'')}" placeholder="${T('بحث في التقرير…','Search the report…')}" oninput="repFilterSet('${tb.id}','q',this.value)"></div>

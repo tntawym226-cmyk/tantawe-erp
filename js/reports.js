@@ -100,7 +100,7 @@ function glView(B,tb){
           <td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(r.bal))}</td></tr>`).join('')
           ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement on this account'))}</td></tr>`}</tbody>
         <tfoot><tr><td colspan="3"><b>${T('الرصيد الختامي','Closing balance')}</b>
-          <span class="badge ${tied?'ok':'warn'}" style="margin-inline-start:8px">${tied?T('مطابق للقيود','Ties to the ledger'):T('فرق: ','Diff: ')+money2(closing-tie)}</span></td>
+          <span class="badge ${tied?'ok':'warn'}" style="margin-inline-start:8px">${tied?T('مطابق','Ties')+' · '+T('مع القيود','with the entries'):T('فرق: ','Diff: ')+money2(Math.abs(closing-tie))+' · '+T('مع القيود','with the entries')}</span></td>
           <td class="num" style="text-align:end"><b>${fmtNum(Math.abs(closing))}</b></td><td></td><td class="num" style="text-align:end"><b>${money2(closing)}</b></td></tr></tfoot></table>
     </div>
   </div>`;
@@ -150,7 +150,7 @@ function bsView(B,tb){
   <div class="card" style="display:flex;gap:18px;flex-wrap:wrap">
     <div><small style="color:var(--muted);font-weight:800">${T('إجمالي الأصول','Total assets')}</small><div style="font-size:20px;font-weight:900">${money2(ta)}</div></div>
     <div><small style="color:var(--muted);font-weight:800">${T('الالتزامات + الملكية','Liabilities + equity')}</small><div style="font-size:20px;font-weight:900">${money2(tl+te+pl)}</div></div>
-    <div style="margin-inline-start:auto;align-self:center">${Math.abs(ta-(tl+te+pl))<1?badge(T('متوازن','Balanced'),'ok'):badge(T('فرق: ','Difference: ')+money2(ta-(tl+te+pl)),'warn')}</div>
+    <div style="margin-inline-start:auto;align-self:center">${tieBadge(Math.abs(ta-(tl+te+pl))<1,ta-(tl+te+pl),T('الأصول = الالتزامات + الملكية','assets = liabilities + equity'))}</div>
   </div>`;
   window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...assets.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...liab.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...eq.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v])]};
 }

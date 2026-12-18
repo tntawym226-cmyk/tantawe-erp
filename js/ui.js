@@ -56,6 +56,12 @@ const MOD_ICON={acc:'book',sales:'cart',pur:'truck',inv:'box',hr:'users',cmp:'bu
 function moduleIcon(id){return MOD_ICON[id]||'box'}
 
 /* ---------- toasts ---------- */
+/* شارة مطابقة واحدة في كل التقارير: كلمة واحدة، وتقلب تحذير بالفرق لما يبقى فيه فرق */
+function tieBadge(ok,diff,what){
+  const w=what?(' · '+what):'';
+  return ok?badge(T('مطابق','Ties')+w,'ok')
+           :badge(T('فرق: ','Diff: ')+money2(Math.abs(+diff||0))+w,'warn');
+}
 function guardWrite(action,mid){
   /* mid = الوحدة اللي الإجراء بتاعها. من غيرها بناخد الشاشة الحالية (سلوك قديم) */
   const moduleId=mid||(typeof view!=='undefined'&&view.m)||'sales';
