@@ -299,7 +299,9 @@ function installDocTabs(){
   }
   if(pur){
     const vn=byId(pur,'vn'), pay=byId(pur,'pay'), vs=byId(pur,'vs');
-    pur.tabs=[vn,docTab('rfp'),docTab('po'),docTab('bill'),docTab('debit'),pay,vs].filter(Boolean);
+    /* شاشة المقارنة جنب عروض الأسعار: نفس الصنف من أكتر من مورد في مكان واحد */
+    const pqc={id:'pqc',title:'مقارنة عروض الشراء',icon:'chart',custom:(B)=>{ if(typeof pqCompareView==='function')pqCompareView(B) }};
+    pur.tabs=[vn,docTab('rfp'),pqc,docTab('po'),docTab('bill'),docTab('debit'),pay,vs].filter(Boolean);
     pur.sub='الموردون، أوامر الشراء، الفواتير والمدفوعات';
   }
 }

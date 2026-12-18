@@ -446,8 +446,10 @@ const MODS=[
  X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
- {id:'bal',title:'أرصدة المخزون',icon:'📊',rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(typeof itemCost==='function'?itemCost(i.name):(i.cost||0)),money((+i.qty||0)*(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0))),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
- {id:'val',title:'تقييم المخزون',icon:'scale',rep:()=>{
+ {id:'kart',title:'كارت الصنف',icon:'box2',custom:(B)=>{ if(typeof kartView==='function')kartView(B) }},
+ {id:'igbal',title:'أرصدة المجموعات',icon:'box2',custom:(B)=>{ if(typeof igView==='function')igView(B) }},
+ {id:'bal',title:'أرصدة المخزون',icon:'📊',filters:['item','wh'],rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(typeof itemCost==='function'?itemCost(i.name):(i.cost||0)),money((+i.qty||0)*(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0))),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
+ {id:'val',title:'تقييم المخزون',icon:'scale',filters:['item','wh'],rep:()=>{
    const cost=i=>(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0));
    const rows=(db.items||[]).map(i=>{
      const q=+i.qty||0, c=cost(i), v=Math.round(q*c*100)/100;
@@ -468,7 +470,7 @@ const MODS=[
  X('ad','أذون الإضافة والصرف','📥','invMoves',[d('dt','التاريخ'),s('type','نوع الإذن',['إذن إضافة','إذن صرف']),r('item','الصنف',IT),r('wh','المخزن',WH),n('qty','الكمية',1),t('note','البيان')],{num:1,pf:'docPrefix'}),
  X('wt','التحويل بين المخازن','🔄','whTransfers',[d('dt','التاريخ'),r('from','من مخزن',WH),r('to','إلى مخزن',WH),r('item','الصنف',IT),n('qty','الكمية',1)],{num:1,pf:'docPrefix'}),
  X('adj','الجرد وتسوية المخزون','📋','adjustments',[d('dt','التاريخ'),r('item','الصنف',IT),n('qty','الرصيد الفعلي بعد الجرد'),t('reason','سبب التسوية')],{num:1,pf:'docPrefix'}),
- {id:'mv',title:'حركة الأصناف',icon:'📈',rep:()=>({cols:['الرقم','التاريخ','النوع','الصنف','المخزن','الكمية'],rows:db.invMoves.map(m=>[m.id,m.dt,m.type,m.item,m.wh,m.qty])})}]},
+ {id:'mv',title:'حركة الأصناف',icon:'📈',filters:['item','wh','from','to'],rep:()=>({cols:['الرقم','التاريخ','النوع','الصنف','المخزن','الكمية'],rows:db.invMoves.map(m=>[m.id,m.dt,m.type,m.item,m.wh,m.qty])})}]},
 {id:'hr',name:'الموارد البشرية',icon:'👥',color:'#059669',sub:'الموظفون، الحضور والرواتب',tabs:[
  X('em','بيانات الموظفين','🧑‍💻','employees',[t('name','اسم الموظف'),t('natId','الرقم القومي'),t('phone','الهاتف'),t('job','الوظيفة'),r('dept','القسم','depts.name'),r('shift','الوردية','shifts.name'),d('hire','تاريخ التعيين'),n('sal','الراتب الأساسي')],{feat:1}),
  X('dp','الأقسام والوظائف','🏷️','depts',[t('name','القسم'),r('head','مدير القسم',EM)]),
@@ -495,7 +497,7 @@ const MODS=[
  {id:'r4',title:'تقييم المخزون',icon:'📦',rep:()=>findTab('bal').rep()},
  {id:'r5',title:'المبيعات والمشتريات',icon:'📊',rep:()=>{const p=lfPnl('','');return{cols:['البند','المبلغ'],rows:[['إجمالي المبيعات',money(p.totalRevenue)],['إجمالي المشتريات',money(lfPurchasesPosted('',''))],['تكلفة المبيعات',money(p.totalCost)],['إجمالي الربح',money(p.gross)]]}}},
  {id:'r6',title:'الأرباح وتكلفة الرواتب والمصاريف',icon:'💹',rep:()=>findTab('is').rep()},
- {id:'r7',title:'الأصناف تحت حد الطلب',icon:'⚠️',rep:()=>({cols:['الصنف','الرصيد','حد الطلب'],rows:db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).map(i=>[i.name,i.qty,i.min||S().lowStock])})},
+ {id:'r7',title:'الأصناف تحت حد الطلب',icon:'⚠️',filters:['item','wh'],rep:()=>({cols:['الصنف','الرصيد','حد الطلب'],rows:db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).map(i=>[i.name,i.qty,i.min||S().lowStock])})},
 ]},
 {id:'sys',name:'الإعدادات',icon:'⚙️',color:'#0f172a',sub:'تحكم في كل جزء من النظام',tabs:[]}];
 

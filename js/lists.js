@@ -458,13 +458,13 @@ function repRange(tbId){
   if(!window.__repR[tbId]){
     let from='',to='';
     try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){}
-    window.__repR[tbId]={from,to,q:''};
+    window.__repR[tbId]={from,to,q:'',item:'',wh:''};
   }
   return window.__repR[tbId];
 }
 function repFilterSet(tbId,k,v){ repRange(tbId)[k]=v; render() }
 function repFilterClear(tbId){
-  const st=repRange(tbId); st.q='';
+  const st=repRange(tbId); st.q=''; st.item=''; st.wh='';
   let from='',to='';
   try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){}
   st.from=from; st.to=to; render();
@@ -474,6 +474,13 @@ function repFiltered(R,tbId){
   let rows=R.rows.slice();
   const q=String(st.q||'').trim().toLowerCase();
   if(q)rows=rows.filter(r=>r.some(c=>String(c??'').toLowerCase().includes(q)));
+  /* صنف/مخزن: مطابقة خانة كاملة، مش بحث نصي — عشان مايسحبش «صنف ١» مع «صنف ١٠» */
+  if(st.item)rows=rows.filter(r=>r.some(c=>String(c??'')===String(st.item)));
+  if(st.wh)rows=rows.filter(r=>r.some(c=>String(c??'')===String(st.wh)));
+  /* الفترة: أي خانة تاريخ ISO جوه المدى */
+  const iso=/^\d{4}-\d{2}-\d{2}$/;
+  if(st.from)rows=rows.filter(r=>{const d=r.find(c=>iso.test(String(c??'')));return !d||String(d)>=st.from});
+  if(st.to)rows=rows.filter(r=>{const d=r.find(c=>iso.test(String(c??'')));return !d||String(d)<=st.to});
   return {cols:R.cols,rows};
 }
 
@@ -525,8 +532,18 @@ function repListTable(B,tb){
   ${tb.chart===false?'':repChartSvg(FR)}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">
     <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(st.q||'')}" placeholder="${T('بحث في التقرير…','Search the report…')}" oninput="repFilterSet('${tb.id}','q',this.value)"></div>
-    ${tb.range?`<input type="text" class="inp date-mask" data-iso="${esc2(st.from||'')}" value="${esc2(st.from?dfIsoToMask(st.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','from',this.dataset.iso||'')">
-    <input type="text" class="inp date-mask" data-iso="${esc2(st.to||'')}" value="${esc2(st.to?dfIsoToMask(st.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','to',this.dataset.iso||'')">`:''}
+    ${(()=>{
+    const F=Array.isArray(tb.filters)?tb.filters:(tb.range?['from','to']:[]);
+    const items=[...new Set((db.items||[]).map(i=>String(i.name||'')).filter(Boolean))].sort();
+    const whs=[...new Set((db.warehouses||[]).map(w=>String(w.name||'')).filter(Boolean))];
+    const sel=(k,list,label)=>`<select class="select" style="max-width:190px" onchange="repFilterSet('${tb.id}','${k}',this.value)">
+      <option value="">${label}: ${T('الكل','all')}</option>
+      ${list.map(x=>`<option value="${esc2(x)}" ${String(st[k]||'')===x?'selected':''}>${esc2(x)}</option>`).join('')}</select>`;
+    return (F.includes('item')?sel('item',items,T('الصنف','Item')):'')
+      +(F.includes('wh')?sel('wh',whs,T('المخزن','Warehouse')):'')
+      +(F.includes('from')?`<input type="text" class="inp date-mask" data-iso="${esc2(st.from||'')}" value="${esc2(st.from?dfIsoToMask(st.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','from',this.dataset.iso||'')">`:'')
+      +(F.includes('to')?`<input type="text" class="inp date-mask" data-iso="${esc2(st.to||'')}" value="${esc2(st.to?dfIsoToMask(st.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','to',this.dataset.iso||'')">`:'');
+  })()}
     <button class="btn sec" onclick="repFilterClear('${tb.id}')">${T('مسح الفلاتر','Clear')}</button>
     <span class="badge">${FR.rows.length}</span>
   </div></div>
