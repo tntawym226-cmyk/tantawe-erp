@@ -111,19 +111,50 @@ function prExport(){
   a.href=URL.createObjectURL(blob); a.download='print-template-'+d.type+'.json';
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
+/* استيراد القالب: بيتحقق من كل خانة قبل ما يحفظها. ملف بايظ بيترفض بهدوء
+   والقالب اللي على الشاشة بيفضل زي ما هو — مش بنركّب قالب مكسور ونستنى الطباعة تفشل. */
+function prValidateTpl(tpl){
+  const out={}, bad=[];
+  const okNum=(v,min,max)=>{const n=Number(v);return Number.isFinite(n)&&n>=min&&n<=max};
+  if(tpl.paper!==undefined){ if(['A4','A5','80mm'].indexOf(String(tpl.paper))>=0)out.paper=tpl.paper; else bad.push('paper') }
+  if(tpl.marginMm!==undefined){ if(okNum(tpl.marginMm,0,50))out.marginMm=+tpl.marginMm; else bad.push('marginMm') }
+  if(tpl.fontPx!==undefined){ if(okNum(tpl.fontPx,6,40))out.fontPx=+tpl.fontPx; else bad.push('fontPx') }
+  if(tpl.logoMm!==undefined){ if(okNum(tpl.logoMm,4,60))out.logoMm=+tpl.logoMm; else bad.push('logoMm') }
+  if(tpl.logoPos!==undefined){ if(['يمين','وسط','شمال'].indexOf(String(tpl.logoPos))>=0)out.logoPos=tpl.logoPos; else bad.push('logoPos') }
+  if(tpl.footer!==undefined)out.footer=String(tpl.footer).slice(0,300);
+  if(tpl.cols&&typeof tpl.cols==='object'&&!Array.isArray(tpl.cols)){
+    out.cols={}; PR_COLS.forEach(function(c){ if(typeof tpl.cols[c[0]]==='boolean')out.cols[c[0]]=tpl.cols[c[0]] });
+  }
+  ['logo','qr','showCompany','showTaxNo','showAddr'].forEach(function(k){ if(typeof tpl[k]==='boolean')out[k]=tpl[k] });
+  return {tpl:out, bad:bad};
+}
+function prApplyJson(text){
+  let j=null;
+  try{ j=JSON.parse(String(text||'')) }catch(e){ return {ok:false,reason:'not-json'} }
+  if(!j||typeof j!=='object'||Array.isArray(j))return {ok:false,reason:'not-object'};
+  const type=String(j.type||'');
+  if(type&&!PR_TYPES.some(function(t){return t[0]===type}))return {ok:false,reason:'bad-type'};
+  const tpl=(j.tpl&&typeof j.tpl==='object')?j.tpl:j;
+  if(!tpl||typeof tpl!=='object'||Array.isArray(tpl))return {ok:false,reason:'bad-tpl'};
+  const v=prValidateTpl(tpl);
+  if(!Object.keys(v.tpl).length)return {ok:false,reason:'nothing-usable',rejected:v.bad};
+  const target=type||prDraft().type;
+  prAll()[target]=Object.assign({},prDefaults(target),v.tpl);
+  try{save()}catch(e){}
+  window.__prType=target;
+  window.__prDraft={type:target,tpl:JSON.parse(JSON.stringify(prAll()[target]))};
+  return {ok:true,type:target,applied:Object.keys(v.tpl),rejected:v.bad};
+}
 function prImport(){
   const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json';
   inp.onchange=()=>{
     const f=inp.files&&inp.files[0]; if(!f)return;
     const rd=new FileReader();
     rd.onload=()=>{
-      try{
-        const j=JSON.parse(String(rd.result||'{}'));
-        const type=j.type||prDraft().type, tpl=j.tpl||j;
-        prAll()[type]=Object.assign({},prDefaults(type),tpl);
-        save(); window.__prType=type; window.__prDraft={type,tpl:JSON.parse(JSON.stringify(prAll()[type]))};
-        toast(T('اتستورد القالب','Template imported'),'ok'); render();
-      }catch(e){ toast(T('ملف القالب غير صالح','Invalid template file'),'bad') }
+      const r=prApplyJson(rd.result);
+      if(r.ok)toast(T('اتستورد القالب','Template imported')+(r.rejected.length?T(' — خانات مرفوضة: ',' - rejected fields: ')+r.rejected.join(', '):''),'ok');
+      else toast(T('ملف القالب غير صالح — القالب الحالي زي ما هو','Invalid template file - your current template is unchanged'),'bad');
+      if(r.ok)render();
     };
     rd.readAsText(f,'utf-8');
   };

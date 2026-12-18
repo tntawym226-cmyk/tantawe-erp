@@ -57,6 +57,37 @@ function moduleIcon(id){return MOD_ICON[id]||'box'}
 
 /* ---------- toasts ---------- */
 /* شارة مطابقة واحدة في كل التقارير: كلمة واحدة، وتقلب تحذير بالفرق لما يبقى فيه فرق */
+/* زرار بيعمل كتابة والمستخدم مش مسموح له: يتعطّل من الأول بدل ما يدوس ويترفض.
+   بيتعرف من الـonclick نفسه مقابل لستة PERM_WRITE، فالغطاء بيشمل كل الشاشات. */
+function hideForbiddenWrites(root){
+  const m=(typeof view!=='undefined'&&view&&view.m)||null;
+  if(!m)return 0;
+  if(typeof canDo!=='function'||typeof PERM_WRITE==='undefined')return 0;
+  let n=0;
+  const nodes=(root||document).querySelectorAll('[onclick]');
+  nodes.forEach(function(el){
+    if(el.getAttribute('data-allow')==='1')return;
+    const code=String(el.getAttribute('onclick')||'');
+    const fn=(code.match(/^\s*([A-Za-z_$][\w$]*)\s*\(/)||[])[1];
+    if(!fn)return;
+    let act=PERM_WRITE[fn];
+    if(!act&&fn==='openRecordForm'){
+      /* نفس الدالة بتفتح الإضافة والتعديل: وجود وسيط تاني معناه تعديل */
+      act=(/,/.test(code.split('(')[1]||''))?'edit':'create';
+    }
+    if(!act)return;
+    let ok=true; try{ ok=!!canDo(m,act) }catch(e){ ok=false }
+    if(ok)return;
+    el.setAttribute('disabled','disabled');
+    el.setAttribute('aria-disabled','true');
+    el.classList.add('is-off');
+    el.style.opacity='.45';
+    el.style.pointerEvents='none';
+    el.title=T('مش مسموح لك بالإجراء ده','You are not allowed to do this');
+    n++;
+  });
+  return n;
+}
 function tieBadge(ok,diff,what){
   const w=what?(' · '+what):'';
   return ok?badge(T('مطابق','Ties')+w,'ok')
@@ -288,6 +319,7 @@ function render(){
   if(ph)ph.insertAdjacentHTML('afterend',strip); else B.insertAdjacentHTML('afterbegin',strip);
   try{screenTools(B,tb)}catch(e){console.error('tools',e)}
   initCombos();
+  try{ hideForbiddenWrites() }catch(e){}
   try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
   try{licPaint()}catch(e){}
   try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}
