@@ -826,7 +826,9 @@ function demoBar(){
      room: a phone wraps it to two lines and a fixed guess cuts the last row */
   const fit=()=>{document.body.style.paddingBottom=(d.offsetHeight+14)+'px';
     /* زرار واتساب الثابت بيقعد فوق الشريط بالظبط، مش فوق المحتوى */
-    const w=document.querySelector('#demoWa'); if(w)w.style.bottom=(d.offsetHeight+14)+'px'};
+    const w=document.querySelector('#demoWa'); if(w)w.style.bottom=(d.offsetHeight+14)+'px';
+    /* زرار المساعد كان بيتخبى تحت شريط الديمو على الموبايل — بنطلعه فوقه */
+    const a=document.querySelector('#aiFab'); if(a&&innerWidth<=700)a.style.bottom=(d.offsetHeight+12)+'px'};
   fit();
   window.addEventListener('resize',fit);
 }

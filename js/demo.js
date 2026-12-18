@@ -39,6 +39,18 @@ function demoData(){
     {code:'PL-3001',name:'مواسير PVC 2 بوصة',grp:'مواسير وسباكة',wh:'المخزن الرئيسي',unit:'متر',cost:22,price:32,qty:1150,min:200},
     {code:'PL-3002',name:'كوع PVC 2 بوصة',grp:'مواسير وسباكة',wh:'مخزن فرع الجيزة',unit:'قطعة',cost:9,price:15,qty:1400,min:250}
   ];
+  /* حقول البوابة على الأصناف: من غيرها عمودين («نوع كود البوابة» و«وحدة البوابة»)
+     بيظهروا فاضيين في شاشة الأصناف، والعميل بيسأل يعني إيه. */
+  try{
+    if(typeof ETA_UNITS!=='undefined'&&ETA_UNITS.length){
+      const pick=u=>{
+        const key=String(u||'').slice(0,3);
+        const m=ETA_UNITS.find(x=>String(x.ar||'').indexOf(key)>=0)||ETA_UNITS[0];
+        return m.c+' — '+m.ar;
+      };
+      d.items.forEach(i=>{ if(!i.codeType)i.codeType='EGS'; if(!i.etaUnit)i.etaUnit=pick(i.unit) });
+    }
+  }catch(e){}
   /* the stock the company already had is an opening balance, so the
      inventory account in the ledger matches the stock on the shelves */
   const openStock=d.items.reduce((x,i)=>x+(+i.qty||0)*(+i.cost||0),0);
