@@ -670,10 +670,13 @@ function boot(){
     the onboarding screen: obStart() sets OB.force, and boot() obeys it */
  /* AUTH.open wins over the landing page: pressing «سجّل الدخول» must show the
     sign-in screen, not re-render the page it came from */
- const showOb=!!OB.force||(!reg&&AUTH.view!='newpass'&&!AUTH.open),
+ /* فيه جلسة = النظام يفتح، حتى لو الدفتر لسه من غير ملف شركة.
+    من غير كده الدخول المحلي كان بينجح ويسب المستخدم واقف على شاشة البداية */
+ const showOb=!!OB.force||(!reg&&!db.session&&AUTH.view!='newpass'&&!AUTH.open),
        /* one screen only: if the landing is showing, the auth screen stays hidden
           (it used to be left visible and empty, so a click looked like it did nothing) */
-       showAuth=!showOb&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
+       /* جلسة محلية شغالة = مفيش شاشة دخول، حتى لو مفيش جلسة سحابية */
+       showAuth=!showOb&&!db.session&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
  if(ob)ob.classList.toggle('hidden',!showOb);
  if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));

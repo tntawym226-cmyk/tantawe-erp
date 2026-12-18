@@ -187,6 +187,27 @@ const CHECKS = [
             measured: `النظام=${s.app} شاشة الدخول=${s.auth} · الدفتر=${s.tenant} مستندات=${s.docs} أولها=${s.first} عملاء=${s.cust.join(',')} · المالك في الذاكرة=${s.owner} وفي التخزين=${s.stored}`};
   }],
 
+  ['٦) الدخول بمستخدم محلي من شاشة البداية بيدخل على النظام', async (p,sab) => {
+    await p.fresh();
+    await p.evalJs(`
+      db=seed(); delete db.license; db.tenantKey='tloc'; db.settings.name='نشاط محلي'; db.session=null;
+      db.groups=[{name:'مدير عام',perms:'all'},{name:'محاسب',perms:'acc,sales,pur,rep'}];
+      db.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'acc1',password:'123',group:'محاسب'}];
+      save(); localStorage.setItem(ACTIVE_KEY,'tloc'); return 1;`);
+    await p.reload(); await sleep(900);
+    if(sab) await p.evalJs(sab);
+    const clicked1 = await p.evalJs(`return __click('#onboard a,#onboard button','سجّل الدخول')`); await sleep(400);
+    const clicked2 = await p.evalJs(`return __click('#auth a,#auth button','الدخول بمستخدم محلي')`); await sleep(400);
+    const filled = await p.evalJs(`const n=document.getElementById('lu_name'),q=document.getElementById('lu_pass');
+      if(!n||!q)return false; n.value='acc1'; q.value='123'; return true;`);
+    const clicked3 = await p.evalJs(`return __click('#auth button','^دخول$')`); await sleep(900);
+    const st = await p.evalJs(`return JSON.stringify({app:__vis('#app'),auth:__vis('#auth'),ob:__vis('#onboard'),
+      session:db.session, main:((document.querySelector('#main')||{}).innerText||'').replace(/\s+/g,' ').slice(0,40)})`);
+    const s=JSON.parse(st);
+    return {ok: clicked1 && clicked2 && filled && clicked3 && s.app && !s.auth && !s.ob && s.session==='acc1',
+            measured: `الدوسات=${clicked1}/${clicked2}/${filled}/${clicked3} · النظام=${s.app} شاشة الدخول=${s.auth} البداية=${s.ob} · الجلسة=${s.session} · «${s.main}»`};
+  }],
+
   ['٥) دفتر قديم بلا إيميل + دفتر جديد فاضي بإيميل الحساب = القديم يفتح', async (p,sab) => {
     await p.fresh();
     await p.evalJs(`
