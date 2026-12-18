@@ -1058,7 +1058,7 @@ select.inp.err,textarea.inp.err,input.inp.err,
   border-radius:8px;width:26px;height:26px;display:grid;place-items:center;cursor:pointer}
 .df-wrap .df-btn:hover{color:var(--ink);border-color:rgba(63,224,164,.5);background:rgba(63,224,164,.12)}
 .df-wrap input.date-mask{padding-inline-end:38px}
-.df-pop{position:fixed;z-index:90;width:268px;background:#08120f;border:1px solid var(--line);
+.df-pop{position:fixed;z-index:9999;width:268px;background:#08120f;border:1px solid var(--line);
   border-radius:14px;box-shadow:0 24px 60px -20px #000;padding:10px;color-scheme:dark}
 .df-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .df-head b{color:var(--ink);font-size:13.5px}
