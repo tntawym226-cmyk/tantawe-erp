@@ -182,10 +182,10 @@ function can(mid){ try{return perms().includes(mid)}catch(e){return false} }  /*
    the rest live behind "المزيد" instead of crowding it ---------- */
 const RARE_TABS={
   acc:['expc','tr','rec','match','bank','cc','acfg','dep','tax','cl','ledger','tb','is','bs','cf','fabuy','disp','periods','deprun','approvals','ccp','openbal','fadep','fanbv','vatr'],
-  sales:['dd','cn','pl','rp','cs','prd','srep','scfg'],
-  pur:['grn','vpl','prep','pan','vs','pcfg'],
-  inv:['ig','wh','loc','lots','ro','val','irep','ad'],
-  hr:['dp','sh','lvapp','av','pb','co','in','reg','run'],
+  sales:['dd','cn','pl','rp','cs','prd','srep','scfg','prodmargin','adv'],
+  pur:['grn','vpl','prep','pan','vs','pcfg','pmatch','reorder'],
+  inv:['wh','loc','ro','val','irep','ad','stockage','igbal'],
+  hr:['dp','sh','lvapp','av','pb','co','in','reg','run','slip'],
   cmp:['fy','pd','cur','ug'],
   crm:['lost'],
   rep:['dyn','bal'],
@@ -195,7 +195,7 @@ const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',sh
   crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};
 /* تاب نادر = تحت «المزيد» · تاب مخفي = مش ظاهر خالص لكن لسه بيتفتح بالكود.
    الاستثناءات دي محمد طلبها ظاهرة دايمًا. */
-const DIET_KEEP=['fy','pd','pl','lots','fa','kart','igbal','pqc'];   /* استثناءات محمد: ظاهرة دايمًا */
+const DIET_KEEP=['fy','pd','pl','lots','fa','kart','pqc','ig','pq'];   /* استثناءات محمد: ظاهرة دايمًا */
 /* تاب مستثنى = ظاهر دايمًا: لا مخفي ولا جوه «المزيد»، في أي وحدة */
 function tabIsMore(m,t){
   const rare=RARE_TABS[m.id]||[];

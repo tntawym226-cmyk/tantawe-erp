@@ -584,10 +584,10 @@ const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);
    reachable by go(m,id) so no existing button turns into a dead end. ---- */
 const HIDDEN_TABS={
   acc:[],
-  sales:['prodmargin','prd','rp','adv','scfg'],
-  pur:['vpl','pmatch','prep','reorder','pcfg'],
-  inv:['loc','irepo','irep','stockage','ro'],
-  hr:['dp','sh','lvapp','slip','pb','in','reg'],
+  sales:[],
+  pur:[],
+  inv:[],
+  hr:[],
   cmp:['cur'],
   sys:['stypes','sinv','sui','shr','stax','snum','sloc'],
   crm:['act','lost','crep']
