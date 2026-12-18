@@ -18,6 +18,7 @@ const PERM_WRITE={
   /* period close and destructive tools */
   doCloseYear:'edit', importBk:'edit', resetAll:'delete',
   /* documents and approvals */
+  chqAdd:'create', chqSave:'create', chqDeposit:'edit', chqCollect:'edit', chqReturn:'edit', chqReplace:'edit',
   docNew:'create', docFrom:'create', voidDoc:'edit',
   docApprove:'edit', docReject:'edit', approvalOn:'edit', apprSet:'edit',
   saveSettlement:'edit', docStore:'create',

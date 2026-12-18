@@ -776,6 +776,7 @@ function installFinTabs(){
       s('dir','الاتجاه',['وارد','صادر']),s('matched','حالة المطابقة',['غير مطابق','مطابق'])]},'match');
     put(acc,{id:'acfg',title:'إعدادات الحسابات',icon:'settings',settings:'sacc'},'cc');
     put(acc,{id:'openbal',title:'أرصدة افتتاحية',icon:'wallet',custom:openbalView},'match');
+    put(acc,{id:'chq',title:'الشيكات',icon:'receipt',custom:chequesView},'openbal');
   }
   if(crm){
     put(crm,{id:'act',title:'الأنشطة',icon:'clock',custom:activitiesView},'leads');

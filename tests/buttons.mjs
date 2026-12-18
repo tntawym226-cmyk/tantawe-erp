@@ -108,6 +108,31 @@ const CHECKS = [
     return {ok: ro.length>0 && ro.every(x=>x.off===true) && ow.every(x=>x===false),
       measured: JSON.stringify({asReader:ro, ownerDisabled:ow})}`],
 
+  ['٤) شاشة الشيكات: كل أزرار الكتابة فيها معطّلة لمستخدم عرض-بس (وموجودة في PERM_WRITE)', `
+    const W=['chqAdd(','chqSave(','chqDeposit(','chqCollect(','chqReturn(','chqReplace('];
+    const chq=()=>[...document.querySelectorAll('button[onclick]')].filter(e=>{const c=String(e.getAttribute('onclick')||'').trim();return W.some(w=>c.indexOf(w)===0)});
+    db.session='admin'; authBind(db.users[0]); save();
+    db.cheques=[];
+    db.license={profile:{company:'فحص',email:'b@x.test'},start:Date.now(),trialDays:15}; db.settings.lockUntil='';
+    if(!(db.customers||[]).length)db.customers=[{name:'عميل فحص'}];
+    if(!(db.channels||[]).some(c=>c.type==='بنك'))(db.channels=db.channels||[]).push({name:'البنك',type:'بنك',acc:'البنوك'});
+    /* مستخدم «محاسب عرض بس»: يشوف شاشة الحسابات، ومش بيكتب فيها */
+    if(!(db.users||[]).some(u=>u.username==='acc_ro')){
+      db.users.push({name:'محاسب عرض',username:'acc_ro',passHash:'H3',salt:'S3',group:'محاسب عرض'});
+      db.groups.push({name:'محاسب عرض',rights:{acc:{view:true,create:false,edit:false,delete:false}}});
+    }
+    save(); chqEnsureAccounts();
+    window.__chqForm={dir:'in',party:(db.customers[0]||{}).name,bank:'البنك',no:'1',due:today(),amt:1000,note:''}; chqSave();
+    go('acc','chq'); await new Promise(r=>setTimeout(r,400));
+    const ow=chq(), owOff=ow.filter(e=>e.getAttribute('disabled')==='disabled').length;
+    db.session='acc_ro'; authBind(db.users.find(u=>u.username==='acc_ro')); save();
+    go('acc','chq'); await new Promise(r=>setTimeout(r,400));
+    const rd=chq(), rdOff=rd.filter(e=>e.getAttribute('disabled')==='disabled').length;
+    const missing=['chqAdd','chqSave','chqDeposit','chqCollect','chqReturn','chqReplace'].filter(k=>!(k in PERM_WRITE));
+    db.session='admin'; authBind(db.users[0]); save();
+    return {ok: missing.length===0 && ow.length>=4 && owOff===0 && rd.length===ow.length && rdOff===rd.length,
+      measured: JSON.stringify({ownerButtons:ow.length, ownerDisabled:owOff, readerButtons:rd.length, readerDisabled:rdOff, missingInPERM_WRITE:missing})}`],
+
   ['٣) المالك لسه بيشوف أزراره شغالة (مفيش تعطيل زيادة)', `
     go('sales','cu'); await new Promise(r=>setTimeout(r,200));
     const off=[...document.querySelectorAll('[onclick]')].filter(e=>e.getAttribute('disabled')==='disabled').length;
