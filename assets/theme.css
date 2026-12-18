@@ -352,6 +352,13 @@ table.tbl input.inp{min-height:34px;padding:6px 9px;border-radius:9px;font-size:
 #demoBar{position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#0b0d12;color:#dfe3ea;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:9px 12px;font-size:12.5px;border-top:1px solid #1d2129}
 #demoBar b{color:#ff9a76}
 #demoBar button{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:6px 14px;font-weight:800;font-family:inherit;font-size:12px;cursor:pointer}
+#demoBar .demo-short{display:none}
+@media (max-width:520px){#demoBar .demo-long{display:none}#demoBar .demo-short{display:inline}#demoBar{gap:8px;padding:7px 10px}}
+#demoBar .demo-wa{display:inline-flex;align-items:center;gap:6px;background:#25D366;color:#062b16;border:0;border-radius:9px;padding:6px 13px;font-weight:800;font-size:12px;text-decoration:none;white-space:nowrap}
+#demoBar .demo-wa--own{background:rgba(255,255,255,.1);color:#eaf5f0;border:1px solid rgba(255,255,255,.18)}
+#demoWa{position:fixed;inset-inline-start:16px;bottom:74px;z-index:9997;width:52px;height:52px;border-radius:50%;background:#25D366;color:#062b16;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.55);text-decoration:none}
+#demoWa:active{transform:scale(.96)}
+@media (max-width:520px){#demoWa{width:56px;height:56px}}
 body.demo{padding-bottom:54px}
 body.demo .side{height:calc(100vh - 52px)}
 body.demo .work{min-height:calc(100vh - 52px)}

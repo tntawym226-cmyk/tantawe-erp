@@ -33,6 +33,9 @@ function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toLowerCase();
+/* لينك العميل: ?c=slug بيقفل التطبيق على دفتر واحد بعينه. المفتاح بيبقى 'c:slug'،
+   فعميلين على نفس المتصفح = دفترين منفصلين، ومفيش دفتر بيتبني على slug تاني. */
+const SLUG_TK=CLIENT_SLUG?('c:'+CLIENT_SLUG):'';
 const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports'.split(' ');
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
 function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'DD/MM/YYYY',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash',slipShowPrices:false}};
@@ -168,6 +171,12 @@ function migrateLegacyBook(){
 let db=(()=>{
   if(DEMO)return demoSeed();
   try{
+    /* لينك عميل: دفتره هو بس، ومفيش وراثة من دفتر تاني */
+    if(SLUG_TK){
+      const own=bookOf(SLUG_TK);
+      if(own)return own;
+      return seed();                      /* أول زيارة للعميل = دفتر جديد فاضي */
+    }
     const tk=localStorage.getItem(ACTIVE_KEY);
     if(tk){const b=bookOf(tk);if(b)return b}
     const m=migrateLegacyBook();if(m)return m;
@@ -262,7 +271,7 @@ function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); 
 const save=()=>{if(DEMO)return;
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
   {const __wa=writeAuthority(); if(!__wa.ok)return writeRefused(__wa);}if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
-  try{if(!db.tenantKey)db.tenantKey='local';
+  try{if(SLUG_TK)db.tenantKey=SLUG_TK;else if(!db.tenantKey)db.tenantKey='local';
     const su=(typeof sessGet==='function')?sessGet():null;
     const suid=(su&&su.user&&su.user.id)||'';
     const semail=String((su&&su.user&&su.user.email)||'').trim().toLowerCase();
@@ -779,11 +788,33 @@ function demoBar(){
   if(document.querySelector('#demoBar'))return;
   const d=document.createElement('div');d.id='demoBar';
   const tt=(typeof T==='function')?T:((ar)=>ar);
-  d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '+tt('البيانات دي وهمية للعرض بس، مش بتتحفظ ولا بتتبعت لحساب.','This data is a sample for the tour. Nothing is saved or sent to your account.')+'</span><button onclick="demoExit()">'+tt('ابدأ بنشاطك الحقيقي','Start my real business')+'</button>';
+  /* التواصل من غير أي سيرفر: لينكات واتساب جاهزة، ومفيش أي سعر مكتوب في الصفحة */
+  const waSay='https://wa.me/201028438896?text=%D8%B4%D9%81%D8%AA+%D8%A7%D9%84%D8%AF%D9%8A%D9%85%D9%88+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A7%D9%84%D8%B3%D8%B9%D8%B1';
+  const waMine='https://wa.me/201028438896?text=%D8%B9%D8%A7%D9%8A%D8%B2+%D9%86%D8%B3%D8%AE%D8%A9+%D8%AE%D8%A7%D8%B5%D8%A9+%D8%A8%D8%B4%D8%B1%D9%83%D8%AA%D9%8A+%D8%B9%D9%84%D9%89+TANTAWE+ERP';
+  d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '
+    +'<span class="demo-long">'+tt('دي نسخة تجريبية ببيانات وهمية. لو عايزها ببيانات شركتك، كلمني.','This is a demo with sample data. Want it with your own data? Message me.')+'</span>'
+    +'<span class="demo-short">'+tt('بيانات وهمية — عايزها ببياناتك؟','Sample data. Want it with yours?')+'</span>'
+    +'</span>'
+    +'<a class="demo-wa" href="'+waSay+'" target="_blank" rel="noopener" data-wa="price">'
+    +'<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.5-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.1-.2 0-.4.1-.5l.6-.7c.1-.2.1-.3 0-.5l-.7-1.7c-.1-.3-.3-.3-.5-.3h-.5c-.2 0-.5.1-.7.4-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.7 2.7 4.2 3.7 2 .8 2.4.7 2.9.6.5-.1 1.4-.6 1.6-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3z"/></svg> '
+    +tt('اسأل عن السعر','Ask about the price')+'</a>'
+    +'<a class="demo-wa demo-wa--own" href="'+waMine+'" target="_blank" rel="noopener" data-wa="own">'
+    +tt('عايز نسخة خاصة بشركتي','I want a copy for my company')+'</a>'
+    +'<button onclick="demoExit()">'+tt('ابدأ بنشاطك الحقيقي','Start my real business')+'</button>';
   document.body.appendChild(d);
+  /* زرار واتساب ثابت على الموبايل والكمبيوتر */
+  if(!document.querySelector('#demoWa')){
+    const w=document.createElement('a');
+    w.id='demoWa';w.href=waSay;w.target='_blank';w.rel='noopener';
+    w.setAttribute('aria-label',tt('كلمني على واتساب','Message me on WhatsApp'));
+    w.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.5-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.1-.2 0-.4.1-.5l.6-.7c.1-.2.1-.3 0-.5l-.7-1.7c-.1-.3-.3-.3-.5-.3h-.5c-.2 0-.5.1-.7.4-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.7 2.7 4.2 3.7 2 .8 2.4.7 2.9.6.5-.1 1.4-.6 1.6-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3z"/></svg>';
+    document.body.appendChild(w);
+  }
   /* the bar is fixed to the bottom, so the page keeps exactly its height of
      room: a phone wraps it to two lines and a fixed guess cuts the last row */
-  const fit=()=>{document.body.style.paddingBottom=(d.offsetHeight+14)+'px'};
+  const fit=()=>{document.body.style.paddingBottom=(d.offsetHeight+14)+'px';
+    /* زرار واتساب الثابت بيقعد فوق الشريط بالظبط، مش فوق المحتوى */
+    const w=document.querySelector('#demoWa'); if(w)w.style.bottom=(d.offsetHeight+14)+'px'};
   fit();
   window.addEventListener('resize',fit);
 }
@@ -2277,7 +2308,7 @@ async function obSubmit(){
   const prof={company,person,phone,email,activity:v('ob_activity'),city:v('ob_city'),users:v('ob_users'),createdAt:new Date().toISOString(),lang};
   const btn=document.querySelector('#ob_go');if(btn){btn.disabled=true;btn.textContent='…'}
   /* a new activity is a new book: nothing from the previous one may follow it */
-  db=seed();db.tenantKey=newTenantKey();
+  db=seed();db.tenantKey=SLUG_TK||newTenantKey();
   db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
   S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
   db.session='admin';
