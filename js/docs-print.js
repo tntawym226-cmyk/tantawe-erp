@@ -95,7 +95,23 @@ function docHtml(id){
   const d=(db.docs||[]).find(x=>x.id===id); if(!d)return '';
   const t=docTotals(d);
   const cfg=DOCS[d.type];
-  const st=(()=>{try{return S()}catch(e){return {}}})();
+  /* القالب المحفوظ لكل مستند بيغلب الإعدادات العامة، والافتراضي بيكمّل أي خانة فاضية */
+  const st=(()=>{
+    let base={}; try{base=S()||{}}catch(e){}
+    let tpl={};
+    try{ if(typeof tplOf==='function')tpl=tplOf(d.type)||{} }catch(e){}
+    const merged=Object.assign({},base);
+    if(tpl.paper)merged.paper=tpl.paper;
+    if(tpl.marginMm!==undefined)merged.marginMm=tpl.marginMm;
+    if(tpl.logo!==undefined)merged.showLogo=tpl.logo;
+    if(tpl.logoPos)merged.logoPos=tpl.logoPos;
+    if(tpl.logoMm)merged.logoMm=tpl.logoMm;
+    if(tpl.showTaxNo!==undefined)merged.showTaxNo=tpl.showTaxNo;
+    if(tpl.footer!==undefined&&tpl.footer!=='')merged.invFooter=tpl.footer;
+    if(tpl.fontPx)merged.fontPx=tpl.fontPx;
+    merged.__cols=(tpl&&tpl.cols)||null;
+    return merged;
+  })();
   const logo=st.logo?`<img src="${st.logo}" alt="" style="height:46px;max-width:150px;object-fit:contain">`:'';
   const narrow=String(st.paper||'').indexOf('80')>=0;
   const partner=(cfg.partner==='cust'?db.customers:db.vendors).find(x=>x.name===d.partner)||{};
@@ -119,6 +135,9 @@ ${narrow?`table.lines{width:100%;table-layout:fixed}table.lines th:nth-child(1),
 .box b{font-size:12.5px}
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:1px 0}
 table.lines{width:100%;border-collapse:collapse;margin-top:6px}
+${(st.__cols?[['item',2],['qty',3],['price',4],['disc',5],['tax',6],['total',7]].filter(([k])=>st.__cols[k]===false)
+   .map(([,i])=>`table.lines th:nth-child(${i}),table.lines td:nth-child(${i}){display:none}`).join(''):'')}
+${st.fontPx?`body{font-size:${st.fontPx}px}`:''}
 table.lines th{background:#0d1727;color:#fff;font-size:10.5px;padding:7px 8px;text-align:${LANG==='en'?'left':'right'}}
 table.lines td{border-bottom:1px solid #e6ecf5;padding:7px 8px;font-size:11.5px}
 table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:tabular-nums}

@@ -1,0 +1,154 @@
+/* ============================================================
+   مصمم الطباعة — قالب لكل نوع مستند، معاينة حية على مستند حقيقي،
+   وحفظ لكل مستأجر (الإعداد جوه دفتر المستأجر نفسه).
+   ============================================================ */
+const PR_TYPES=[
+  ['invoice','فاتورة مبيعات','Sales invoice'],
+  ['bill','فاتورة مشتريات','Purchase bill'],
+  ['quote','عرض سعر','Quotation'],
+  ['order','أمر بيع','Sales order'],
+  ['return','مرتجع مبيعات','Sales return'],
+  ['credit','إشعار دائن','Credit note'],
+  ['porder','أمر شراء','Purchase order']
+];
+const PR_COLS=[['item','الصنف','Item'],['qty','الكمية','Qty'],['price','السعر','Price'],['disc','خصم','Disc'],['tax','ضريبة','Tax'],['total','الإجمالي','Total']];
+
+function prDefaults(){
+  const s=(typeof S==='function')?S():{};
+  return {
+    logo:true, logoPos:'يمين', logoMm:18,
+    showCompany:true, showTaxNo:true, showAddr:true,
+    paper:s.paper||'A4', marginMm:(+s.marginMm||12), fontPx:12,
+    footer:(s.invFooter||''), footerAlign:'وسط',
+    cols:{item:true,qty:true,price:true,disc:true,tax:true,total:true}
+  };
+}
+function prAll(){ db.printTpl=db.printTpl||{}; return db.printTpl }
+function tplOf(type){
+  const base=prDefaults();
+  const saved=(prAll()[type])||{};
+  const draft=(window.__prDraft&&window.__prDraft.type===type)?window.__prDraft.tpl:null;
+  const t=Object.assign({},base,saved,draft||{});
+  t.cols=Object.assign({},base.cols,saved.cols||{},(draft&&draft.cols)||{});
+  return t;
+}
+function prDraft(){
+  if(!window.__prDraft){
+    const t=(window.__prType)||'invoice';
+    window.__prDraft={type:t,tpl:JSON.parse(JSON.stringify(prAll()[t]||{}))};
+  }
+  return window.__prDraft;
+}
+function prSetType(t){
+  window.__prType=t; window.__prDraft={type:t,tpl:JSON.parse(JSON.stringify(prAll()[t]||{}))};
+  render();
+}
+function prSet(k,v){
+  const d=prDraft();
+  if(k.indexOf('cols.')===0)d.tpl.cols=Object.assign({},d.tpl.cols,{[k.slice(5)]:v});
+  else d.tpl[k]=v;
+  prPaint();
+}
+function prPaint(){
+  /* معاينة حية على مستند حقيقي من بيانات المستأجر */
+  const d=prDraft();
+  const doc=(db.docs||[]).find(x=>x.type===d.type)||(db.docs||[])[0];
+  const box=document.getElementById('pr_prev');
+  if(!box)return;
+  if(!doc){ box.innerHTML=`<div style="padding:20px;color:#64748b">${T('مفيش مستند من النوع ده لمعاينته — أنشئ مستند واحد وشوفه هنا.','No document of this type yet - create one to preview it here.')}</div>`; return }
+  const html=docHtml(doc.id);
+  box.innerHTML=`<iframe srcdoc="${esc2(html)}" style="width:100%;height:520px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>`;
+  const meta=document.getElementById('pr_meta');
+  if(meta)meta.textContent=T('معاينة على: ','Previewing: ')+doc.no;
+}
+function prSave(){
+  const d=prDraft();
+  prAll()[d.type]=JSON.parse(JSON.stringify(d.tpl));
+  save();
+  toast(T('اتحفظ القالب — الطباعة بقت بتستخدمه','Template saved - printing uses it now'),'ok');
+  render();
+}
+function prReset(){
+  const d=prDraft();
+  delete prAll()[d.type];
+  save(); window.__prDraft={type:d.type,tpl:{}};
+  toast(T('رجع للقالب الافتراضي','Back to the default template'),'ok');
+  render();
+}
+function prExport(){
+  const d=prDraft();
+  const body=JSON.stringify({type:d.type,tpl:tplOf(d.type)},null,2);
+  const blob=new Blob([body],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='print-template-'+d.type+'.json';
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function prImport(){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json';
+  inp.onchange=()=>{
+    const f=inp.files&&inp.files[0]; if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{
+      try{
+        const j=JSON.parse(String(rd.result||'{}'));
+        const type=j.type||prDraft().type, tpl=j.tpl||j;
+        prAll()[type]=Object.assign({},prDefaults(),tpl);
+        save(); window.__prType=type; window.__prDraft={type,tpl:JSON.parse(JSON.stringify(prAll()[type]))};
+        toast(T('اتستورد القالب','Template imported'),'ok'); render();
+      }catch(e){ toast(T('ملف القالب غير صالح','Invalid template file'),'bad') }
+    };
+    rd.readAsText(f,'utf-8');
+  };
+  inp.click();
+}
+function printDesignView(B,tb){
+  const d=prDraft(), t=tplOf(d.type);
+  const sw=(k,label)=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:6px 0">
+      <input type="checkbox" ${t[k]?'checked':''} onchange="prSet('${k}',this.checked)"> ${esc2(label)}</label>`;
+  B.innerHTML=`${pageHead(T('مصمم الطباعة','Print designer'),
+    T('عدّل شكل المستند وشوف التغيير فورًا على مستند حقيقي، والقالب بيتحفظ لحسابك لوحده.','Change how a document prints and see it at once on a real document. The template is saved for your account only.'),
+    `<button class="btn" onclick="prSave()">${icon('check')} ${T('حفظ القالب','Save template')}</button>
+     <button class="btn sec" onclick="prReset()">${T('رجّع الافتراضي','Reset to default')}</button>
+     <button class="btn sec" onclick="prExport()">${T('تصدير JSON','Export JSON')}</button>
+     <button class="btn sec" onclick="prImport()">${T('استيراد JSON','Import JSON')}</button>`,'print')}
+  <div class="grid2" style="align-items:start;gap:14px">
+    <div class="card tight" style="padding:12px">
+      <div class="field" style="margin-bottom:10px"><label>${T('نوع المستند','Document')}</label>
+        <select class="select" onchange="prSetType(this.value)">${PR_TYPES.map(([k,ar,en])=>`<option value="${k}" ${k===d.type?'selected':''}>${T(ar,en)}</option>`).join('')}</select></div>
+      <div class="field" style="margin-bottom:10px"><label>${T('مقاس الورق','Paper')}</label>
+        <select class="select" onchange="prSet('paper',this.value)">${['A4','A5','80mm'].map(p=>`<option ${p===t.paper?'selected':''}>${p}</option>`).join('')}</select></div>
+      <div class="field" style="margin-bottom:10px"><label>${T('الهامش (مم)','Margin (mm)')}</label>
+        <input type="number" class="inp" value="${t.marginMm}" onchange="prSet('marginMm',+this.value)"></div>
+      <div class="field" style="margin-bottom:10px"><label>${T('حجم الخط (px)','Font size (px)')}</label>
+        <input type="number" class="inp" value="${t.fontPx}" onchange="prSet('fontPx',+this.value)"></div>
+      <div class="field" style="margin-bottom:10px"><label>${T('مكان اللوجو','Logo position')}</label>
+        <select class="select" onchange="prSet('logoPos',this.value)">${['يمين','وسط','شمال'].map(p=>`<option ${p===t.logoPos?'selected':''}>${p}</option>`).join('')}</select></div>
+      <div class="field" style="margin-bottom:10px"><label>${T('حجم اللوجو (mm)','Logo size (mm)')}</label>
+        <input type="number" class="inp" value="${t.logoMm}" onchange="prSet('logoMm',+this.value)"></div>
+      ${sw('logo',T('إظهار اللوجو','Show the logo'))}
+      ${sw('showCompany',T('اسم الشركة','Company name'))}
+      ${sw('showAddr',T('العنوان والتليفون','Address and phone'))}
+      ${sw('showTaxNo',T('الرقم الضريبي','Tax number'))}
+      <div style="margin:10px 0 4px;font-weight:800;font-size:12.5px">${T('أعمدة الجدول','Table columns')}</div>
+      ${PR_COLS.map(([k,ar,en])=>`<label class="chk" style="display:flex;gap:8px;align-items:center;margin:4px 0">
+        <input type="checkbox" ${t.cols[k]?'checked':''} onchange="prSet('cols.${k}',this.checked)"> ${T(ar,en)}</label>`).join('')}
+      <div class="field" style="margin-top:10px"><label>${T('التذييل','Footer')}</label>
+        <input class="inp" value="${esc2(t.footer||'')}" onchange="prSet('footer',this.value)" placeholder="${T('شروط أو رقم حساب','Terms or account number')}"></div>
+    </div>
+    <div>
+      <div class="card tight" style="padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center">
+        <b>${T('معاينة مباشرة','Live preview')}</b><span class="sp"></span>
+        <span class="badge" id="pr_meta"></span>
+      </div>
+      <div id="pr_prev" class="card" style="padding:8px"></div>
+    </div>
+  </div>`;
+  setTimeout(prPaint,0);
+}
+
+(function(){
+  const sys=(typeof MODS!=='undefined')?MODS.find(m=>m.id==='sys'):null;
+  if(!sys)return;
+  sys.tabs=sys.tabs||[];
+  if(!sys.tabs.some(t=>t.id==='prdes'))sys.tabs.push({id:'prdes',title:'مصمم الطباعة',icon:'print',custom:printDesignView});
+})();
