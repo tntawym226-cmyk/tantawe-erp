@@ -32,8 +32,13 @@ function modRightG(g,mid,action){
 function screenRightG(g,mid,tid,action){
   action=action||'view';
   if(!mid||!tid)return modRightG(g,mid,action);
-  if(!modRightG(g,mid,'view'))return false;
   const s=((g||{}).screens||{})[tid];
+  /* تعليم شاشة صريح بيفتحها حتى لو الموديول نفسه مقفول — ده معنى الشجرة */
+  if(s!==undefined&&s!==null&&s.view===true&&!modRightG(g,mid,'view')){
+    if(action==='view')return true;
+    if(typeof s[action]==='boolean')return s[action];
+  }
+  if(!modRightG(g,mid,'view'))return false;
   if(typeof s==='boolean')return action==='view'?s:modRightG(g,mid,action);
   if(s){
     if(s.view===false)return false;
@@ -42,7 +47,19 @@ function screenRightG(g,mid,tid,action){
   return modRightG(g,mid,action);
 }
 function modRight(mid,action){return modRightG(permGroup(),mid,action)}
-function screenRight(mid,tid,action){return screenRightG(permGroup(),mid,tid,action)}
+/* استثناء المستخدم الشخصي بيغلب المجموعة — ده اللي بيتسأل عليه في الدعم */
+function curUser(){ return (db.users||[]).find(u=>u.username===db.session)||null }
+function screenRight(mid,tid,action){
+  action=action||'view';
+  const u=curUser();
+  const own=u&&u.screens&&u.screens[tid];
+  if(own!==undefined&&own!==null){
+    if(typeof own==='boolean')return action==='view'?own:screenRightG(permGroup(),mid,tid,action);
+    if(typeof own[action]==='boolean')return own[action];
+    if(own.view===false)return false;
+  }
+  return screenRightG(permGroup(),mid,tid,action);
+}
 function canScreen(tid,action){
   const mid=modOf(tid);
   if(!mid)return true;

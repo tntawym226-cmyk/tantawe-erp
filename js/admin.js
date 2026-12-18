@@ -28,7 +28,20 @@ function perms(){
   const u=users.find(x=>x.username===db.session);
   if(!u)return [];                              /* جلسة مش معروفة = مفيش وحدات */
   const r=rightsOf(groupOf(u));
-  return Object.keys(r).filter(k=>r[k]&&r[k].view);
+  const open=Object.keys(r).filter(k=>r[k]&&r[k].view);
+  /* موديول مقفول لكن فيه شاشة مفتوحة صريح → الموديول بيظهر */
+  const g=groupOf(u), sc=(g&&g.screens)||{};
+  const usc=(u&&u.screens)||{};
+  MODS.forEach(m=>{
+    if(open.includes(m.id))return;
+    const any=(m.tabs||[]).some(t=>{
+      const a=sc[t.id], b=usc[t.id];
+      const on=v=>v===true||(v&&typeof v==='object'&&v.view===true);
+      return on(b)||on(a);
+    });
+    if(any)open.push(m.id);
+  });
+  return open;
 }
 function canDo(mid,action){
   /* جلسة مش معروفة = مفيش صلاحيات. قبل كده كانت بترجع «مدير عام» فكان أي اسم
