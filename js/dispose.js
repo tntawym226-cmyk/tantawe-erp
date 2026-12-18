@@ -23,7 +23,11 @@ function dispSetP(i,v){
   window.__dispP[i]=v===''?null:v;
   render();
 }
+/* الوضع: بيع (فيه مبلغ) · تكهين (مبلغ صفر) · استبدال (بيع أو تكهين وبعده إضافة الأصل الجديد) */
+function dispMode(){return window.__dispMode||'sell'}
+function dispSetMode(m){window.__dispMode=m;render()}
 function dispProceedsOf(i){
+  if(dispMode()==='scrap')return 0;
   const p=(window.__dispP||{})[i];
   return p==null?null:+p||0;
 }
@@ -34,6 +38,7 @@ function dispDispose(i,dtOverride){
   const accs=dispEnsureAcc();
   const proceeds=dispProceedsOf(i);
   if(proceeds===null){toast(T('اكتب مبلغ البيع الأول (صفر لو تكهين)','Enter the sale proceeds first (zero to scrap)'),'warn');return false}
+  if(proceeds<0){toast(T('مبلغ البيع مش ممكن يكون سالب','Sale proceeds cannot be negative'),'bad');return false}
   if(typeof canDo==='function'&&!canDo('acc','edit')){
     toast(T('مش عندك صلاحية التخلص من الأصول','You cannot dispose of assets'),'bad');return false;
   }
@@ -59,6 +64,7 @@ function dispDispose(i,dtOverride){
   window.__dispP=window.__dispP||{}; delete window.__dispP[i];
   toast(T('تم التخلص من ','Disposed ')+a.name+(gain>0?T(' بربح ',' with a gain '):gain<0?T(' بخسارة ',' with a loss '):'')+money2(Math.abs(gain)),'ok');
   render();
+  if(dispMode()==='replace'){ try{ toast(T('الأصل القديم اتشال. سجّل الأصل الجديد دلوقتي.','The old asset is off the books. Record the new one now.'),'ok'); go('acc','fa') }catch(e){} }
   return true;
 }
 function disposeView(B){
@@ -82,6 +88,10 @@ function disposeView(B){
     T('بيع أصل أو تكهينه: بيتشال من الدفاتر بتكلفته ومجمع إهلاكه، والمتحصلات تدخل، والفرق بينها وبين القيمة الدفترية يتسجل ربح أو خسارة. الأصل بيتعلّم مستبعد، فالإهلاك بيقف عليه والمركز المالي بيطلّعه.',
       'Selling or scrapping an asset takes its cost and accumulated depreciation off the books, brings the proceeds in, and recognises the difference from book value as a gain or a loss. The asset is marked disposed, so depreciation stops on it and the balance sheet drops it.'),
     '', 'building')}
+  <div class="chipset" style="margin:0 0 12px">
+    ${[['sell',T('بيع','Sell'),T('بمبلغ بيع','with proceeds')],['scrap',T('تكهين','Scrap'),T('من غير مبلغ','no proceeds')],['replace',T('استبدال','Replace'),T('بيع الأصل القديم وتسجيل الجديد','sell the old, record the new')]]
+      .map(([k,l,h])=>`<button class="chip ${dispMode()===k?'on':''}" onclick="dispSetMode('${k}')" title="${esc2(h)}">${l} <small style="opacity:.7">· ${h}</small></button>`).join('')}
+  </div>
   <div class="kpis k4">
     <div class="kpi"><small>${T('أصول قائمة','Assets in use')}</small><b>${fmtNum(active.length,0)}</b></div>
     <div class="kpi"><small>${T('التكلفة التاريخية','Historical cost')}</small><b>${money2(gross)}</b></div>
@@ -108,9 +118,9 @@ function disposeView(B){
         <td class="num" style="text-align:end">${money2(+a.val||0)}</td>
         <td class="num" style="text-align:end">${money2(+a.accDep||0)}</td>
         <td class="num" style="text-align:end;font-weight:700">${money2(bk)}</td>
-        <td style="text-align:center"><input class="inp" style="max-width:104px;text-align:center;padding:5px 7px" type="number" step="any" value="${p===null?'':p}" placeholder="0" onchange="dispSetP(${idx},this.value)"></td>
+        <td style="text-align:center"><input class="inp" style="max-width:104px;text-align:center;padding:5px 7px" type="number" step="any" min="0" ${dispMode()==='scrap'?'disabled':''} value="${p===null?'':p}" placeholder="0" onchange="dispSetP(${idx},this.value)"></td>
         <td class="num" style="text-align:end;font-weight:700;color:${gl===null?'var(--muted)':gl>0.5?'var(--brand)':gl<-0.5?'var(--bad)':'var(--muted)'}">${gl===null?'—':money2(gl)}</td>
-        <td style="text-align:center"><button class="btn sec" onclick="dispDispose(${idx})">${p?'بيع':'تكهين'}</button></td></tr>`;
+        <td style="text-align:center"><button class="btn sec" onclick="dispDispose(${idx})">${dispMode()==='scrap'?T('تكهين','Scrap'):dispMode()==='replace'?T('استبدال','Replace'):T('بيع','Sell')}</button></td></tr>`;
       }).join('')||`<tr><td colspan="7">${emptyState(T('مفيش أصول قائمة','No assets in use'))}</td></tr>`}
       </tbody>
       <tfoot><tr style="font-weight:800">

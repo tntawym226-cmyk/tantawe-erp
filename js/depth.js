@@ -346,7 +346,7 @@ agingView=function(B,tb){
     <div class="table-wrap" style="border:0;border-radius:0">
     <table class="tbl"><thead><tr><th>${T('الطرف','Party')}</th><th style="text-align:end">0-30</th><th style="text-align:end">31-60</th>
       <th style="text-align:end">61-90</th><th style="text-align:end">+90</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
-      <tbody>${list.map(x=>`<tr><td><b>${esc2(x.p)}</b></td>${x.b.map(v=>`<td class="num" style="text-align:end">${v?money2(v):'—'}</td>`).join('')}
+      <tbody>${list.map(x=>`<tr><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="badge ok" style="font-size:10.5px">${T('رصيد دائن','Credit balance')}</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${v?money2(v):'—'}</td>`).join('')}
         <td class="num" style="text-align:end;font-weight:900">${money2(x.total)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا مستحقات','Nothing outstanding'))}</td></tr>`}</tbody>
       ${list.length?`<tfoot><tr><td>${T('الإجمالي','Total')}</td>${colT.map(v=>`<td class="num" style="text-align:end">${money2(v)}</td>`).join('')}
