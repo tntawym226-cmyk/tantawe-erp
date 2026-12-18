@@ -6,7 +6,7 @@
 function vsPartners(){
   const names={};
   (db.vendors||[]).forEach(v=>{names[v.name]=true});
-  (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='bill'||d.type==='debit'))
+  (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='bill'||d.type==='debit'||d.type==='openap'))
     .forEach(d=>{if(d.partner)names[d.partner]=true});
   (db.payments||[]).forEach(p=>{if(p.vnd)names[p.vnd]=true});
   return Object.keys(names).sort();
@@ -19,7 +19,7 @@ function vsRows(){
     let bills=0,deb=0,count=0;
     docs.forEach(d=>{
       if(d.partner!==name)return;
-      if(d.type==='bill'){bills+=(+docTotals(d).total||0);count++}
+      if(d.type==='bill'||d.type==='openap'){bills+=(+docTotals(d).total||0);count++}
       if(d.type==='debit'){deb+=(+docTotals(d).total||0)}
     });
     const paid=pays[name]||0;

@@ -76,6 +76,15 @@ function prPaint(){
 function prSave(){
   const d=prDraft();
   prAll()[d.type]=JSON.parse(JSON.stringify(d.tpl));
+  /* الهامش ومقاس الورق إعداد واحد مش اتنين: تقرير بيتطبع بعد ما المستخدم ظبط
+     المصمم لازم يطلع بنفس الهامش اللي المستند بيطلع بيه، وإلا الحقل بيوعد
+     بحاجة والطباعة بتعمل حاجة تانية */
+  try{
+    if(db.settings){
+      if(d.tpl.marginMm!==undefined)db.settings.marginMm=+d.tpl.marginMm;
+      if(d.tpl.paper)db.settings.paper=d.tpl.paper;
+    }
+  }catch(e){}
   save();
   toast(T('اتحفظ القالب — الطباعة بقت بتستخدمه','Template saved - printing uses it now'),'ok');
   render();

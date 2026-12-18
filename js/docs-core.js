@@ -9,7 +9,11 @@ const DOCS={
  rfp   :{lab:['طلب عرض سعر','Request for quote'],ic:'file',side:'purchase',partner:'vnd',prefix:'RFQ-',stock:0, ledger:0, docTab:'pq'},
  po    :{lab:['أمر شراء','Purchase order'],  ic:'truck',   side:'purchase',partner:'vnd', prefix:'PO-',  stock:0, ledger:0, docTab:'po'},
  bill  :{lab:['فاتورة مشتريات','Vendor bill'],ic:'file',   side:'purchase',partner:'vnd', prefix:'BILL-',stock:1, ledger:1, docTab:'pi', due:1},
- debit :{lab:['إشعار مدين (مرتجع شراء)','Debit note'],ic:'file',side:'purchase',partner:'vnd',prefix:'DN-',stock:-1,ledger:-1,docTab:'pan'}
+ debit :{lab:['إشعار مدين (مرتجع شراء)','Debit note'],ic:'file',side:'purchase',partner:'vnd',prefix:'DN-',stock:-1,ledger:-1,docTab:'pan'},
+ /* أرصدة افتتاحية: مستند بيفتح رصيد الطرف من غير مخزون ومن غير قيد خاص بيه،
+    لأن القيد الافتتاحي الواحد هو اللي بيمشي على حساب العملاء والموردين */
+ openar:{lab:['رصيد افتتاحي - عميل','Opening balance - customer'],ic:'wallet',side:'sales',partner:'cust',prefix:'OB-AR-',stock:0,ledger:0,docTab:'ob'},
+ openap:{lab:['رصيد افتتاحي - مورد','Opening balance - supplier'],ic:'wallet',side:'purchase',partner:'vnd',prefix:'OB-AP-',stock:0,ledger:0,docTab:'ob'}
 };
 const docLab=(t)=>T(DOCS[t].lab[0],DOCS[t].lab[1]);
 const ACC={ar:'العملاء',ap:'الموردون',vat:'ضريبة القيمة المضافة',rev:'إيرادات المبيعات',cogs:'تكلفة المشتريات',inv:'المخزون'};
@@ -263,7 +267,7 @@ function reconcileSettlements(){
 }
 function settlementOutstanding(){
   const rows=[];
-  ['invoice','bill'].forEach(type=>{
+  ['invoice','bill','openar','openap'].forEach(type=>{
     docsOf(type).forEach(d=>{
       if(d.status==='draft'||d.status==='cancelled')return;
       const open=Math.max(0,(+d.total||0)-docPaid(d));

@@ -232,7 +232,7 @@ ${(function(){
       if(need<floor-0.001){
         var w=document.createElement('div');
         w.style.cssText='background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:6px 8px;border-radius:6px;font-size:10px;margin:6px 0';
-        w.textContent=${JSON.stringify('المستند طويل على المقاس ده — قلّل الأعمدة أو اطبع على A4')};
+        w.textContent=${JSON.stringify('المستند طويل على المقاس ده — شيل عمود من إعدادات الطباعة أو اطبع A4')};
         document.body.insertBefore(w,document.body.firstChild);
         document.body.style.zoom=Math.max(floor,Math.min(1,pageH/(h+26)));
       }

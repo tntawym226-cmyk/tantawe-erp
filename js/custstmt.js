@@ -9,7 +9,7 @@
 function csPartners(){
   const names={};
   (db.customers||[]).forEach(c=>{names[c.name]=true});
-  (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='invoice'||d.type==='credit'))
+  (db.docs||[]).filter(d=>d.status==='confirmed'&&(d.type==='invoice'||d.type==='credit'||d.type==='openar'))
     .forEach(d=>{if(d.partner)names[d.partner]=true});
   (db.collections||[]).forEach(c=>{if(c.cust)names[c.cust]=true});
   (db.custAdvances||[]).forEach(a=>{if(a.cust)names[a.cust]=true});
@@ -27,7 +27,7 @@ function csRows(){
     let inv=0,cn=0,count=0;
     docs.forEach(d=>{
       if(d.partner!==name)return;
-      if(d.type==='invoice'){inv+=(+docTotals(d).total||0);count++}
+      if(d.type==='invoice'||d.type==='openar'){inv+=(+docTotals(d).total||0);count++}
       if(d.type==='credit'){cn+=(+docTotals(d).total||0)}
     });
     const col=cols[name]||0, adv=apps[name]||0;
@@ -52,7 +52,7 @@ function csView(B,tb){
   /* anything on the customer account that no document explains */
   const explained={};
   (db.docs||[]).filter(d=>d.status==='confirmed').forEach(d=>{
-    if(d.type==='invoice')explained[d.partner]=(explained[d.partner]||0)+(+docTotals(d).total||0);
+    if(d.type==='invoice'||d.type==='openar')explained[d.partner]=(explained[d.partner]||0)+(+docTotals(d).total||0);
     if(d.type==='credit')explained[d.partner]=(explained[d.partner]||0)-(+docTotals(d).total||0);
   });
   const chip=(k,l,n)=>`<button class="chip ${f===k?'on':''}" onclick="csSet('${k}')">${l} <span style="opacity:.7">${n}</span></button>`;

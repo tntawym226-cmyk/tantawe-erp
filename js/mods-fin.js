@@ -775,6 +775,7 @@ function installFinTabs(){
       d('dt','التاريخ'),r('bank','البنك',CH),t('desc','البيان'),n('amt','المبلغ'),
       s('dir','الاتجاه',['وارد','صادر']),s('matched','حالة المطابقة',['غير مطابق','مطابق'])]},'match');
     put(acc,{id:'acfg',title:'إعدادات الحسابات',icon:'settings',settings:'sacc'},'cc');
+    put(acc,{id:'openbal',title:'أرصدة افتتاحية',icon:'wallet',custom:openbalView},'match');
   }
   if(crm){
     put(crm,{id:'act',title:'الأنشطة',icon:'clock',custom:activitiesView},'leads');
