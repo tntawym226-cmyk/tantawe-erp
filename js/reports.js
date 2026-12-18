@@ -73,8 +73,16 @@ function glView(B,tb){
   const st=window.__gl||(window.__gl={acc:(accByType('أصول')[0]||{}).name||'',from:'',to:''});
   const lines=ledgerFlat().filter(l=>l.acc===st.acc&&(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to))
     .sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
-  let bal=0;
+  /* الرصيد الافتتاحي جزء من الأستاذ: من غيره الرصيد الجاري مايطابقش رصيد الحساب */
+  const accRec=(db.coa||[]).find(x=>x.name===st.acc)||{};
+  const openRaw=+accRec.openBal||0;
+  const openSign=['أصول','مصروفات'].includes(accRec.type)?1:-1;
+  const openDr=openRaw?openRaw*openSign:0;
+  let bal=openDr;
   const rows=lines.map(l=>{bal+=l.dr-l.cr;return {...l,bal}});
+  const closing=Math.round(bal*100)/100;
+  const tie=Math.round(accTotalsRange(st.acc,st.from,st.to).net*100)/100;
+  const tied=Math.abs(closing-tie)<0.01;
   B.innerHTML=`${pageHead(L(tb.title),T('حركة كل حساب بالترتيب مع الرصيد الجاري.','Account movement in order with the running balance.'),'','book')}
   <div class="card tight">
     <div style="padding:12px 14px 0"><div class="toolbar">
@@ -87,10 +95,13 @@ function glView(B,tb){
     <div class="table-wrap" style="border:0">
       <table class="tbl stmt" data-tab="stmt"><thead><tr><th class="s-date">${T('التاريخ','Date')}</th><th class="s-doc">${T('المستند','Document')}</th><th class="s-desc">${T('البيان','Description')}</th>
         <th class="s-dr" style="text-align:end">${T('مدين','Debit')}</th><th class="s-cr" style="text-align:end">${T('دائن','Credit')}</th><th class="s-bal" style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
-        <tbody>${rows.map(r=>`<tr><td class="mono s-date">${fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td><td class="s-desc">${esc2(r.desc)}</td>
+        <tbody>${openDr?`<tr style="background:rgba(63,224,164,.05)"><td class="mono s-date">—</td><td class="s-doc">${T('افتتاحي','Opening')}</td><td class="s-desc">${T('الرصيد الافتتاحي للحساب','Account opening balance')}</td><td class="num s-dr" style="text-align:end">${openDr>0?fmtNum(openDr):'—'}</td><td class="num s-cr" style="text-align:end">${openDr<0?fmtNum(-openDr):'—'}</td><td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(openDr))}</td></tr>`:''}${rows.map(r=>`<tr><td class="mono s-date">${fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td><td class="s-desc">${esc2(r.desc)}</td>
           <td class="num s-dr" style="text-align:end">${r.dr?fmtNum(r.dr):'—'}</td><td class="num s-cr" style="text-align:end">${r.cr?fmtNum(r.cr):'—'}</td>
           <td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(r.bal))}</td></tr>`).join('')
-          ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement on this account'))}</td></tr>`}</tbody></table>
+          ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement on this account'))}</td></tr>`}</tbody>
+        <tfoot><tr><td colspan="3"><b>${T('الرصيد الختامي','Closing balance')}</b>
+          <span class="badge ${tied?'ok':'warn'}" style="margin-inline-start:8px">${tied?T('مطابق للقيود','Ties to the ledger'):T('فرق: ','Diff: ')+money2(closing-tie)}</span></td>
+          <td class="num" style="text-align:end"><b>${fmtNum(Math.abs(closing))}</b></td><td></td><td class="num" style="text-align:end"><b>${money2(closing)}</b></td></tr></tfoot></table>
     </div>
   </div>`;
   window.__rep={cols:[T('التاريخ','Date'),T('المستند','Doc'),T('البيان','Description'),T('مدين','Debit'),T('دائن','Credit'),T('الرصيد','Balance')],
