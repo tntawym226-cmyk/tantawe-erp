@@ -200,12 +200,40 @@ function recalcForm(tb){
   const el=document.getElementById('rf_total');
   if(el)el.value=+(g('qty')*g('price')*(1-g('disc')/100)*(1+(tb.tax?(+S().taxRate||0)/100:0))).toFixed(2);
 }
+
+/* حالة الخطأ على حقل: إطار أحمر + رسالة تحته، وبتتشال أول ما المستخدم يكتب */
+function fieldError(el,msg){
+  if(!el)return;
+  el.classList.add('err'); el.classList.remove('ok');
+  try{el.setAttribute('aria-invalid','true')}catch(e){}
+  const host=el.parentElement;
+  if(host){
+    let e=host.querySelector('.f-err');
+    if(!e){e=document.createElement('div');e.className='f-err';host.appendChild(e)}
+    e.textContent=msg||T('القيمة دي مطلوبة','This value is required');
+  }
+  try{el.focus()}catch(e){}
+}
+function fieldClear(el){
+  if(!el)return;
+  el.classList.remove('err');
+  try{el.removeAttribute('aria-invalid')}catch(e){}
+  const host=el.parentElement, e=host&&host.querySelector('.f-err');
+  if(e)e.remove();
+}
+document.addEventListener('input',e=>{const t=e.target; if(t&&t.classList&&t.classList.contains('err'))fieldClear(t)},true);
+document.addEventListener('change',e=>{const t=e.target; if(t&&t.classList&&t.classList.contains('err'))fieldClear(t)},true);
+
 function saveRecordForm(tbId,index){
   if(!guardWrite(index==null?'create':'edit'))return;
   const tb=findTab(tbId);
   const fs=(tb.fields||[]).concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
   const {row,bad}=readForm(fs,'rf_');
-  if(bad.length){toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');return}
+  if(bad.length){
+    bad.forEach(f=>fieldError(document.getElementById('rf_'+f.k), T('القيمة دي مش موجودة في القايمة','This value is not in the list')));
+    toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');
+    return;
+  }
   /* الاسم مطلوب: عميل/مورد/صنف بلا اسم بيفسد كل تقرير بعده */
   const NAME_REQ={customers:['name'],vendors:['name'],items:['name'],itemGroups:['name'],warehouses:['name'],branches:['name'],channels:['name'],employees:['name']};
   const reqKeys=NAME_REQ[tb.coll]||[];
@@ -213,7 +241,8 @@ function saveRecordForm(tbId,index){
     if(!String(row[k]||'').trim()){
       const f=fs.find(x=>x.k===k)||{l:'الاسم'};
       toast(T('اكتب ','Enter ')+fLabel(f)+T(' الأول — مش ممكن نحفظ سجل من غير اسم',' first - a record cannot be saved without a name'),'bad');
-      const el=document.getElementById('rf_'+k); if(el){el.focus();el.classList.add('bad')}
+      const el=document.getElementById('rf_'+k);
+      fieldError(el, T('اكتب ','Enter ')+fLabel(f)+T(' — الحقل ده مطلوب',' - this field is required'));
       return;
     }
   }

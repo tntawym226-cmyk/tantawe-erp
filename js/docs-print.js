@@ -56,13 +56,28 @@ function enWords(n){
   if(rest)parts.push(enGroup(rest));
   return parts.join(' ');
 }
+/* اسم العملة بالكامل مش رمزها: «zero الجنيه المصري (EGP) only» كانت نص مخلوط */
+const CUR_NAME_EN={'ج.م':'Egyptian Pounds','ر.س':'Saudi Riyals','د.إ':'UAE Dirhams','د.ك':'Kuwaiti Dinars',
+  'ج.س':'Sudanese Pounds','$':'US Dollars','€':'Euros','EGP':'Egyptian Pounds'};
+const CUR_NAME_AR={'ج.م':'جنيه مصري','ر.س':'ريال سعودي','د.إ':'درهم إماراتي','د.ك':'دينار كويتي','ج.س':'جنيه سوداني','$':'دولار أمريكي','€':'يورو','EGP':'جنيه مصري'};
+function curName(){
+  let sym='',base='';
+  try{sym=S().currency||'';base=S().baseCur||''}catch(e){}
+  const key=(String(base).match(/EGP|SAR|AED|KWD|USD|EUR/)||[String(sym)])[0];
+  if(LANG==='en')return CUR_NAME_EN[key]||CUR_NAME_EN[sym]||'Egyptian Pounds';
+  return CUR_NAME_AR[key]||CUR_NAME_AR[sym]||'جنيه مصري';
+}
+const cap1=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 function amountWords(v){
-  const whole=Math.floor(Math.abs(+v||0)),cents=Math.round((Math.abs(+v||0)-whole)*100);
-  const cur=(()=>{try{return S().baseCur||S().currency||''}catch(e){return ''}})();
+  const n=Math.abs(+v||0);
+  const whole=Math.floor(n),cents=Math.round((n-whole)*100);
+  const name=curName();
   if(LANG==='en'){
-    return enWords(whole)+' '+(cur||'EGP')+(cents?' and '+enWords(cents)+' piastres':'')+' only';
+    const w=whole?cap1(enWords(whole)):'Zero';
+    return w+' '+name+(cents?' and '+cap1(enWords(cents))+' Piastres':'')+' only';
   }
-  return arWords(whole)+' '+(cur?String(cur||'').split('(')[0].trim():'جنيهاً')+(cents?' و'+arWords(cents)+' قرشاً':'')+' فقط لا غير';
+  const w=whole?arWords(whole):'صفر';
+  return w+' '+name+(cents?' و'+arWords(cents)+' قرشاً':'')+' فقط';
 }
 
 /* ---------------- print ---------------- */

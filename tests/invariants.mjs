@@ -332,6 +332,26 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٢) حقل فيه خطأ = إطار أحمر مش أخضر + رسالة، وبيتشال لما تكتب', `
+    db.session='admin'; db.customers=[]; save();
+    go('sales','cu'); await new Promise(r=>setTimeout(r,200));
+    openRecordForm('cu'); await new Promise(r=>setTimeout(r,250));
+    const el=document.getElementById('rf_name');
+    if(!el)return {ok:false, measured:'مفيش حقل الاسم في الفورم'};
+    saveRecordForm('cu',null); await new Promise(r=>setTimeout(r,250));
+    const live=document.getElementById('rf_name')||el;
+    const cs=window.getComputedStyle(live);
+    const bc=String(cs.borderColor||'');
+    const m=bc.match(/\d+/g)||[];
+    const redish=bc.replace(/ /g,'').indexOf('rgb(248,113,113)')===0;
+    const hasMsg=!!(el.parentElement&&el.parentElement.querySelector('.f-err'));
+    const aria=el.getAttribute('aria-invalid')==='true';
+    el.value='عميل جديد'; el.dispatchEvent(new Event('input',{bubbles:true}));
+    await new Promise(r=>setTimeout(r,80));
+    const cleared=!el.classList.contains('err')&&!el.parentElement.querySelector('.f-err');
+    closeModal();
+    return {ok: redish&&hasMsg&&aria&&cleared, measured:'لون الإطار='+bc+' · أحمر='+redish+' · رسالة='+hasMsg+' · aria-invalid='+aria+' · اتشال بعد الكتابة='+cleared}`],
+
   ['٢١) كل عنصر ليه نافذة أصلية (select/input/textarea) بـcolor-scheme غامق', `
     const bad=[]; let total=0, screens=0;
     for(const m of MODS){
@@ -477,7 +497,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

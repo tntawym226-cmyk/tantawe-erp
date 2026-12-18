@@ -1019,3 +1019,34 @@ label,.grid label,.ob-field label,.ai-field label,.tbl th,.tbl thead th,.tbl the
 #body .tbl td,#body .tbl td b,#body .tbl th,#body .tbl tbody td,#body .tbl tbody td b,
 .kpi b,.card h3,.tree .nd b,.lform h2,.ai-msg h4,.ai-logrow b,.lic-kv b,.page-head h1,.ph-t h1{color:var(--ink)}
 #body .tbl td,#body .tbl tbody td{color:var(--ink)}
+
+/* ============================================================
+   حالة الخطأ على الحقول: الإطار الأخضر ده لون التركيز/النجاح، فالحقل
+   الغلط كان شكله «تمام». الخطأ بقى أحمر صريح ويغلب التركيز.
+   ============================================================ */
+.inp.err,.inp.err:focus,.inp.err:focus-visible,
+select.inp.err,textarea.inp.err,input.inp.err,
+.inp.bad,.inp.bad:focus{
+  border-color:#f87171!important;
+  box-shadow:0 0 0 4px rgba(248,113,113,.16)!important;
+  background:rgba(248,113,113,.07)!important;
+  color:var(--ink)!important;
+}
+.f-err{display:flex;align-items:center;gap:6px;color:#fca5a5;font-size:11.6px;font-weight:700;margin-top:5px}
+.f-err::before{content:'⚠';font-size:12px}
+.inp.ok,.inp.ok:focus{border-color:rgba(63,224,164,.6)!important}
+/* الهيرو: عنصر flex لازم min-width:0 وإلا النص الطويل بيمدّ الصفحة */
+.hero .h-l,.hero>div{min-width:0}
+.hero h1{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+
+/* سطور ملخص الرصيد في شجرة الحسابات كانت #64748b (تباين 3.81) */
+.tree .nd em{color:var(--ink-2)}
+/* الهيرو: مفيش سكرول أفقي مهما طال النص أو الرسم */
+.hero{overflow:hidden}
+.hero>*{min-width:0}
+.hero svg,.hero canvas{max-width:100%}
+
+/* حالة (مش زرار): بيانات البائع مكتملة / ناقصة */
+.eta-state{display:inline-flex;align-items:center;gap:6px;font-size:12.4px;font-weight:800;padding:6px 10px;border-radius:9px}
+.eta-state.ok{color:#86efac;background:rgba(134,239,172,.10);border:1px solid rgba(134,239,172,.28)}
+.eta-state.warn{color:#fcd34d;background:rgba(252,211,77,.10);border:1px solid rgba(252,211,77,.30)}

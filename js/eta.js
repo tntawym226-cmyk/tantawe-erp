@@ -302,7 +302,7 @@ function etaReportView(B){
   <div class="card">
     <h3 style="margin-top:0">${T('بيانات البائع المطلوبة في البوابة','Seller data the portal needs')}</h3>
     <div class="grid2" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-      <label>${T('الرقم الضريبي','Tax number')}<input class="inp" id="eta_taxNo" value="${esc2(sel.id)}" placeholder="9 أرقام"></label>
+      <labelX>${T('الرقم الضريبي','Tax number')}<input class="inp" id="eta_taxNo" value="${esc2(sel.id)}" placeholder="${T('9 أرقام','9 digits')}"></label>
       <label>${T('كود النشاط (4 أرقام)','Activity code')}<input class="inp" id="eta_activityCode" value="${esc2(sel.activityCode)}" placeholder="9478"></label>
       <label>${T('كود الفرع','Branch id')}<input class="inp" id="eta_branchId" value="${esc2(sel.branchId)}" placeholder="0"></label>
       <label>${T('المحافظة','Governorate')}<input class="inp" id="eta_governate" value="${esc2(sel.address.governate)}" placeholder="القاهرة"></label>
@@ -312,7 +312,7 @@ function etaReportView(B){
     </div>
     <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
       <button class="btn" onclick="etaSaveSeller()">${icon('check')} ${T('احفظ بيانات البائع','Save seller data')}</button>
-      <span class="chip ${selOk?'on':''}" style="${selOk?'':'color:#fca5a5'}">${selOk?T('بيانات البائع مكتملة ✅','Seller data complete ✅'):T('بيانات البائع ناقصة','Seller data incomplete')}</span>
+      <span class="eta-state ${selOk?'ok':'warn'}">${selOk?'✓ '+T('بيانات البائع مكتملة','Seller data complete'):'⚠ '+T('بيانات البائع ناقصة','Seller data incomplete')}</span>
     </div>
   </div>
 
@@ -401,7 +401,7 @@ function installEtaTab(){
   if(!sales||!Array.isArray(sales.tabs))return false;
   if(!sales.tabs.some(t=>t.id==='eta')){
     const at=sales.tabs.findIndex(t=>t.id==='si');
-    sales.tabs.splice(at<0?sales.tabs.length:at+1,0,{id:'eta',title:'الفاتورة الإلكترونية',icon:'file',custom:etaTabView});
+    sales.tabs.splice(at<0?sales.tabs.length:at+1,0,{id:'eta',title:T('الفاتورة الإلكترونية','E-invoicing'),icon:'file',custom:etaTabView});
   }
   /* حقول البوابة على الصنف — بتتحقن هنا عشان قايمة أكواد الوحدات تفضل في مكان واحد */
   const inv=MODS.find(m=>m.id==='inv'), it=inv&&(inv.tabs||[]).find(t=>t.id==='it');
