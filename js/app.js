@@ -2303,7 +2303,12 @@ async function obSubmit(){
   db=seed();db.tenantKey=newTenantKey();
   db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
   S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
-  db.session='admin';save();log('تسجيل نشاط جديد: '+company);
+  db.session='admin';
+  /* صاحب النشاط الجديد هو أول مستخدم في دفته: بنربط هويته بكلمة مروره هنا،
+     وإلا أول كتابة في التطبيق (اللي هي تسجيل النشاط نفسه) هتترفض */
+  db.setupDone=true;
+  try{const o=db.users.find(x=>x.username===db.session)||db.users[0]; if(o)authBind(o)}catch(e){}
+  save();log('تسجيل نشاط جديد: '+company);
   OB.err='';OB.msg='';
   if(cloudReady()){
     try{
@@ -2705,10 +2710,12 @@ async function accAfterSignIn(isNew){
   const mail=String((s&&s.user&&s.user.email)||'').trim().toLowerCase();
   const owns=!!uid&&String(db.ownerUserId||'')===String(uid);
   const byMail=(db.users||[]).find(u=>String(u.email||'').trim().toLowerCase()&&String(u.email||'').trim().toLowerCase()===mail);
+  /* مفيش جلسة سحابية خالص (نشاط محلي): منطفيش جلسة موجودة — ده كان بيطفي
+     صاحب نشاط لسه مسجّل، وأول كتابة بعدها كانت بتترفض */
+  if(!s||!s.user){ save(); return }
   if(owns) db.session=db.session||'admin';
   else if(byMail) db.session=byMail.username;
   else db.session=null;
-  if(!s||!s.user){save();return}
   if(!db.license)db.license={};
   const meta=s.user.user_metadata||{};
   if(!db.license.profile||isNew){
