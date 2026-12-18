@@ -332,6 +332,30 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٧) مصطلح واحد: مفيش «فتح/افتح» في أي شاشة، والمستند المحاسبي بيتلغى مش بيتحذف', `
+    db.session='admin';
+    db.customers=[{name:'عميل ت'}]; db.items=[{name:'صنف ت',price:10,cost:5,qty:5}];
+    db.docs=[{id:'TT1',no:'INV-TT1',type:'invoice',date:today(),due:today(),partner:'عميل ت',status:'confirmed',paid:0,total:11,untaxed:10,tax:1,lines:[{item:'صنف ت',qty:1,price:10,disc:0,tax:true}]}];
+    save();
+    let openLabels=0, details=0, docTrash=0, docVoid=0, screens=0;
+    for(const m of MODS){ for(const tb of (m.tabs||[])){
+      try{ go(m.id,tb.id) }catch(e){ continue }
+      await new Promise(r=>setTimeout(r,10)); screens++;
+      document.querySelectorAll('#body button,#body [title]').forEach(b=>{
+        const t=(b.getAttribute('title')||b.textContent||'').trim();
+        /* القاعدة على إجراءات الصف: «فتح سجل» لازم يبقى «تفاصيل». أزرار زي «افتح الجلسة» مش داخلة */
+        if(/^فتح$|^افتح$/.test(t)&&b.closest('tr'))openLabels++;
+        if(/^تفاصيل$/.test(t))details++;
+        if((tb.id==='si'||tb.id==='pi')&&b.closest('tr')){
+          if(/^حذف$/.test(t))docTrash++;
+          if(/إلغاء المستند/.test(t))docVoid++;
+        }
+      });
+    }}
+    const ok = openLabels===0 && details>0 && docTrash===0 && docVoid>0 && screens>100;
+    return {ok, measured:'شاشات='+screens+' · «فتح/افتح»='+openLabels+' · «تفاصيل»='+details
+      +' · حذف في المستندات='+docTrash+' · إلغاء المستند='+docVoid}`],
+
   ['٢٦) الأمان: قفل بعد محاولات، صلاحية كلمة المرور، جلسة واحدة، سجل دخول', `
     db.session='admin'; save();
     const out={};
@@ -609,7 +633,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0||name.indexOf('٢٧')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check

@@ -629,7 +629,7 @@ function contactsView(B){
         <td dir="ltr" style="text-align:start">${esc2(x.email||'—')}</td>
         <td style="color:var(--muted)">${esc2(x.note||'')}</td>
         <td class="num ${x.bal>0?'pos':x.bal<0?'neg':''}" style="text-align:end">${x.bal?money2(Math.abs(x.bal)):'—'}</td>
-        <td class="act"><button title="${T('فتح','Open')}" onclick="go('${x.kind==='vendor'?'pur':x.kind==='employee'?'hr':'sales'}','${x.kind==='vendor'?'vn':x.kind==='employee'?'em':x.kind==='rep'?'rp':'cu'}')">${icon('arrow')}</button></td>
+        <td class="act"><button title="${T('تفاصيل','Details')}" onclick="go('${x.kind==='vendor'?'pur':x.kind==='employee'?'hr':'sales'}','${x.kind==='vendor'?'vn':x.kind==='employee'?'em':x.kind==='rep'?'rp':'cu'}')">${icon('arrow')}</button></td>
       </tr>`).join('')||`<tr><td colspan="7" class="empty">${T('لا نتائج','Nothing found')}</td></tr>`}</tbody></table></div>
   </div>`;
 }

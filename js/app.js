@@ -2398,6 +2398,7 @@ async function pwdHash(pass,salt){
 function newSalt(){try{return crypto.randomUUID().replace(/-/g,'').slice(0,16)}catch(e){return String(Date.now())}}
 async function pwdSet(user,pass){
   if(!user)return;
+  user.pwdAt=Date.now();   /* لحظة تغيير كلمة المرور نفسها — عليها بيتحسب انتهاء الصلاحية */
   user.salt=newSalt();
   user.passHash=await pwdHash(pass,user.salt);
   delete user.password;

@@ -334,7 +334,7 @@ function etaReportView(B){
         <td><b>${esc2(String(d.no||''))}</b></td><td>${esc2(String(d.date||''))}</td><td>${esc2(String(d.partner||''))}</td>
         <td>${money(d.total||0)}</td>
         <td style="font-size:12.5px">${st.errors.slice(0,3).map(x=>esc2(x.msg)).join('<br>')}${st.errors.length>3?'<br>+'+(st.errors.length-3)+' '+T('أخرى','more'):''}${st.warns.length?'<div style="color:var(--ink-2)">⚠ '+st.warns.slice(0,2).map(x=>esc2(x.msg)).join(' · ')+'</div>':''}</td>
-        <td><button class="btn sec" onclick="etaDocScreen('${esc2(String(d.id||''))}')">${T('افتح','Open')}</button></td></tr>`).join('')}
+        <td><button class="btn sec" onclick="etaDocScreen('${esc2(String(d.id||''))}')">${T('تفاصيل','Details')}</button></td></tr>`).join('')}
       </tbody></table>`:`<div class="empty">${T('كل الفواتير جاهزة للبوابة ✅','Every invoice is ready for the portal ✅')}</div>`}
   </div>
 

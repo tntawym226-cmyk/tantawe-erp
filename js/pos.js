@@ -236,7 +236,7 @@ function posOpenAsk(){
       <select class="select" id="ps_chan">${(db.channels||[]).map(c=>`<option ${c.name===cfg.chan?'selected':''}>${esc2(c.name)}</option>`).join('')}</select></div>
   </div>`,{title:T('فتح جلسة كاشير','Open a cash session'),width:480,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
-            <button class="btn" onclick="posOpenDo()">${icon('check')} ${T('فتح','Open')}</button>`});
+            <button class="btn" onclick="posOpenDo()">${icon('check')} ${T('افتح الجلسة','Open session')}</button>`});
 }
 function posOpenDo(){
   if(posOpen()){toast(T('فيه جلسة مفتوحة بالفعل','A session is already open'),'warn');closeModal();return}

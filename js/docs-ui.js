@@ -90,7 +90,7 @@ function docView(B,tb){
             <td class="act">
               ${open>0.5&&d.status!=='draft'?`<button title="${T('تحصيل','Register payment')}" onclick="docPay('${d.id}')">${icon('coins')}</button>`:''}
               ${docChainButtons(d)}
-              <button title="${T('فتح','Open')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
+              <button title="${T('تفاصيل','Details')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
               <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
               ${typeof slipKind==='function'&&slipKind(d.type)?`<button title="${esc2(slipLabel(d.type))}" onclick="printSlip('${d.id}')">${icon('box')}</button>`:''}
               ${d.status==='draft'?`<button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>`:d.status==='confirmed'?`<button title="${T('إلغاء المستند','Void document')}" onclick="voidDoc('${d.id}')">${icon('close')}</button>`:''}
