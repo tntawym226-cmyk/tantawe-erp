@@ -682,6 +682,7 @@ function demoSeed(){
   return d;
 }
 function boot(){
+ try{enforceSingleSession()}catch(e){}
  applyTabDiet();
  try{relinkJournalRefs()}catch(e){}
  ensureDefaultChannel();
@@ -1196,7 +1197,7 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
 function plainDocHtml(title,body){
-  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':((+S().marginMm||12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<h1>${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
+  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':((+S().marginMm||12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,+S().logoMm||18)}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
 }
 function printHtml(title,body,chainCall){
   const w=window.open('','_blank');
@@ -2411,14 +2412,77 @@ async function pwdCheck(user,pass){
   return false;
 }
 /* دخول بمستخدم محلي داخل نفس النشاط (مش حساب سحابي) */
+/* ---------- الأمان: محاولات فاشلة، قفل، صلاحية كلمة المرور، سجل دخول ---------- */
+function secGet(k,def){ const v=+S()[k]; return isFinite(v)&&v>0?v:def }
+function loginLogAdd(user,ok,why){
+  try{
+    db.loginLog=db.loginLog||[];
+    db.loginLog.unshift({at:new Date().toISOString(),user:String(user||''),ok:!!ok,why:why||'',
+      device:(navigator.userAgent||'').slice(0,80)});
+    if(db.loginLog.length>300)db.loginLog.length=300;
+    if(S().loginLog!==false&&typeof log==='function')log((ok?T('دخول ناجح: ','Signed in: '):T('محاولة دخول فاشلة: ','Failed sign-in: '))+user);
+  }catch(e){}
+}
+function userLocked(u){
+  const until=+(u&&u.lockedUntil||0);
+  return until&&until>Date.now()?until:0;
+}
+function noteFail(u){
+  if(!u)return 0;
+  const max=secGet('lockAfter',5);
+  u.failCount=(+u.failCount||0)+1;
+  if(u.failCount>=max){u.lockedUntil=Date.now()+10*60000;u.failCount=0;return u.lockedUntil}
+  return 0;
+}
+function pwdExpired(u){
+  const days=secGet('pwdDays',0);
+  if(!days||!u)return false;
+  const at=+(u.pwdAt||0);
+  if(!at)return false;
+  return (Date.now()-at)>(days*86400000);
+}
 async function localSignIn(){
   const u=String((document.getElementById('lu_name')||{}).value||'').trim();
   const p=String((document.getElementById('lu_pass')||{}).value||'');
   const rec=(db.users||[]).find(x=>String(x.username||'').toLowerCase()===u.toLowerCase());
-  if(!rec||!(await pwdCheck(rec,p))){AUTH.err='اسم المستخدم أو كلمة المرور غير صحيحة';authRender();return}
+  const locked=userLocked(rec);
+  if(locked){
+    const mins=Math.max(1,Math.round((locked-Date.now())/60000));
+    AUTH.err=T('الحساب مقفول بعد محاولات فاشلة — جرب بعد ','Account locked after failed attempts - try again in ')+mins+T(' دقيقة',' min');
+    loginLogAdd(u,false,'locked'); save(); authRender(); return;
+  }
+  if(!rec||!(await pwdCheck(rec,p))){
+    const until=noteFail(rec);
+    loginLogAdd(u,false,until?'locked':'bad-password'); save();
+    AUTH.err=until?(T('تم قفل الحساب ','Account locked ')+Math.round((until-Date.now())/60000)+T(' دقيقة بعد محاولات فاشلة',' min after failed attempts'))
+                  :T('اسم المستخدم أو كلمة المرور غير صحيحة','Wrong username or password');
+    authRender(); return;
+  }
+  if(pwdExpired(rec)){
+    loginLogAdd(u,false,'expired'); save();
+    AUTH.err=T('كلمة المرور انتهت صلاحيتها — خلّي المدير يغيّرها','Your password expired - ask the admin to reset it');
+    authRender(); return;
+  }
+  rec.failCount=0; rec.lockedUntil=0;
+  if(!rec.pwdAt)rec.pwdAt=Date.now();
   AUTH.err='';AUTH.open=false;db.session=rec.username;
+  /* منع الجلسات المتعددة: آخر جلسة هي السارية، وأي جلسة أقدم بتتقفل عند أول تحميل */
+  if(S().singleSession!==false){
+    db.activeSession={user:rec.username,token:'s'+Date.now()+Math.random().toString(36).slice(2,8),at:Date.now()};
+    try{localStorage.setItem('tantawe_session_token',db.activeSession.token)}catch(e){}
+  }
+  loginLogAdd(rec.username,true,'');
   save();boot();
   toast(T('أهلاً ','Welcome ')+rec.username,'ok');
+}
+/* الجلسة القديمة بتتقفل لو فيه جلسة أحدث لنفس المستخدم */
+function enforceSingleSession(){
+  try{
+    if(S().singleSession===false)return;
+    const act=db&&db.activeSession; if(!act||!act.token)return;
+    const mine=localStorage.getItem('tantawe_session_token');
+    if(db.session&&mine&&mine!==act.token){ db.session=null; save(); }
+  }catch(e){}
 }
 async function accSignIn(email,password){
   const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});

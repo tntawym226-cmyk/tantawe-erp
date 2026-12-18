@@ -116,7 +116,17 @@ function lfByMonth(n){
    moment a company has more than one year behind it */
 function lfFiscalYear(){
   const fy=(db.fiscalYears||[]).find(x=>x.st==='مفتوحة')||(db.fiscalYears||[])[(db.fiscalYears||[]).length-1];
-  return fy?{from:fy.from||'',to:fy.to||'',name:fy.name||''}:{from:'',to:'',name:''};
+  if(fy&&(fy.from||fy.to))return {from:fy.from||'',to:fy.to||'',name:fy.name||''};
+  /* مفيش سنة مسجلة؟ نستخدم «بداية السنة المالية» من الإعدادات العامة */
+  let start='';
+  try{ start=String((S().fyStart)||'').slice(0,10) }catch(e){}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(start)){
+    const d=new Date(start+'T12:00:00');
+    const end=new Date(d.getFullYear()+1,d.getMonth(),d.getDate()-1);
+    const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+    return {from:start,to:iso(end),name:T('السنة المالية (من الإعدادات)','Fiscal year (from settings)')};
+  }
+  return {from:'',to:'',name:''};
 }
 
 /* the income statement's numbers, once, so the printed report and the screen

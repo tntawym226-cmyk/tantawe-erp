@@ -332,6 +332,29 @@ const CHECKS = [
     return {ok: setBlocked && billBlocked && salesOk && adminOk,
             measured: 'منع الإعدادات='+setBlocked+' · منع ترحيل مشتريات='+billBlocked+' · ترحيل مبيعات مسموح='+salesOk+' · المدير عدّى='+adminOk}`],
 
+  ['٢٦) الأمان: قفل بعد محاولات، صلاحية كلمة المرور، جلسة واحدة، سجل دخول', `
+    db.session='admin'; save();
+    const out={};
+    const u={username:'sec1',group:'مدير عام'};
+    db.users=[u]; save();
+    S().lockAfter=3; S().pwdDays=30; S().loginLog=true; S().singleSession=true;
+    u.failCount=0; u.lockedUntil=0;
+    noteFail(u); noteFail(u); const beforeThird=userLocked(u)>Date.now();
+    noteFail(u); const afterThird=userLocked(u)>Date.now();
+    const mins=Math.round((userLocked(u)-Date.now())/60000);
+    u.lockedUntil=0; u.failCount=0;
+    u.pwdAt=Date.now()-40*86400000; const expired=pwdExpired(u);
+    u.pwdAt=Date.now(); const fresh=pwdExpired(u);
+    db.loginLog=[]; loginLogAdd('sec1',false,'bad'); loginLogAdd('sec1',true,'');
+    const logOk=db.loginLog.length===2&&db.loginLog[0].ok===true&&db.loginLog[1].ok===false;
+    db.activeSession={user:'sec1',token:'NEW'+Date.now(),at:Date.now()};
+    localStorage.setItem('tantawe_session_token','OLD');
+    db.session='sec1'; enforceSingleSession(); const kicked=db.session===null;
+    db.session='admin'; u.lockedUntil=0; u.failCount=0; save();
+    const ok=!beforeThird&&afterThird&&mins>=9&&expired&&!fresh&&logOk&&kicked;
+    return {ok, measured:'قفل قبل الثالث='+beforeThird+' · بعده='+afterThird+' ('+mins+' دقيقة) · منتهية='+expired
+      +' · جديدة سليمة='+!fresh+' · سجل الدخول='+logOk+' · الجلسة القديمة اتقفلت='+kicked}`],
+
   ['٢٥) الأصول: تاريخ التشغيل بيحكم الإهلاك، والاستيراد بيرفض الصف الناقص', `
     db.session='admin'; db.fixedAssets=[]; save();
     const rows=[['الكود,اسم الأصل,تاريخ الشراء,تاريخ التشغيل,التكلفة,قيمة الخردة,العمر (سنوات)'],
@@ -586,7 +609,7 @@ async function main(){
   const results=[];
   for(const [name,js] of CHECKS){
     try{
-      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0);
+      const plain=(name.indexOf('١٣')===0||name.indexOf('١٢')===0||name.indexOf('١٤')===0||name.indexOf('١٥')===0||name.indexOf('١٦')===0||name.indexOf('١٧')===0||name.indexOf('١٨')===0||name.indexOf('١٩')===0||name.indexOf('٢٠')===0||name.indexOf('٢١')===0||name.indexOf('٢٢')===0||name.indexOf('٢٣')===0||name.indexOf('٢٤')===0||name.indexOf('٢٥')===0||name.indexOf('٢٦')===0);
       await p.fresh(plain?URL_.replace('?demo=1','').replace('&demo=1',''):null);
       let r=await p.evalJs(js);
       if(r&&r.reload){ await p.reload(); r=await p.evalJs(js); }   // two-phase check
