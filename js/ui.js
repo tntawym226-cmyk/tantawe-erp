@@ -113,7 +113,7 @@ function confirmDialog(title,msg,onYes,yesLabel,type){
 }
 
 /* ---------- shell painting ---------- */
-function can(mid){ try{return perms().includes(mid)}catch(e){return true} }
+function can(mid){ try{return perms().includes(mid)}catch(e){return false} }  /* خطأ مش دليل سماح */
 /* ---------- tab diet: the screens a real user touches stay on the strip,
    the rest live behind "المزيد" instead of crowding it ---------- */
 const RARE_TABS={

@@ -174,7 +174,78 @@ let db=(()=>{
   }catch(e){}
   return seed();
 })();
-const save=()=>{if(DEMO)return;if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
+/* ============================================================
+   من له حق الكتابة — نقطة واحدة
+   ------------------------------------------------------------
+   قبل كده كل شاشة كانت بتقرر بنفسها (٥٧ دالة من ٤٣٣)، والفحص كان
+   بيفتح لو حصل خطأ أو لو مفيش جلسة. دلوقتي كل كتابة بتعدي من هنا:
+   - المالك بيكتب دايمًا (جلسة سوبابيز بتاعة صاحب الدفتر، أو أول مستخدم).
+   - الموظف بيكتب لو شاشته/موديوله بتسمح، والصلاحيات بتتقرا من لقطة
+     وقت الدخول — فتغيير مجموعة الموظف في الدفتر مش بيفتح له حاجة
+     قبل ما يسجّل دخول تاني بكلمة مروره.
+   - أي حالة مش معروفة = رفض. الاستثناء الوحيد أول تشغيل قبل أي مستخدم.
+   حد صريح: كل ده في المتصفح. اللي عايز يكسر بجد لازم السيرفر (RLS + Edge).
+   ============================================================ */
+function sigOf(str){let h=5381;const s=String(str||'');for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
+function authKey(u){return sigOf(String(u.passHash||u.password||'')+'|'+String(u.salt||'')+'|'+String(db.tenantKey||'local')+'|'+String(u.username||''))}
+function authBind(u){
+  if(!u)return null;
+  let rights={}; try{rights=rightsOf(groupOf(u))||{}}catch(e){rights={}}
+  db.auth={user:u.username,k:authKey(u),rights:rights,at:Date.now()};
+  return db.auth;
+}
+function authValid(u){
+  const a=db.auth;
+  if(!a||!u)return false;
+  if(String(a.user)!==String(u.username))return false;
+  return String(a.k)===String(authKey(u));
+}
+function ownerName(){
+  const users=db.users||[];
+  const o=users.find(x=>x&&x.owner===true);
+  if(o)return o.username;
+  return users.length?(users[0].username||''):'';
+}
+function writeAuthority(){
+  if(DEMO)return {ok:true,why:'demo'};
+  const users=db.users||[];
+  /* أول تشغيل: مفيش مستخدمين أصلًا ولسه مفيش إعداد خالص */
+  if(!users.length)return db.setupDone?{ok:false,why:'no-users'}:{ok:true,why:'setup'};
+  const u=users.find(x=>x.username===db.session);
+  if(!u)return {ok:false,why:'no-session'};
+  /* صاحب الدفتر: جلسة سوبابيز مطابقة، أو أول مستخدم داخل بكلمة مروره */
+  let cloudOwner=false;
+  try{
+    const su=(typeof sessGet==='function')?sessGet():null;
+    const suid=(su&&su.user&&su.user.id)||'';
+    cloudOwner=!!(suid&&db.ownerUserId&&String(db.ownerUserId)===String(suid));
+  }catch(e){}
+  const isOwner=(String(u.username)===String(ownerName()))||cloudOwner||u.owner===true;
+  if(isOwner&&(cloudOwner||authValid(u)))return {ok:true,why:'owner'};
+  if(!authValid(u))return {ok:false,why:'not-signed-in'};
+  let mod=null;
+  try{ if(typeof view!=='undefined'&&view&&view.m)mod=view.m }catch(e){}
+  if(!mod)return {ok:false,why:'no-context'};
+  const r=(db.auth&&db.auth.rights)||{};
+  const rr=r[mod]||{};
+  return (rr.edit||rr.create)?{ok:true,why:'rights',mod}:{ok:false,why:'no-right',mod};
+}
+let __lastRefusal='';
+function writeRefused(wa){
+  const msg = wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
+    : wa.why==='no-context' ? T('مش قادر أحدد الشاشة اللي بتكتب فيها، فالكتابة مرفوضة.','The screen writing this is unknown, so the write is refused.')
+    : T('مفيش جلسة دخول صحيحة — الكتابة مرفوضة. سجّل دخول تاني.','No valid sign-in session - the write is refused. Sign in again.');
+  if(__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad')}catch(e){} }
+  try{console.warn('[write refused]',wa)}catch(e){}
+  try{audit('blocked','write',wa.why||'',[{k:'why',from:'',to:String(wa.why||'')}])}catch(e){}
+  return false;
+}
+/* رقم من الإعدادات: الصفر قيمة مقصودة (هامش ٠ على ورق حر أو إيصال حراري)،
+   فالفاضي بس هو اللي بياخد الافتراضي — مش أي رقم falsy */
+function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); return Number.isFinite(n)?n:def }
+const save=()=>{if(DEMO)return;
+  /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
+  {const __wa=writeAuthority(); if(!__wa.ok)return writeRefused(__wa);}if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
   try{if(!db.tenantKey)db.tenantKey='local';
     const su=(typeof sessGet==='function')?sessGet():null;
     const suid=(su&&su.user&&su.user.id)||'';
@@ -665,7 +736,6 @@ function trial(){
 
 /* ---------- الواجهة ---------- */
 let view={m:null,t:null},sessTimer;
-function doLogin(e){e.preventDefault();const u=db.users.find(x=>x.username==lu.value.trim()&&x.password==lp.value);if(!u){lerr.classList.remove('hidden');return}db.session=u.username;save();boot()}
 function logout(){
  const s=(typeof sessGet==='function')?sessGet():null;
  const keep=db.tenantKey;
@@ -768,6 +838,14 @@ function demoSeed(){
 }
 function boot(){
  try{enforceSingleSession()}catch(e){}
+ /* ترحيل مرة واحدة: دفتر قديم مفتوح على صاحبه من غير سجل هوية مربوط بكلمة مروره.
+   بندبّته مرة واحدة، وبعد كده السجل ثابت — تغيير db.session بعدها مش بيفتح كتابة. */
+ try{
+   if(!DEMO&&db.users&&db.users.length&&!db.auth&&!db.authBoundAt){
+     const u0=db.users.find(x=>x.username===db.session)||db.users.find(x=>x.owner===true)||db.users[0];
+     if(u0){authBind(u0);db.authBoundAt=Date.now();try{audit('migrate','auth',String(u0.username),[{k:'bind',from:'',to:'first-load'}])}catch(e){}save()}
+   }
+ }catch(e){}
  applyTabDiet();
  try{relinkJournalRefs()}catch(e){}
  ensureDefaultChannel();
@@ -1219,7 +1297,7 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
 function plainDocHtml(title,body){
-  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':((+S().marginMm||12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,+S().logoMm||18)}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
+  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(numOr(S().marginMm,12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
 }
 function printHtml(title,body,chainCall){
   const w=window.open('','_blank');
@@ -1227,7 +1305,7 @@ function printHtml(title,body,chainCall){
   w.document.write(plainDocHtml(title,body));
   w.document.close();w.focus();
   setTimeout(()=>{
-    for(let i=0;i<(+S().copies||1);i++)w.print();
+    for(let i=0;i<numOr(S().copies,1);i++)w.print();
     if(chainCall)chainCall();
   },400);
 }
@@ -2489,6 +2567,9 @@ async function localSignIn(){
   rec.failCount=0; rec.lockedUntil=0;
   if(!rec.pwdAt)rec.pwdAt=Date.now();
   AUTH.err='';AUTH.open=false;db.session=rec.username;
+  /* لقطة الهوية والصلاحيات وقت الدخول: تعديل الدفتر بعد كده مش بيفتح صلاحية
+     جديدة قبل ما المستخدم يسجّل دخول تاني بكلمة مروره */
+  try{authBind(rec)}catch(e){}
   /* منع الجلسات المتعددة: آخر جلسة هي السارية، وأي جلسة أقدم بتتقفل عند أول تحميل */
   if(S().singleSession!==false){
     db.activeSession={user:rec.username,token:'s'+Date.now()+Math.random().toString(36).slice(2,8),at:Date.now()};

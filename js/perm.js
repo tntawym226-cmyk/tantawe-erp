@@ -9,8 +9,9 @@
 /* the group behind the signed-in user */
 function permGroup(){
   const users=db.users||[];
-  if(!users.length)return {perms:'all'};              /* دفتر قديم بلا مستخدمين */
-  if(!db.session)return {perms:'all'};
+  /* رفض مش سماح: مفيش مستخدمين ولا جلسة = مفيش صلاحيات (إلا أول تشغيل) */
+  if(!users.length)return db.setupDone?{perms:''}:{perms:'all'};
+  if(!db.session)return {perms:''};
   const u=users.find(x=>x.username===db.session);
   if(!u)return {perms:''};                            /* جلسة مش معروفة = مفيش صلاحيات */
   return (db.groups||[]).find(g=>g.name===u.group)||{perms:''};

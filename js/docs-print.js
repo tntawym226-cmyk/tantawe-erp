@@ -118,10 +118,10 @@ function docHtml(id){
   const html=`<!DOCTYPE html><html dir="${LANG==='en'?'ltr':'rtl'}" lang="${LANG}"><head><meta charset="utf-8">
 <title>${esc2(d.no)}</title>
 <style>
-@page{size:${st.paper==='A5'?'A5':(String(st.paper||'').indexOf('80')>=0?'80mm 297mm':'A4')};margin:${String(st.paper||'').indexOf('80')>=0?'3mm':((+st.marginMm||12)+'mm')}}
+@page{size:${st.paper==='A5'?'A5':(String(st.paper||'').indexOf('80')>=0?'80mm 297mm':'A4')};margin:${String(st.paper||'').indexOf('80')>=0?'3mm':(numOr(st.marginMm,12)+'mm')}}
 
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
-body{margin:0 auto;width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:(+st.marginMm||12);return (pw-2*mg)+'mm'})()};max-width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:(+st.marginMm||12);return (pw-2*mg)+'mm'})()};box-sizing:border-box;color:#0f1a2b;font-size:${String(st.paper||'').indexOf('80')>=0?'10.5px':(st.paper==='A5'?'11px':'12px')};line-height:${String(st.paper||'').indexOf('80')>=0?'1.5':'1.65'}}
+body{margin:0 auto;width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};max-width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};box-sizing:border-box;color:#0f1a2b;font-size:${String(st.paper||'').indexOf('80')>=0?'10.5px':(st.paper==='A5'?'11px':'12px')};line-height:${String(st.paper||'').indexOf('80')>=0?'1.5':'1.65'}}
 ${narrow?`table.lines{width:100%;table-layout:fixed}table.lines th:nth-child(1),table.lines td:nth-child(1),table.lines th:nth-child(5),table.lines td:nth-child(5),table.lines th:nth-child(6),table.lines td:nth-child(6){display:none}table.lines th,table.lines td{padding:3px 4px !important;font-size:9.5px !important;word-break:break-word}table.lines th:nth-child(2),table.lines td:nth-child(2){width:46%}table.lines th:nth-child(3),table.lines td:nth-child(3){width:14%}table.lines th:nth-child(4),table.lines td:nth-child(4){width:18%}table.lines th:nth-child(7),table.lines td:nth-child(7){width:22%}.meta{flex-direction:column;gap:6px}.meta .box{min-width:0;width:100%;flex:1 1 auto}.tot{font-size:11px}`:''}
 .head{display:flex;${String(st.paper||'').indexOf('80')>=0?'flex-direction:column;gap:6px;':'justify-content:space-between;align-items:flex-start;gap:18px;'}border-bottom:2px solid #0d1727;padding-bottom:12px}
 .co b{font-size:17px;display:block}
@@ -224,6 +224,14 @@ ${(function(){
     var mm2px=96/25.4;
     var pageH=Math.round((pageMM-2*margMM)*mm2px*0.97);
     var floor=paper==='A5'?0.70:0.65;
+    /* الهامش الواسع بياكل المحتوى: على A5 هامش ٤٠ مم بيسيب ٦٨ مم للعرض */
+    var contentMM=(paper==='A5'?148:(paper==='80mm'?80:210))-2*margMM;
+    if(contentMM<72){
+      var ww=document.createElement('div');
+      ww.style.cssText='background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:6px 8px;border-radius:6px;font-size:10px;margin:6px 0';
+      ww.textContent=${JSON.stringify('الهامش واسع جدًا — عرض المحتوى ')} + Math.round(contentMM) + ${JSON.stringify(' مم بس. قلّل الهامش أو اطبع على ورق أكبر')};
+      document.body.insertBefore(ww,document.body.firstChild);
+    }
     var h=document.body.scrollHeight;
     if(h>pageH){
       var need=pageH/h;

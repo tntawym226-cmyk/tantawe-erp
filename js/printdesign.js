@@ -18,7 +18,7 @@ function prDefaults(){
   return {
     logo:true, logoPos:'يمين', logoMm:18,
     showCompany:true, showTaxNo:true, showAddr:true,
-    paper:s.paper||'A4', marginMm:(+s.marginMm||12), fontPx:12,
+    paper:s.paper||'A4', marginMm:(typeof numOr==='function'?numOr(s.marginMm,12):12), fontPx:(typeof numOr==='function'?numOr(s.fontPx,12):12),
     footer:(s.invFooter||''), footerAlign:'وسط',
     cols:{item:true,qty:true,price:true,disc:true,tax:true,total:true}
   };
@@ -92,6 +92,9 @@ function prSave(){
 function prReset(){
   const d=prDraft();
   delete prAll()[d.type];
+  /* الهامش ومقاس الورق بقوا إعداد واحد مع القالب، فإرجاع الافتراضي لازم يرجّعهم
+     كمان — وإلا الحقول تفضل على القديم والزرار يبان إنه مش بيعمل حاجة */
+  try{ if(db.settings){ db.settings.marginMm=12; db.settings.paper='A4'; } }catch(e){}
   save(); window.__prDraft={type:d.type,tpl:{}};
   toast(T('رجع للقالب الافتراضي','Back to the default template'),'ok');
   render();

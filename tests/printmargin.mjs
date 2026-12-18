@@ -74,7 +74,7 @@ const CHECKS = [
     const readCss=h=>{const m=String(h).match(/@page\{[^}]*margin:([^;}]+)/);return m?m[1].trim():null};
     const rows=[];
     let ok=true;
-    [5,14,25].forEach(function(v){
+    [0,3,5,14,25].forEach(function(v){
       prSetType('invoice'); prSet('marginMm',v); prSave();
       const docCss=readCss(docHtml(id));
       const repCss=readCss(plainDocHtml('تقرير','<p>x</p>'));
@@ -85,7 +85,22 @@ const CHECKS = [
     });
     return {ok:ok, measured: JSON.stringify(rows)}`],
 
-  ['٢) القيمة محفوظة في دفتر المستأجر مش في المسودة المفتوحة بس', `
+  ['٢) إرجاع الافتراضي بيمسح القالب ويرجّع الهامش (والشاشة تعيد القراءة)', `
+    __fresh();
+    const cu=__party('cust'), it=__item();
+    const id=__mk('invoice',[{item:it,qty:1,price:100}],cu); __post(id);
+    prSetType('invoice'); prSet('marginMm',25); prSet('paper','A5'); prSave();
+    const before={tpl:(db.printTpl.invoice||{}).marginMm, settings:(db.settings||{}).marginMm, paper:(db.printTpl.invoice||{}).paper};
+    prReset();
+    const after={tpl:(db.printTpl&&db.printTpl.invoice)?db.printTpl.invoice.marginMm:'none',
+      settings:(db.settings||{}).marginMm, paper:(db.settings||{}).paper};
+    const css=(function(){const x=String(docHtml(id)).match(/@page\{[^}]*margin:([^;}]+)/);return x?x[1].trim():null})();
+    /* الحقول اللي هتتعرض بعد الرسم لازم تقرا الافتراضي */
+    const shown=(function(){try{const d=prDraft();return {margin:d.tpl.marginMm===undefined?tplOf('invoice').marginMm:d.tpl.marginMm}}catch(e){return {err:String(e)}}})();
+    return {ok: after.tpl==='none' && +after.settings===12 && after.paper==='A4' && css==='12mm' && +shown.margin===12,
+      measured: JSON.stringify({before, after, css, shown})}`],
+
+  ['٣) القيمة محفوظة في دفتر المستأجر مش في المسودة المفتوحة بس', `
     __fresh();
     const cu=__party('cust'), it=__item();
     const id=__mk('invoice',[{item:it,qty:1,price:100}],cu); __post(id);
