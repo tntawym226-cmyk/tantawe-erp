@@ -122,11 +122,21 @@ async function snapRestore(key){
     return true;
   }catch(e){toast(T('النسخة تالفة','That snapshot cannot be read'),'bad');return false}
 }
+/* الملف اللي بيتنزّل بيسافر بين الأجهزة: نشيل أي سر منه ونكتب وقت التصدير نفسه
+   (النسخة الداخلية في IndexedDB بتفضل بكلمات السر عشان الاستعادة على نفس الجهاز) */
+function bkFileBody(rec){
+  let d=null; try{d=JSON.parse(rec.json)}catch(e){return rec.json}
+  if(!d||typeof d!=='object')return rec.json;
+  (d.users||[]).forEach(u=>{delete u.password;delete u.passHash;delete u.salt});
+  d.exportedAt=new Date().toISOString();
+  d.savedAt=d.exportedAt;
+  return JSON.stringify(d,null,1);
+}
 async function snapDownload(key){
   try{
     const rec=await snGet(key); if(!rec||!rec.json)return false;
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([rec.json],{type:'application/json'}));
+    a.href=URL.createObjectURL(new Blob([bkFileBody(rec)],{type:'application/json'}));
     a.download='tantawe-backup-'+rec.day+'.json';
     document.body.appendChild(a);a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);

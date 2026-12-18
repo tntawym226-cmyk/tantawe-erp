@@ -127,11 +127,19 @@ const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',sh
   crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};
 /* تاب نادر = تحت «المزيد» · تاب مخفي = مش ظاهر خالص لكن لسه بيتفتح بالكود.
    الاستثناءات دي محمد طلبها ظاهرة دايمًا. */
-const DIET_KEEP=['fy','pd','pl','lots','run','cc'];
+const DIET_KEEP=['fy','pd','pl','lots','deprun','cc'];   /* استثناءات محمد: ظاهرة دايمًا */
+/* تاب مستثنى = ظاهر دايمًا: لا مخفي ولا جوه «المزيد»، في أي وحدة */
+function tabIsMore(m,t){
+  const rare=RARE_TABS[m.id]||[];
+  if(DIET_KEEP.indexOf(t.id)>=0)return false;
+  return !!t.more||rare.indexOf(t.id)>=0;
+}
 function applyTabDiet(){
   MODS.forEach(m=>{
+    (m.tabs||[]).forEach(t=>{ if(DIET_KEEP.indexOf(t.id)>=0){t.hidden=false;t.more=false} });
     const rare=RARE_TABS[m.id];
-    if(rare) m.tabs.forEach(t=>{ t.more=rare.includes(t.id) });
+    /* الاستثناءات (DIET_KEEP) بتفضل في الشريط: مش نادرة ومش مخفية */
+    if(rare) m.tabs.forEach(t=>{ t.more=rare.includes(t.id)&&DIET_KEEP.indexOf(t.id)<0 });
     const hid=(typeof HIDDEN_TABS!=='undefined'&&HIDDEN_TABS[m.id])||null;
     if(hid) hid.forEach(id=>{
       if(DIET_KEEP.indexOf(id)>=0)return;
@@ -244,7 +252,7 @@ function render(){
   /* الحساب هنا مش معتمد على applyTabDiet لوحدها: لو التاب النادر مش متسجل
      more (أي سبب)، بيتحسب من RARE_TABS وقت الرسم — الزرار مبيغيبش تاني */
   const rare=(RARE_TABS[m.id]||[]);
-  const isMore=t=>!!t.more||rare.indexOf(t.id)>=0;
+  const isMore=t=>tabIsMore(m,t);
   const vis=m.tabs.filter(x=>!x.hidden), prim=vis.filter(x=>!isMore(x)), extra=vis.filter(x=>isMore(x));
   const inExtra=extra.some(x=>x.id===tb.id);
   const strip=`<div class="strip" id="tabstrip">${prim.map(x=>
@@ -281,7 +289,7 @@ function home(){
 function modHome(m){
   const main=$1('#main');
   const tabs=m.tabs.filter(t=>!t.hidden);
-  const prim=tabs.filter(t=>!t.more), extra=tabs.filter(t=>t.more);
+  const prim=tabs.filter(t=>!tabIsMore(m,t)), extra=tabs.filter(t=>tabIsMore(m,t));
   main.innerHTML=`
   <div class="page-head"><div class="ph-t">
     <h1><span class="em">${icon(moduleIcon(m.id))}</span> ${esc2(L(m.name))}</h1>
@@ -510,7 +518,7 @@ function toggleTabMore(ev,btn){
   const old=document.getElementById('tabMore');
   if(old){old.remove();return}
   const m=MODS.find(x=>x.id===view.m); if(!m)return;
-  const extra=m.tabs.filter(x=>!x.hidden&&x.more);
+  const extra=m.tabs.filter(x=>!x.hidden&&tabIsMore(m,x));
   const el=document.createElement('div');
   el.id='tabMore'; el.className='tabmore';
   el.innerHTML=extra.map(x=>`<button class="${x.id===view.t?'on':''}" onclick="go('${m.id}','${x.id}');this.parentNode.remove()">${esc2(L(x.title))}</button>`).join('');
