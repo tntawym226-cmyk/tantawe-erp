@@ -193,6 +193,12 @@ const CHECKS = [
 
   ['١٤) جلسة أ ومؤشر على كتاب ب → مايشوفش بيانات ب', `
     if(localStorage.getItem('__iso_phase')==='after'){
+      /* الرسم بيحصل بعد تحميل الصفحة، وممكن يتأخر على جهاز مشغول — بنستنى
+         لحد ما الدفتر يستقر بدل ما نحكم على حالة نص التحميل */
+      for(let i=0;i<40;i++){
+        if(typeof db!=='undefined'&&db&&db.tenantKey&&(db.ownerUserId||(db.docs||[]).length))break;
+        await new Promise(r=>setTimeout(r,200));
+      }
       /* a fresh book is fine; what must never appear is the other account's rows */
       const leakedDoc=(db.docs||[]).some(d=>String(d.no||'')==='INV-B1');
       const leakedCust=(db.customers||[]).some(c=>String(c.name||'')==='عميل ب');
