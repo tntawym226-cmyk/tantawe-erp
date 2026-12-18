@@ -358,7 +358,32 @@ function docAddLine(){
 }
 function docDelLine(i){DOC.lines.splice(i,1);if(!DOC.lines.length)DOC.lines.push({item:'',qty:1,price:0,disc:0,tax:true});docPaint()}
 function docBack(type){go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab)}
+/* ===== طبقة التحقق المركزية للمستندات =====
+   كل محرر مستندات (فاتورة، سند، قيد، إذن مخزن) بيحفظ من docStore، فالفحص هنا
+   مرة واحدة بدل ما يتكرر في كل شاشة. الافتراضي: مفيش سالب ومفيش تاريخ في
+   المستقبل؛ الاستثناءات (مرتجع/إشعار/جرد، وعرض السعر والأمر) مكتوبة بالاسم. */
+const DOC_NEG_OK=['credit','debit','return','ret','invCount'];
+const DOC_FUTURE_OK=['quote','order','po','so','rfq'];
+function docValidate(){
+  const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
+  const d=String((DOC&&DOC.date)||'').slice(0,10);
+  if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)&&d>todayStr&&DOC_FUTURE_OK.indexOf(DOC.type)<0)
+    return T('التاريخ في المستقبل — المستند بيتسجل بتاريخ حصل','The date is in the future - a document is recorded on a date that happened');
+  const neg=DOC_NEG_OK.indexOf(DOC.type)>=0;
+  for(const l of ((DOC&&DOC.lines)||[])){
+    const q=+l.qty;
+    if(!neg&&isFinite(q)&&q<0)return T('كمية سالبة في السطر: ','Negative quantity on line: ')+(l.item||'');
+    const p=+l.price;
+    if(isFinite(p)&&p<0)return T('سعر سالب في السطر: ','Negative price on line: ')+(l.item||'');
+    if(l.disc!=null&&+l.disc>100)return T('خصم أكبر من ١٠٠٪ في السطر: ','Discount over 100% on line: ')+(l.item||'');
+  }
+  if(DOC&&DOC.disc!=null&&+DOC.disc>100)return T('الخصم أكبر من ١٠٠٪','Discount is over 100%');
+  if(DOC&&DOC.discAmt!=null&&+DOC.discAmt<0)return T('مبلغ الخصم مش ممكن يكون سالب','The discount amount cannot be negative');
+  return null;
+}
 function docStore(){
+  const bad=docValidate();
+  if(bad){toast(bad,'bad');return false}
   const t=docTotals(DOC);
   DOC.untaxed=t.untaxed;DOC.taxTotal=t.tax;DOC.total=t.total;
   const ix=db.docs.findIndex(x=>x.id===DOC.id);
@@ -367,7 +392,8 @@ function docStore(){
 }
 function docSaveDraft(){
   if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}
-  docStore();toast(T('تم حفظ المسودة','Draft saved'),'ok');
+  if(docStore()===false)return;
+  toast(T('تم حفظ المسودة','Draft saved'),'ok');
 }
 function docConfirmSave(){
   try{ __docConfirmSave() }
@@ -381,7 +407,7 @@ function docConfirmSave(){
 function __docConfirmSave(){
   if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}
   if(!DOC.lines.some(l=>l.item&&l.qty)){toast(T('أضف صنفاً واحداً على الأقل','Add at least one product line'),'bad');return}
-  docStore();
+  if(docStore()===false)return;
   const id=DOC.id, type=DOC.type;
   DOC=null;
   confirmDoc(id);
