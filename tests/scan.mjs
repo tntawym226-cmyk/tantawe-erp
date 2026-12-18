@@ -102,7 +102,7 @@ async function main(){
     for(const m of (typeof MODS!=='undefined'?MODS:[])){
       for(const t of (m.tabs||[])){
         try{ go(m.id,t.id) }catch(e){ continue }
-        await new Promise(r=>setTimeout(r,120));
+        await new Promise(r=>setTimeout(r,260));
         const main=document.getElementById('main');
         const sels=main?main.querySelectorAll('select'):[];
         if(sels.length) screensWithSelect++;
