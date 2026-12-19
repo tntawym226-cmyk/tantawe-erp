@@ -3049,7 +3049,20 @@ function licPaint(){
 }
 function dirAttr(v){return /^\d+\s*-\s*\d+$/.test(String(v||''))?' dir="ltr"':''}
 function accSettingsView(B){
-  if(DEMO){B.innerHTML='<div class="card"><h3>🔎 نسخة تجريبية</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. أي حاجة تضيفها أو تعدّلها هنا مش بتتحفظ ومش بتتبعت لأي حساب، وبيانات جهازك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div><div class="cmuted" style="font-size:12px;margin-top:10px">💳 '+T('الاشتراك بيظهر بعد ما تعمل حسابك.','The subscription appears once you have an account.')+'</div></div>';return}
+  if(DEMO){
+    const st=S();
+    const kv=(l,v)=>'<div class="lic-kv"><small>'+esc(l)+'</small><b>'+esc(v||'—')+'</b></div>';
+    B.innerHTML='<div class="card"><h3>🔎 '+T('نسخة تجريبية','Demo')+'</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. أي حاجة تضيفها أو تعدّلها هنا مش بتتحفظ ومش بتتبعت لأي حساب، وبيانات جهازك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div></div>'
+    +'<div class="card"><h3>🏢 '+T('بيانات النشاط في النسخة دي','The business on this copy')+'</h3><div class="lic-grid">'
+      +kv(T('الاسم التجاري','Trade name'),st.name)+kv(T('الرقم الضريبي','Tax number'),st.taxNo)+kv(T('الهاتف','Phone'),st.phone)+kv(T('العنوان','Address'),st.addr)
+      +kv(T('العملة','Currency'),st.currency)+kv(T('المستخدمون','Users'),(db.users||[]).length+'')
+      +'</div><div class="ai-lim" style="margin-top:10px">'+T('بيانات حقيقية جوه النسخة التجريبية — اللي مش حقيقي هو الحفظ على السحابة.','Real values inside the demo copy - what is not real is cloud saving.')+'</div></div>'
+    +'<div class="card"><h3>☁️ '+T('المزامنة','Sync')+'</h3><div class="lic-grid">'
+      +'<div class="lic-kv"><small>'+T('الحالة','Status')+'</small><b><span class="sync-dot off"></span>'+T('مقفولة في النسخة التجريبية','Off in the demo')+'</b></div>'
+      +kv(T('الحفظ الحالي','Where data lives'),T('على المتصفح ده بس','This browser only'))
+      +kv(T('عدد المستخدمين','Users'),(db.users||[]).length+'')
+      +'</div><div class="ai-lim" style="margin-top:10px">'+T('لما تعمل حساب: نفس الدفتر يفتح من أي جهاز، والتقارير والإعدادات تفضل معاك.','With an account the same book opens on any device, and your settings and reports come with it.')+'</div></div>';
+    return}
   const s=licState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
   const syncTxt=!cloudReady()?'غير مفعّلة (تحتاج إعداد المشروع)':(sess?'مفعّلة':'مفعّلة — غير مسجّل الدخول');
   B.innerHTML='<div class="card"><h3>☁️ الحساب والمزامنة</h3><div class="lic-grid">'+

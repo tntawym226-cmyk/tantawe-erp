@@ -121,7 +121,8 @@ function rptRun(rep){
   const conds=(rep.where||[]).filter(w=>w&&w.k&&w.op);
   const mode=(rep.whereMode==='OR')?'OR':'AND';
   if(conds.length)rows=rows.filter(r=>mode==='OR'?conds.some(w=>rptMatch(r,w,rep.src)):conds.every(w=>rptMatch(r,w,rep.src)));
-  const cols=(rep.cols||[]).filter(c=>c&&c.k&&rptCanSee(c.k));
+  /* الأعمدة اللي الحقل بتاعها مش موجود في المصدر بتتشال، والليبل بيرجع لليبل الحقل */
+  const cols=(rep.cols||[]).filter(c=>c&&c.k&&rptField(rep.src,c.k)&&rptCanSee(c.k));
   const groups=(rep.group||[]).filter(Boolean);
   let out={cols:[],rows:[],totalRows:rows.length};
   if(groups.length){
@@ -259,13 +260,13 @@ function repBuilderView(B,tb){
   </div></div>
   ${step(1,T('المصدر','Source'),`<div class="toolbar" style="gap:10px;flex-wrap:wrap;align-items:center">
     <select class="inp" style="max-width:320px" onchange="window.__rptDraft.src=this.value;window.__rptDraft.cols=[];window.__rptDraft.group=[];window.__rptDraft.sort=[];render()">${srcOpts}</select>
-    <span class="sub">${fields.length} ${T('حقل متاح','fields')}</span>
+    <span class="sub">${fields.filter(f=>rptCanSee(f.k)).length} ${T('حقل متاح','fields')}</span>
   </div>`)}
   ${step(2,T('الأعمدة','Columns'),`
     <div class="table-wrap"><table class="tbl"><thead><tr><th>${T('العمود','Column')}</th><th>${T('الاسم الظاهر','Label')}</th><th>${T('التجميع','Aggregate')}</th><th>${T('ترتيب','Order')}</th></tr></thead><tbody>
     ${(rep.cols||[]).map((c,i)=>`<tr>
       <td>${esc2((rptField(src,c.k)||{l:c.k}).l)}</td>
-      <td><input class="inp" value="${esc2(c.label||'')}" placeholder="${esc2((rptField(src,c.k)||{l:''}).l)}" onchange="rptColLabel(${i},this.value)"></td>
+      <td><input class="inp" value="${esc2(c.label||(rptField(src,c.k)||{l:c.k}).l)}" onchange="rptColLabel(${i},this.value)"></td>
       <td>${isNum(c.k)?`<select class="inp" onchange="rptColAgg(${i},this.value)">${RPT_AGGS.map(a=>`<option value="${a.id}" ${(c.agg||'sum')===a.id?'selected':''}>${a.ar}</option>`).join('')}</select>`:'<span class="sub">—</span>'}</td>
       <td class="act"><button class="btn sec sm" onclick="rptColMove(${i},-1)">↑</button><button class="btn sec sm" onclick="rptColMove(${i},1)">↓</button><button class="btn sec sm" onclick="rptColDel(${i})">✕</button></td>
     </tr>`).join('')||`<tr><td colspan="4" class="empty">${T('اختار عمود واحد على الأقل','Pick at least one column')}</td></tr>`}
@@ -284,9 +285,9 @@ function repBuilderView(B,tb){
     </div>`).join('')||`<div class="sub" style="font-size:12px">${T('مفيش شروط — التقرير بياخد كل الصفوف.','No conditions - the report takes every row.')}</div>`}
     <div class="toolbar" style="margin-top:8px;gap:8px">
       <button class="btn sec sm" onclick="rptCondAdd()">+ ${T('إضافة شرط','Add condition')}</button>
-      <select class="select" style="max-width:140px" onchange="window.__rptDraft.whereMode=this.value;render()">
+      ${(rep.where||[]).length>1?`<select class="select" style="max-width:140px" onchange="window.__rptDraft.whereMode=this.value;render()">
         <option value="AND" ${(rep.whereMode||'AND')==='AND'?'selected':''}>AND</option>
-        <option value="OR" ${rep.whereMode==='OR'?'selected':''}>OR</option></select>
+        <option value="OR" ${rep.whereMode==='OR'?'selected':''}>OR</option></select>`:''}
     </div>`)}
   ${step(4,T('التجميع','Grouping'),`
     <div class="set-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -297,9 +298,9 @@ function repBuilderView(B,tb){
   ${step(5,T('الترتيب','Sorting'),`
     ${[0,1,2].map(i=>`<div class="toolbar" style="gap:8px;margin-bottom:8px">
       <select class="select" style="max-width:220px" onchange="rptSort(${i},'k',this.value)"><option value="">—</option>${fields.map(f=>`<option value="${f.k}" ${((rep.sort||[])[i]||{}).k===f.k?'selected':''}>${esc2(f.l)}</option>`).join('')}</select>
-      <select class="select" style="max-width:140px" onchange="rptSort(${i},'dir',this.value)">
+      ${((rep.sort||[])[i]||{}).k?`<select class="select" style="max-width:140px" onchange="rptSort(${i},'dir',this.value)">
         <option value="asc" ${((rep.sort||[])[i]||{}).dir!=='desc'?'selected':''}>${T('تصاعدي','asc')}</option>
-        <option value="desc" ${((rep.sort||[])[i]||{}).dir==='desc'?'selected':''}>${T('تنازلي','desc')}</option></select>
+        <option value="desc" ${((rep.sort||[])[i]||{}).dir==='desc'?'selected':''}>${T('تنازلي','desc')}</option></select>`:`<span class="sub" style="min-width:110px">${T('بدون','none')}</span>`}
     </div>`).join('')}`)}
   ${step(6,T('الفترة','Period'),`
     <div class="set-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -307,7 +308,7 @@ function repBuilderView(B,tb){
         <select class="inp" onchange="rptPeriod('field',this.value)"><option value="">—</option>${fields.filter(f=>f.t==='d').map(f=>`<option value="${f.k}" ${(rep.period||{}).field===f.k?'selected':''}>${esc2(f.l)}</option>`).join('')}</select></div>
       <div class="set-field"><label>${T('اختيار سريع','Quick')}</label>
         <select class="inp" onchange="rptPeriod('quick',this.value)">${RPT_QUICK.map(([id,ar])=>`<option value="${id}" ${(rep.period||{}).quick===id?'selected':''}>${ar}</option>`).join('')}</select></div>
-      <div class="set-field"><label>${T('الفترة المحسوبة','Resolved')}</label><input class="inp" readonly value="${esc2(per.from||'—')} → ${esc2(per.to||'—')}"></div>
+      <div class="set-field"><label>${T('الفترة المحسوبة','Resolved')}</label><input class="inp" readonly value="${esc2(per.from&&typeof dfIsoToMask==='function'?dfIsoToMask(per.from):(per.from||'—'))} → ${esc2(per.to&&typeof dfIsoToMask==='function'?dfIsoToMask(per.to):(per.to||'—'))}"></div>
     </div>`)}
   ${step(7,T('النتيجة','Result')+' — '+out.rows.length+' '+T('صف','rows'),`
     <div class="table-wrap" style="border:0;max-height:420px;overflow:auto"><table class="tbl" id="rptPreview">
@@ -331,7 +332,12 @@ function repBuilderView(B,tb){
     </div></div>`;
   B.__tools=1;
 }
-function rptColAdd(){const el=document.getElementById('rptAddCol');if(!el||!el.value)return;window.__rptDraft.cols.push({k:el.value,agg:'sum'});render()}
+function rptColAdd(){
+  const el=document.getElementById('rptAddCol'); if(!el||!el.value)return;
+  const f=rptField(window.__rptDraft.src,el.value);
+  window.__rptDraft.cols.push({k:el.value,label:(f?f.l:el.value),agg:'sum'});
+  render();
+}
 function rptColDel(i){window.__rptDraft.cols.splice(i,1);render()}
 function rptColLabel(i,v){window.__rptDraft.cols[i].label=v}
 function rptColAgg(i,v){window.__rptDraft.cols[i].agg=v;render()}
