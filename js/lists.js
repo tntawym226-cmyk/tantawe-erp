@@ -528,10 +528,34 @@ function archiveItem(name,on){
   toast(on?T('اتأرشف: مش هيظهر في الفواتير الجديدة','Archived: it no longer appears on new invoices')
         :T('رجع للأصناف الشغالة','Back on the active products'),'ok');
 }
+/* حذف سند مرحّل = عكس قيده الأول. مسح الصف وترك قيده كان بيسيب ربح وهمي
+   في الدفاتر (توست «تم الحذف» والقيود لسه شغالة). */
+function reversePostedEntry(rec,label){
+  try{
+    const je=(db.journals||[]).find(j=>j.ref===rec.id||j.doc===rec.id||(j.id&&j.id===rec.entry));
+    if(!je||!(je.lines||[]).length)return null;
+    const rev=(je.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس حذف','delete reversal'),cc:l.cc||''}));
+    return postJE(today(),'REV-'+(rec.id||je.ref||je.id),T('عكس قيد محذوف ','Reversal of deleted ')+(label||rec.id||''),rev);
+  }catch(e){return null}
+}
 function deleteRecord(tbId,index){
   if(!guardWrite('delete'))return;
   const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
   if(deleteBlocked(tb,rec))return;
+  const posted=(db.journals||[]).some(j=>j.ref===rec.id||j.doc===rec.id);
+  if(posted&&TRANSACTIONAL.has(tb.coll)){
+    confirmDialog(T('السند مرحّل في الدفاتر','This record is posted'),
+      `${T('حذف','Delete')} <b>${esc2(rec.id||'#'+(index+1))}</b>؟ ${T('قيده هيتعكس بقيد عكسي ويفضل في السجل — مش هيتمسح.','Its entry will be reversed by a reversing entry that stays in the register — it will not be deleted.')}`,
+      ()=>{
+        const r=reversePostedEntry(rec,rec.id);
+        db[tb.coll].splice(index,1);
+        audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''},{k:'reverse',from:'',to:r?r.id:''}]);
+        log(T('حذف مع عكس القيد ','Deleted with a reversal ')+L(tb.title)+(rec.id?' '+rec.id:''));
+        save();render();
+        toast(r?T('اتحذف وقيده اتعكس','Deleted and its entry reversed'):T('اتحذف','Deleted'),'ok');
+      },T('احذف واعكس القيد','Delete and reverse'),'danger',T('رجوع','Back'));
+    return;
+  }
   confirmDialog(T('حذف سجل','Delete record'),
     `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${TRANSACTIONAL.has(tb.coll)?T('لن يتم عكس القيود المرتبطة به.','Related entries will not be reversed.'):''}`,
     ()=>{

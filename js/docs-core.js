@@ -243,7 +243,30 @@ function cancelDoc(id){
   if(d.status==='confirmed'){
     const cfg=DOCS[d.type];
     if(cfg.stock)(d.lines||[]).forEach(l=>{const it=(db.items||[]).find(x=>x.name===l.item);if(it)it.qty=(+it.qty||0)-(+l.qty||0)*cfg.stock});
-    if(d.entry)db.journals=db.journals.filter(j=>j.id!==d.entry);
+    /* القيد مايتشالش — بيتعكس. مسح القيد كان بيسيب الدفاتر من غير أثر،
+       والمستخدم بيقرا «قيوده تتعكس» وهو مش بيعكس. القيد العكسي بيفضل في السجل. */
+    /* قيد فرق سعر الشراء (بيتولد في المطابقة الثلاثية) بيتعكس هو كمان */
+    if(d.varEntry&&!d.varReverse){
+      const vj=(db.journals||[]).find(j=>j.id===d.varEntry);
+      if(vj&&(vj.lines||[]).length){
+        try{
+          const vr=(vj.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+          const rv=postJE(today(),'REV-'+(d.no||vj.ref||d.id)+'-VAR',T('عكس فرق سعر ','Reversal of price variance ')+(d.no||''),vr);
+          if(rv)d.varReverse=rv.id;
+        }catch(e){}
+      }
+    }
+    if(d.entry&&!d.reverseEntry){
+      const je=(db.journals||[]).find(j=>j.id===d.entry);
+      if(je&&(je.lines||[]).length){
+        try{
+          const rev=(je.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+          const r=postJE(today(),'REV-'+(d.no||je.ref||d.id),
+            T('عكس قيد إلغاء ','Reversal of voided ')+(d.no||''),rev);
+          if(r){d.reverseEntry=r.id;r.doc=d.id}
+        }catch(e){}
+      }
+    }
     if(d.moves)db.invMoves=db.invMoves.filter(m=>!d.moves.includes(m.id));
   }
   d.status='cancelled';
