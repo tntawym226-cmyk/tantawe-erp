@@ -107,6 +107,9 @@ navItem=function(m,cur,curT){
 
 const __modHome=modHome;
 modHome=function(m){
+  /* الرئيسية دي هي اللي بتتعرض فعلاً (بتحل محل اللي في ui.js)، فربط التقارير
+     بيتحط هنا مش هناك */
+  if(m.id==='rep'&&typeof repHome==='function'){repHome(m);return}
   const tabs=(m.tabs||[]).filter(t=>!t.hidden&&screenRight(m.id,t.id,'view'));
   main.innerHTML=`<div class="banner"><div><h2>${esc2(L(m.name))}</h2><p>${esc2(L(m.sub||''))}</p></div><div class="ic">${icon(moduleIcon(m.id))}</div></div>
     <div class="tiles" style="--c:${m.color||'var(--brand)'}">${tabs.map(x=>`<button class="tile" style="--c:${m.color||'var(--brand)'}" onclick="go('${m.id}','${x.id}')"><span>${icon(x.icon)}</span><b>${esc2(L(x.title))}</b></button>`).join('')

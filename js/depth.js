@@ -452,6 +452,7 @@ installReportTabs=function(){
     }));
   }
   if(rep){
+    installRepReports();
     set(rep,'age',withReportActions('age',agingView));
     set(rep,'vat',withReportActions('vat',vatView));
     set(rep,'stmtC',withReportActions('stmtC',B=>statementView(B,{title:'كشف حساب عميل'},'sales')));
@@ -739,3 +740,69 @@ demoPostAll=function(){
 (function(){
   try{installAuditHooks();installChannelAccounts()}catch(e){console.error('depth',e)}
 })();
+
+/* ------------------------------------------------------------
+   موديول التقارير: التقارير الحقيقية كانت في «المحاسبة» مش في «التقارير»
+   ------------------------------------------------------------ */
+const REP_CATS=[
+  ['finance','مالية','📊'],['sales','مبيعات','🧾'],['purchases','مشتريات','📦'],
+  ['inventory','مخزون','🏬'],['assets','أصول','🏢'],['tax','ضريبة','％'],
+  ['analysis','تحليل','📈'],['tools','أدوات','🛠️']
+];
+/* التاب هنا بيعرض نفس شاشة المحاسبة بالظبط: نفس الرسم ونفس الحساب ونفس الفلاتر */
+const REP_MOVE=[
+  ['tb','ميزان المراجعة','finance'],['is','قائمة الدخل','finance'],['bs','قائمة المركز المالي','finance'],
+  ['cf','التدفقات النقدية','finance'],['ledger','الأستاذ العام','finance'],
+  ['vatr','إقرار ضريبة القيمة المضافة','tax'],
+  ['farg','سجل الأصول','assets'],['fadep','الإهلاك الدوري','assets'],['fanbv','صافي القيمة الدفترية','assets']
+];
+function installRepReports(){
+  const rep=MODS.find(m=>m.id==='rep'); if(!rep)return;
+  const have={}; rep.tabs.forEach(t=>have[t.id]=1);
+  REP_MOVE.forEach(([src,title,cat])=>{
+    const st=findTab(src); if(!st)return;
+    const id='r_'+src;
+    if(have[id])return;
+    rep.tabs.push({
+      id, title, cat, range:!!st.range, filters:st.filters, chart:st.chart,
+      rep:()=>findTab(src).rep(),
+      custom:(B,tb)=>{ const t=findTab(src); if(t&&t.custom)return t.custom(B,t); return repListTable(B,tb) }
+    });
+  });
+  const catOf={stmtC:'sales',stmtV:'purchases',age:'analysis',vat:'tax',r7:'inventory',rb:'tools'};
+  rep.tabs.forEach(t=>{ if(!t.cat&&catOf[t.id])t.cat=catOf[t.id] });
+}
+function repPeriod(){ try{return JSON.parse(localStorage.getItem('tantawe_repPeriod')||'null')||null}catch(e){return null} }
+function repSetAll(from,to){
+  window.__repAll={from:from||'',to:to||''};
+  window.__repR={};
+  try{localStorage.setItem('tantawe_repPeriod',JSON.stringify(window.__repAll))}catch(e){}
+  render();
+}
+function repHome(m){
+  installRepReports();
+  const tabs=m.tabs.filter(t=>!t.hidden&&(typeof screenRight!=='function'||screenRight(m.id,t.id,'view')));
+  const per=window.__repAll||repPeriod()||{from:'',to:''};
+  const sec=REP_CATS.map(([id,label,ic])=>{
+    const list=tabs.filter(t=>(t.cat||'tools')===id);
+    if(!list.length)return '';
+    return `<div class="set-group"><h4>${ic} ${label} <span class="badge">${list.length}</span></h4>
+      <div class="tiles" style="--c:${m.color}">${list.map(t=>
+        `<button class="tile" style="--c:${m.color}" onclick="go('rep','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div></div>`;
+  }).join('');
+  const main=$1('#main');
+  main.innerHTML=`
+  <div class="page-head"><div class="ph-t">
+    <h1><span class="em">${icon(moduleIcon('rep'))}</span> ${esc2(L(m.name))}</h1>
+    <p>${esc2(L(m.sub||''))}</p></div></div>
+  <div class="card tight" style="margin-bottom:12px"><div class="toolbar" style="padding:10px 12px;flex-wrap:wrap;gap:8px">
+    <span class="sub">${T('فترة التقارير','Report period')}</span>
+    <input type="text" class="inp date-mask" id="repAllFrom" data-iso="${esc2(per.from||'')}" value="${esc2(per.from?dfIsoToMask(per.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:140px">
+    <input type="text" class="inp date-mask" id="repAllTo" data-iso="${esc2(per.to||'')}" value="${esc2(per.to?dfIsoToMask(per.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:140px">
+    <button class="btn" onclick="repSetAll($('#repAllFrom').dataset.iso||'',$('#repAllTo').dataset.iso||'')">${T('طبّق على كل التقارير','Apply to all reports')}</button>
+    <button class="btn sec" onclick="repSetAll('','')">${T('مسح الفترة','Clear')}</button>
+    <span class="sp"></span><span class="badge">${tabs.length}</span>
+  </div></div>
+  ${sec}
+  ${repHomeExtra(tabs)}`;
+}

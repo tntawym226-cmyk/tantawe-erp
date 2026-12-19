@@ -53,7 +53,7 @@ function accMapDefaults(){
     db.accMap={
       inventory:find('أصول','المخزون'), cogs:cogsDefault(),
       ar:find('أصول','العملاء'), ap:find('التزامات','الموردون'),
-      vatOut:find('التزامات','ضريبة القيمة المضافة'), vatIn:find('التزامات','ضريبة القيمة المضافة'),
+      vatOut:find('التزامات','ضريبة القيمة المضافة'), vatIn:inputVatAcc(),
       cash:find('أصول','الخزينة'), stockAdj:'', depExpense:'', depAccum:'', retained:'', fx:'', discount:'',
       sales:find('إيرادات','إيرادات المبيعات'), purchase:pickExpense(/مشتريات/),
       expense:pickExpense(/عمومية|إدارية/), revenue:find('إيرادات','إيرادات متنوعة وأرباح أخرى')
@@ -67,6 +67,26 @@ function accMapDefaults(){
    فكانت تكلفة البضاعة المبيعة تترحل على «الرواتب والأجور». الأولوية لحساب تكلفة. */
 /* حساب مصروف افتراضي بمطابقة اسم — الأسماء في الشجرة «مصاريف» مش «مصروفات»،
    والمطابقة الحرفية كانت بتخلي الافتراضي يقع على أول حساب (الرواتب). */
+/* ضريبة المدخلات مش التزام: دي أصل على المورد. الحساب القديم كان بياخد نفس حساب
+   ضريبة المخرجات، فالاتنين كانوا بيرحلوا على نفس الحساب وده غلط محاسبي. */
+function inputVatAcc(){
+  const leaf=(db.coa||[]).find(x=>x.type==='أصول'&&x.parent&&/ضريبة/.test(x.name)&&accKids(x.code).length===0);
+  if(leaf)return leaf.name;
+  const par=(db.coa||[]).find(x=>x.code==='11')||(db.coa||[]).find(x=>x.type==='أصول'&&x.parent&&/متداولة/.test(x.name));
+  if(!par)return '';
+  const used={}; (db.coa||[]).forEach(a=>used[String(a.code)]=1);
+  let code='';
+  for(let i=1;i<90&&!code;i++){const c='11'+String(i).padStart(2,'0'); if(!used[c])code=c}
+  if(!code)return '';
+  const acc={code,name:'ضريبة القيمة المضافة على المشتريات',type:'أصول',parent:par.code,bal:0};
+  db.coa.push(acc);
+  try{save()}catch(e){}
+  return acc.name;
+}
+function accLabelOf(name){
+  const a=(db.coa||[]).find(x=>x.name===name);
+  return a?(a.code+' · '+a.name):(name||'');
+}
 function pickExpense(re){
   const pool=(db.coa||[]).filter(x=>x.type==='مصروفات'&&x.parent&&accKids(x.code).length===0);
   const hit=pool.find(x=>re.test(x.name))||pool.find(x=>/عمومية|إدارية/.test(x.name))||pool.find(x=>!/تكلفة/.test(x.name))||pool[0];
@@ -111,6 +131,14 @@ function accSet(key,val){
   if(val){ const a=(db.coa||[]).find(x=>x.name===val); const types=ACC_TYPES_FOR[key]||[];
     if(!a||types.indexOf(a.type)<0){toast(T('النوع مش مناسب: لازم يكون '+(types.join(' أو ')),'Wrong account type'),'bad');return false}
     if(accKids(a.code).length){toast(T('ده حساب أب — اختار حساب فرعي','That is a parent account - pick a leaf'),'bad');return false} }
+  /* ضريبة المخرجات وضريبة المدخلات مايصحّش يكونوا نفس الحساب */
+  if(val&&(key==='vatOut'||key==='vatIn')){
+    const other=(key==='vatOut')?'vatIn':'vatOut';
+    if(String(m[other]||'')===String(val)){
+      toast(T('ضريبة المبيعات وضريبة المشتريات لازم يكونوا حسابين مختلفين','Output VAT and input VAT must be two different accounts'),'bad');
+      return false;
+    }
+  }
   m[key]=val||''; save(); toast(T('تم الحفظ','Saved'),'ok'); return true;
 }
 function accMapView(B){

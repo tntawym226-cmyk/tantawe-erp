@@ -287,15 +287,16 @@ function taxSettingsView(B,tb){
     <tbody><tr>
       <td><b>${T('ضريبة القيمة المضافة','VAT')}</b></td>
       <td><input id="s_taxRate" type="number" min="0" max="100" step="any" class="inp" style="max-width:100px" value="${vat}"></td>
-      <td>${acctOut?esc2(acctOut):`<span class="badge bad">${T('مش متظبط','Not mapped')}</span>`}</td>
-      <td>${acctIn?esc2(acctIn):`<span class="badge bad">${T('مش متظبط','Not mapped')}</span>`}</td>
+      <td>${acctOut?esc2(accLabelOf(acctOut)):`<span class="badge bad">${T('مش متظبط','Not mapped')}</span>`}</td>
+      <td>${acctIn?esc2(accLabelOf(acctIn)):`<span class="badge bad">${T('مش متظبط','Not mapped')}</span>`}</td>
       <td class="num" id="taxOn1000">${m2(1000*vat/100)}</td>
       <td class="num">${taxed} <span class="sub">(${m2(taxSum)})</span></td>
-    </tr></tbody></table></div></div>
-  <div class="card"><div class="card-h"><h3>${T('خيارات','Options')}</h3></div>
-    <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="s_taxIncl" ${s.taxIncl?'checked':''}><span>${T('الأسعار شاملة الضريبة','Prices include tax')}</span></label>
-    <div class="sub" style="font-size:12px;line-height:1.7">${T('لو مفعّل: السعر اللي بتدخله في الفاتورة فيه الضريبة، والنظام بيطلّع منها الصافي والضريبة. لو مقفول: الضريبة بتتضاف على السعر.','On: the price you type already includes tax and the system splits it out. Off: tax is added on top of the price.')}</div>
-  </div>
+    </tr></tbody></table></div>
+    <div style="padding:12px 4px 2px;border-top:1px solid rgba(148,163,184,.18);margin-top:6px">
+      <label class="chk"><input type="checkbox" id="s_taxIncl" ${s.taxIncl?'checked':''}><span>${T('الأسعار شاملة الضريبة','Prices include tax')}</span></label>
+      <div class="sub" style="font-size:12px;line-height:1.7;margin-top:4px">${T('لو مفعّل: السعر اللي بتدخله في الفاتورة فيه الضريبة، والنظام بيطلّع منها الصافي والضريبة. لو مقفول: الضريبة بتتضاف على السعر.','On: the price you type already includes tax and the system splits it out. Off: tax is added on top of the price.')}</div>
+    </div></div>
+
   <div class="card"><div class="card-h"><h3>${T('مثال حي على الأرقام الحالية','Live example with the current numbers')}</h3></div>
     <div class="table-wrap" style="border:0"><table class="tbl"><tbody id="taxExample">${taxExampleRows(vat,s.taxIncl)}</tbody></table></div>
   </div>

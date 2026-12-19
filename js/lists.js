@@ -545,7 +545,8 @@ function repRange(tbId){
   if(!window.__repR)window.__repR={};
   if(!window.__repR[tbId]){
     let from='',to='';
-    try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){}
+    if(window.__repAll){ from=window.__repAll.from||''; to=window.__repAll.to||'' }
+    else { try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){} }
     window.__repR[tbId]={from,to,q:'',item:'',wh:''};
   }
   return window.__repR[tbId];

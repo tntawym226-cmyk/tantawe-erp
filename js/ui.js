@@ -385,6 +385,7 @@ function repRecent(){
   try{ return JSON.parse(localStorage.getItem('tantawe_rep_recent')||'[]') }catch(e){ return [] }
 }
 function modHome(m){
+  if(m.id==='rep'&&typeof repHome==='function'){repHome(m);return}
   const main=$1('#main');
   const tabs=m.tabs.filter(t=>!t.hidden);
   const prim=tabs.filter(t=>!tabIsMore(m,t)), extra=tabs.filter(t=>tabIsMore(m,t));
