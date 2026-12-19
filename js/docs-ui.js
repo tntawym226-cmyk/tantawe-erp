@@ -102,7 +102,7 @@ function docView(B,tb){
             <td class="num" style="text-align:end;color:var(--muted)">${money2(docPaid(d))}</td>
             <td class="num ${open>0?'neg':''}" style="text-align:end">${money2(open)}</td>
             <td class="act">
-              ${open>0.5&&d.status!=='draft'?`<button title="${T('تحصيل','Register payment')}" onclick="docPay('${d.id}')">${icon('coins')}</button>`:''}
+              ${open>0.5&&d.status==='confirmed'&&(DOCS[d.type]||{}).ledger?`<button title="${T('تحصيل','Register payment')}" onclick="docPay('${d.id}')">${icon('coins')}</button>`:''}
               ${docChainButtons(d)}
               <button title="${T('تفاصيل','Details')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
               <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
@@ -203,7 +203,7 @@ function voidDoc(id){
       </div>`,
       {title:T('مينفعش يتلغي','Cannot be voided'),width:560,
        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
-               <button class="btn" onclick="closeModal();docFrom('${d.id}','${(DOCS[d.type]||{}).side==='purchases'?'debit':'credit'}')">${T('إشعار دائن على المستند','Credit note for it')}</button>`});
+               <button class="btn" onclick="closeModal();docFrom('${d.id}','${(DOCS[d.type]||{}).side==='purchase'?'debit':'credit'}')">${(DOCS[d.type]||{}).side==='purchase'?T('إشعار مدين على المستند','Debit note for it'):T('إشعار دائن على المستند','Credit note for it')}</button>`});
     return;
   }
   confirmDialog(T('إلغاء المستند','Void document'),
@@ -259,6 +259,20 @@ function docOpen(id){
   if(d.status!=='draft'){docPreview(d);return}
   DOC=JSON.parse(JSON.stringify(d)); docPaint();
 }
+/* سلسلة المستند: من فين جه (عرض سعر/أمر بيع/أمر شراء/إذن استلام) وإيه اللي
+   اتعمل منه — بروابط قابلة للضغط بدل ما المستخدم يدوّر بالرقم في القوايم */
+function docChainLinks(d){
+  const src=d.source?(db.docs||[]).find(x=>x.id===d.source):null;
+  const kids=(db.docs||[]).filter(x=>String(x.source||'')===String(d.id));
+  if(!src&&!kids.length)return '';
+  const row=(x)=>`<button class="btn sec sm" onclick="closeModal();docOpen('${esc2(x.id)}')">${esc2(docLab(x.type))} · ${esc2(x.no)} · ${money2(x.total)}</button>`;
+  return `<div class="card" style="margin-top:12px;padding:12px 14px">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${T('السلسلة','Chain')}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      ${src?`<span style="font-size:12px;color:var(--muted);align-self:center">${T('من','From')}</span>${row(src)}`:''}
+      ${kids.length?`<span style="font-size:12px;color:var(--muted);align-self:center">${T('اتعمل منه','Produced')}</span>${kids.map(row).join('')}`:''}
+    </div></div>`;
+}
 function docPreview(d){
   const t=docTotals(d);
   openModal(`${d.status==='confirmed'?`<div class="ai-warn" style="margin-bottom:10px">🔒 ${T('المستند المرحّل مش بيتعدل. لو فيه غلط، الغِه وأصدر واحد جديد.','A posted document cannot be edited. If something is wrong, void it and issue a new one.')}</div>`:''}
@@ -278,10 +292,10 @@ function docPreview(d){
       <tfoot><tr><td colspan="3">${T('الإجمالي قبل الضريبة','Subtotal')}</td><td class="num" style="text-align:end">${money2(t.untaxed)}</td></tr>
       <tr><td colspan="3">${T('الضريبة','Tax')}</td><td class="num" style="text-align:end">${money2(t.tax)}</td></tr>
       <tr><td colspan="3"><b>${T('الإجمالي','Total')}</b></td><td class="num" style="text-align:end"><b>${money2(t.total)}</b></td></tr></tfoot>
-    </table></div>`,
+    </table></div>${docChainLinks(d)}`,
     {title:`${docLab(d.type)} — ${esc2(d.no)}`,width:700,
      footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
-       ${d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
+       ${d.status==='confirmed'&&(DOCS[d.type]||{}).ledger&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
        <button class="btn sec" onclick="closeModal();docPrint('${d.id}')">${icon('print')} ${T('طباعة','Print')}</button>
        ${typeof slipButton==='function'?slipButton(d.id,d.type):''}
        <button class="btn sec" onclick="docSend('${d.id}')">📤 ${T('إرسال','Send')}</button>
@@ -312,10 +326,10 @@ function docPaint(){
       <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')} <span class="req">*</span></label>
         <input id="d_partner" class="inp" list="dl_partners" value="${esc2(d.partner)}" oninput="DOC.partner=this.value">
         <datalist id="dl_partners">${partners.map(p=>`<option value="${esc2(p)}"></option>`).join('')}</datalist></div>
-      ${d.type==='credit'?`<div class="field"><label>${T('الفاتورة الأصلية','Original invoice')}</label>
+      ${(d.type==='credit'||d.type==='debit')?`<div class="field"><label>${T('المستند الأصلي','Original document')}</label>
         <select class="select" onchange="docCreditFrom(this.value)">
-          <option value="">${T('— اختر الفاتورة —','— pick the invoice —')}</option>
-          ${(db.docs||[]).filter(x=>x.type==='invoice'&&x.status==='confirmed'&&(!d.partner||x.partner===d.partner))
+          <option value="">${d.type==='debit'?T('— اختر فاتورة المشتريات —','— pick the vendor bill —'):T('— اختر الفاتورة —','— pick the invoice —')}</option>
+          ${(db.docs||[]).filter(x=>x.type===(d.type==='debit'?'bill':'invoice')&&x.status==='confirmed'&&(!d.partner||x.partner===d.partner))
             .map(x=>`<option value="${esc2(x.id)}" ${d.source===x.id?'selected':''}>${esc2(x.no)} — ${esc2(x.partner)} — ${money2(x.total)}</option>`).join('')}
         </select></div>`:''}
       <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" class="inp date-mask" type="text" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>

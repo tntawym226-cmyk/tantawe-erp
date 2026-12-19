@@ -203,12 +203,7 @@ function confirmDoc(id){
      purchase moves the item's average but never rewrites a posted sale */
   if(typeof itemCost==='function')(d.lines||[]).forEach(l=>{ if(l.item)l.cost=itemCost(l.item) });
   const cfg=DOCS[d.type];
-  /* الرقم النهائي هنا — بعد كل الفحوصات وقبل أي ترحيل: رقم واحد لترحيل واحد،
-     والمحاولة المرفوضة ما بتحجزش رقم */
-  if(/^DRAFT-/i.test(String(d.no||''))||!d.no){
-    const fin=nextDocNo(d.type);
-    d.no=fin; d.id=fin;
-  }
+  /* فحص المخزون قبل الترقيم: الرفض هنا كان بيحجز رقم على مستند فضل مسودة */
   if(cfg.stock){
     const need={};
     if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item)need[l.item]=(need[l.item]||0)+(+l.qty||0)});
@@ -220,6 +215,18 @@ function confirmDoc(id){
               'bad',{label:T('افتح الأصناف','Open products'),fn:()=>go('inv','it')});return;
       }
     }
+  }
+  /* الترقيم آخر خطوة قبل الترحيل الفعلي: كل الفحوصات اللي بترفض خلصت، واللي
+     جاي جوه try — لو رمى استثناء بنرجّع الرقم للمسلسل والمستند يرجع DRAFT */
+  const draftNo=String(d.no||d.id||'');
+  let seqBefore=null, numbered=false;
+  if(/^DRAFT-/i.test(draftNo)||!d.no){
+    seqBefore=+(((db.seq||{})[d.type])||0);
+    const fin=nextDocNo(d.type);
+    d.no=fin; d.id=fin; numbered=true;
+  }
+  try{
+  if(cfg.stock){
     d.moves=postStock(d,cfg.stock).map(m=>m.id);
   }
   if(cfg.ledger)d.entry=postLedger(d).id;
@@ -242,6 +249,15 @@ function confirmDoc(id){
                {acc:ACC.ar,dr:0,cr:+t.total||0,desc:T('سداد فاتورة','Invoice settled')}]});
       d.paid=+t.total||0;
     }
+  }
+  }catch(e){
+    /* فشل الترحيل بعد الترقيم: الرقم يرجع للمسلسل والمستند يرجع مسودة برقمها
+       المؤقت، عشان مسلسل الفواتير مايبقاش فيه فجوة من محاولة فاشلة */
+    if(numbered){
+      d.no=draftNo; d.id=draftNo;
+      try{if(seqBefore!==null)db.seq[d.type]=seqBefore}catch(e2){}
+    }
+    throw e;
   }
   d.status='confirmed';d.untaxed=t.untaxed;d.taxTotal=t.tax;d.total=t.total;
   d.confirmedAt=new Date().toISOString();

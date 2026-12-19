@@ -796,7 +796,9 @@ const H={
    const amt=Math.round((+r.amt||0)*100)/100;
    /* من غير موظف مفيش سلفة: الرفض الصامت كان بيخلي الشاشة تحس إنها واقفة */
    if(!r.emp){
-     toast(T('اختار الموظف الأول — مفيش موظفين في الدفتر لسه','Pick the employee first - there are no employees in the book yet'),
+     const none=!(db.employees||[]).length;
+     toast(none?T('مفيش موظفين في الدفتر لسه — ضيف موظف الأول','There are no employees in the book yet - add one first')
+               :T('اختار الموظف','Pick the employee'),
        'bad',{label:T('الموظفين','Employees'),fn:()=>{try{go('hr','em')}catch(e){}}});
      return false;
    }
