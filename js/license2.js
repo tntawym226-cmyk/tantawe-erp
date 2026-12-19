@@ -55,7 +55,9 @@ function licAccount(){
     const st=(typeof S==='function')?S():{};
     /* صاحب الحساب: إعدادات النشاط، وإلا شخص ملف الترخيص، وإلا أول مستخدم */
     const owner=st.owner||((db.license&&db.license.profile&&db.license.profile.person)||'')||((db.users||[])[0]||{}).name||'';
-    L.account={name:st.name||'نشاطي',owner,created:new Date().toISOString(),
+    /* معرّف الحساب: ده اللي بيتقال لصاحب النظام عشان يولّد كود التفعيل */
+    let accId=''; try{ accId='ACC-'+Math.random().toString(36).slice(2,8).toUpperCase() }catch(e){ accId='ACC-000000' }
+    L.account={id:accId,name:st.name||'نشاطي',owner,created:new Date().toISOString(),
       plan:'trial',paidUntil:null,key:'',activatedAt:null};
     try{save()}catch(e){}
   }
@@ -119,6 +121,8 @@ function licPanel(){
     <h3>${T('الحساب والاشتراك','Account and subscription')}</h3>
     <div class="lic-grid">
       <div class="lic-kv"><small>${T('النشاط','Business')}</small><b>${esc(a.name)}</b></div>
+      <div class="lic-kv"><small>${T('معرّف الحساب','Account ID')}</small><b class="mono" dir="ltr">${esc(a.id||'—')}</b>
+        <button class="btn sec sm" onclick="licCopyId()">${T('انسخ','Copy')}</button></div>
       <div class="lic-kv"><small>${T('صاحب الحساب','Account owner')}</small><b>${esc(a.owner||'—')}</b></div>
       <div class="lic-kv"><small>${T('الحالة','Status')}</small><b>${s.paid?badge(T('مفعّل','Active'),'ok'):(s.days>0?badge(T('تجربة — ','Trial — ')+s.days+' '+T('يوم','days'),'warn'):badge(T('التجربة خلصت','Trial ended'),'bad'))}</b></div>
       <div class="lic-kv"><small>${s.paid?T('الاشتراك لحد','Paid until'):T('التجربة لحد','Trial ends')}</small><b>${esc(exp)}</b></div>
@@ -211,3 +215,13 @@ async function licGateActivate(){
     return r;
   };
 })();
+
+/* نسخ معرّف الحساب — ده اللي العميل بيبعته لصاحب النظام عشان يستلم الكود */
+function licCopyId(){
+  try{
+    const id=(licAccount().id||'');
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(id)}
+    else{const t=document.createElement('textarea');t.value=id;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+    toast(T('اتنسخ معرّف الحساب — ابعته لصاحب النظام','Account ID copied - send it to the system owner'),'ok');
+  }catch(e){toast(T('مش قادر أنسخ — اكتبه بإيدك','Could not copy - type it manually'),'bad')}
+}
