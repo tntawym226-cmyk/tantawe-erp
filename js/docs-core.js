@@ -16,6 +16,12 @@ const DOCS={
  openap:{lab:['رصيد افتتاحي - مورد','Opening balance - supplier'],ic:'wallet',side:'purchase',partner:'vnd',prefix:'OB-AP-',stock:0,ledger:0,docTab:'ob'}
 };
 const docLab=(t)=>T(DOCS[t].lab[0],DOCS[t].lab[1]);
+/* رقم المسودة مؤقت: بنعرضه «مسودة» بدل كود إنجليزي طويل */
+function docNoLabel(d){
+  const no=String((d&&d.no)||'');
+  if(/^DRAFT-/i.test(no))return T('مسودة','Draft');
+  return no;
+}
 const ACC={ar:'العملاء',ap:'الموردون',vat:'ضريبة القيمة المضافة',rev:'إيرادات المبيعات',cogs:'تكلفة المشتريات',inv:'المخزون'};
 function accName(n){const a=(db.coa||[]).find(x=>x.name===n);return a?a.name:n}
 function defaultChannel(){return (db.channels&&db.channels[0]&&db.channels[0].name)||'الخزينة'}
@@ -115,7 +121,11 @@ function docPrefixOf(type){
 }
 /* آخر أرقام في نص المستند (INV-1017 → 1017، OB-AR-1001 → 1001). بنقرا آخر
    مجموعة أرقام بس، عشان بادئة فيها أرقام (INV2026-) ما تفسدش العدّاد */
-function docLastNo(no){ const m=String(no==null?'':no).match(/(\d+)\s*$/); return m?+m[1]:0 }
+function docLastNo(no){
+  /* رقم مسودة مؤقت مش رقم مستند: مايدخلش في حساب المسلسل */
+  if(/^DRAFT-/i.test(String(no||'')))return 0;
+  const m=String(no==null?'':no).match(/(\d+)\s*$/); return m?+m[1]:0;
+}
 function docSeqLast(type){
   if(!db.seq||typeof db.seq!=='object')db.seq={};
   let mx=0; docsOf(type).forEach(d=>{const n=docLastNo(d.no); if(n>mx)mx=n});
@@ -193,6 +203,12 @@ function confirmDoc(id){
      purchase moves the item's average but never rewrites a posted sale */
   if(typeof itemCost==='function')(d.lines||[]).forEach(l=>{ if(l.item)l.cost=itemCost(l.item) });
   const cfg=DOCS[d.type];
+  /* الرقم النهائي هنا — بعد كل الفحوصات وقبل أي ترحيل: رقم واحد لترحيل واحد،
+     والمحاولة المرفوضة ما بتحجزش رقم */
+  if(/^DRAFT-/i.test(String(d.no||''))||!d.no){
+    const fin=nextDocNo(d.type);
+    d.no=fin; d.id=fin;
+  }
   if(cfg.stock){
     const need={};
     if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item)need[l.item]=(need[l.item]||0)+(+l.qty||0)});

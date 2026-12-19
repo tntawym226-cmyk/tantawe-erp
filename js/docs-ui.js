@@ -94,7 +94,7 @@ function docView(B,tb){
         <tbody>${rows.map(d=>{
           const open=d.status==='cancelled'?0:Math.max(0,(+d.total||0)-docPaid(d));
           return `<tr>
-            <td class="mono"><b>${esc2(d.no)}</b></td>
+            <td class="mono"><b>${esc2(typeof docNoLabel==='function'?docNoLabel(d):d.no)}</b></td>
             <td class="mono">${fmtDate(d.date)}</td>
             <td>${esc2(d.partner)}</td>
             <td>${docStatusBadge(d)}</td>
@@ -231,7 +231,9 @@ function dueSync(){
 function docNew(type,fromDoc){
   if(!guardWrite('create'))return;
   const cfg=DOCS[type];
-  const n=nextDocNo(type);
+  /* المسودة مش بتاخد رقم من مسلسل المستندات: الرقم بيتحجز لحظة الترحيل الناجح،
+     فمحاولة مرفوضة أو مسودة اتقفلت مش بتاكل رقم من تسلسل الفواتير */
+  const n='DRAFT-'+Date.now().toString(36)+Math.floor(Math.random()*900+100);
   /* الاستحقاق = تاريخ الفاتورة المحلي + شروط الدفع، مش Date.now() بتوقيت UTC */
   const due=dueFrom(today(),30);
   DOC={id:n,no:n,type,date:today(),due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
@@ -294,7 +296,7 @@ function docPaint(){
   main.innerHTML=`
   <div class="page-head">
     <div class="ph-t">
-      <h1><span class="em">${icon(cfg.ic)}</span> ${docLab(d.type)} <span class="mono" style="color:var(--muted);font-size:15px">${esc2(d.no)}</span></h1>
+      <h1><span class="em">${icon(cfg.ic)}</span> ${docLab(d.type)} <span class="mono" style="color:var(--muted);font-size:15px">${esc2(typeof docNoLabel==='function'?docNoLabel(d):d.no)}</span></h1>
       <p>${d.status==='draft'?T('مسودة — عدّل السطور ثم أكّد لترحيل المستند.','Draft — edit the lines, then confirm to post it.'):T('مستند مرحّل','Posted document')}</p>
     </div>
     <div class="ph-a">
@@ -401,8 +403,16 @@ const DOC_FUTURE_OK=['quote','order','po','so','rfq'];
 function docValidate(){
   const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
   const d=String((DOC&&DOC.date)||'').slice(0,10);
-  if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)&&d>todayStr&&DOC_FUTURE_OK.indexOf(DOC.type)<0)
-    return T('التاريخ في المستقبل — المستند بيتسجل بتاريخ حصل','The date is in the future - a document is recorded on a date that happened');
+  if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)&&d>todayStr&&DOC_FUTURE_OK.indexOf(DOC.type)<0){
+    /* القاعدة «مفيش تاريخ في المستقبل» بقت «مفيش تاريخ في المستقبل جوه سنة
+       مفتوحة»: بعد إقفال سنة في ديسمبر، أقرب تاريخ صالح هو أول السنة الجديدة،
+       ومن غير الاستثناء ده الدفاتر بتتجمد لحد أول يناير */
+    const todayLocked=(typeof periodLocked==='function')&&periodLocked(todayStr);
+    const openFy=(db.fiscalYears||[]).find(f=>f&&String(f.st||'')==='مفتوحة'&&
+      d>=String(f.from||'').slice(0,10)&&d<=String(f.to||'').slice(0,10));
+    if(!(todayLocked&&openFy))
+      return T('التاريخ في المستقبل — المستند بيتسجل بتاريخ حصل','The date is in the future - a document is recorded on a date that happened');
+  }
   const neg=DOC_NEG_OK.indexOf(DOC.type)>=0;
   for(const l of ((DOC&&DOC.lines)||[])){
     const q=+l.qty;
@@ -449,9 +459,10 @@ function __docConfirmSave(){
   if(!DOC.lines.some(l=>l.item&&l.qty)){toast(T('أضف صنفاً واحداً على الأقل','Add at least one product line'),'bad');return}
   if(docStore()===false)return;
   const id=DOC.id, type=DOC.type;
+  const stored=db.docs.find(x=>x.id===id)||null;   /* الرقم بيتغير وقت الترحيل */
   DOC=null;
   confirmDoc(id);
-  const d=db.docs.find(x=>x.id===id);
+  const d=stored||db.docs.find(x=>x.id===id);
   /* تنبيه غير مانع: الفاتورة اتحفظت، بس ناقصة للبوابة */
   if(typeof etaWarnAfterSave==='function')etaWarnAfterSave(d);
   if(d&&d.status==='confirmed'){ if(S().askPrint)docPrint(id); go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab); }
