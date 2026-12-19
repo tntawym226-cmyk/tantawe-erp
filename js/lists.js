@@ -246,6 +246,7 @@ function drawList(tb){
         ${TRANSACTIONAL.has(tb.coll)?'':`<button title="${T('تعديل','Edit')}" onclick="openRecordForm('${tb.id}',${i})">${icon('edit')}</button>`}
         <button title="${T('طباعة','Print')}" onclick="printRow('${tb.id}',${i})">${icon('print')}</button>
         <button title="${T('حذف','Delete')}" onclick="deleteRecord('${tb.id}',${i})">${icon('trash')}</button>
+        ${tb.coll==='advances'?`<button class="btn sec sm" onclick="deleteRecord('${tb.id}',${i})">${T('إلغاء السلفة','Void')}</button>`:''}
       </td>
     </tr>`).join('')||`<tr><td colspan="${cols.length+3}">
       ${emptyState(T('لا توجد بيانات بعد','No records yet'),T('ابدأ بإضافة أول سجل من زر الإضافة فوق.','Add your first record with the button above.'),`<button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة سجل','Add record')}</button>`)}
@@ -355,8 +356,15 @@ function validateRecordRow(tb,fs,row){
     }
     if(f.t==='d'&&isDocTab&&FUTURE_OK_COLLS.indexOf(tb.coll)<0&&FUTURE_OK_FIELDS.indexOf(f.k)<0){
       const v=String(row[f.k]||'').slice(0,10);
-      if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)&&v>todayStr)
-        return {k:f.k,msg:fLabel(f)+T(' تاريخ في المستقبل — المستندات بتتسجل بتاريخ حصل',' is a future date - documents are recorded on a date that happened')};
+      if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)&&v>todayStr){
+        /* النهارده نفسه ممكن يبقى جوه سنة اتقفلت (إقفال في ديسمبر): أقرب تاريخ
+           صالح يبقى أول السنة الجديدة، فبنسمح بيه بدل ما البرنامج يتجمّد */
+        const todayLocked=(typeof periodLocked==='function')&&periodLocked(todayStr);
+        const openFy=(db.fiscalYears||[]).find(f=>f&&String(f.st||'')==='مفتوحة'&&
+          v>=String(f.from||'').slice(0,10)&&v<=String(f.to||'').slice(0,10));
+        if(!(todayLocked&&openFy))
+          return {k:f.k,msg:fLabel(f)+T(' تاريخ في المستقبل — المستندات بتتسجل بتاريخ حصل',' is a future date - documents are recorded on a date that happened')};
+      }
     }
   }
   return null;
@@ -499,6 +507,16 @@ function itemStockWhere(rec){
    attached to it. say exactly what blocks it, and for a product offer the
    honest alternative: archive it. */
 function deleteBlocked(tb,rec){
+  /* السلفة اللي اتخصمت في مسير رواتب مينفعش تتلغي: الخصم مرحّل في المسير،
+     وإلغاؤها بيسيب المسير خصم سلفة مش موجودة */
+  if(tb.coll==='advances'&&rec.paidIn){
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      ${T('السلفة','Advance')} <b>${esc2(rec.id||'')}</b> ${T('اتخصمت في مسير رواتب','was deducted in payroll run')} <b>${esc2(rec.paidIn)}</b>.<br>
+      ${T('لو اتلغت، المسير يفضل خصم سلفة مش موجودة. الغِ المسير الأول أو ظبط السلفة من المسير.','Voiding it would leave the payroll run deducting an advance that no longer exists. Void the run first, or adjust the advance from the run.')}
+      </div>`,{title:T('مينفعش تتلغي','Cannot be voided'),width:560,
+      footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+    return true;
+  }
   if(tb.coll==='customers'||tb.coll==='vendors'){
     const side=tb.coll==='customers'?'sales':'purchases';
     const open=(typeof lfPartyOpen==='function')?lfPartyOpen(rec.name,side):null;
@@ -586,6 +604,26 @@ function ensureRecordIds(doSave){
   if(n&&doSave!==false)try{save()}catch(e){}
   return n;
 }
+/* قيود قديمة (ديمو أو كتب اتسجلت قبل المعرّفات): الـref بيبقى معرّف سجل من
+   غير doc. من غير doc القيد مالوش مالك معروف، فالإلغاء بيدوّر بالرقم المعروض
+   ويلاقي أول قيد مطابق — بنربطهم بمعرّف السجل مرة واحدة */
+function linkJournalDocs(){
+  const skip=['journals','invMoves','audit','logs','docs','openBal'];
+  const ids=new Set();
+  Object.keys(db||{}).forEach(c=>{
+    if(skip.indexOf(c)>=0)return;
+    const l=db[c]; if(!Array.isArray(l))return;
+    l.forEach(r=>{ if(r&&typeof r==='object'&&r.id)ids.add(String(r.id)) });
+  });
+  let n=0;
+  (db.journals||[]).forEach(j=>{
+    if(j.doc||!j.ref)return;
+    const ref=String(j.ref);
+    if(ids.has(ref)){j.doc=ref;n++}
+  });
+  if(n)try{save()}catch(e){}
+  return n;
+}
 function deleteRecord(tbId,index){
   if(!guardWrite('delete'))return;
   const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
@@ -631,7 +669,9 @@ function recordDetails(tbId,index){
     footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
             <button class="btn sec" onclick="closeModal();printRow('${tbId}',${index})">🖨️ ${T('طباعة','Print')}</button>
             ${tb.coll==='items'?`<button class="btn sec" onclick="closeModal();archiveItem('${esc2(rec.name)}',${rec.archived?'false':'true'})">${rec.archived?T('إرجاع للأصناف الشغالة','Back on the active products'):T('أرشفة الصنف','Archive the product')}</button>`:''}
-            ${TRANSACTIONAL.has(tb.coll)?'':`<button class="btn" onclick="closeModal();openRecordForm('${tbId}',${index})">✏️ ${T('تعديل','Edit')}</button>`}`});
+            ${TRANSACTIONAL.has(tb.coll)
+              ?`<button class="btn" onclick="closeModal();deleteRecord('${tbId}',${index})">${icon('trash')} ${T('حذف وعكس القيد','Delete and reverse the entry')}</button>`
+              :`<button class="btn" onclick="closeModal();openRecordForm('${tbId}',${index})">✏️ ${T('تعديل','Edit')}</button>`}`});
 }
 function listFocus(coll,index){
   const tb=findTab((MODS.flatMap(m=>m.tabs).find(t=>t.coll===coll)||{}).id);

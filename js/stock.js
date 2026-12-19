@@ -20,7 +20,7 @@ function stockMovesFor(item,wh,from,to){
 function ensureAcc(name,type,parent,code){
   db.coa=db.coa||[];
   let a=db.coa.find(x=>x.name===name);
-  if(!a){a={code:code||('9'+String(db.coa.length+1).padStart(3,'0')),name,type,parent,openBal:0};db.coa.push(a)}
+  if(!a){a={id:(typeof nextId==='function'?nextId():undefined),code:code||('9'+String(db.coa.length+1).padStart(3,'0')),name,type,parent,openBal:0};db.coa.push(a)}
   return a.name;
 }
 /* doc = معرّف المستند اللي القيد بتاعه. الربط بالـref كان بيتكسر أول ما رقم

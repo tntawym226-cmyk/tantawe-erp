@@ -29,7 +29,15 @@ function dfMaskTyping(el){
     if(ok){el.value=dfIsoToMask(v);el.dataset.iso=ok;el.classList.remove('err');delete el.dataset.ymode;
       if(typeof fieldClear==='function')fieldClear(el);return}
   }
-  const d=String(el.value||'').replace(/\D/g,'').slice(0,8);
+  let d=String(el.value||'').replace(/\D/g,'').slice(0,8);
+  /* ثمانية أرقام بتبدأ بسنة (20270101) = سنة-شهر-يوم، مش يوم/شهر */
+  if(d.length===8&&/^(19|20)\d{6}$/.test(d)){
+    const ymd=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8);
+    if(dfMaskToIso(dfIsoToMask(ymd))){
+      el.value=dfIsoToMask(ymd);el.dataset.iso=ymd;el.classList.remove('err');delete el.dataset.ymode;
+      if(typeof fieldClear==='function')fieldClear(el);return;
+    }
+  }
   let out=d.slice(0,2);
   if(d.length>2)out+='/'+d.slice(2,4);
   if(d.length>4)out+='/'+d.slice(4);
@@ -63,8 +71,11 @@ function dfBind(el){
     const ch=String((ev&&ev.data)||'');
     /* أول «-» بعد أربع أرقام معناها المستخدم بيكتب سنة-شهر-يوم: بنسيب الحقل
        زي ما هو لحد ما التاريخ يكتمل، بدل ما القناع يلخبطه */
-    if(ch&&/[-.]/.test(ch)&&/^\d{4}$/.test(String(el.value||'').replace(ch,''))){
-      el.dataset.ymode='1';
+    /* الكتابة الحقيقية حرف بحرف: بعد ٢٠٢٧ القناع بيعرضها 20/27، فلازم نشيل
+       الشرطة من الحساب ونرجّع الحقل لأربع أرقام قبل ما نفعّل وضع السنة */
+    if(ch&&/[-.]/.test(ch)){
+      const dig=String(el.value||'').replace(ch,'').replace(/\D/g,'');
+      if(/^(19|20)\d{2}$/.test(dig)){ el.dataset.ymode='1'; el.value=dig; }
     }
     if(el.dataset.ymode==='1'){
       const v=String(el.value||'').trim();
@@ -80,6 +91,11 @@ function dfBind(el){
   dfAttachBtn(el);
   el.addEventListener('blur',()=>{
     if(!el.value)return;
+    if(el.dataset.ymode==='1'){
+      const m=String(el.value||'').trim().match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+      const isoY=m?dfMaskToIso(m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0')):null;
+      if(isoY){el.dataset.iso=isoY;el.value=dfIsoToMask(isoY);el.classList.remove('err');delete el.dataset.ymode;return}
+    }
     const iso=dfMaskToIso(el.value);
     if(!iso){ if(typeof fieldError==='function')fieldError(el,T('تاريخ غير صالح — استخدم يوم/شهر/سنة','Invalid date - use DD/MM/YYYY')) }
     else{ el.dataset.iso=iso; el.value=dfIsoToMask(iso); el.classList.remove('err') }

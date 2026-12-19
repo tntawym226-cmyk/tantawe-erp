@@ -128,7 +128,9 @@ function ycRun(opt){
   db.closings.push({yr:fy.name,dt:today(),net:p.net,rev:p.revTotal,exp:p.expTotal,
     retained,lines:lines.length,ref:je.ref,reverted:false});
   try{audit('edit','closings',fy.name,[{k:'net',from:'',to:String(p.net)},{k:'lines',from:'',to:String(lines.length)}])}catch(e){}
-  save();render();
+  save();
+  try{closeModal()}catch(e){}
+  render();
   toast(T('اتقفلت السنة '+fy.name+' — صافي '+money2(p.net)+' على '+retained,'Year '+fy.name+' closed - net '+money2(p.net)+' to '+retained),'ok');
   return true;
 }
@@ -182,6 +184,9 @@ function closingView(B){
       ${blk.some(b=>b.k==='drafts')?`<button class="btn sec" onclick="ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>`:''}
       ${blk.some(b=>b.k==='retained')?`<button class="btn sec" onclick="go('acc','periods')">${T('إعدادات الحسابات','Account settings')}</button>`:''}
     </div></div>`:''}
+  <div style="display:flex;gap:8px;margin:10px 0">
+    <button class="btn sec" onclick="ycShowDrafts()">${T('اعرض المسودات غير المرحّلة','Show unposted drafts')}</button>
+  </div>
   ${p?card(T('الأرقام اللي هتتقفل','The numbers to be closed'),`
     <div class="grid2" style="gap:14px">
       <div>
@@ -256,6 +261,6 @@ function ycShowDrafts(){
   openModal(`
     <div style="font-size:13px">${T('الأرقام دي ممكن تتغير، فالإقفال عليها مش صح:','Their numbers can still change, so closing on them is wrong:')}</div>
     <table class="tbl" style="margin-top:8px"><thead><tr><th>${T('المستند','Document')}</th><th>${T('النوع','Type')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th></tr></thead>
-    <tbody>${d.slice(0,50).map(x=>`<tr><td class="mono">${esc2(x.no||x.id)}</td><td>${esc2((DOCS[x.type]&&DOCS[x.type].name)||x.type)}</td><td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td></tr>`).join('')}</tbody></table>
+    <tbody>${d.slice(0,50).map(x=>`<tr><td class="mono">${esc2(x.no||x.id)}</td><td>${esc2((DOCS[x.type]&&DOCS[x.type].lab&&DOCS[x.type].lab[0])||x.type)}</td><td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td></tr>`).join('')}</tbody></table>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`,{title:T('مسودات غير مرحّلة','Unposted drafts'),width:720});
 }

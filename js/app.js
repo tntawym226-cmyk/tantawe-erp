@@ -206,6 +206,19 @@ function authBind(u){
   db.auth={user:u.username,k:authKey(u),rights:rights,at:Date.now()};
   return db.auth;
 }
+/* الجلسة اللي الدفتر شايلها باسم مستخدم موجود لازم يكون لها ربط هوية صالح.
+   كان الدفتر النضيف بيتحمل بـdb.session من غير db.auth، فكل حفظ يترفض برسالة
+   «مفيش جلسة دخول صحيحة» والصف يفضل في الشاشة من غير ما يتخزن. الربط هنا
+   بيعيد بناء مفتاح نفس المستخدم — مش بيفتح باب لمستخدم مش موجود في الدفتر. */
+function bindSessionUser(){
+  try{
+    if(!db||!db.session)return null;
+    const u=(db.users||[]).find(x=>String(x.username)===String(db.session));
+    if(!u)return null;
+    if(authValid(u))return db.auth;
+    return authBind(u);
+  }catch(e){return null}
+}
 function authValid(u){
   const a=db.auth;
   if(!a||!u)return false;
@@ -968,6 +981,8 @@ function boot(){
  try{if(typeof migratePasswords==='function')migratePasswords()}catch(e){}
  /* كل سجل ياخد معرّف — القيود بتتربط بالسجل بالمعرّف مش برقم العرض */
  try{if(typeof ensureRecordIds==='function')ensureRecordIds()}catch(e){}
+ /* وكل قيد قديم معرّفه في ref بس: بياخد doc عشان يتعكس صح */
+ try{if(typeof linkJournalDocs==='function')linkJournalDocs()}catch(e){}
  /* أي تحصيل/دفعة اتسجلت قبل كده من غير توزيع بتتوزّع على الفواتير المفتوحة */
  try{if(typeof reconcileSettlements==='function'&&db&&db.tenantKey&&db.tenantKey!=='pending'&&!DEMO)reconcileSettlements()}catch(e){}
  if(DEMO){
@@ -986,6 +1001,9 @@ function boot(){
  if(CLIENT_SLUG&&cloudReady()&&!brandDone)brandLoad().then(b=>{if(b&&b.name)boot()});
  /* جلسة سحابية لوحدها مش دليل إن اللي داخل مدير: بنحسب الدور من الدفتر نفسه */
  if(cloudReady()&&sessGet()&&!db.session){ try{ db.session=sessionForPulledBook('') }catch(e){} }
+ /* جلسة محفوظة في الدفتر من غير ربط هوية (دفتر نضيف أو ربط ضاع): بنربطها هنا
+     بدل ما كل حفظ يترفض برسالة «مفيش جلسة» والصف يفضل في الشاشة بس */
+ try{bindSessionUser()}catch(e){}
  if(cloudReady()&&sessGet())ownerRefresh();
  const reg=!!(db.license&&db.license.profile);
  const localOK=!!(db.license&&db.license.localOnly&&!sessGet());

@@ -32,10 +32,14 @@ function fabBuy(){
   db.fixedAssets=db.fixedAssets||[];
   /* الكود والمرجع من أعلى رقم موجود، مش من عدد الصفوف: مسح أصل كان بيرجّع
      نفس FAB-1 للشراء اللي بعده، فالعكس بيلاقي قيد أصل تاني ويعكسه */
+  /* عدّاد في الدفتر مش عدد الصفوف: مسح أصل — أو مسح كل الأصول — مايرجّعش
+     الترقيم لورا، فمفيش كودين بنفس الرقم في التقارير */
   const code=(function(){
-    let n=(db.fixedAssets||[]).reduce((m,r)=>{const x=String(r.code||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0);
-    let c; do{ n++; c='FA-'+String(n).padStart(3,'0') }while((db.fixedAssets||[]).some(r=>String(r.code||'')===c));
-    return c;
+    db.seq=db.seq||{};
+    const last=(db.fixedAssets||[]).reduce((m,r)=>{const x=String(r.code||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0);
+    const n=Math.max(last,+db.seq.fa||0)+1;
+    db.seq.fa=n;
+    return 'FA-'+String(n).padStart(3,'0');
   })();
   const credit=method==='credit'?FA_PAYABLE:chName;
   const ref='FAB-'+(1+Math.max(

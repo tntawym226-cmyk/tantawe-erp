@@ -7,6 +7,18 @@
 function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
 function periodLocked(dt){const L=lockUntil();return !!(L&&dt&&String(dt).slice(0,10)<=L)}
 function periodGuard(dt,what){
+  /* السنة المقفولة بتمنع أي ترحيل بتاريخ جوّاها، مش القفل بس: القفل رقم واحد
+     بيتمسح، والسنة المقفولة لازم تفضل محمية مهما حصل */
+  const d0=String(dt||'').slice(0,10);
+  const cfy=(db.fiscalYears||[]).find(f=>f&&String(f.st||'')==='مغلقة'&&
+    d0>=String(f.from||'').slice(0,10)&&d0<=String(f.to||'').slice(0,10));
+  if(cfy){
+    toast(T('السنة المالية '+cfy.name+' مقفولة، مفيش '+what+' بتاريخ '+fmtDate(d0)+'. افتح السنة من شاشة إقفال السنة الأول.',
+            'Fiscal year '+cfy.name+' is closed. Cannot '+what+' dated '+fmtDate(d0)+'. Reopen the year from the year-close screen first.'),
+          'bad',{label:T('إقفال السنة','Year close'),fn:()=>{try{go('acc','cl')}catch(e){}}});
+    try{audit('blocked','periods',d0,[{k:'closedYear',from:'',to:String(cfy.name)},{k:'attempt',from:'',to:what}])}catch(e){}
+    return true;
+  }
   if(!periodLocked(dt))return false;
   toast(T('الفترة مقفولة حتى '+fmtDate(lockUntil())+'، مفيش '+what+' بتاريخ '+fmtDate(dt)+'. افتح الفترة من «الفترات المالية» أو غيّر تاريخ المستند.',
           'Period closed through '+fmtDate(lockUntil())+'. Cannot '+what+' dated '+fmtDate(dt)+'. Open the period from Fiscal periods, or change the document date.'),
@@ -95,6 +107,15 @@ function periodReopen(){
   if(!canDo('acc','edit')){toast(T('مش عندك صلاحية فتح الفترات','You cannot reopen periods'),'bad');return}
   const L=lockUntil();
   if(!L){toast(T('مفيش فترة مقفولة','No period is closed'),'warn');return}
+  /* القفل اللي جاي من إقفال سنة مش بيتفك من هنا: ده بيلغي الإقفال من غير قيد
+     عكسي ولا أثر، ويسيب سجل الإقفال والدفاتر مختلفين */
+  const closed=(db.fiscalYears||[]).filter(f=>f&&String(f.st||'')==='مغلقة'&&String(f.to||'').slice(0,10)>=L);
+  if(closed.length){
+    toast(T('القفل ده جاي من إقفال سنة '+closed[0].name+' — افتح السنة نفسها من شاشة إقفال السنة (بصلاحية الحذف) عشان يتعمل قيد عكسي للإقفال. مش من هنا.',
+            'This lock comes from closing fiscal year '+closed[0].name+' - reopen the year itself from the year-close screen (needs the delete right) so the closing entry is reversed. Not from here.'),
+          'bad',{label:T('إقفال السنة','Year close'),fn:()=>{try{go('acc','cl')}catch(e){}}});
+    return;
+  }
   db.settings.lockUntil='';
   audit('setting','periods',T('فتح الفترة','Reopened the period'),[{k:'lockUntil',from:L,to:''}]);
   save();

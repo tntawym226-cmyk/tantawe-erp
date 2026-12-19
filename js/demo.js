@@ -236,6 +236,16 @@ function demoPostAll(){
   db.attendance=db.attendance||[];db.leaves=db.leaves||[];db.advances=db.advances||[];
   const nowD=new Date(),yy=nowD.getFullYear(),mm=String(nowD.getMonth()+1).padStart(2,'0');
   const dayStr=d=>yy+'-'+mm+'-'+String(d).padStart(2,'0');
+  /* الديمو من غير موظفين كان بيخلي شاشات HR (السلف، المسير، الحضور) مش قابلة
+     للتجربة خالص — والبرنامج بيتقيّم من اللي بيبان فيه */
+  if(!(db.employees||[]).length){
+    db.employees=[
+      {id:'EMP-1',name:'منى عبد الله',natId:'29001011234567',phone:'01001234567',job:'مندوبة مبيعات',dept:'المبيعات',hire:'2024-03-01',sal:7000},
+      {id:'EMP-2',name:'أحمد سيد',natId:'29205152345678',phone:'01112345678',job:'أمين مخزن',dept:'المخازن',hire:'2023-11-15',sal:6000},
+      {id:'EMP-3',name:'هدى مصطفى',natId:'29507073456789',phone:'01223456789',job:'محاسبة',dept:'الحسابات',hire:'2025-01-05',sal:8000},
+      {id:'EMP-4',name:'كريم فؤاد',natId:'28809124567890',phone:'01034567890',job:'سائق توصيل',dept:'المخازن',hire:'2024-07-20',sal:5500}
+    ];
+  }
   const staff=(db.employees||[]).map(e=>e.name);
   for(let day=1;day<=Math.min(12,nowD.getDate());day++){
     staff.forEach((nm,i)=>{
