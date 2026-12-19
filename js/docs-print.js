@@ -392,7 +392,48 @@ function docPay(id){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
   openSettlement(d.type==='invoice'?'in':'out',d.partner,d.id);
 }
+/* استدعاء: بتحمّل مستند سابق (عرض سعر/أمر) جوه المحرر الحالي بالكمية المتبقية */
+function docPull(srcId){
+  const s=(db.docs||[]).find(x=>x.id===srcId);
+  if(!s||!DOC){return}
+  const done=(db.docs||[]).filter(x=>String(x.source||'')===String(s.id)&&x.status!=='cancelled'&&x.id!==DOC.id);
+  const doneQty={};
+  done.forEach(x=>(x.lines||[]).forEach(l=>{doneQty[l.item]=(doneQty[l.item]||0)+(+l.qty||0)}));
+  const left=(s.lines||[]).map(l=>Object.assign({},l,{qty:Math.max(0,(+l.qty||0)-(doneQty[l.item]||0))})).filter(l=>l.qty>0);
+  if(!left.length){
+    toast(T('المستند '+s.no+' اتحوّل خلاص — مفيش كمية متبقية','Document '+s.no+' is fully converted - nothing left'),'bad');
+    return;
+  }
+  DOC.source=s.id; DOC.ref=s.no; DOC.partner=s.partner;
+  if(s.warehouse)DOC.warehouse=s.warehouse;
+  DOC.lines=left; docPaint();
+  toast(T('اتستدعى ','Pulled ')+s.no+' — '+T('بالكمية المتبقية','with the remaining quantity'),'ok');
+}
+function docPullOptions(type){
+  const map={so:['quote'],invoice:['quote','so'],po:['rfp'],bill:['po','receipt','delivery']};
+  const types=map[type]||[];
+  if(!types.length)return [];
+  return (db.docs||[]).filter(x=>types.indexOf(x.type)>=0&&x.status==='confirmed');
+}
 function docFrom(id,toType){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
+  /* التحويل المزدوج بيطلع فلوس من جيب العميل: أمر بيع بـ600 اتحوّل مرتين
+     طلّع فاتورتين بـ1,200. بنحسب اللي اتحوّل خلاص وبنعرض المتبقي بس، ولو
+     مفيش متبقي بنرفض برسالة فيها أرقام المستندات */
+  if(toType==='invoice'||toType==='bill'||toType==='debit'||toType==='credit'){
+    const done=(db.docs||[]).filter(x=>String(x.source||'')===String(d.id)&&x.status!=='cancelled');
+    const doneQty={};
+    done.forEach(x=>(x.lines||[]).forEach(l=>{doneQty[l.item]=(doneQty[l.item]||0)+(+l.qty||0)}));
+    const left=(d.lines||[]).map(l=>Object.assign({},l,{qty:Math.max(0,(+l.qty||0)-(doneQty[l.item]||0))})).filter(l=>l.qty>0);
+    if(!left.length){
+      toast(T('المستند '+d.no+' اتحوّل خلاص ('+done.map(x=>x.no).join('، ')+') — مفيش كمية متبقية تتحوّل. لو محتاج فاتورة تانية، اعمل مستند جديد.',
+              'Document '+d.no+' is already converted ('+done.map(x=>x.no).join(', ')+') - nothing left to convert. Make a new document if you need another invoice.'),
+            'bad');
+      return;
+    }
+    docNew(toType,d);
+    DOC.lines=left; DOC.source=d.id; docPaint();
+    return;
+  }
   docNew(toType,d);
 }

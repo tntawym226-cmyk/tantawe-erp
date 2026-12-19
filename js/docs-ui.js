@@ -336,6 +336,15 @@ function docPaint(){
       ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" class="inp date-mask" type="text" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
         <select class="select" onchange="DOC.warehouse=this.value">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
+      ${(function(){
+        const opts=(typeof docPullOptions==='function')?docPullOptions(d.type):[];
+        if(!opts.length)return '';
+        return `<div class="field"><label>${T('استدعاء من مستند','Pull from a document')}</label>
+          <select class="select" onchange="if(this.value)docPull(this.value)">
+            <option value="">${T('— اختر مستند —','— pick a document —')}</option>
+            ${opts.map(x=>`<option value="${esc2(x.id)}">${esc2(docLab(x.type))} · ${esc2(x.no)} — ${esc2(x.partner)} — ${money2(x.total)}</option>`).join('')}
+          </select></div>`;
+      })()}
       <div class="field"><label>${T('المرجع','Reference')}</label><input class="inp" value="${esc2(d.ref||'')}" placeholder="${T('أمر شراء العميل…','Customer PO…')}" oninput="DOC.ref=this.value"></div>
       <div class="field"><label>${T('مركز التكلفة','Cost centre')}</label>
         <select class="select" onchange="DOC.cc=this.value"><option value="">${T('بدون','None')}</option>${(typeof ccList==='function'?ccList():[]).map(n=>`<option ${n===d.cc?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>
