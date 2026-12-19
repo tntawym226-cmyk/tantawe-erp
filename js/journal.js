@@ -29,6 +29,13 @@ function jeNextNo(){
   const n=(nums.length?Math.max.apply(null,nums):0)+1;
   return 'JE-'+n;
 }
+/* الحقل بيتعرض dd/mm/yyyy زي باقي الشاشات والتخزين يفضل ISO */
+function jeIso(s){
+  const m=String(s||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m)return m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(s||'').trim()))return String(s).trim();
+  return today();
+}
 function jeAccounts(){
   const coa=(db.coa||[]).filter(a=>a&&a.name);
   const parents={};
@@ -108,7 +115,7 @@ function jePaint(){
   <div class="card">
     <div class="form-grid">
       <div class="field"><label>${T('التاريخ','Date')}</label>
-        <input id="je_dt" class="inp date-mask" value="${esc2(JE.dt||'')}" onchange="JE.dt=this.value"></div>
+        <input id="je_dt" class="inp date-mask" value="${esc2(fmtDate(JE.dt))}" onchange="JE.dt=jeIso(this.value)"></div>
       <div class="field"><label>${T('البيان','Description')}</label>
         <input id="je_desc" class="inp" value="${esc2(JE.desc||'')}" placeholder="${T('مثال: إهلاك شهر ديسمبر','e.g. December depreciation')}" oninput="JE.desc=this.value"></div>
       <div class="field"><label>${T('المرجع','Reference')}</label>
@@ -161,6 +168,7 @@ function jePaint(){
        :T('الحفظ مقفول لحد ما مجموع المدين يساوي مجموع الدائن.','Saving stays locked until total debit equals total credit.')}
     ${JE_ERR?'<br><b>'+esc2(JE_ERR)+'</b>':''}
   </div>`;
+  try{if(typeof dfBindForm==='function')dfBindForm()}catch(e){}
 }
 function jeLine(i,k,v){
   const l=JE.lines[i]; if(!l)return;
