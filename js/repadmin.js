@@ -51,6 +51,16 @@ const RPT_OPS=[
 const RPT_AGGS=[{id:'sum',ar:'جمع'},{id:'count',ar:'عدد'},{id:'avg',ar:'متوسط'},{id:'min',ar:'أقل'},{id:'max',ar:'أكبر'}];
 const RPT_QUICK=[['today','اليوم'],['month','هذا الشهر'],['quarter','هذا الربع'],['year','هذه السنة'],['custom','مخصص']];
 
+/* كل تقرير نظامي بيقرا من جدول حقيقي — العمود لازم يقول الجدول ده،
+   مش كلمة «نظامي» اللي هي شارة على الاسم */
+const RPT_SYS_SRC={
+  tb:{src:'بنود القيود',cols:4}, is:{src:'بنود القيود',cols:2}, bs:{src:'أرصدة الحسابات',cols:2},
+  cf:{src:'مدفوعات وتحصيلات',cols:3}, ledger:{src:'بنود القيود',cols:5},
+  vatr:{src:'فواتير بيع وشراء',cols:5}, vat:{src:'فواتير بيع',cols:3},
+  farg:{src:'أصول ثابتة',cols:7}, fadep:{src:'أصول ثابتة',cols:5}, fanbv:{src:'أصول ثابتة',cols:5},
+  stmtC:{src:'فواتير بيع',cols:5}, stmtV:{src:'فواتير شراء',cols:5}, age:{src:'فواتير بيع',cols:4},
+  r7:{src:'أصناف',cols:3}, rb:{src:'كل الجداول',cols:0}
+};
 function rptSrc(id){return RPT_SRC[id]||null}
 function rptFields(src){const s=rptSrc(src);return s?Object.keys(s.fields).map(k=>({k,l:s.fields[k][0],t:s.fields[k][1]})):[]}
 function rptField(src,k){const f=rptFields(src).find(x=>x.k===k);return f||null}
@@ -172,7 +182,8 @@ function repAdminView(B,tb){
   const sys=rptSystemList();
   const q=window.__rptQ||'';
   const srcF=window.__rptSrc||'';
-  const all=[].concat(sys.map(s=>({id:s.id,name:s.name,src:'نظامي',cols:'—',system:true,last:'',owner:'—',sched:false})),
+  const all=[].concat(sys.map(s=>{const m=RPT_SYS_SRC[s.id]||{src:'—',cols:0};
+      return {id:s.id,name:s.name,src:m.src,cols:m.cols?m.cols+' أعمدة':'—',system:true,last:'لحظي',owner:'النظام',sched:false}}),
     saved.map(r=>({id:r.id,name:r.name,src:(rptSrc(r.src)||{label:'—'}).label,cols:(r.cols||[]).length+' أعمدة',system:false,last:r.lastRun||'—',owner:r.owner||'—',sched:!!(r.sched&&r.sched.on)})));
   const shown=all.filter(x=>(!q||String(x.name).indexOf(q)>=0)&&(!srcF||x.src===srcF));
   const srcs=[...new Set(all.map(x=>x.src))];
@@ -190,7 +201,7 @@ function repAdminView(B,tb){
     ${shown.map(r=>`<tr>
       <td><b>${esc2(r.name)}</b> ${r.system?`<span class="badge">${T('نظامي','built-in')}</span>`:''}</td>
       <td>${esc2(r.src)}</td><td>${esc2(r.cols)}</td><td class="sub">${esc2(r.last)}</td><td>${esc2(r.owner)}</td>
-      <td>${r.sched?`<span class="badge ok">${T('مجدول','yes')}</span>`:'—'}</td>
+      <td>${r.system?T('لا','no'):(r.sched?`<span class="badge ok">${T('مجدول','yes')}</span>`:T('لا','no'))}</td>
       <td class="act" style="white-space:nowrap">
         <button class="btn sec sm" onclick="${r.system?`go('rep','${r.id}')`:`rptRunSaved('${r.id}')`}">${T('تشغيل','Run')}</button>
         ${r.system?`<button class="btn sec sm" onclick="rptClone('${r.id}')">${T('نسخة','Clone')}</button>`
@@ -235,7 +246,8 @@ function repBuilderView(B,tb){
   const upd=fn=>{fn();render()};
   const step=(n,title,body)=>`<div class="card"><div class="card-h"><h3><span class="badge">${n}</span> ${title}</h3></div>${body}</div>`;
   const srcOpts=Object.keys(RPT_SRC).map(k=>`<option value="${k}" ${rep.src===k?'selected':''}>${RPT_SRC[k].icon} ${RPT_SRC[k].label}</option>`).join('');
-  B.innerHTML=`${pageHead(T('إدارة التقارير','Report manager'),esc2(rep.name||''),`
+  const pageTitle=String(rep.name||'').trim()||T('تقرير جديد','New report');
+  B.innerHTML=`${pageHead(esc2(pageTitle),esc2((rptSrc(src)||{label:''}).label||''),`
     <button class="btn" onclick="rptSave()">${T('حفظ','Save')}</button>
     <button class="btn sec" onclick="rptSaveAs()">${T('حفظ كنسخة','Save as copy')}</button>
     <button class="btn sec" onclick="rptExport()">⬇ ${T('تصدير','Export')}</button>
@@ -243,12 +255,11 @@ function repBuilderView(B,tb){
     <button class="btn sec" onclick="go('rep','rb')">${T('رجوع','Back')}</button>`,'file')}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px;gap:10px;flex-wrap:wrap">
     <label class="sub">${T('اسم التقرير','Report name')}</label>
-    <input class="inp" style="max-width:320px" value="${esc2(rep.name)}" onchange="window.__rptDraft.name=this.value">
-    <span class="sp"></span><span class="badge">${out.rows.length} ${T('صف','rows')}</span>
+    <input class="inp" style="max-width:320px" value="${esc2(rep.name)}" placeholder="${T('اسم التقرير','Report name')}" onchange="window.__rptDraft.name=this.value;render()">
   </div></div>
-  ${step(1,T('المصدر','Source'),`<div class="set-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-    <div class="set-field"><label>${T('الجدول','Table')}</label><select class="inp" onchange="window.__rptDraft.src=this.value;window.__rptDraft.cols=[];window.__rptDraft.group=[];window.__rptDraft.sort=[];render()">${srcOpts}</select>
-      <div class="set-hint">${fields.length} ${T('حقل','fields')}</div></div>
+  ${step(1,T('المصدر','Source'),`<div class="toolbar" style="gap:10px;flex-wrap:wrap;align-items:center">
+    <select class="inp" style="max-width:320px" onchange="window.__rptDraft.src=this.value;window.__rptDraft.cols=[];window.__rptDraft.group=[];window.__rptDraft.sort=[];render()">${srcOpts}</select>
+    <span class="sub">${fields.length} ${T('حقل متاح','fields')}</span>
   </div>`)}
   ${step(2,T('الأعمدة','Columns'),`
     <div class="table-wrap"><table class="tbl"><thead><tr><th>${T('العمود','Column')}</th><th>${T('الاسم الظاهر','Label')}</th><th>${T('التجميع','Aggregate')}</th><th>${T('ترتيب','Order')}</th></tr></thead><tbody>
@@ -298,7 +309,7 @@ function repBuilderView(B,tb){
         <select class="inp" onchange="rptPeriod('quick',this.value)">${RPT_QUICK.map(([id,ar])=>`<option value="${id}" ${(rep.period||{}).quick===id?'selected':''}>${ar}</option>`).join('')}</select></div>
       <div class="set-field"><label>${T('الفترة المحسوبة','Resolved')}</label><input class="inp" readonly value="${esc2(per.from||'—')} → ${esc2(per.to||'—')}"></div>
     </div>`)}
-  ${step(7,T('النتيجة','Result'),`
+  ${step(7,T('النتيجة','Result')+' — '+out.rows.length+' '+T('صف','rows'),`
     <div class="table-wrap" style="border:0;max-height:420px;overflow:auto"><table class="tbl" id="rptPreview">
       <thead><tr>${out.cols.map(c=>`<th>${esc2(c.label)}</th>`).join('')}</tr></thead>
       <tbody>${out.rows.slice(0,200).map((r,ri)=>`<tr style="${(out.marks||[])[ri]==='sub'?'font-weight:800;background:rgba(5,150,105,.07)':''}">${r.map((v,i)=>`<td class="${out.cols[i]&&out.cols[i].type==='n'?'num':''}" style="${out.cols[i]&&out.cols[i].type==='n'?'text-align:end':''}">${esc2(typeof v==='number'?money(v):v)}</td>`).join('')}</tr>`).join('')
