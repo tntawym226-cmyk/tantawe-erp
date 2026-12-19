@@ -14,8 +14,8 @@ const MOD_ORDER={
        'ledger','tb','is','bs','cf','farg','fadep','fanbv','vatr','tax'],
   sales:['cu','pl','sq','so','dd','si','cn','eta','col','rp','srep','cs','prd','prodmargin','scfg','adv'],
   pur:['vn','pq','pqc','po','grn','pi','pan','pay','vpl','prep','pmatch','reorder','pcfg','vs'],
-  inv:['it','ig','igbal','wh','loc','lots','bal','kart','mv','wt','adj','ad','val','ro','irep','stockage'],
-  hr:['dp','em','co','at','sh','reg','lv','lvapp','av','pb','pa','run','slip','in'],
+  inv:['it','ig','igbal','wh','loc','lots','bal','kart','mv','wt','adj','ad','val','ro','irep','stockage','sinv'],
+  hr:['dp','em','co','at','sh','reg','lv','lvapp','av','pb','run','slip','in','shr'],
   cmp:['prof','br','fy','pd','cur','ug','us'],
   rep:['stmtC','stmtV','age','vat','r7','rb'],
   sys:['company','users','stypes','sinv','sui','shr','stax','sprint','ssec','sloc','logs','bk','cfields','clients','billing','lic']
