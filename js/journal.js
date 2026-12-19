@@ -75,7 +75,8 @@ function jeView(B,tb){
             <td class="act">
               ${draft?`<button title="${T('تعديل','Edit')}" onclick="jeOpen('${esc2(j.id)}')">${icon('edit')}</button>
                        <button title="${T('ترحيل','Post')}" ${ok?'':'disabled'} onclick="jePost('${esc2(j.id)}')">${icon('check')}</button>`
-                     :`<button title="${T('تفاصيل','Details')}" onclick="jeView2('${esc2(j.id)}')">${icon('eye')}</button>`}
+                     :`<button title="${T('تفاصيل','Details')}" onclick="jeView2('${esc2(j.id)}')">${icon('eye')}</button>
+                       ${j.reversalOf||(db.journals||[]).some(x=>x.reversalOf===j.id)?'':`<button title="${T('اعكس القيد','Reverse entry')}" onclick="jeReverse('${esc2(j.id)}')">${icon('arrow')}</button>`}`}
             </td>
           </tr>`}).join('')||`<tr><td colspan="9">${emptyState(T('مفيش قيود','No entries'))}</td></tr>`}
         </tbody>
@@ -250,7 +251,32 @@ function jeView2(id){
     </tbody><tfoot><tr><td>${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${money2(t.dr)}</td>
       <td class="num" style="text-align:end">${money2(t.cr)}</td><td colspan="2"></td></tr></tfoot></table>
     <div class="ai-note" style="margin-top:10px">${T('قيد مُرحّل — مش بيتعدل. لو فيه غلط اعمل قيد عكسي.','Posted entries are read-only. To correct one, post a reversing entry.')}</div>`,
-    {title:esc2(j.id)+' — '+esc2(j.desc||''),width:760});
+    {title:esc2(j.id)+' — '+esc2(j.desc||''),width:760,
+     footer:(j.reversalOf||(db.journals||[]).some(x=>x.reversalOf===j.id))
+       ?`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>`
+       :`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button><button class="btn red" onclick="closeModal();jeReverse('${esc2(j.id)}')">${icon('arrow')} ${T('اعكس القيد','Reverse entry')}</button>`});
+}
+/* قيد مرحّل ومفيش طريقة تعكسه = خطأ محاسبي دايم. العكس قيد جديد،
+   والقيد الأصلي بيفضل في السجل — مفيش مسح ومفيش تعديل. */
+function jeReverse(id){
+  if(typeof guardWrite==='function'&&!guardWrite('create'))return;
+  const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
+  if(j.reversalOf){toast(T('القيد ده عكس قيد تاني','This is already a reversal'),'warn');return}
+  if((db.journals||[]).some(x=>x.reversalOf===j.id)){toast(T('القيد ده اتعكس قبل كده','This entry is already reversed'),'warn');return}
+  const L=jeLinesOf(j);
+  if(!L.length){toast(T('قيد من غير سطور','The entry has no lines'),'bad');return}
+  const tot=jeTotals(L);
+  confirmDialog(T('اعكس القيد','Reverse entry'),
+    `${T('هيتعمل قيد عكسي لـ','A reversing entry will be posted for')} <b>${esc2(j.id)}</b> ${T('بقيمة','for')} ${money2(tot.dr)}. ${T('القيد الأصلي بيفضل في السجل.','The original stays in the register.')}`,
+    ()=>{
+      const rev=L.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس','reversal'),cc:l.cc||''}));
+      let e=null;
+      try{e=postJE(today(),'REV-'+(j.ref||j.id),T('عكس قيد ','Reversal of ')+j.id,rev)}catch(x){}
+      if(e){e.reversalOf=j.id;e.reversalOfRef=j.ref||''}
+      try{audit('reverse','journals',j.id,[{k:'reverse',from:'',to:e?e.id:''}])}catch(x){}
+      save();render();
+      toast(e?T('اتعمل قيد عكسي ','Reversing entry posted ')+e.id:T('مش قادر أعمل القيد العكسي','Could not post the reversal'),e?'ok':'bad');
+    },T('اعكس','Reverse'),'danger',T('رجوع','Back'));
 }
 function jeExportCsv(){
   const rows=[];
