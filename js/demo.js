@@ -207,14 +207,14 @@ function demoPostAll(){
     const et=(db.expenseTypes||[]).find(x=>x.name===v.expType);
     const ch=(db.channels||[]).find(c=>c.name===v.chan);
     if(ch)ch.balance=(+ch.balance||0)-v.amt;
-    db.journals.push({id:'JE-'+(db.journals.length+1),dt:v.dt,ref:'EXP',desc:'سند صرف: '+v.desc,
+    db.journals.push({id:'JE-'+(db.journals.length+1),dt:v.dt,ref:v.id||'EXP',desc:'سند صرف: '+v.desc,
       lines:[{acc:et?et.acc:'مصاريف عمومية وإدارية',dr:v.amt,cr:0},{acc:v.chan,dr:0,cr:v.amt}]});
   });
   (db.revVouchers||[]).forEach(v=>{
     const rt=(db.revenueTypes||[]).find(x=>x.name===v.revType);
     const ch=(db.channels||[]).find(c=>c.name===v.chan);
     if(ch)ch.balance=(+ch.balance||0)+v.amt;
-    db.journals.push({id:'JE-'+(db.journals.length+1),dt:v.dt,ref:'REV',desc:'سند قبض: '+v.desc,
+    db.journals.push({id:'JE-'+(db.journals.length+1),dt:v.dt,ref:v.id||'REV',desc:'سند قبض: '+v.desc,
       lines:[{acc:v.chan,dr:v.amt,cr:0},{acc:rt?rt.acc:'إيرادات متنوعة وأرباح أخرى',dr:0,cr:v.amt}]});
   });
   (db.collections||[]).forEach(c=>{
