@@ -228,3 +228,16 @@ body.support{padding-top:38px}
 @media(max-width:640px){.set-grid{grid-template-columns:1fr}}
 .set-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
 body.dense .tbl td,body.dense .tbl th{padding:5px 8px}
+
+/* ---------- رئيسية التقارير: كل تصنيف قسم بعرض الصفحة ---------- */
+.rep-sec{display:block;width:100%;margin:0 0 18px}
+.rep-sec>h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12.6px;font-weight:800;color:var(--muted)}
+.rep-sec .tiles{grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+@media(max-width:1180px){.rep-sec .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.rep-sec .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.rep-sec .tiles{grid-template-columns:1fr}}
+/* زرار الحفظ في نفس المكان بالظبط في كل تاب: أول عنصر من الشمال بعرض ثابت،
+   والزراير التانية بتتحرك هو ما بيتحركش */
+.set-actions{display:flex;flex-direction:row-reverse;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:14px}
+.set-actions>.btn:first-child{min-width:170px;justify-content:center}
+.set-hint-one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}

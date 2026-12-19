@@ -779,14 +779,21 @@ function repSetAll(from,to){
   try{localStorage.setItem('tantawe_repPeriod',JSON.stringify(window.__repAll))}catch(e){}
   render();
 }
+function repApplyPeriod(){
+  const f=document.querySelector('#repAllFrom'), t=document.querySelector('#repAllTo');
+  repSetAll((f&&f.dataset.iso)||'',(t&&t.dataset.iso)||'');
+}
 function repHome(m){
   installRepReports();
   const tabs=m.tabs.filter(t=>!t.hidden&&(typeof screenRight!=='function'||screenRight(m.id,t.id,'view')));
-  const per=window.__repAll||repPeriod()||{from:'',to:''};
+  const t0=today();
+  const defFrom=String(t0).slice(0,8)+'01';
+  const per=window.__repAll||repPeriod()||{from:defFrom,to:t0};
+  window.__repAll=per;   /* التقارير اللي تحت بتقرا نفس الفترة من غير ما تدوس حاجة */
   const sec=REP_CATS.map(([id,label,ic])=>{
     const list=tabs.filter(t=>(t.cat||'tools')===id);
     if(!list.length)return '';
-    return `<div class="set-group"><h4>${ic} ${label} <span class="badge">${list.length}</span></h4>
+    return `<div class="rep-sec"><h4>${ic} ${label} <span class="badge">${list.length}</span></h4>
       <div class="tiles" style="--c:${m.color}">${list.map(t=>
         `<button class="tile" style="--c:${m.color}" onclick="go('rep','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div></div>`;
   }).join('');
@@ -797,10 +804,9 @@ function repHome(m){
     <p>${esc2(L(m.sub||''))}</p></div></div>
   <div class="card tight" style="margin-bottom:12px"><div class="toolbar" style="padding:10px 12px;flex-wrap:wrap;gap:8px">
     <span class="sub">${T('فترة التقارير','Report period')}</span>
-    <input type="text" class="inp date-mask" id="repAllFrom" data-iso="${esc2(per.from||'')}" value="${esc2(per.from?dfIsoToMask(per.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:140px">
-    <input type="text" class="inp date-mask" id="repAllTo" data-iso="${esc2(per.to||'')}" value="${esc2(per.to?dfIsoToMask(per.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:140px">
-    <button class="btn" onclick="repSetAll($('#repAllFrom').dataset.iso||'',$('#repAllTo').dataset.iso||'')">${T('طبّق على كل التقارير','Apply to all reports')}</button>
-    <button class="btn sec" onclick="repSetAll('','')">${T('مسح الفترة','Clear')}</button>
+    <input type="text" class="inp date-mask" id="repAllFrom" data-iso="${esc2(per.from||'')}" value="${esc2(per.from?dfIsoToMask(per.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:140px" onchange="repApplyPeriod()">
+    <input type="text" class="inp date-mask" id="repAllTo" data-iso="${esc2(per.to||'')}" value="${esc2(per.to?dfIsoToMask(per.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:140px" onchange="repApplyPeriod()">
+    <span class="sub">${T('الفترة دي بتتطبق على كل التقارير اللي تحت','This period applies to every report below')}</span>
     <span class="sp"></span><span class="badge">${tabs.length}</span>
   </div></div>
   ${sec}

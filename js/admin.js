@@ -294,17 +294,17 @@ function taxSettingsView(B,tb){
     </tr></tbody></table></div>
     <div style="padding:12px 4px 2px;border-top:1px solid rgba(148,163,184,.18);margin-top:6px">
       <label class="chk"><input type="checkbox" id="s_taxIncl" ${s.taxIncl?'checked':''}><span>${T('الأسعار شاملة الضريبة','Prices include tax')}</span></label>
-      <div class="sub" style="font-size:12px;line-height:1.7;margin-top:4px">${T('لو مفعّل: السعر اللي بتدخله في الفاتورة فيه الضريبة، والنظام بيطلّع منها الصافي والضريبة. لو مقفول: الضريبة بتتضاف على السعر.','On: the price you type already includes tax and the system splits it out. Off: tax is added on top of the price.')}</div>
+      <div class="sub set-hint-one" title="${T('لو مفعّل: السعر اللي بتدخله في الفاتورة فيه الضريبة، والنظام بيطلّع منها الصافي والضريبة. لو مقفول: الضريبة بتتضاف على السعر.','On: the price you type already includes tax and the system splits it out. Off: tax is added on top of the price.')}" style="font-size:12px;margin-top:4px">${T('لو مفعّل: السعر فيه الضريبة والنظام يفصلها. لو مقفول: الضريبة تتضاف على السعر.','On: prices include tax and the system splits it out. Off: tax is added on top.')}</div>
     </div></div>
 
   <div class="card"><div class="card-h"><h3>${T('مثال حي على الأرقام الحالية','Live example with the current numbers')}</h3></div>
     <div class="table-wrap" style="border:0"><table class="tbl"><tbody id="taxExample">${taxExampleRows(vat,s.taxIncl)}</tbody></table></div>
   </div>
-  <div class="set-actions">
+  <div class="card"><div class="set-actions" style="margin-top:0">
     <button class="btn" id="taxSave">${T('حفظ الإعدادات','Save settings')}</button>
     <button class="btn sec" onclick="go('rep','vat')">${T('تقرير الضريبة','Tax report')}</button>
     <button class="btn sec" onclick="go('sys','accmap')">${T('ربط الحسابات','Account mapping')}</button>
-  </div>`;
+  </div></div>`;
   B.__tools=1;
   const sync=()=>{
     const r=Math.max(0,+($('#s_taxRate').value)||0);
