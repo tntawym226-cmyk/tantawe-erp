@@ -291,7 +291,8 @@ const FA_COLS=['code','name','dt','inService','val','salvage','lifeYears','rate'
 const FA_HEAD=['الكود','اسم الأصل','تاريخ الشراء','تاريخ التشغيل','التكلفة','قيمة الخردة','العمر (سنوات)','نسبة الإهلاك %','مجمع الإهلاك','حساب الأصل','حساب مجمع الإهلاك','الموقع'];
 function faExportCsv(){
   const rows=(db.fixedAssets||[]).map(a=>FA_COLS.map(k=>a[k]===undefined||a[k]===null?'':String(a[k])));
-  if(typeof exportCSV==='function')exportCSV('fixed-assets-'+today(),FA_HEAD,rows);
+  const tot=(typeof totalRowOf==='function')?totalRowOf(FA_HEAD,rows):null;
+  if(typeof exportCSV==='function')exportCSV('fixed-assets-'+today(),FA_HEAD,tot?[...rows,tot]:rows);
   else toast(T('التصدير مش متاح','Export is not available'),'bad');
 }
 function faParseCsv(text){

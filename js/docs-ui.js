@@ -3,6 +3,17 @@
    ============================================================ */
 let DOC=null; // document being edited
 
+/* نفس منطق البادج بس كنص، للتصدير: الحالة تطلع بالعربي زي الشاشة */
+function docStatusText(d){
+  const paid=docPaid(d),total=+d.total||0;
+  if(d.status==='draft')return T('مسودة','Draft');
+  if(d.status==='cancelled')return T('ملغي','Cancelled');
+  if(d.status==='confirmed'&&total>0&&paid>=total-0.5)return T('مدفوع','Paid');
+  if(paid>0.5)return T('مدفوع جزئياً','Partially paid');
+  const days=d.due?Math.floor((new Date()-new Date(d.due))/86400000):0;
+  if(days>0)return T('متأخر','Overdue');
+  return T('مؤكد','Confirmed');
+}
 function docStatusBadge(d){
   const paid=docPaid(d),total=+d.total||0;
   if(d.status==='draft')return badge(T('مسودة','Draft'),'');
@@ -118,7 +129,9 @@ function docSetFilter(type,k,v,soft){
   render();
 }
 function docExport(type){
-  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,d.status,d.total,docPaid(d),Math.max(0,(+d.total||0)-docPaid(d))]);
+  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,docStatusText(d),d.total,docPaid(d),Math.max(0,(+d.total||0)-docPaid(d))]);
+  const tot=totalRowOf([1,1,1,1,1,1,1],rows);
+  if(tot)rows.push(tot);
   exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid'),T('المتبقي','Open')],rows);
 }
 /* money that has already moved is not a delete: removing a settled document

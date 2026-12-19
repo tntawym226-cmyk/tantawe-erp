@@ -526,9 +526,35 @@ function listFocus(coll,index){
 
 /* ---------------- export & print ---------------- */
 function csvCell(v){const s=String(v??'');return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+/* تصدير واحد لكل الشاشات: التاريخ يطلع زي الشاشة (dd/mm/yyyy) والحالة بالعربي،
+   مش تاريخين بشكلين ومفاتيح إنجليزية في ملف واحد */
+const EXP_STATUS={draft:'مسودة',confirmed:'مؤكد',cancelled:'ملغي',canceled:'ملغي',paid:'مدفوع',
+  partial:'مدفوع جزئياً',partially_paid:'مدفوع جزئياً',overdue:'متأخر',open:'غير مسدد',void:'ملغي',posted:'مُرحّل'};
+function exportCell(v){
+  let s=(v===undefined||v===null)?'':String(v);
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/);
+  if(m)s=m[3]+'/'+m[2]+'/'+m[1];
+  const k=s.toLowerCase();
+  if(EXP_STATUS[k])s=EXP_STATUS[k];
+  return csvCell(s);
+}
+/* أي ملف بيتفتح في Excel لازم يقول مجموعه: بنجمع أي عمود (غير الأول) كله أرقام */
+function totalRowOf(cols,rows){
+  if(!rows||!rows.length)return null;
+  const sums=cols.map((_,i)=>{
+    if(i===0)return null;
+    const vals=rows.map(r=>r[i]).filter(v=>v!==''&&v!==null&&v!==undefined);
+    if(!vals.length)return null;
+    const num=v=>typeof v==='number'||/^-?\d+(\.\d+)?$/.test(String(v).replace(/,/g,''));
+    if(!vals.every(num))return null;
+    return Math.round(vals.reduce((s,v)=>s+(+String(v).replace(/,/g,'')||0),0)*100)/100;
+  });
+  if(!sums.some(x=>x!==null))return null;
+  return sums.map((s,i)=>i===0?T('الإجمالي','Total'):(s===null?'':s));
+}
 function exportCSV(filename,cols,rows){
   const bom='\uFEFF';
-  const body=[cols.map(csvCell).join(','),...rows.map(r=>r.map(csvCell).join(','))].join('\r\n');
+  const body=[cols.map(csvCell).join(','),...rows.map(r=>r.map(exportCell).join(','))].join('\r\n');
   const blob=new Blob([bom+body],{type:'text/csv;charset=utf-8;'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob); a.download=filename;
@@ -539,7 +565,9 @@ function exportCSV(filename,cols,rows){
 function exportList(tbId){
   const tb=findTab(tbId), fs=tb.fields||[], cols=fs.slice(0,8);
   const rows=filteredRows(tb).map(({r})=>[(tb.num?r.id:''),...cols.map(f=>cellText(f,r))].filter((_,i)=>tb.num||i>0));
-  exportCSV(`${L(tb.title)}-${today()}.csv`,[...(tb.num?[T('الرقم','No.')]:[]),...cols.map(f=>fLabel(f))],rows);
+  const head=[...(tb.num?[T('الرقم','No.')]:[]),...cols.map(f=>fLabel(f))];
+  const tot=totalRowOf(head,rows);
+  exportCSV(`${L(tb.title)}-${today()}.csv`,head,tot?[...rows,tot]:rows);
 }
 function repRange(tbId){
   if(!window.__repR)window.__repR={};
@@ -646,7 +674,8 @@ function repListTable(B,tb){
 }
 function exportReport(tbId){
   const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
-  exportCSV(`${L(tb.title)}-${today()}.csv`,R.cols,R.rows);
+  const tot=totalRowOf(R.cols,R.rows);
+  exportCSV(`${L(tb.title)}-${today()}.csv`,R.cols,tot?[...R.rows,tot]:R.rows);
 }
 function printReport(tbId){
   const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
