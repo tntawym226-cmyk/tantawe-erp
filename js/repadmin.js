@@ -92,8 +92,8 @@ function rptPeriodRange(p){
 }
 function rptVal(row,k){ const v=row?row[k]:undefined; return v===undefined||v===null?'':v }
 function rptNum(v){ const n=+String(v).replace(/,/g,''); return Number.isFinite(n)?n:null }
-function rptMatch(row,w){
-  const f=rptField(w.src,w.k); const t=f?f.t:'t';
+function rptMatch(row,w,src){
+  const f=rptField(src,w.k); const t=f?f.t:'t';
   const a=rptVal(row,w.k), b=w.v;
   const an=(t==='n'||t==='c')?rptNum(a):null, bn=rptNum(b);
   switch(w.op){
@@ -120,7 +120,7 @@ function rptRun(rep){
   if(pf&&per.to)rows=rows.filter(r=>String(rptVal(r,pf)).slice(0,10)<=per.to);
   const conds=(rep.where||[]).filter(w=>w&&w.k&&w.op);
   const mode=(rep.whereMode==='OR')?'OR':'AND';
-  if(conds.length)rows=rows.filter(r=>mode==='OR'?conds.some(w=>rptMatch(r,w)):conds.every(w=>rptMatch(r,w)));
+  if(conds.length)rows=rows.filter(r=>mode==='OR'?conds.some(w=>rptMatch(r,w,rep.src)):conds.every(w=>rptMatch(r,w,rep.src)));
   const cols=(rep.cols||[]).filter(c=>c&&c.k&&rptCanSee(c.k));
   const groups=(rep.group||[]).filter(Boolean);
   let out={cols:[],rows:[],totalRows:rows.length};
