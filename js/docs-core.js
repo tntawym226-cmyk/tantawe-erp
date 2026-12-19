@@ -203,6 +203,27 @@ function confirmDoc(id){
      purchase moves the item's average but never rewrites a posted sale */
   if(typeof itemCost==='function')(d.lines||[]).forEach(l=>{ if(l.item)l.cost=itemCost(l.item) });
   const cfg=DOCS[d.type];
+  /* المستند المسحوب من مستند تاني: الكمية بتتراجع تاني وقت الترحيل مقابل
+     المتبقي الحقيقي — تعديل الكمية بعد الاستدعاء كان بيطلّع إيراد وهمي
+     (عرض ٣ وحدات اتحوّل لـ٥) */
+  if(d.source&&typeof docRemaining==='function'){
+    const src=(db.docs||[]).find(x=>String(x.id)===String(d.source));
+    if(!src){toast(T('المستند المصدر مش موجود — اعمل المستند من جديد','The source document no longer exists - start the document again'),'bad');return}
+    if(src.status==='cancelled'){toast(T('المستند المصدر '+src.no+' ملغي — مفيش تحويل منه','Source document '+src.no+' is void - nothing to convert from it'),'bad');return}
+    const left={};
+    docRemaining(src,d.id).forEach(l=>{left[l.item]=l.qty});
+    for(const l of (d.lines||[])){
+      if(!l.item)continue;
+      const avail=left[l.item];
+      if(avail===undefined)continue;
+      if((+l.qty||0)>avail+0.0001){
+        toast(T('الكمية في السطر «'+l.item+'» أكبر من المتبقي في '+src.no+': المتبقي '+avail+'. صحّح الكمية أو اعمل مستند جديد.',
+                'Line "'+l.item+'" asks for more than is left on '+src.no+': '+avail+' left. Fix the quantity or start a new document.'),
+              'bad');
+        return;
+      }
+    }
+  }
   /* فحص المخزون قبل الترقيم: الرفض هنا كان بيحجز رقم على مستند فضل مسودة */
   if(cfg.stock){
     const need={};

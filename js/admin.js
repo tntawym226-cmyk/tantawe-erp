@@ -243,7 +243,10 @@ function previewInvoice(){
 let __pfxStage={};
 function numberingView(B,tb){
   __pfxStage={};
-  const rows=Object.keys(DOCS).map(t=>({t,prefix:docPrefixOf(t),next:peekDocNo(t),count:docsOf(t).length}));
+  /* العدد = المستندات الصادرة بس: المسودة مش مستند، وعدّها كان بيخلي
+     «عدد المستندات 1» وفيه صفر فواتير صادرة */
+  const rows=Object.keys(DOCS).map(t=>({t,prefix:docPrefixOf(t),next:peekDocNo(t),
+    count:docsOf(t).filter(d=>d.status&&d.status!=='draft').length}));
   B.innerHTML=`${pageHead(T('ترقيم المستندات','Document numbering'),T('بادئة كل نوع مستند والرقم اللي هيتولد بعدها.','The prefix for each document type and the number it will produce next.'),
     `<button class="btn" onclick="pfxSaveAll()">${T('حفظ الإعدادات','Save settings')}</button>`,'file')}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px;flex-wrap:wrap;gap:8px">
