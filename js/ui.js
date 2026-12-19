@@ -124,7 +124,11 @@ function guardWrite(action,mid){
   }catch(e){}
   try{
     if(typeof canDo==='function'&&!canDo(moduleId,action||'create')){
-      toast(T('ليس لديك صلاحية لهذا الإجراء. راجع صلاحيات مجموعتك.','You do not have permission for this action. Check your group rights.'),'bad');
+      /* رسالة حمراء لدوسة حقيقية بس. الشاشات بتنادي إجراءات محمية وهي بترسم
+         (صف لكل مستند) فكان مستخدم «عرض فقط» بيفتح شاشة عادية ويشوف توست
+         أحمر ×٧ من غير ما يدوس حاجة. الزر معطّل وبادج «عرض فقط» بيشرحوا. */
+      const fromUser=!!(typeof window!=='undefined'&&window.event&&window.event.type);
+      if(fromUser)toast(T('ليس لديك صلاحية لهذا الإجراء. راجع صلاحيات مجموعتك.','You do not have permission for this action. Check your group rights.'),'bad');
       return false;
     }
   }catch(e){ return false }   /* خطأ في الفحص مش دليل سماح */

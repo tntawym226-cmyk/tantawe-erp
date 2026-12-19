@@ -53,6 +53,9 @@ function docView(B,tb){
   const live=d=>d.status!=='cancelled';
   const totalAll=rows.filter(live).reduce((s,d)=>s+(+d.total||0),0);
   const openAll=rows.filter(live).reduce((s,d)=>s+Math.max(0,(+d.total||0)-docPaid(d)),0);
+  /* سطر الإجمالي لازم يجمع كل عمود مالي: خانة فاضية كانت بتزحّط «المتبقي»
+     تحت عنوان «المسدد» فيبان الرقم في العمود الغلط */
+  const paidAll=rows.filter(live).reduce((s,d)=>s+(+docPaid(d)||0),0);
 
   B.innerHTML=`
   ${pageHead(docLab(type),T('مستند بسطور متعددة، ضريبة تلقائية، وترحيل على المخزون والحسابات عند التأكيد.','Multi-line documents, automatic tax, and posting to stock and the ledger on confirm.'),
@@ -98,7 +101,8 @@ function docView(B,tb){
               `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>`)}</td></tr>`}
         </tbody>
         ${rows.length?`<tfoot><tr><td colspan="4">${rows.length} ${T('مستند','documents')}</td>
-          <td class="num" style="text-align:end">${money2(totalAll)}</td><td></td>
+          <td class="num" style="text-align:end">${money2(totalAll)}</td>
+          <td class="num" style="text-align:end">${money2(paidAll)}</td>
           <td class="num" style="text-align:end">${money2(openAll)}</td><td></td></tr></tfoot>`:''}
       </table>
     </div>
@@ -114,8 +118,8 @@ function docSetFilter(type,k,v,soft){
   render();
 }
 function docExport(type){
-  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,d.status,d.total,docPaid(d)]);
-  exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid')],rows);
+  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,d.status,d.total,docPaid(d),Math.max(0,(+d.total||0)-docPaid(d))]);
+  exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid'),T('المتبقي','Open')],rows);
 }
 /* money that has already moved is not a delete: removing a settled document
    leaves the cash in the box and the partner carrying a credit with nothing

@@ -61,11 +61,12 @@ function stockLedgerView(B){
       <td>${esc2(m.wh||'—')}</td>
       <td class="num pos" style="text-align:end">${fmtNum(signed>0?Math.abs(signed):0,0)}</td>
       <td class="num neg" style="text-align:end">${fmtNum(signed<0?Math.abs(signed):0,0)}</td>
-      <td class="num" style="text-align:end"><b>${fmtNum(run,0)}</b></td>
       <td class="num" style="text-align:end;color:var(--muted)">${money2(moveValue(m))}</td>
+      <td class="num" style="text-align:end"><b>${fmtNum(run,0)}</b></td>
     </tr>`}).join('');
   const totalIn=moves.reduce((s,m)=>s+(moveSigned(m)>0?moveSigned(m):0),0);
   const totalOut=moves.reduce((s,m)=>s+(moveSigned(m)<0?-moveSigned(m):0),0);
+  const totalValue=moves.reduce((s,m)=>s+moveValue(m),0);
   const whs=(db.warehouses||[]).map(w=>w.name);
   const low=(+it.qty||0)<=(+it.min||+S().lowStock||0);
   B.innerHTML=`
@@ -75,6 +76,7 @@ function stockLedgerView(B){
   </div><div class="ph-a">
     <button class="btn sec" onclick="go('inv','wt')">${T('تحويل بين المخازن','Transfer')}</button>
     <button class="btn sec" onclick="go('inv','adj')">${T('جرد وتسوية','Stock count')}</button>
+    <button class="btn sec" onclick="stkExportCsv()">${icon('download')} ${T('تصدير CSV','Export CSV')}</button>
     <button class="btn sec" onclick="window.print()">${icon('print')} ${T('طباعة','Print')}</button>
   </div></div>
 
@@ -104,20 +106,43 @@ function stockLedgerView(B){
       <table class="tbl"><thead><tr>
         <th>${T('التاريخ','Date')}</th><th>${T('المستند','Document')}</th><th>${T('نوع الحركة','Type')}</th><th>${T('المخزن','Warehouse')}</th>
         <th style="text-align:end">${T('داخل','In')}</th><th style="text-align:end">${T('خارج','Out')}</th>
-        <th style="text-align:end">${T('الرصيد','Balance')}</th><th style="text-align:end">${T('القيمة','Value')}</th></tr></thead>
+        <th style="text-align:end">${T('قيمة الحركة','Movement value')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
         <tbody>
           <tr><td class="mono">—</td><td><b>${T('رصيد افتتاحي','Opening balance')}</b></td><td><span class="badge">${T('افتتاحي','Opening')}</span></td><td>${esc2(it.wh||'—')}</td>
-            <td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end"><b>${fmtNum(opening,0)}</b></td><td style="text-align:end;color:var(--muted)">${money2(opening*(+it.cost||0))}</td></tr>
+            <td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end;color:var(--muted)">${money2(opening*(+it.cost||0))}</td><td style="text-align:end"><b>${fmtNum(opening,0)}</b></td></tr>
           ${rows||`<tr><td colspan="8"><div class="empty"><div class="e-ic">${icon('inbox')}</div><b>${T('لا حركة على الصنف في الفترة','No movement in this period')}</b>${T('جرّب توسيع الفترة أو اختيار صنف آخر.','Try widening the dates or picking another product.')}</div></td></tr>`}
         </tbody>
         <tfoot><tr>
           <td colspan="4">${T('الإجمالي','Total')}</td>
           <td style="text-align:end">${fmtNum(totalIn,0)}</td><td style="text-align:end">${fmtNum(totalOut,0)}</td>
-          <td style="text-align:end">${fmtNum(run,0)}</td><td style="text-align:end">${money2(moveValue({item:STK.item,qty:run}))}</td>
+          <td style="text-align:end">${money2(totalValue)}</td><td style="text-align:end"><b>${fmtNum(run,0)}</b></td>
         </tr></tfoot>
       </table>
     </div>
   </div>`;
+}
+
+/* نفس صفوف الشاشة بنفس الترتيب، ملف بيتفتح في إكسل ومحمد يقدر يجمع بنفسه */
+function stkExportCsv(){
+  const it=(db.items||[]).find(x=>x.name===STK.item)||{};
+  const moves=stockMovesFor(STK.item,STK.wh,STK.from,STK.to);
+  const net=moves.reduce((s,m)=>s+moveSigned(m),0);
+  const opening=(+it.qty||0)-net;
+  let run=opening;
+  const rows=[[T('رصيد افتتاحي','Opening balance'),'',T('افتتاحي','Opening'),it.wh||'',0,0,Math.round(opening*(+it.cost||0)*100)/100,opening]];
+  moves.forEach(m=>{
+    const signed=moveSigned(m); run+=signed;
+    rows.push([String(m.dt||'').slice(0,10),m.ref||m.id,m.type||'',m.wh||'',
+      signed>0?Math.abs(signed):0, signed<0?Math.abs(signed):0,
+      Math.round(moveValue(m)*100)/100, run]);
+  });
+  const totalIn=moves.reduce((s,m)=>s+(moveSigned(m)>0?moveSigned(m):0),0);
+  const totalOut=moves.reduce((s,m)=>s+(moveSigned(m)<0?-moveSigned(m):0),0);
+  rows.push([T('الإجمالي','Total'),'', '', '', totalIn, totalOut,
+    Math.round(moves.reduce((s,m)=>s+moveValue(m),0)*100)/100, run]);
+  exportCSV(`${T('حركة الأصناف','stock-ledger')}-${STK.item}-${today()}.csv`,
+    [T('التاريخ','Date'),T('المستند','Document'),T('نوع الحركة','Type'),T('المخزن','Warehouse'),
+     T('داخل','In'),T('خارج','Out'),T('قيمة الحركة','Movement value'),T('الرصيد','Balance')],rows);
 }
 
 /* ---------------- transfer between warehouses ---------------- */
