@@ -533,6 +533,13 @@ function archiveItem(name,on){
 /* حذف سند مرحّل = عكس قيده الأول. مسح الصف وترك قيده كان بيسيب ربح وهمي
    في الدفاتر (توست «تم الحذف» والقيود لسه شغالة). */
 function reversePostedEntry(rec,label){
+  /* الدالة الموحّدة الأول: بتدوّر بالـdoc وبالـref وبأي قيد مربوط بالسجل */
+  try{
+    if(typeof reverseDocEntries==='function'&&rec&&rec.id){
+      const n=reverseDocEntries(rec.id,rec.no,label);
+      if(n)return {id:'REV-'+rec.id,count:n};
+    }
+  }catch(e){}
   try{
     const je=(db.journals||[]).find(j=>j.ref===rec.id||j.doc===rec.id||(j.id&&j.id===rec.entry));
     if(!je)return null;
@@ -548,7 +555,7 @@ function deleteRecord(tbId,index){
   if(!guardWrite('delete'))return;
   const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
   if(deleteBlocked(tb,rec))return;
-  const posted=(db.journals||[]).some(j=>j.ref===rec.id||j.doc===rec.id);
+  const posted=(db.journals||[]).some(j=>!j.reversalOf&&(j.ref===rec.id||j.doc===rec.id||j.ref===rec.no));
   if(posted&&TRANSACTIONAL.has(tb.coll)){
     confirmDialog(T('السند مرحّل في الدفاتر','This record is posted'),
       `${T('حذف','Delete')} <b>${esc2(rec.id||'#'+(index+1))}</b>؟ ${T('قيده هيتعكس بقيد عكسي ويفضل في السجل — مش هيتمسح.','Its entry will be reversed by a reversing entry that stays in the register — it will not be deleted.')}`,

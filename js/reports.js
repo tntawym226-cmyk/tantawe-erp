@@ -86,7 +86,13 @@ function glDefaultAcc(){
 }
 function glAnyMovement(){ try{ return ledgerFlat().length>0 }catch(e){ return false } }
 function glView(B,tb){
-  const st=window.__gl||(window.__gl={acc:glDefaultAcc(),from:'',to:''});
+  const st=window.__gl||(window.__gl={acc:'',from:'',to:'',manual:false});
+  /* لو المستخدم ماختارش حساب بنفسه، الافتراضي بيتحسب كل مرة من الحركة الفعلية —
+     عشان الحساب المحفوظ من دفتر تاني مايفضلش هو الافتراضي */
+  if(!st.manual){
+    const want=glDefaultAcc();
+    if(want&&want!==st.acc)st.acc=want;
+  }
   if(!st.acc)st.acc=glDefaultAcc();
   const lines=ledgerFlat().filter(l=>l.acc===st.acc&&(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to))
     .sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
@@ -115,7 +121,7 @@ function glView(B,tb){
         <tbody>${openDr?`<tr style="background:rgba(63,224,164,.05)"><td class="mono s-date">—</td><td class="s-doc">${T('افتتاحي','Opening')}</td><td class="s-desc">${T('الرصيد الافتتاحي للحساب','Account opening balance')}</td><td class="num s-dr" style="text-align:end">${openDr>0?fmtNum(openDr):'—'}</td><td class="num s-cr" style="text-align:end">${openDr<0?fmtNum(-openDr):'—'}</td><td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(openDr))}</td></tr>`:''}${rows.map(r=>`<tr><td class="mono s-date">${fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td><td class="s-desc">${esc2(r.desc)}</td>
           <td class="num s-dr" style="text-align:end">${money0(r.dr)}</td><td class="num s-cr" style="text-align:end">${money0(r.cr)}</td>
           <td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(r.bal))}</td></tr>`).join('')
-          ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement on this account'))}</td></tr>`}</tbody>
+          ||`<tr><td colspan="6">${emptyState(glAnyMovement()?T('لا حركة على هذا الحساب','No movement on this account'):T('مفيش حركة في أي حساب — مفيش قيود في الدفتر','No movement in any account — the ledger has no entries'))}</td></tr>`}</tbody>
         <tfoot><tr><td colspan="3"><b>${T('الرصيد الختامي','Closing balance')}</b>
           <span class="badge ${tied?'ok':'warn'}" style="margin-inline-start:8px">${tied?T('مطابق','Ties')+' · '+T('مع القيود','with the entries'):T('فرق: ','Diff: ')+money2(Math.abs(closing-tie))+' · '+T('مع القيود','with the entries')}</span></td>
           <td class="num" style="text-align:end"><b>${fmtNum(Math.abs(closing))}</b></td><td></td><td class="num" style="text-align:end"><b>${money2(closing)}</b></td></tr></tfoot></table>
@@ -124,7 +130,7 @@ function glView(B,tb){
   window.__rep={cols:[T('التاريخ','Date'),T('المستند','Doc'),T('البيان','Description'),T('مدين','Debit'),T('دائن','Credit'),T('الرصيد','Balance')],
     rows:rows.map(r=>[fmtDate(r.dt),r.ref,r.desc,r.dr,r.cr,r.bal])};
 }
-function glSet(k,v){window.__gl[k]=v;render()}
+function glSet(k,v){window.__gl[k]=v;if(k==='acc')window.__gl.manual=true;render()}
 
 /* ---------------- profit & loss / balance sheet ---------------- */
 function pnlView(B,tb){

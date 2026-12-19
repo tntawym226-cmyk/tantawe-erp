@@ -23,7 +23,9 @@ function ensureAcc(name,type,parent,code){
   if(!a){a={code:code||('9'+String(db.coa.length+1).padStart(3,'0')),name,type,parent,openBal:0};db.coa.push(a)}
   return a.name;
 }
-function postJE(dt,ref,desc,lines){
+/* doc = معرّف المستند اللي القيد بتاعه. الربط بالـref كان بيتكسر أول ما رقم
+   العرض يختلف عن معرّف السجل، فالقيد يفضل في الدفاتر ومحدش يقدر يعكسه. */
+function postJE(dt,ref,desc,lines,doc){
   const kept=lines.filter(l=>l.dr||l.cr);
   kept.forEach(l=>{
     if(!l.acc)throw new Error('قيد بدون حساب: '+(desc||''));
@@ -32,8 +34,28 @@ function postJE(dt,ref,desc,lines){
     }
   });
   const entry={id:'JE-'+((db.journals||[]).length+1),dt,ref,desc,lines:kept};
+  if(doc)entry.doc=doc;
   db.journals.push(entry);
   return entry;
+}
+/* عكس كل قيود مستند واحد — بالمعرّف مش بالـref، وكل مكان بيلغي بينادي هنا */
+function reverseDocEntries(docId,docNo,label){
+  if(!docId&&!docNo)return 0;
+  const done=new Set((db.journals||[]).filter(j=>j.reversalOf).map(j=>j.reversalOf));
+  const hits=(db.journals||[]).filter(j=>!j.reversalOf&&!done.has(j.id)&&
+    ((docId&&j.doc===docId)||(docId&&j.ref===docId)||(docNo&&j.ref===docNo)));
+  let n=0;
+  hits.forEach(j=>{
+    const src=(j.lines&&j.lines.length)?j.lines
+      :((j.dr&&j.cr&&(+j.amt||0))?[{acc:j.dr,dr:+j.amt||0,cr:0,desc:j.desc||''},{acc:j.cr,dr:0,cr:+j.amt||0,desc:j.desc||''}]:[]);
+    if(!src.length)return;
+    const rev=src.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||j.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+    try{
+      const r=postJE(today(),'REV-'+(j.ref||j.id),T('عكس قيد ','Reversal of ')+(label||j.ref||j.id),rev);
+      if(r){r.reversalOf=j.id;n++}
+    }catch(e){}
+  });
+  return n;
 }
 function stockPostMove(o){
   const mv={id:'MV-'+(db.invMoves.length+1),dt:o.dt,type:o.type,item:o.item,wh:o.wh,qty:Math.abs(+o.qty||0),
@@ -244,8 +266,8 @@ function stockDoCount(){
   stockPostMove({dt,type:'تسوية جرد',item,wh:it.wh,qty:diff,dir:diff>0?1:-1,ref:id,unitCost:cost,note:reason});
   it.qty=counted;
   const varAcc=ensureAcc('فروق جرد المخزون','مصروفات','5','5105');
-  if(diff>0)postJE(dt,id,'تسوية جرد زيادة - '+item,[{acc:ACC.inv,dr:diff*cost,cr:0,desc:'زيادة جرد'},{acc:varAcc,dr:0,cr:diff*cost,desc:'فروق جرد'}]);
-  else postJE(dt,id,'تسوية جرد عجز - '+item,[{acc:varAcc,dr:-diff*cost,cr:0,desc:'فروق جرد'},{acc:ACC.inv,dr:0,cr:-diff*cost,desc:'عجز جرد'}]);
+  if(diff>0)postJE(dt,id,'تسوية جرد زيادة - '+item,[{acc:ACC.inv,dr:diff*cost,cr:0,desc:'زيادة جرد'},{acc:varAcc,dr:0,cr:diff*cost,desc:'فروق جرد'}],id);
+  else postJE(dt,id,'تسوية جرد عجز - '+item,[{acc:varAcc,dr:-diff*cost,cr:0,desc:'فروق جرد'},{acc:ACC.inv,dr:0,cr:-diff*cost,desc:'عجز جرد'}],id);
   log('تسوية جرد '+item+' إلى '+counted);
   save();
   toast(T('تم ترحيل التسوية','Adjustment posted'),'ok');

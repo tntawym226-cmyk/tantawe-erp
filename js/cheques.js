@@ -98,7 +98,7 @@ function chqSave(){
   postJE(dt,c.no,T('شيك ','Cheque ')+(dir==='in'?T('وارد','in')+' - ':T('صادر','out')+' - ')+c.party,
     dir==='in'
       ? [{acc:CHQ.in,dr:amt,cr:0},{acc,dr:0,cr:amt}]
-      : [{acc,dr:amt,cr:0},{acc:CHQ.out,dr:0,cr:amt}]);
+      : [{acc,dr:amt,cr:0},{acc:CHQ.out,dr:0,cr:amt}],c.id);
   c.hist.push({at:dt,what:'created'});
   save(); closeModal();
   toast(T('اتسجل الشيك ','Cheque recorded ')+c.no,'ok');
