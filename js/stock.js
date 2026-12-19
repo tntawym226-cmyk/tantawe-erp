@@ -107,7 +107,7 @@ function stockLedgerView(B){
         <th style="text-align:end">${T('الرصيد','Balance')}</th><th style="text-align:end">${T('القيمة','Value')}</th></tr></thead>
         <tbody>
           <tr><td class="mono">—</td><td><b>${T('رصيد افتتاحي','Opening balance')}</b></td><td><span class="badge">${T('افتتاحي','Opening')}</span></td><td>${esc2(it.wh||'—')}</td>
-            <td style="text-align:end">—</td><td style="text-align:end">—</td><td style="text-align:end"><b>${fmtNum(opening,0)}</b></td><td style="text-align:end;color:var(--muted)">${money2(opening*(+it.cost||0))}</td></tr>
+            <td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end"><b>${fmtNum(opening,0)}</b></td><td style="text-align:end;color:var(--muted)">${money2(opening*(+it.cost||0))}</td></tr>
           ${rows||`<tr><td colspan="8"><div class="empty"><div class="e-ic">${icon('inbox')}</div><b>${T('لا حركة على الصنف في الفترة','No movement in this period')}</b>${T('جرّب توسيع الفترة أو اختيار صنف آخر.','Try widening the dates or picking another product.')}</div></td></tr>`}
         </tbody>
         <tfoot><tr>

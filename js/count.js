@@ -155,7 +155,7 @@ function stockCountSheetView(B){
         <td style="text-align:center"><input class="inp" style="max-width:96px;text-align:center;padding:5px 7px" type="number" step="any" value="${r.has?r.counted:''}" placeholder="—" onchange="scSet(${i},this.value)"></td>
         <td class="num" style="text-align:center;color:${r.diff<-0.0001?'var(--bad)':r.diff>0.0001?'var(--brand)':'var(--muted)'}">${r.has&&money0(r.diff)}</td>
         <td class="num" style="text-align:end;color:var(--muted)">${money2(r.cost)}</td>
-        <td class="num" style="text-align:end;font-weight:700;color:${r.val<-0.5?'var(--bad)':r.val>0.5?'var(--brand)':'var(--muted)'}">${r.has&&Math.abs(r.val)>0.005?money2(r.val):'—'}</td></tr>`).join('')
+        <td class="num" style="text-align:end;font-weight:700;color:${r.val<-0.5?'var(--bad)':r.val>0.5?'var(--brand)':'var(--muted)'}">${r.has?money2(r.val):'—'}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('مفيش أصناف','No products'))}</td></tr>`}
       </tbody>
       <tfoot><tr style="font-weight:800">

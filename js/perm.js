@@ -117,6 +117,22 @@ modHome=function(m){
     ${m.id==='rep'&&typeof repHomeExtra==='function'?repHomeExtra(tabs):''}`;
 };
 
+/* زر الإنشاء سلوك واحد في كل الشاشات: ظاهر ومعطّل، مش بيختفي في شاشة
+   ويظهر في تانية. بيتنادى بعد كل رسم، وكمان بعد تأخير صغير. */
+function lockNew(){
+  try{
+    const m=document.querySelector('#main'); if(!m)return;
+    m.querySelectorAll('button[onclick],a[onclick]').forEach(el=>{
+      const c=String(el.getAttribute('onclick')||'');
+      if(c.indexOf('docNew(')<0&&c.indexOf('openRecordForm(')<0)return;
+      if(el.getAttribute('disabled')==='disabled')return;
+      el.disabled=true; el.setAttribute('aria-disabled','true');
+      el.title=T('مجموعتك مابتضيفش على الشاشة دي','Your group cannot add on this screen');
+      el.style.opacity='.45'; el.style.cursor='not-allowed';
+    });
+  }catch(e){}
+}
+
 /* a screen you may only read says so, instead of failing when you press a button */
 const __render=render;
 render=function(){
@@ -133,6 +149,13 @@ render=function(){
       b.textContent=T('عرض فقط','View only');
       b.title=T('مجموعتك تقرأ الشاشة دي من غير تعديل','Your group can read this screen but not change it');
       (head.querySelector('.ph-a')||head).appendChild(b);
+    }
+    /* زر الإنشاء سلوك واحد في كل الشاشات: ظاهر ومعطّل، مش بيختفي في شاشة
+       ويظهر في تانية (كان pur/pi بيخفّر و sales/cu بيعطّل) */
+    if(!canDo(view.m,'create')){
+      lockNew();
+      /* بعض الشاشات بترسم بعد render (قائمة بتتبني بعدين) فبنعيد المحاولة */
+      setTimeout(lockNew,60); setTimeout(lockNew,300);
     }
   }catch(e){}
 };

@@ -113,8 +113,8 @@ function reconView(B,tb){
         <td class="mono">${fmtDate(m.dt)}</td>
         <td>${esc2(m.desc)}${m.note?' — '+esc2(m.note):''}</td>
         <td class="mono">${esc2(m.id)}</td>
-        <td class="num" style="text-align:end">${m.dir>0?money2(m.amt):'—'}</td>
-        <td class="num" style="text-align:end">${m.dir<0?money2(m.amt):'—'}</td>
+        <td class="num" style="text-align:end">${money0(m.dir>0?m.amt:0)}</td>
+        <td class="num" style="text-align:end">${money0(m.dir<0?m.amt:0)}</td>
         <td>${on?badge(T('مطابق','Cleared'),'ok'):badge(T('في الطريق','In transit'),'warn')}</td></tr>`;
     }).join('')||`<tr><td colspan="7">${emptyState(T('مفيش حركات على الحساب ده','No movements on this account'))}</td></tr>`}
     </tbody></table>

@@ -99,6 +99,13 @@ const CHECKS = [
 
   ['٢) «مستند جديد» في فاتورة المشتريات معطّل لمستخدم عرض-بس', `
     const find=()=>[...document.querySelectorAll('[onclick]')].filter(e=>String(e.getAttribute('onclick')||'').indexOf('docNew(')===0||String(e.getAttribute('onclick')||'').indexOf('docNew(')>-1);
+    /* الفحص بيبني مستخدميه بنفسه: الديمو مابيجيبش مستخدمين، فـ db.users[1]
+       كان undefined والفحص كان بيقيس شاشة مرفوضة ويسميها «الزر مش موجود» */
+    db.users=[{name:'المالك',username:'admin',passHash:'H1',salt:'S1',group:'المدير العام',owner:true},
+              {name:'قارئ',username:'ro',passHash:'H2',salt:'S2',group:'عرض بس'}];
+    db.groups=[{name:'المدير العام',perms:'all'},
+               {name:'عرض بس',rights:{sales:{view:true,create:false,edit:false,delete:false},pur:{view:true,create:false,edit:false,delete:false}}}];
+    db.setupDone=true;
     db.session='ro'; authBind(db.users[1]); save();
     go('pur','pi'); await new Promise(r=>setTimeout(r,400));
     const ro=find().map(e=>({t:(e.textContent||'').trim().slice(0,20), off:e.getAttribute('disabled')==='disabled'}));

@@ -12,12 +12,14 @@ function faRows(){ return (db.fixedAssets||[]) }
 /* ١) سجل الأصول */
 function faRegisterRep(){
   const rows=faRows().map(a=>[
-    a.code||'', a.name||'', a.grp||'—',
+    a.code||'', a.name||'',
     String(a.dt||a.inService||'').slice(0,10),
     +a.val||0, +a.accDep||0, faBook(a),
     a.disposed?T('مستبعد','Disposed'):T('قائم','In use')
   ]);
-  return {cols:[T('الكود','Code'),T('الأصل','Asset'),T('المجموعة','Group'),T('تاريخ الشراء','Purchased'),
+  /* عمود «المجموعة» اتشال: الحقل مش موجود في سجل الأصول، وعمود فاضي أو شرطة
+     في كل صف أسوأ من عمود مش موجود */
+  return {cols:[T('الكود','Code'),T('الأصل','Asset'),T('تاريخ الشراء','Purchased'),
     T('التكلفة','Cost'),T('مجمع الإهلاك','Accumulated'),T('القيمة الدفترية','Book value'),T('الحالة','Status')],rows};
 }
 /* ٢) الإهلاك الدوري: كل قسط اترحّل، بالشهر */
@@ -30,8 +32,8 @@ function faDepPeriodRep(){
 function faBookRep(){
   const rows=faLive().map(a=>{
     const cost=+a.val||0, acc=+a.accDep||0, book=faBook(a);
-    return [a.name||'', a.grp||'—', cost, acc, book, cost>0?Math.round(book/cost*10000)/100:0];
+    return [a.name||'', cost, acc, book, cost>0?Math.round(book/cost*10000)/100:0];
   });
-  return {cols:[T('الأصل','Asset'),T('المجموعة','Group'),T('التكلفة','Cost'),T('مجمع الإهلاك','Accumulated'),
+  return {cols:[T('الأصل','Asset'),T('التكلفة','Cost'),T('مجمع الإهلاك','Accumulated'),
     T('القيمة الدفترية','Book value'),T('المتبقي %','Remaining %')],rows};
 }
