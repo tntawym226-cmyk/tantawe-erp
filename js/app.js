@@ -946,6 +946,8 @@ function boot(){
  linkOrphanAccounts();
  /* كلمات السر القديمة المكتوبة نص بتتحول هاش أول ما الجهاز يفتح */
  try{if(typeof migratePasswords==='function')migratePasswords()}catch(e){}
+ /* كل سجل ياخد معرّف — القيود بتتربط بالسجل بالمعرّف مش برقم العرض */
+ try{if(typeof ensureRecordIds==='function')ensureRecordIds()}catch(e){}
  /* أي تحصيل/دفعة اتسجلت قبل كده من غير توزيع بتتوزّع على الفواتير المفتوحة */
  try{if(typeof reconcileSettlements==='function'&&db&&db.tenantKey&&db.tenantKey!=='pending'&&!DEMO)reconcileSettlements()}catch(e){}
  if(DEMO){

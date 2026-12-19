@@ -466,6 +466,9 @@ function saveRecordForm(tbId,index){
   /* الرقم بيتحدد قبل القيد: قيد السند بيربط نفسه بمعرّف السند، ولو الرقم
      اتحدد بعده كان القيد بيتخزن بـref فاضي ومحدش يقدر يعكسه بعدين */
   if(tb.num&&!row.id)row.id=nextRecordNo(tb);
+  /* كل سجل بياخد معرّف من لحظة الإنشاء — من غيره القيد اللي بيتولد منه
+     مالوش حاجة يتربط بيها، فمش بيتعكس ولا بيتلاقى */
+  if(!row.id)row.id=nextId();
   if(typeof H!=='undefined'&&H[tb.coll]&&H[tb.coll](row,tb)===false)return;
   if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
   db[tb.coll].push(row);
@@ -550,6 +553,35 @@ function reversePostedEntry(rec,label){
     const rev=src.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||je.desc||'')+' — '+T('عكس حذف','delete reversal'),cc:l.cc||''}));
     return postJE(today(),'REV-'+(rec.id||je.ref||je.id),T('عكس قيد محذوف ','Reversal of deleted ')+(label||rec.id||''),rev);
   }catch(e){return null}
+}
+/* معرّف داخلي ثابت لأي سجل في أي مجموعة */
+function nextId(){
+  try{
+    if(typeof crypto!=='undefined'&&crypto.randomUUID)return 'R-'+crypto.randomUUID().replace(/-/g,'').slice(0,12);
+  }catch(e){}
+  return 'R-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+}
+/* السجلات القديمة اللي اتخزنت من غير معرّف: بتاخد واحد عند أول تحميل */
+function ensureRecordIds(){
+  let n=0;
+  try{
+    /* كل مصفوفة سجلات في الدفتر، مش قايمة COLL بس — فيه مجموعات (زي أسباب
+       الخسارة) برّه القايمة وكانت بتفضل من غير معرّف */
+    const skip=new Set(['journals','invMoves','audit','logs','docs','openBal','license','settings','auth','itemOpen']);
+    Object.keys(db||{}).forEach(c=>{
+      if(skip.has(c))return;
+      const list=db[c];
+      if(!Array.isArray(list))return;
+      list.forEach(r=>{
+        if(!r||typeof r!=='object'||Array.isArray(r))return;
+        if(r.id)return;
+        if(!(r.name||r.code||r.title))return;   /* مش سجل بيانات */
+        r.id=nextId(); n++;
+      });
+    });
+  }catch(e){}
+  if(n)try{save()}catch(e){}
+  return n;
 }
 function deleteRecord(tbId,index){
   if(!guardWrite('delete'))return;
