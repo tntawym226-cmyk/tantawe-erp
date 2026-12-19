@@ -75,8 +75,19 @@ function trialBalanceView(B,tb){
 function tbSet(k,v){window.__tbRange[k]=v;render()}
 
 /* ---------------- general ledger ---------------- */
+/* الأستاذ بيفتح على أول حساب فرعي **له حركة فعلية** — مش على حساب ملخّص
+   زي «الأصول المتداولة» اللي مالوش قيود، فكان بيقول «لا حركة» على دفتر مليان */
+function glDefaultAcc(){
+  const leaf=(db.coa||[]).filter(a=>a.parent);
+  const flat=ledgerFlat();
+  const moved=leaf.filter(a=>flat.some(l=>l.acc===a.name));
+  if(moved.length)return moved[0].name;
+  return leaf.length?leaf[0].name:'';
+}
+function glAnyMovement(){ try{ return ledgerFlat().length>0 }catch(e){ return false } }
 function glView(B,tb){
-  const st=window.__gl||(window.__gl={acc:(accByType('أصول')[0]||{}).name||'',from:'',to:''});
+  const st=window.__gl||(window.__gl={acc:glDefaultAcc(),from:'',to:''});
+  if(!st.acc)st.acc=glDefaultAcc();
   const lines=ledgerFlat().filter(l=>l.acc===st.acc&&(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to))
     .sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
   /* الرصيد الافتتاحي جزء من الأستاذ: من غيره الرصيد الجاري مايطابقش رصيد الحساب */

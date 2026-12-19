@@ -245,6 +245,17 @@ function cancelDoc(id){
     if(cfg.stock)(d.lines||[]).forEach(l=>{const it=(db.items||[]).find(x=>x.name===l.item);if(it)it.qty=(+it.qty||0)-(+l.qty||0)*cfg.stock});
     /* القيد مايتشالش — بيتعكس. مسح القيد كان بيسيب الدفاتر من غير أثر،
        والمستخدم بيقرا «قيوده تتعكس» وهو مش بيعكس. القيد العكسي بيفضل في السجل. */
+    /* قيد تقييم المخزون لأمر التسليم/إذن الاستلام (stockValuationSync) بيتعكس هو كمان */
+    if(d.valEntry&&!d.valReverse){
+      const sj=(db.journals||[]).find(j=>j.id===d.valEntry);
+      if(sj&&(sj.lines||[]).length){
+        try{
+          const sr=(sj.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+          const rv2=postJE(today(),'REV-'+(d.no||sj.ref||d.id)+'-VAL',T('عكس تقييم مخزون ','Reversal of stock valuation ')+(d.no||''),sr);
+          if(rv2)d.valReverse=rv2.id;
+        }catch(e){}
+      }
+    }
     /* قيد فرق سعر الشراء (بيتولد في المطابقة الثلاثية) بيتعكس هو كمان */
     if(d.varEntry&&!d.varReverse){
       const vj=(db.journals||[]).find(j=>j.id===d.varEntry);

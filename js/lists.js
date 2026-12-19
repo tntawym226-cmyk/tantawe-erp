@@ -463,8 +463,10 @@ function saveRecordForm(tbId,index){
     toast(T('تم حفظ التعديلات','Changes saved'),'ok');
     return;
   }
+  /* الرقم بيتحدد قبل القيد: قيد السند بيربط نفسه بمعرّف السند، ولو الرقم
+     اتحدد بعده كان القيد بيتخزن بـref فاضي ومحدش يقدر يعكسه بعدين */
+  if(tb.num&&!row.id)row.id=nextRecordNo(tb);
   if(typeof H!=='undefined'&&H[tb.coll]&&H[tb.coll](row,tb)===false)return;
-  if(tb.num)row.id=nextRecordNo(tb);
   if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
   db[tb.coll].push(row);
   /* الصنف الجديد: رصيده الافتتاحي بيتقيّد في الدفاتر، مش رقم على الشاشة بس */
@@ -533,8 +535,12 @@ function archiveItem(name,on){
 function reversePostedEntry(rec,label){
   try{
     const je=(db.journals||[]).find(j=>j.ref===rec.id||j.doc===rec.id||(j.id&&j.id===rec.entry));
-    if(!je||!(je.lines||[]).length)return null;
-    const rev=(je.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس حذف','delete reversal'),cc:l.cc||''}));
+    if(!je)return null;
+    /* قيود السندات متخزنة مسطّحة (dr/cr/amt) مش سطور — بنحوّلها لسطور للعكس */
+    const src=(je.lines&&je.lines.length)?je.lines
+      :(je.dr&&je.cr&&(+je.amt||0)?[{acc:je.dr,dr:+je.amt||0,cr:0},{acc:je.cr,dr:0,cr:+je.amt||0}]:[]);
+    if(!src.length)return null;
+    const rev=src.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||je.desc||'')+' — '+T('عكس حذف','delete reversal'),cc:l.cc||''}));
     return postJE(today(),'REV-'+(rec.id||je.ref||je.id),T('عكس قيد محذوف ','Reversal of deleted ')+(label||rec.id||''),rev);
   }catch(e){return null}
 }
@@ -557,7 +563,7 @@ function deleteRecord(tbId,index){
     return;
   }
   confirmDialog(T('حذف سجل','Delete record'),
-    `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${TRANSACTIONAL.has(tb.coll)?T('لن يتم عكس القيود المرتبطة به.','Related entries will not be reversed.'):''}`,
+    `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${posted?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
     ()=>{
       db[tb.coll].splice(index,1);
       audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''}]);
