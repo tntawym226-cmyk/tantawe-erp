@@ -150,7 +150,7 @@ function rptRun(rep){
     keys.forEach(k=>{
       const g=map[k], head=k.split(' / ');
       if(groups.length>1&&lastHead!==null&&head[0]!==lastHead){
-        out.rows.push([T('مجموع فرعي','Subtotal')+': '+lastHead].concat(aggCols.map(c=>aggOf(blockOf(lastHead),c))));
+        out.rows.push([T('مجموع فرعي','Subtotal')+': '+lastHead].concat(groups.slice(1).map(()=>''),aggCols.map(c=>aggOf(blockOf(lastHead),c))));
         out.marks.push('sub');
       }
       lastHead=head[0];
@@ -158,7 +158,7 @@ function rptRun(rep){
       out.marks.push('row');
     });
     if(groups.length>1&&lastHead!==null){
-      out.rows.push([T('مجموع فرعي','Subtotal')+': '+lastHead].concat(aggCols.map(c=>aggOf(blockOf(lastHead),c))));
+      out.rows.push([T('مجموع فرعي','Subtotal')+': '+lastHead].concat(groups.slice(1).map(()=>''),aggCols.map(c=>aggOf(blockOf(lastHead),c))));
       out.marks.push('sub');
     }
   }else{
@@ -265,8 +265,8 @@ function repBuilderView(B,tb){
   ${step(2,T('الأعمدة','Columns'),`
     <div class="table-wrap"><table class="tbl"><thead><tr><th>${T('العمود','Column')}</th><th>${T('الاسم الظاهر','Label')}</th><th>${T('التجميع','Aggregate')}</th><th>${T('ترتيب','Order')}</th></tr></thead><tbody>
     ${(rep.cols||[]).map((c,i)=>`<tr>
-      <td>${esc2((rptField(src,c.k)||{l:c.k}).l)}</td>
-      <td><input class="inp" value="${esc2(c.label||(rptField(src,c.k)||{l:c.k}).l)}" onchange="rptColLabel(${i},this.value)"></td>
+      <td>${esc2((rptField(src,c.k)||{l:''}).l)}</td>
+      <td><input class="inp" value="${esc2(c.label||(rptField(src,c.k)||{l:''}).l)}" placeholder="${T('الاسم الظاهر','Label')}" onchange="rptColLabel(${i},this.value)"></td>
       <td>${isNum(c.k)?`<select class="inp" onchange="rptColAgg(${i},this.value)">${RPT_AGGS.map(a=>`<option value="${a.id}" ${(c.agg||'sum')===a.id?'selected':''}>${a.ar}</option>`).join('')}</select>`:'<span class="sub">—</span>'}</td>
       <td class="act"><button class="btn sec sm" onclick="rptColMove(${i},-1)">↑</button><button class="btn sec sm" onclick="rptColMove(${i},1)">↓</button><button class="btn sec sm" onclick="rptColDel(${i})">✕</button></td>
     </tr>`).join('')||`<tr><td colspan="4" class="empty">${T('اختار عمود واحد على الأقل','Pick at least one column')}</td></tr>`}
@@ -335,7 +335,7 @@ function repBuilderView(B,tb){
 function rptColAdd(){
   const el=document.getElementById('rptAddCol'); if(!el||!el.value)return;
   const f=rptField(window.__rptDraft.src,el.value);
-  window.__rptDraft.cols.push({k:el.value,label:(f?f.l:el.value),agg:'sum'});
+  window.__rptDraft.cols.push({k:el.value,label:(f?f.l:''),agg:'sum'});
   render();
 }
 function rptColDel(i){window.__rptDraft.cols.splice(i,1);render()}
@@ -369,7 +369,22 @@ function rptTableRows(out){
 }
 function rptExport(){
   const {d,out}=rptCurrent();
-  exportCSV((d.name||'report')+'-'+today()+'.csv',out.cols.map(c=>c.label),rptTableRows(out).map(x=>x.cells));
+  const per=rptPeriodRange(d.period);
+  const cols=out.cols.map(c=>c.label);
+  const rows=rptTableRows(out).map(x=>x.cells);
+  /* سطر الإجمالي بينزل في الملف زي ما هو في الشاشة، وسطور فوق بتقول الملف ده إيه */
+  const numIdx=out.cols.map((c,i)=>c.type==='n'?i:-1).filter(i=>i>=0);
+  if(numIdx.length){
+    const totalRow=cols.map((_,i)=>i===0?T('الإجمالي','Total'):(numIdx.indexOf(i)>=0?money(out.rows.filter((r,ri)=>(out.marks||[])[ri]!=='sub').reduce((a,r)=>a+(rptNum(r[i])||0),0)):''));
+    rows.push(totalRow);
+  }
+  const meta=[
+    [T('التقرير','Report'),d.name||''],
+    [T('الفترة','Period'),(per.from?dfIsoToMask(per.from):'—')+' → '+(per.to?dfIsoToMask(per.to):'—')],
+    [T('تاريخ التصدير','Exported'),today()]
+  ];
+  const body=[].concat(meta.map(m=>[m[0],m[1]]),[[]],[cols],rows);
+  exportCSV((d.name||'report')+'-'+today()+'.csv',cols,body);
 }
 function rptPrint(){
   const {d,out}=rptCurrent();
