@@ -66,8 +66,11 @@ function scPost(){
   const ref='SC-'+((db.adjustments||[]).length+1);
   const t=scTotals();
   db.adjustments=db.adjustments||[];
+  const adjIds=[];
   rows.forEach(r=>{
-    db.adjustments.push({id:'ADJ-'+((db.adjustments||[]).length+1),dt:dt,item:r.it.name,qty:r.counted,
+    const adjId='ADJ-'+((db.adjustments||[]).length+1);
+    adjIds.push(adjId);
+    db.adjustments.push({id:adjId,dt:dt,item:r.it.name,qty:r.counted,countRef:ref,
       reason:s.note||T('جرد فعلي','Physical count')});
     if(typeof stockPostMove==='function')
       stockPostMove({dt:dt,type:T('تسوية جرد','Stock count'),item:r.it.name,wh:r.it.wh,
@@ -80,7 +83,10 @@ function scPost(){
                          {acc:ACC.inv,dr:0,cr:shortVal,desc:T('عجز جرد','Count shortage')});
   if(overVal)lines.push({acc:ACC.inv,dr:overVal,cr:0,desc:T('زيادة جرد','Count surplus')},
                         {acc:acc,dr:0,cr:overVal,desc:T('زيادة جرد','Count surplus')});
-  const entry=postJE(dt,ref,T('تسوية جرد مخزون','Stock count adjustment')+' - '+ref,lines,ref);
+  /* doc = معرّف سجل الجرد (ADJ-n) مش رقم العرض SC-n — الربط بالعرض هو اللي
+     كان بيخلي القيد يتوه. الـref فضل SC-n للعرض بس */
+  const entry=postJE(dt,ref,T('تسوية جرد مخزون','Stock count adjustment')+' - '+ref,lines,adjIds[0]||ref);
+  entry.countIds=adjIds;
   if(typeof log==='function')log(T('ترحيل جرد ','Posted stock count ')+ref);
   try{save()}catch(e){}
   window.__scLast={ref:ref,entry:entry.id,net:Math.round(t.net*100)/100,lines:rows.length,dt:dt};

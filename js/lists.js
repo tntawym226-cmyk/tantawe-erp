@@ -536,7 +536,7 @@ function reversePostedEntry(rec,label){
   /* الدالة الموحّدة الأول: بتدوّر بالـdoc وبالـref وبأي قيد مربوط بالسجل */
   try{
     if(typeof reverseDocEntries==='function'&&rec&&rec.id){
-      const n=reverseDocEntries(rec.id,rec.no,label);
+      const n=reverseDocEntries(rec.id,rec.no||rec.countRef,label);
       if(n)return {id:'REV-'+rec.id,count:n};
     }
   }catch(e){}
