@@ -26,6 +26,20 @@ const ACC_MAP_LABELS={
   expense:['المصروفات الافتراضي','Default expense'], revenue:['الإيرادات الافتراضي','Default revenue']
 };
 function accKids(code){return (db.coa||[]).filter(a=>a.parent===code)}
+/* التكلفة بتتعرف بالكود الأول والاسم fallback: العميل بيغيّر اسم الحساب
+   («تكلفة البضاعة المباعة») والكود ثابت، فقائمة الدخل مايقعش */
+const COGS_CODES=['5101'];
+const COGS_NAMES=['تكلفة المشتريات','فروق جرد المخزون'];
+function isCogsAcc(a){
+  if(!a)return false;
+  if(a.code&&COGS_CODES.indexOf(String(a.code))>=0)return true;
+  return COGS_NAMES.indexOf(String(a.name||''))>=0;
+}
+function isCogsName(name){
+  const a=(db.coa||[]).find(x=>x.name===name);
+  if(a)return isCogsAcc(a);
+  return COGS_NAMES.indexOf(String(name||''))>=0;
+}
 /* only a leaf account may be posted to: a parent is a summary, not a destination */
 function accPostable(types){
   const want=types&&types.length?types:null;

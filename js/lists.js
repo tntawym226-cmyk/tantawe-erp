@@ -36,6 +36,8 @@ function cellText(f,row){
   if(v===undefined||v===null||v==='')return '';
   if(f.t=='b')return v?'✓':'';
   if(f.t=='n'||f.t=='c'){
+    /* عمود فلوس بيطلع بعملته زي باقي الجداول، والكميات بأرقام صحيحة */
+    if(f.money)return money2(v);
     const isQty=/_custs|qty|days|min|lifeYears|copies|rate|comm|disc|sessionMin|minPwd|taxRate|insRate|otRate|lowStock|workDays/i.test(f.k);
     return isQty?fmtNum(v,v%1?2:0):fmtNum(v);
   }

@@ -388,9 +388,9 @@ pnlView=function(B,tb){
   const fy=lfFiscalYear(); const st=window.__pnl||(window.__pnl={from:fy.from,to:fy.to});
   const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to).net})).filter(x=>Math.abs(x.v)>0.01);
   const allExp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to).net})).filter(x=>Math.abs(x.v)>0.01);
-  const COGS_NAMES=['تكلفة المشتريات','فروق جرد المخزون'];
-  const cogs=allExp.filter(x=>COGS_NAMES.includes(x.a.name));
-  const opex=allExp.filter(x=>!COGS_NAMES.includes(x.a.name));
+  const isCogs=x=>(typeof isCogsAcc==='function'?isCogsAcc(x.a):['تكلفة المشتريات','فروق جرد المخزون'].indexOf(x.a.name)>=0);
+  const cogs=allExp.filter(isCogs);
+  const opex=allExp.filter(x=>!isCogs(x));
   const sumv=a=>a.reduce((s,x)=>s+x.v,0);
   const tr=sumv(rev),tc=sumv(cogs),to=sumv(opex),gross=tr-tc,net=gross-to;
   const line=x=>`<tr><td>${esc2(L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`;

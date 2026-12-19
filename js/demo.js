@@ -163,8 +163,8 @@ function demoData(){
   ];
   d.revVouchers=[{dt:D(22),revType:'إيراد خدمات وفحص',chan:'الخزينة الرئيسية',amt:3500,desc:'خدمة تركيب لوحة توزيع'}];
   /* السندات في الديمو ليها أرقام زي اللي المستخدم هيعملها، مش «—» في عمود الرقم */
-  d.expVouchers.forEach((v,i)=>{ v.id='EV-'+(1001+i) });
-  d.revVouchers.forEach((v,i)=>{ v.id='RV-'+(1001+i) });
+  d.expVouchers.forEach((v,i)=>{ v.id='EV-'+(1001+i); if(!v.acc){const et=(d.expenseTypes||[]).find(x=>x.name===v.expType); v.acc=et?et.acc:'مصاريف عمومية وإدارية'} });
+  d.revVouchers.forEach((v,i)=>{ v.id='RV-'+(1001+i); if(!v.acc){const rt=(d.revenueTypes||[]).find(x=>x.name===v.revType); v.acc=rt?rt.acc:'إيرادات المبيعات'} });
   d.logs=[{msg:'نسخة تجريبية — بيانات وهمية للعرض فقط'}];
   d.audit=[];
   d.aiNotes=[];
