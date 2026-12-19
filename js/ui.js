@@ -111,10 +111,12 @@ function hideForbiddenWrites(root){
   });
   return n;
 }
+/* صيغة واحدة للشارة في كل التقارير: «مطابق» أو «فرق: المبلغ»، والتفصيل
+   (مع الأستاذ / لصافي الربح / الأصول = الالتزامات + الملكية) في tooltip */
 function tieBadge(ok,diff,what){
-  const w=what?(' · '+what):'';
-  return ok?badge(T('مطابق','Ties')+w,'ok')
-           :badge(T('فرق: ','Diff: ')+money2(Math.abs(+diff||0))+w,'warn');
+  const txt=ok?T('مطابق','Ties'):T('فرق: ','Diff: ')+money2(Math.abs(+diff||0));
+  const el=ok?badge(txt,'ok'):badge(txt,'warn');
+  return what?('<span title="'+esc2(String(what))+'">'+el+'</span>'):el;
 }
 function guardWrite(action,mid){
   /* الحساب: تجربة خلصت ومش مفعّل = مفيش كتابة (القراءة والتصدير شغالين) */
@@ -200,8 +202,8 @@ const RARE_TABS={
   hr:['dp','sh','lvapp','av','pb','co','in','reg','run','slip'],
   cmp:['fy','pd','cur','ug'],
   crm:['lost'],
-  rep:['dyn','bal'],
-  sys:['stypes','company','sinv','sui','shr','stax','sprint','ssec','sloc','logs','bk','cfields']
+  rep:['stmtC','stmtV','r7','r_cf','r_ledger','r_vatr','r_farg','r_fadep','r_fanbv','dyn','bal'],
+  sys:['sprint','logs','bk','cfields','billing','lic','effperm','prdes','sloc']
 };
 const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',shop:'box2',
   crm:'flag',dir:'book',hr:'users',cal:'clock',rep:'chart',cmp:'building',sys:'settings'};

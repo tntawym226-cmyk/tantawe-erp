@@ -28,7 +28,9 @@
        (لسه موصولة، كليك واحد) واللي بتتلمس فعلاً بيفضل في الشريط */
     try{
       if(typeof RARE_TABS!=='undefined'){
-        RARE_TABS.sys=(RARE_TABS.sys||[]).concat(['ptree','effperm','prdes','billing','lic','sprint','ssec','logs','bk','cfields','brand','accmap']);
+        /* «المزيد» للنادر فعلًا: الطباعة والاشتراك والنسخ والسجل. الهوية والأمان
+           وشجرة الصلاحيات وإعدادات الحسابات بقت في الشريط — محمد بيدوّر عليها */
+        RARE_TABS.sys=(RARE_TABS.sys||[]).concat(['effperm','prdes','billing','lic','sprint','logs','bk','cfields','sui','accmap']);
         RARE_TABS.sys=Array.from(new Set(RARE_TABS.sys));
       }
     }catch(e){}

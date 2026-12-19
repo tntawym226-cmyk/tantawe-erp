@@ -38,7 +38,10 @@ const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toL
 const SLUG_TK=CLIENT_SLUG?('c:'+CLIENT_SLUG):'';
 const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports'.split(' ');
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
-function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'DD/MM/YYYY',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash',slipShowPrices:false}};
+function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'DD/MM/YYYY',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash',slipShowPrices:false,
+    /* الحقول دي كانت بتظهر فاضية في الإعدادات: كل واحد بياخد قيمة حقيقية
+       مطابقة للسلوك اللي كان بيحصل لما يكون فاضي (fallback) */
+    revAcc:'إيرادات المبيعات',expAcc:'تكلفة المشتريات',maxDisc:10,defWh:'المخزن الرئيسي'}};
 COLL.forEach(c=>d[c]=[]);
  /* a brand-new book must already carry the structures the ledger writes into,
     otherwise the first confirmation crashes on db.docs being undefined */
