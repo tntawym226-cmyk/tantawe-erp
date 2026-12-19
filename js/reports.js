@@ -93,7 +93,7 @@ function glView(B,tb){
         <select class="select" onchange="glSet('acc',this.value)">${(db.coa||[]).filter(a=>a.parent).map(a=>`<option ${a.name===st.acc?'selected':''}>${esc2(a.name)}</option>`).join('')}</select></div>
       <div class="field" style="max-width:170px"><label>${T('من','From')}</label><input class="inp date-mask" type="text" value="${st.from}" onchange="glSet('from',this.value)"></div>
       <div class="field" style="max-width:170px"><label>${T('إلى','To')}</label><input class="inp date-mask" type="text" value="${st.to}" onchange="glSet('to',this.value)"></div>
-      <span class="sp"></span><button class="btn sec sm" onclick="exportReport('gl')">${icon('download')} ${T('تصدير','Export')}</button>
+      <span class="sp"></span>
     </div></div>
     <div class="table-wrap" style="border:0">
       <table class="tbl stmt" data-tab="stmt"><thead><tr><th class="s-date">${T('التاريخ','Date')}</th><th class="s-doc">${T('المستند','Document')}</th><th class="s-desc">${T('البيان','Description')}</th>
@@ -204,7 +204,7 @@ function agingView(B,tb){
   B.innerHTML=`${pageHead(T('أعمار الديون','Aging report'),T('المستحق على كل طرف موزع على فترات التأخير.','What each party owes, split by how late it is.'),
     `<div class="chipset"><button class="chip ${side==='sales'?'on':''}" onclick="ageSet('sales')">${T('عملاء','Customers')}</button>
      <button class="chip ${side==='purchase'?'on':''}" onclick="ageSet('purchase')">${T('موردون','Suppliers')}</button></div>
-     <button class="btn sec" onclick="exportReport('age')">${icon('download')} ${T('تصدير','Export')}</button>`,'clock')}
+     `,'clock')}
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الطرف','Party')}</th><th style="text-align:end">0-30</th><th style="text-align:end">31-60</th>
       <th style="text-align:end">61-90</th><th style="text-align:end">+90</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
@@ -257,8 +257,7 @@ function statementView(B,tb,side){
   const show=prior.length?[headRow].concat(rows):rows;
   B.innerHTML=`${pageHead(L(tb.title),T('كشف حساب بالفترة والرصيد الافتتاحي والرصيد الجاري مع كل مستند ودفعة.','A statement for a period, with the opening balance and a running balance on every document and payment.'),
     `<button class="btn sec" onclick="exportReport('${side==='cust'?'stmtC':'stmtV'}')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
-     <button class="btn sec" onclick="printStatement('${side}')">${icon('print')} ${T('طباعة','Print')}</button>
-     <button class="btn sec" onclick="exportReport('stmt')">${icon('download')} ${T('تصدير','Export')}</button>`,side==='sales'?'users':'truck')}
+     <button class="btn sec" onclick="printStatement('${side}')">${icon('print')} ${T('طباعة','Print')}</button>`,side==='sales'?'users':'truck')}
   <div class="card"><div class="form-grid">
     <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')}</label>
       <select class="select" onchange="stmtSet('${side}',this.value)">${(side==='sales'?db.customers:db.vendors).map(x=>`<option ${x.name===partner?'selected':''}>${esc2(x.name)}</option>`).join('')}</select></div>
