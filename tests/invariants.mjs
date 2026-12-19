@@ -584,7 +584,7 @@ const CHECKS = [
     }
     const allHaveBtn=(function(){let t=0,w=0;document.querySelectorAll('input.date-mask').forEach(i=>{t++;if(i.parentElement.querySelector('.df-btn'))w++});return t>0&&t===w})();
     const ok = native===0 && masked>0 && type==='text' && shown.length===10 && shown.charAt(2)==='/' && shown.charAt(5)==='/'
-      && iso0===(typeof today==='function'?today():iso0) && badShown==='31/02/2026' && badIso==='' && badErr
+      && iso0===((typeof today==='function')?today():'NO-TODAY-FN') && badShown==='31/02/2026' && badIso==='' && badErr
       && goodShown==='18/12/2026' && goodIso==='2026-12-18' && pickerOk && allHaveBtn;
     return {ok, measured:'أصلي='+native+' · بقناع='+masked+' · النوع='+type+' · معروض='+shown+' · ISO='+iso0
       +' · 31/02→ISO="'+badIso+'" أحمر='+badErr+' · 18/12→'+goodIso
