@@ -307,6 +307,7 @@ function screenPrint(el){
 }
 
 function render(){
+  try{document.body.classList.toggle('dense',!!(S()&&S().denseRows))}catch(e){}
   const m=MODS.find(x=>x.id==view.m), tb=m&&m.tabs.find(x=>x.id==view.t);
   try{ if(m&&tb&&tb.id)repTouch(m.id,tb) }catch(e){}
   const cr=$1('#crumb');

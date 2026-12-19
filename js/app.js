@@ -509,27 +509,38 @@ const MODS=[
 {id:'sys',name:'الإعدادات',icon:'⚙️',color:'#0f172a',sub:'تحكم في كل جزء من النظام',tabs:[]}];
 
 /* ---------- الإعدادات الموسعة ---------- */
+/* قوايم الاختيار: العملة والمخزن والحساب والوحدة كلها اختيار من بيانات حقيقية */
+const CURRENCIES=['ج.م','ر.س','د.إ','د.ك','ر.ق','د.ب','ر.ع','د.أ','$','€','£','د.ت','د.ل','د.ج','ر.م','ل.س','ر.ي'];
+const BASECURRENCIES=['الجنيه المصري (EGP)','الريال السعودي (SAR)','الدرهم الإماراتي (AED)','الدينار الكويتي (KWD)','الريال القطري (QAR)','الدينار البحريني (BHD)','الريال العماني (OMR)','الدينار الأردني (JOD)','الدولار الأمريكي (USD)','اليورو (EUR)','الجنيه الإسترليني (GBP)','الدينار التونسي (TND)','الدينار الليبي (LYD)','الدرهم المغربي (MAD)','الدينار الجزائري (DZD)'];
+const UNITS=['قطعة','كرتونة','كجم','طن','متر','متر مربع','لتر','علبة','شيكارة','ساعة','يوم'];
+const MONTHS=['1 - يناير','2 - فبراير','3 - مارس','4 - أبريل','5 - مايو','6 - يونيو','7 - يوليو','8 - أغسطس','9 - سبتمبر','10 - أكتوبر','11 - نوفمبر','12 - ديسمبر'];
+const TZS=['إفريقيا/القاهرة','آسيا/الرياض','آسيا/دبي','آسيا/الكويت','آسيا/الدوحة','أفريقيا/الخرطوم','أفريقيا/طرابلس','أفريقيا/تونس','أفريقيا/الجزائر','أفريقيا/الدار البيضاء','أوروبا/لندن','UTC'];
+/* الافتراضيات اللي الكود بيمشي عليها لو الخانة لسه مااتظبطتش — بتتعرض بدل ما تفتح فاضية */
+const SETDEF={lockAfter:5,pwdDays:0,sessionMin:60,minPwd:6,copies:1,marginMm:12,logoMm:18,taxRate:14,fxRate:1,decimals:2};
 const SET=[
 {id:'general',title:'الإعدادات العامة',icon:'🎛️',f:[
- t('currency','رمز العملة المعروضة'),
- s('dateFmt','صيغة التاريخ',['DD/MM/YYYY','YYYY-MM-DD']),
- d('fyStart','بداية السنة المالية'),
- s('decimals','عدد الخانات العشرية',['0','1','2','3','4']),
- r('defWh','المخزن الافتراضي',WH),
- r('defSalesAcc','حساب المبيعات الافتراضي',CO),
- r('defPurAcc','حساب المشتريات الافتراضي',CO),
- r('defTaxAcc','حساب الضريبة الافتراضي',CO),
- t('unit','الوحدة الافتراضية','قطعة'),
- t('baseCur','العملة الأساسية'),
- n('fxRate','سعر الصرف مقابل الجنيه',1),
- t('invFooter','ملاحظة أسفل المستندات'),
- b('confirmSave','تأكيد منبثق عند حفظ أي مستند')]},
+ {k:'currency',l:'رمز العملة المعروضة',t:'cur'},
+ {k:'baseCur',l:'العملة الأساسية',t:'s',o:BASECURRENCIES},
+ {k:'decimals',l:'عدد الخانات العشرية',t:'s',o:['0','1','2','3','4']},
+ {k:'fxRate',l:'سعر الصرف مقابل الجنيه',t:'num',min:0,step:'any'},
+ {k:'fyStart',l:'أول يوم في السنة المالية',t:'d'},
+ {k:'defWh',l:'المخزن الافتراضي',t:'wh'},
+ {k:'defSalesAcc',l:'حساب المبيعات الافتراضي',t:'acc',types:['إيرادات'],map:'sales'},
+ {k:'defPurAcc',l:'حساب المشتريات الافتراضي',t:'acc',types:['مصروفات'],map:'purchase'},
+ {k:'defTaxAcc',l:'حساب الضريبة الافتراضي',t:'acc',types:['التزامات'],map:'vatOut'},
+ {k:'unit',l:'الوحدة الافتراضية',t:'s',o:UNITS},
+ {k:'invFooter',l:'ملاحظة أسفل المستندات',t:'t'},
+ {k:'confirmSave','l':'تأكيد منبثق عند حفظ أي مستند',t:'b'}]},
 {id:'stypes',title:'أنواع المصروفات والإيرادات',icon:'🏷️',f:[],customSettings:typesSettingsView},
-{id:'sacc',title:'إعدادات الحسابات',icon:'🧮',f:[r('revAcc','حساب الإيرادات الافتراضي',CO),r('expAcc','حساب المصروفات الافتراضي',CO),b('autoJournal','قيد تلقائي مع الفواتير'),t('fyStart','بداية السنة المالية (شهر)')]},
+{id:'sacc',title:'إعدادات الحسابات',icon:'🧮',f:[r('revAcc','حساب الإيرادات الافتراضي',CO),r('expAcc','حساب المصروفات الافتراضي',CO),b('autoJournal','قيد تلقائي مع الفواتير'),d('fyStart','أول يوم في السنة المالية')]},
 {id:'ssales',title:'إعدادات المبيعات',icon:'🛒',f:[s('salesPay','طريقة الدفع الافتراضية',['آجل','نقدي','تحويل بنكي']),n('maxDisc','أقصى خصم مسموح %'),b('lockPrice','منع تعديل سعر البيع'),b('creditCheck','منع البيع عند تجاوز حد الائتمان'),b('autoInvMove','توليد إذن المخزن (صرف/إضافة) تلقائياً مع الفاتورة')]},
 {id:'spur',title:'إعدادات المشتريات',icon:'📦',f:[r('purWh','المخزن الافتراضي',WH),b('purStock','إضافة الكمية للمخزون تلقائياً')]},
 {id:'sinv',title:'إعدادات المخازن',icon:'🏬',f:[b('allowNeg','السماح بالبيع بالسالب'),b('trackMoves','تسجيل حركة الأصناف'),n('lowStock','حد التنبيه الافتراضي للمخزون'),b('lowAlert','تنبيه عند نقص الأصناف')]},
-{id:'sui',title:'التحكم في العرض والأعمدة',icon:'👁️',f:[b('showDiscCol','إظهار عمود الخصم في الجدول والطباعة'),b('showTaxCol','إظهار قيمة الضريبة منفصلة')]},
+{id:'sui',title:'التحكم في العرض والأعمدة',icon:'👁️',f:[
+ b('showDiscCol','إظهار عمود الخصم في الجدول والطباعة'),
+ b('showTaxCol','إظهار قيمة الضريبة منفصلة'),
+ b('slipShowPrices','إظهار الأسعار في أذون المخزن'),
+ b('denseRows','صفوف مضغوطة في الجداول (تشوف صفوف أكتر على الشاشة)')]},
 {id:'shr',title:'إعدادات الموارد البشرية',icon:'👥',f:[n('workDays','أيام العمل في الشهر'),n('insRate','نسبة التأمينات %'),n('otRate','معدل الإضافي'),b('hrAdj','احتساب السلف والخصومات في المسير')]},
 /* شاشة الضرائب ليها رسم مخصص (taxSettingsView) — الجدول اللي بيوريك أثر النسبة */
 {id:'stax',title:'إعدادات الضرائب',icon:'％',f:[n('taxRate','نسبة ضريبة القيمة المضافة %'),b('taxIncl','الأسعار شاملة الضريبة')]},
@@ -552,7 +563,11 @@ const SET=[
  n('pwdDays','صلاحية كلمة المرور (يوم)',0),
  b('loginLog','تسجيل كل عملية دخول في سجل العمليات'),
  b('singleSession','منع تسجيل الدخول من أكتر من جهاز')]},
-{id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[s('lang','اللغة',['العربية (RTL)']),t('tz','المنطقة الزمنية'),s('dateFmt','صيغة التاريخ',['YYYY-MM-DD','DD/MM/YYYY'])]}];
+{id:'sloc',title:'اللغة والتوقيت',icon:'🌐',f:[
+ {k:'lang',l:'اللغة',t:'s',o:['العربية (RTL)']},
+ {k:'tz',l:'المنطقة الزمنية',t:'s',o:TZS},
+ {k:'dateFmt',l:'صيغة التاريخ',t:'s',o:['DD/MM/YYYY','YYYY-MM-DD']},
+ {k:'timeFmt',l:'صيغة الوقت',t:'s',o:['12 ساعة (ص/م)','24 ساعة']}]}];
 function b(k,l){return{k,l,t:'b'}}
 /* كل مجموعة إعدادات ليها باب واحد. المجموعات اللي ليها شاشة جوه الموديول
    بتاعها (المبيعات، المشتريات، الحسابات) متتكررش في الإعدادات، عشان
@@ -1128,13 +1143,45 @@ function setView(B,tb){
     B.innerHTML='<div class="card"><h3>'+esc2(tb.title)+'</h3><p class="sub">الشاشة دي مش متظبطة على مجموعة إعدادات.</p></div>';return
   }
   const hint=k=>SET_HINTS[k]?'<div class="set-hint">'+SET_HINTS[k]+'</div>':'';
+  /* كل خانة اختيار بقت اختيار حقيقي من بيانات الحساب: عملة، مخزن، حساب، وحدة، شهر.
+     مفيش خانة مرجع بتقبل نص حر — الشاشة بتمنع الكتابة اللي مش موجودة في الدفاتر. */
+  const curOf=k=>{
+    const v=S()[k];
+    if(v!==undefined&&v!==null&&v!=='')return v;
+    if(k==='fyStart')return String(today()).slice(0,4)+'-01-01';   /* أول يوم في السنة الحالية */
+    return SETDEF[k]!==undefined?SETDEF[k]:'';
+  };
+  const optsOf=f=>{
+    const v=String(curOf(f.k));
+    const list=(f.o||[]).slice();
+    if(v&&list.indexOf(v)<0)list.unshift(v);   /* القيمة الحالية مش في القايمة: تفضل معروضة ومختارة */
+    return list;
+  };
+  const selBox=(f,list,extra)=>{
+    const v=String(curOf(f.k));
+    return '<div class="set-field"><label>'+esc(L(f.l))+'</label><select id="s_'+f.k+'" class="inp">'+
+      (extra||'')+list.map(o=>'<option value="'+esc2(o)+'" '+(String(o)===v?'selected':'')+'>'+esc2(o)+'</option>').join('')+
+      '</select>'+hint(f.k)+'</div>';
+  };
   const cell=f=>{
-    if(f.t=='b')return '<div class="set-cell"><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'>'+esc(f.l)+'</label>'+hint(f.k)+'</div>';
-    if(f.t=='d'){const dv=String(S()[f.k]||'');return '<div class="set-cell"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
-    /* الخانة الفاضية كانت بتتعرض فاضية رغم إن ليها افتراضي شغال في الكود
-       (قفل الحساب ٥، صلاحية الباسورد ٠) — المستخدم كان بيفتكرها مش متظبطة */
-    const cur=(S()[f.k]===undefined||S()[f.k]===null)?(f.v!==undefined?f.v:''):S()[f.k];
-    return '<div class="set-cell">'+inp(f,tb,'s_',cur)+hint(f.k)+'</div>';
+    if(f.t=='b')return '<div class="set-field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'><span>'+esc(f.l)+'</span></label>'+hint(f.k)+'</div>';
+    if(f.t=='d'){const dv=String(curOf(f.k)||'');return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
+    if(f.t=='num')return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="number" step="'+(f.step||'any')+'" min="'+(f.min!==undefined?f.min:'')+'" max="'+(f.max!==undefined?f.max:'')+'" class="inp" value="'+esc(curOf(f.k))+'"></div>'+hint(f.k);
+    if(f.t=='acc'){
+      const opts=(typeof accPickerOptions==='function'?accPickerOptions(f.types||[]):[]);
+      const list=opts.map(o=>o.code+' · '+o.value);
+      const wantName=f.map?(typeof accFor==='function'?accFor(f.map):''):String(curOf(f.k));
+      const hit=opts.find(o=>o.value===wantName);
+      const cur=hit?(hit.code+' · '+hit.value):(wantName||'');
+      const list2=list.indexOf(cur)<0&&cur?[cur].concat(list):list;
+      return '<div class="set-field"><label>'+esc(L(f.l))+'</label><select id="s_'+f.k+'" class="inp"><option value="">'+T('— اختار الحساب —','— pick the account —')+'</option>'+
+        list2.map(o=>'<option value="'+esc2(o)+'" '+(o===cur?'selected':'')+'>'+esc2(o)+'</option>').join('')+'</select>'+hint(f.k)+'</div>';
+    }
+    if(f.t=='wh'){const list=(db.warehouses||[]).map(w=>String(w.name||'')).filter(Boolean);return selBox(f,list)}
+    if(f.t=='cur')return selBox(f,f.o||CURRENCIES);
+    if(f.t=='s')return selBox(f,optsOf(f));
+    if(f.t=='month')return selBox(f,MONTHS);
+    return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp" value="'+esc(curOf(f.k))+'">'+hint(f.k)+'</div>';
   };
   let body='';
   if(SET_GROUPS[g.id]){
@@ -1142,15 +1189,42 @@ function setView(B,tb){
     body=SET_GROUPS[g.id].map(gr=>{
       const fs=g.f.filter(f=>gr.keys.indexOf(f.k)>=0);
       fs.forEach(f=>{used[f.k]=1});
-      return fs.length?'<div class="set-group"><h4>'+gr.title+'</h4><div class="grid">'+fs.map(cell).join('')+'</div></div>':'';
+      return fs.length?'<div class="set-group"><h4>'+gr.title+'</h4><div class="set-grid">'+fs.map(cell).join('')+'</div></div>':'';
     }).join('');
     const rest=g.f.filter(f=>!used[f.k]);
-    if(rest.length)body+='<div class="set-group"><h4>عام</h4><div class="grid">'+rest.map(cell).join('')+'</div></div>';
+    if(rest.length)body+='<div class="set-group"><h4>عام</h4><div class="set-grid">'+rest.map(cell).join('')+'</div></div>';
   }else{
-    body='<div class="grid">'+g.f.map(cell).join('')+'</div>';
+    body='<div class="set-grid">'+g.f.map(cell).join('')+'</div>';
   }
   B.innerHTML=`<div class="card"><h3>${iconOf(g.icon)} ${g.title}</h3><form id="sf">${body}<div class="set-actions"><button class="btn">حفظ الإعدادات</button></div></form></div>`;
-  $('#sf').onsubmit=e=>{e.preventDefault();g.f.forEach(f=>{const el=$('#s_'+f.k);if(!el)return;S()[f.k]=f.t=='b'?el.checked:f.t=='n'?+el.value:(f.t=='d'?(el.dataset.iso||''):el.value)});log('تعديل '+g.title);save();cname.textContent=S().name;alert('تم حفظ الإعدادات وتطبيقها')};
+  $('#sf').onsubmit=e=>{
+    e.preventDefault();
+    const bad=[];
+    g.f.forEach(f=>{
+      const el=$('#s_'+f.k); if(!el)return;
+      if(f.t=='b'){S()[f.k]=el.checked;return}
+      if(f.t=='d'){S()[f.k]=el.dataset.iso||'';return}
+      if(f.t=='n'||f.t=='num'){
+        let n=+el.value;
+        if(!Number.isFinite(n)){bad.push(L(f.l));return}
+        if(f.min!==undefined&&n<f.min)n=f.min;
+        if(f.max!==undefined&&n>f.max)n=f.max;
+        S()[f.k]=n;return;
+      }
+      if(f.t=='acc'){
+        const parts=String(el.value||'').split(' · ');
+        const name=parts.length>1?parts.slice(1).join(' · '):'';
+        if(f.map&&typeof accSet==='function'){ if(name)accSet(f.map,name); }
+        else S()[f.k]=name;
+        return;
+      }
+      S()[f.k]=el.value;
+    });
+    if(bad.length){toast(T('أرقام مش مظبوطة: ','Bad numbers: ')+bad.join(' · '),'bad');return}
+    log('تعديل '+g.title);save();
+    if(cname)cname.textContent=S().name;
+    toast(T('اتحفظ','Saved'),'ok');render();
+  };
 }
 
 /* ---------- إعدادات أنواع المصروفات والإيرادات ---------- */

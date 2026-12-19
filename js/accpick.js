@@ -55,8 +55,8 @@ function accMapDefaults(){
       ar:find('أصول','العملاء'), ap:find('التزامات','الموردون'),
       vatOut:find('التزامات','ضريبة القيمة المضافة'), vatIn:find('التزامات','ضريبة القيمة المضافة'),
       cash:find('أصول','الخزينة'), stockAdj:'', depExpense:'', depAccum:'', retained:'', fx:'', discount:'',
-      sales:find('إيرادات','إيرادات المبيعات'), purchase:find('مصروفات','المشتريات'),
-      expense:find('مصروفات','مصروفات عمومية وإدارية'), revenue:find('إيرادات','إيرادات متنوعة وأرباح أخرى')
+      sales:find('إيرادات','إيرادات المبيعات'), purchase:pickExpense(/مشتريات/),
+      expense:pickExpense(/عمومية|إدارية/), revenue:find('إيرادات','إيرادات متنوعة وأرباح أخرى')
     };
     try{save()}catch(e){}
   }
@@ -65,6 +65,13 @@ function accMapDefaults(){
 }
 /* تكلفة المبيعات: الافتراضي القديم كان بياخد أول حساب مصروفات مش اسمه «تكلفة»،
    فكانت تكلفة البضاعة المبيعة تترحل على «الرواتب والأجور». الأولوية لحساب تكلفة. */
+/* حساب مصروف افتراضي بمطابقة اسم — الأسماء في الشجرة «مصاريف» مش «مصروفات»،
+   والمطابقة الحرفية كانت بتخلي الافتراضي يقع على أول حساب (الرواتب). */
+function pickExpense(re){
+  const pool=(db.coa||[]).filter(x=>x.type==='مصروفات'&&x.parent&&accKids(x.code).length===0);
+  const hit=pool.find(x=>re.test(x.name))||pool.find(x=>/عمومية|إدارية/.test(x.name))||pool.find(x=>!/تكلفة/.test(x.name))||pool[0];
+  return hit?hit.name:'';
+}
 function cogsDefault(){
   const pool=(db.coa||[]).filter(x=>x.type==='مصروفات'&&x.parent&&accKids(x.code).length===0);
   const pick=pool.find(x=>/تكلفة المبيعات/.test(x.name))||pool.find(x=>/تكلفة/.test(x.name))||pool[0];
@@ -76,6 +83,14 @@ function accMapFix(){
   db.accMapFix1=1;
   const cur=String(db.accMap.cogs||'');
   if(cur&&!/تكلفة/.test(cur)){ const v=cogsDefault(); if(v){db.accMap.cogs=v; try{save()}catch(e){}} }
+  /* الافتراضيات اللي وقعت على «الرواتب والأجور» بالغلط بتتصحح مرة واحدة */
+  ['purchase','expense'].forEach(k=>{
+    const v=String(db.accMap[k]||'');
+    if(/رواتب|أجور/.test(v)){
+      const better=(k==='purchase')?pickExpense(/مشتريات/):pickExpense(/عمومية|إدارية/);
+      if(better)db.accMap[k]=better;
+    }
+  });
 }
 function accFor(k){const m=accMapDefaults();return (m&&m[k])||''}
 /* الحساب اللي الترحيل بيمشي عليه فعلاً: من «ربط الحسابات» لو متظبط، وإلا الاسم

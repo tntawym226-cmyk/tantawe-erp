@@ -213,3 +213,18 @@ body.support{padding-top:38px}
   .set-group .grid{grid-template-columns:1fr}
   .set-hint{min-height:0}
 }
+
+/* ---------- شبكة واحدة لكل تابات الإعدادات ----------
+   قبل كده التابات اللي ليها مجموعات كانت عمودين واللي مالها مجموعات أربعة،
+   فكل تاب كان شكله مختلف. دلوقتي كلهم على نفس الشبكة: نفس عرض الحقل،
+   نفس ارتفاع الليبل فوقه، ونفس مكان زرار الحفظ. */
+.set-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:16px 18px}
+.set-grid .set-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.set-grid .set-field>label{display:block;font-size:12.2px;font-weight:700;min-height:18px}
+.set-grid .set-field .inp,.set-grid .set-field select,.set-grid .set-field .cmb{width:100%;box-sizing:border-box;height:42px}
+.set-grid .set-field .chk{min-height:42px;box-sizing:border-box}
+.set-grid .set-field .set-hint{min-height:2.4em}
+@media(max-width:1180px){.set-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.set-grid{grid-template-columns:1fr}}
+.set-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
+body.dense .tbl td,body.dense .tbl th{padding:5px 8px}
