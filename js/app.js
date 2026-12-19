@@ -804,7 +804,8 @@ const H={
    }
    if(!(amt>0))return false;
    const ch=r.chan||(typeof defaultChannel==='function'?defaultChannel():((db.channels||[])[0]||{}).name||'');
-   if(!ch){toast(T('مفيش خزينة تصرف منها السلفة — اعمل خزينة الأول','No cash account to pay the advance from - add one first'),'bad');return false}
+   if(!ch){toast(T('مفيش خزينة تصرف منها السلفة — اعمل خزينة الأول','No cash account to pay the advance from - add one first'),
+     'bad',{label:T('الخزائن والبنوك','Cash & banks'),fn:()=>{try{go('acc','ch')}catch(e){}}});return false}
    const chRec=(db.channels||[]).find(c=>c.name===ch);
    if(chRec&&amt>(+chRec.balance||0)+0.005&&!S().allowNeg){
      toast(T('رصيد ','Balance of ')+ch+T(' مش كفاية للسلفة',' is not enough for this advance'),'bad');return false;

@@ -245,8 +245,9 @@ function drawList(tb){
         <button title="${T('تفاصيل','Details')}" onclick="recordDetails('${tb.id}',${i})">${icon('eye')}</button>
         ${TRANSACTIONAL.has(tb.coll)?'':`<button title="${T('تعديل','Edit')}" onclick="openRecordForm('${tb.id}',${i})">${icon('edit')}</button>`}
         <button title="${T('طباعة','Print')}" onclick="printRow('${tb.id}',${i})">${icon('print')}</button>
-        <button title="${T('حذف','Delete')}" onclick="deleteRecord('${tb.id}',${i})">${icon('trash')}</button>
-        ${tb.coll==='advances'?`<button class="btn sec sm" onclick="deleteRecord('${tb.id}',${i})">${T('إلغاء السلفة','Void')}</button>`:''}
+        ${tb.coll==='advances'
+          ?`<button class="btn sec sm" onclick="deleteRecord('${tb.id}',${i})">${T('إلغاء السلفة','Void the advance')}</button>`
+          :`<button title="${T('حذف','Delete')}" onclick="deleteRecord('${tb.id}',${i})">${icon('trash')}</button>`}
       </td>
     </tr>`).join('')||`<tr><td colspan="${cols.length+3}">
       ${emptyState(T('لا توجد بيانات بعد','No records yet'),T('ابدأ بإضافة أول سجل من زر الإضافة فوق.','Add your first record with the button above.'),`<button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة سجل','Add record')}</button>`)}
@@ -447,7 +448,11 @@ function saveRecordForm(tbId,index){
     }
   }
   const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
-  if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
+  if(chf&&!row[chf.k]){
+    toast(T('مفيش خزينة تتحرك عليها الحركة دي — اعمل خزينة أو بنك الأول','No cash or bank account for this movement - add one first'),
+      'bad',{label:T('الخزائن والبنوك','Cash & banks'),fn:()=>{try{go('acc','ch')}catch(e){}}});
+    return;
+  }
   if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
   if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){toast(T('الخصم أعلى من الحد المسموح','Discount above the allowed maximum'),'bad');return}
   /* خزينة سالبة: ممنوع افتراضيًا، ولو الإعداد «السماح بالرصيد السالب» مفتوح
@@ -638,9 +643,11 @@ function deleteRecord(tbId,index){
     }
   }
   const posted=(db.journals||[]).some(j=>!j.reversalOf&&(j.ref===rec.id||j.doc===rec.id||j.ref===rec.no));
+  /* السلفة بتتلغي مش بتتحذف: نفس المسار، بس النص بيقول الحقيقة */
+  const voidAdv=tb.coll==='advances';
   if(posted&&TRANSACTIONAL.has(tb.coll)){
-    confirmDialog(T('السند مرحّل في الدفاتر','This record is posted'),
-      `${T('حذف','Delete')} <b>${esc2(rec.id||'#'+(index+1))}</b>؟ ${T('قيده هيتعكس بقيد عكسي ويفضل في السجل — مش هيتمسح.','Its entry will be reversed by a reversing entry that stays in the register — it will not be deleted.')}`,
+    confirmDialog(voidAdv?T('إلغاء السلفة','Void the advance'):T('السند مرحّل في الدفاتر','This record is posted'),
+      `${voidAdv?T('إلغاء','Void'):T('حذف','Delete')} <b>${esc2(rec.id||'#'+(index+1))}</b>؟ ${T('قيده هيتعكس بقيد عكسي ويفضل في السجل — مش هيتمسح.','Its entry will be reversed by a reversing entry that stays in the register — it will not be deleted.')}`,
       ()=>{
         const r=reversePostedEntry(rec,rec.id);
         db[tb.coll].splice(index,1);
@@ -648,7 +655,7 @@ function deleteRecord(tbId,index){
         log(T('حذف مع عكس القيد ','Deleted with a reversal ')+L(tb.title)+(rec.id?' '+rec.id:''));
         save();render();
         toast(r?T('اتحذف وقيده اتعكس','Deleted and its entry reversed'):T('اتحذف','Deleted'),'ok');
-      },T('احذف واعكس القيد','Delete and reverse'),'danger',T('رجوع','Back'));
+      },voidAdv?T('الغِ السلفة','Void the advance'):T('احذف واعكس القيد','Delete and reverse'),'danger',T('رجوع','Back'));
     return;
   }
   confirmDialog(T('حذف سجل','Delete record'),
