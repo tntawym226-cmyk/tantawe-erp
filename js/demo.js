@@ -162,6 +162,9 @@ function demoData(){
     {dt:D(7),expType:'دعاية وإعلان',chan:'محفظة إلكترونية',amt:2200,desc:'إعلان ممول'}
   ];
   d.revVouchers=[{dt:D(22),revType:'إيراد خدمات وفحص',chan:'الخزينة الرئيسية',amt:3500,desc:'خدمة تركيب لوحة توزيع'}];
+  /* السندات في الديمو ليها أرقام زي اللي المستخدم هيعملها، مش «—» في عمود الرقم */
+  d.expVouchers.forEach((v,i)=>{ v.id='EV-'+(1001+i) });
+  d.revVouchers.forEach((v,i)=>{ v.id='RV-'+(1001+i) });
   d.logs=[{msg:'نسخة تجريبية — بيانات وهمية للعرض فقط'}];
   d.audit=[];
   d.aiNotes=[];
