@@ -316,7 +316,7 @@ function repBuilderView(B,tb){
       <tbody>${out.rows.slice(0,200).map((r,ri)=>`<tr style="${(out.marks||[])[ri]==='sub'?'font-weight:800;background:rgba(5,150,105,.07)':''}">${r.map((v,i)=>`<td class="${out.cols[i]&&out.cols[i].type==='n'?'num':''}" style="${out.cols[i]&&out.cols[i].type==='n'?'text-align:end':''}">${esc2(typeof v==='number'?money(v):v)}</td>`).join('')}</tr>`).join('')
         ||`<tr><td colspan="${out.cols.length||1}" class="empty">${T('مفيش صفوف بالفلاتر دي','No rows with these filters')}</td></tr>`}</tbody>
       ${out.rows.length&&!((rep.group||[]).filter(Boolean).length)?'':
-        `<tfoot><tr>${out.cols.map((c,i)=>`<td class="${c.type==='n'?'num':''}"><b>${i===0?T('الإجمالي','Total'):(c.type==='n'?money(out.rows.reduce((a,r)=>a+(rptNum(r[i])||0),0)):'')}</b></td>`).join('')}</tr></tfoot>`}
+        `<tfoot><tr>${out.cols.map((c,i)=>`<td class="${c.type==='n'?'num':''}"><b>${i===0?T('الإجمالي','Total'):(c.type==='n'?money(out.rows.filter((r,ri)=>(out.marks||[])[ri]!=='sub').reduce((a,r)=>a+(rptNum(r[i])||0),0)):'')}</b></td>`).join('')}</tr></tfoot>`}
     </table></div>
     <div class="sub" style="font-size:12px;margin-top:8px">${out.totalRows} ${T('صف','rows')} → ${out.rows.length} ${T('بعد التجميع','grouped')}</div>`)}
   <div class="card"><div class="card-h"><h3>${T('إجراءات','Actions')}</h3></div>
@@ -371,7 +371,9 @@ function rptExport(){
   const {d,out}=rptCurrent();
   const per=rptPeriodRange(d.period);
   const cols=out.cols.map(c=>c.label);
-  const rows=rptTableRows(out).map(x=>x.cells);
+  /* الملف بأرقام خام (74442.00) مش منسّقة بعملة — عشان ينفع يتجمع في Excel */
+  const raw=v=>typeof v==='number'?Math.round(v*100)/100:v;
+  const rows=(out.rows||[]).map(r=>r.map(raw));
   /* سطر الإجمالي بينزل في الملف زي ما هو في الشاشة، وسطور فوق بتقول الملف ده إيه */
   const numIdx=out.cols.map((c,i)=>c.type==='n'?i:-1).filter(i=>i>=0);
   if(numIdx.length){
