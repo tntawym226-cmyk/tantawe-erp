@@ -2,7 +2,7 @@
    Lists & forms — the engine behind every register screen
    ============================================================ */
 const LSTATE={};
-const TRANSACTIONAL=new Set(['salesInvoices','purInvoices','collections','payments','expVouchers','revVouchers','journals','invMoves','transfers','adjustments','depreciations','payrolls','salesReturns','purReturns','creditNotes','purAddNotes','quotes','salesOrders','purQuotes','purOrders']);
+const TRANSACTIONAL=new Set(['salesInvoices','purInvoices','collections','payments','expVouchers','revVouchers','journals','invMoves','transfers','adjustments','depreciations','payrolls','salesReturns','purReturns','creditNotes','purAddNotes','quotes','salesOrders','purQuotes','purOrders','cheques','fixedAssets','expenseClaims','advances']);
 
 function lstate(id){
   if(!LSTATE[id])LSTATE[id]={q:'',sort:null,dir:1,page:1,size:20,f:{},from:'',to:'',status:'',party:''};

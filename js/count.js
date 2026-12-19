@@ -47,6 +47,25 @@ function scSet(i,v){
 }
 function scSetDate(v){scSheet().dt=v}
 function scSetNote(v){scSheet().note=v}
+/* آخر جرد مرحّل لسه مااتلغاش — بيتعرض عليه الإلغاء، والعكس بيتم بقيد عكسي */
+function scLastPosted(){
+  const js=(db.journals||[]).filter(j=>/^SC-/.test(String(j.ref||''))&&!j.reversalOf);
+  const done=new Set((db.journals||[]).filter(j=>j.reversalOf).map(j=>j.reversalOf));
+  return js.filter(j=>!done.has(j.id)).sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||'')))[0]||null;
+}
+function scCancelLast(){
+  const j=scLastPosted();
+  if(!j){toast(T('مفيش جرد مرحّل يتلغي','No posted count to void'),'warn');return}
+  if(typeof guardWrite==='function'&&!guardWrite('delete'))return;
+  confirmDialog(T('إلغاء جرد مرحّل','Void a posted count'),
+    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بقيمة','for')} ${money2((j.lines||[]).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل.','The original stays in the register.')}`,
+    ()=>{
+      const n=reverseDocEntries(null,j.ref,j.ref);
+      try{audit('reverse','stockCount',j.ref,[{k:'reverse',from:'',to:String(n)}])}catch(e){}
+      save();render();
+      toast(n?T('اتلغى الجرد وقيده اتعكس','The count is voided and its entry reversed'):T('مش قادر أعكس القيد','Could not reverse the entry'),n?'ok':'bad');
+    },T('الغِ الجرد','Void the count'),'danger',T('رجوع','Back'));
+}
 function scClear(){window.__scSheet={dt:today(),note:'',counted:{}};render()}
 function scFillAll(){
   const s=scSheet();
@@ -144,6 +163,7 @@ function stockCountSheetView(B){
     <div class="field"><label>${T('ملاحظة','Note')}</label><input class="inp" value="${esc2(s.note)}" placeholder="${T('تالف، فقد، خطأ تسجيل…','Damage, loss, counting error…')}" onchange="scSetNote(this.value)"></div>
     <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scFillAll()">${T('املا الكل بالرصيد المسجّل','Fill with recorded quantities')}</button></div>
     <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scClear()">${T('شيل الجرد','Clear the sheet')}</button></div>
+    ${scLastPosted()?`<div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scCancelLast()">${icon('arrow')} ${T('إلغاء آخر جرد مرحّل','Void the last posted count')}</button></div>`:''}
     <div class="field"><label>&nbsp;</label><button class="btn" onclick="scPost()">${icon('check')} ${T('ترحيل الجرد','Post the count')}</button></div>
   </div></div>
   <div class="card">
