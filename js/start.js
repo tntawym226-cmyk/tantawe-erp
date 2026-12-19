@@ -9,11 +9,13 @@
       var where=e.filename?(' '+String(e.filename).split('/').pop()+':'+e.lineno):'';
       try{console.error('[tantawe] where'+where)}catch(_){}
       if(one){var c=+one.getAttribute('data-n')+1;one.setAttribute('data-n',c);
-        var s=one.querySelector('.tx');if(s)s.textContent='حصل خطأ غير متوقع. جرب تاني، ولو اتكرر بلّغ الدعم. ('+c+')';
+        var s=one.querySelector('.tx');if(s)s.textContent='حصلت مشكلة وإحنا بننفّذ العملية. جرّب تاني، ولو اتكررت سجّل دخول تاني. ('+c+')';
         return;}
       var d=document.createElement('div');
       d.className='toast bad';d.id='__errToast';d.setAttribute('data-n','1');
-      d.innerHTML='<span class="tx">حصل خطأ غير متوقع. جرب تاني، ولو اتكرر بلّغ الدعم.</span>';
+      d.innerHTML='<span class="tx">حصلت مشكلة وإحنا بننفّذ العملية. جرّب تاني، ولو اتكررت سجّل دخول تاني.</span><button>تسجيل الدخول</button>';
+      var bb=d.querySelector('button');
+      if(bb)bb.onclick=function(){try{AUTH.open=true;AUTH.view='local';authRender()}catch(_){};if(d.parentNode)d.parentNode.removeChild(d)};
       host.appendChild(d);
       setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},6000);
     }catch(x){}

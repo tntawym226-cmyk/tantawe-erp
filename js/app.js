@@ -266,7 +266,9 @@ function writeRefused(wa){
   /* مفيش جلسة أصلاً = المستخدم خارج (بعد الخروج أو قبل الدخول): ده مش كتابة منه،
      فمفيش توست أحمر. الرفض نفسه بيفضل. */
   const signedOut=(wa.why==='no-session'||wa.why==='not-signed-in')&&!db.session;
-  if(!signedOut&&__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad')}catch(e){} }
+  /* رسالة تقول للمستخدم يعمل إيه، ومعاها زرار يوديه على شاشة الدخول على طول */
+  const act=(wa.why==='no-right')?null:{label:T('تسجيل الدخول','Sign in'),fn:()=>{try{AUTH.open=true;AUTH.view='local';authRender()}catch(e){}}};
+  if(!signedOut&&__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad',act)}catch(e){} }
   try{console.warn('[write refused]',wa)}catch(e){}
   try{audit('blocked','write',wa.why||'',[{k:'why',from:'',to:String(wa.why||'')}])}catch(e){}
   return false;
