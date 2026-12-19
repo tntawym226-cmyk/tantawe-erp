@@ -29,6 +29,9 @@ function postJE(dt,ref,desc,lines,doc){
   const kept=lines.filter(l=>l.dr||l.cr);
   kept.forEach(l=>{
     if(!l.acc)throw new Error('قيد بدون حساب: '+(desc||''));
+    /* الخزينة ليها حساب في الدليل: القيد عليه، مش على حساب جديد باسم الخزينة
+       (كان بيعمل حساب موازي 9024 لكل خزينة ويفرّق الأرصدة) */
+    try{ if(typeof channelAcc==='function'){const m=channelAcc(l.acc); if(m)l.acc=m} }catch(e){}
     if(!(db.coa||[]).some(x=>x.name===l.acc)){
       if(typeof ensureAcc==='function'&&typeof inferAccType==='function')ensureAcc(l.acc,inferAccType(l.acc),inferAccParent(l.acc),'');
     }

@@ -162,12 +162,24 @@ function pnlView(B,tb){
   window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...rev.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...exp.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),['صافي الربح',tr-te]]};
 }
 function pnlSet(k,v){window.__pnl[k]=v;render()}
+/* بعد إقفال سنة فيه قيد افتتاحي بيحمل أرصدة السنة اللي فاتت: لو المركز المالي
+   قرى الأستاذ تراكمي من الأول وضاف قيد الافتتاح تاني، كل رقم بيتضاعف والميزان
+   بيقول «مطابق» لأن الضعف في الطرفين. فبعد وجود قيد افتتاحي بنقرا من أول السنة */
+function bsStartFor(to){
+  const y=String(to||today()).slice(0,4);
+  const fys=db.fiscalYears||[];
+  const fy=fys.find(f=>String(f.name)===y)||fys.find(f=>f.st==='مفتوحة');
+  if(!fy)return '';
+  const open=(db.journals||[]).some(j=>String(j.ref||'')==='OPEN-'+String(fy.name));
+  return open?String(fy.from||'').slice(0,10):'';
+}
 function bsView(B,tb){
   const st=window.__bsR||(window.__bsR={to:''});
-  const get=t=>accByType(t).filter(a=>a.parent).map(a=>{const r=accTotalsRange(a.name,'',st.to);return {a,v:t==='أصول'?r.net:-r.net}});
+  const bsFrom=bsStartFor(st.to);
+  const get=t=>accByType(t).filter(a=>a.parent).map(a=>{const r=accTotalsRange(a.name,bsFrom,st.to);return {a,v:t==='أصول'?r.net:-r.net}});
   const assets=get('أصول'),liab=get('التزامات'),eq=get('حقوق ملكية');
   const ta=assets.reduce((s,x)=>s+x.v,0),tl=liab.reduce((s,x)=>s+x.v,0),te=eq.reduce((s,x)=>s+x.v,0);
-  const pl=(()=>{const rev=accByType('إيرادات').filter(a=>a.parent).reduce((s,a)=>s-accTotalsRange(a.name,'',st.to).net,0);
+  const pl=(()=>{const rev=accByType('إيرادات').filter(a=>a.parent).reduce((s,a)=>s-accTotalsRange(a.name,bsFrom,st.to).net,0);
     const exp=accByType('مصروفات').filter(a=>a.parent).reduce((s,a)=>s+accTotalsRange(a.name,'',st.to).net,0);return rev-exp})();
   const blk=(title,arr,total,cls)=>`<div class="card tight"><div class="card-h"><h3>${title}</h3></div>
     <table class="tbl"><tbody>${arr.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(typeof accLabel==='function'?accLabel(x.a):L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">—</td></tr>`}</tbody>

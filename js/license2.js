@@ -1,9 +1,11 @@
 /* ============================================================
    حساب العميل: التجربة ١٥ يوم والتفعيل المدفوع
    كل عميل ليه حساب واحد: اسم النشاط، صاحبه، تاريخ البدء، وحالة الاشتراك.
-   التجربة ١٥ يوم من تاريخ أول تشغيل. التفعيل بكود بيتملى مرة واحدة،
-   وبيحوّل الحساب لـ«مفعّل» بتاريخ انتهاء. المفتاح مشتمد على السيرفر:
-   نفس الكود بيتولد من اسم النشاط، فالكود الغلط بيترفض.
+   التجربة ١٥ يوم من تاريخ أول تشغيل. التفعيل بكود **موقّع**:
+   الكود فيه الخطة وتاريخ الانتهاء ورقم العميل وتوقيع ECDSA P-256.
+   البرنامج فيه **المفتاح العام بس** — المفتاح الخاص بيتحفظ عندنا بره الريبو،
+   فالنسخة المنسوخة مابتقدرش تولّد كود، والكود مايتزوّرش (أي تعديل في الحمولة
+   بيكسر التوقيع). التحقق أوفلاين بالكامل.
    ============================================================ */
 const TRIAL_LIC_DAYS=15;
 
@@ -13,12 +15,39 @@ function licHash(s){
   for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619) }
   return h>>>0;
 }
-/* كود التفعيل المتوقع لنشاط معيّن — بيتصدر من عندنا وقت البيع */
-function licKeyFor(name){
-  const h=licHash(name||'');
-  const a=(h%9000)+1000, b=(Math.floor(h/9000)%9000)+1000;
-  return 'TW-'+a+'-'+b;
+/* المفتاح العام (JWK) — المفتاح الخاص بيتحفظ عندنا بره الريبو، ومابينزلش للعميل
+   أبدًا. ده المفتاح اللي بيتحقق بيه بس؛ مابيولّدش أكواد. */
+const LIC_PUB={kty:'EC',crv:'P-256',
+  x:'pOYOPo2I508dLbpAH18chX_D_M2fC6bAxmzFDK9L_ZQ',
+  y:'NpNbnrWmpwsH09aPS8-MRX8_o4JQiyjAt8yYuj0yPrk'};
+function licB64d(str){
+  const s=String(str||'').replace(/-/g,'+').replace(/_/g,'/');
+  const pad=s+'='.repeat((4-s.length%4)%4);
+  const bin=atob(pad); const out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
 }
+/* كود التفعيل: TW1.<الحمولة>.<التوقيع> — الحمولة {t:العميل,p:الخطة,e:تاريخ الانتهاء} */
+async function licVerify(code){
+  const raw=String(code||'').trim().replace(/\s+/g,'');
+  const m=raw.match(/^TW1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
+  if(!m)return {ok:false,why:'format'};
+  let payload=null;
+  try{ payload=JSON.parse(new TextDecoder().decode(licB64d(m[1]))) }catch(e){ return {ok:false,why:'payload'} }
+  if(!payload||!payload.e||!payload.p)return {ok:false,why:'payload'};
+  try{
+    if(!(window.crypto&&crypto.subtle))return {ok:false,why:'nocrypto'};
+    const key=await crypto.subtle.importKey('jwk',LIC_PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    const sig=licB64d(m[2]);
+    const data=new TextEncoder().encode(m[1]);
+    const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,data);
+    if(!ok)return {ok:false,why:'signature'};
+    if(new Date(payload.e+'T23:59:59').getTime()<Date.now())return {ok:false,why:'expired',payload};
+    return {ok:true,payload};
+  }catch(e){ return {ok:false,why:'error'} }
+}
+/* للعرض في الديمو بس: مفيش توليد كود في نسخة العميل */
+function licKeyFor(){ return ''; }
 function licAccount(){
   db.license=db.license||{};
   const L=db.license;
@@ -34,7 +63,8 @@ function licAccount(){
 }
 function licDaysLeft(){
   const a=licAccount();
-  if(a.plan==='paid'&&a.paidUntil){
+  /* أي خطة غير «تجربة» معاها تاريخ انتهاء = مفعّل (pro، business، paid…) */
+  if(a.plan&&a.plan!=='trial'&&a.paidUntil){
     const left=Math.ceil((new Date(a.paidUntil).getTime()-Date.now())/86400000);
     return {paid:true,days:Math.max(0,left),until:a.paidUntil};
   }
@@ -43,16 +73,20 @@ function licDaysLeft(){
   return {paid:false,days:Math.max(0,Math.ceil((end-Date.now())/86400000)),
     until:new Date(end).toISOString(),startedAt:new Date(start).toISOString()};
 }
-function licActivate(code){
+async function licActivate(code){
   const a=licAccount();
-  const want=licKeyFor(a.name);
-  const got=String(code||'').trim().toUpperCase().replace(/\s+/g,'');
-  if(got!==want){
-    toast(T('الكود غلط — راجع الكود اللي وصلك','That key is not valid — check the one you were sent'),'bad');
+  const got=String(code||'').trim().replace(/\s+/g,'');
+  const v=await licVerify(got);
+  if(!v.ok){
+    const why=v.why==='expired'?T('الكود ده انتهت صلاحيته — اطلب كود جديد','This key has expired - ask for a new one')
+      :v.why==='nocrypto'?T('التفعيل محتاج اتصال آمن (https). افتح البرنامج من رابطه الرسمي.','Activation needs a secure connection (https). Open the program from its official link.')
+      :T('الكود غلط أو اتعدّل — راجع الكود اللي وصلك','That key is not valid or was altered - check the one you were sent');
+    toast(why,'bad');
     return false;
   }
-  a.plan='paid'; a.key=got; a.activatedAt=new Date().toISOString();
-  a.paidUntil=new Date(Date.now()+365*86400000).toISOString();
+  a.plan=v.payload.p||'paid'; a.key=got; a.activatedAt=new Date().toISOString();
+  a.paidUntil=new Date(v.payload.e+'T23:59:59').toISOString();
+  a.licPlan=v.payload.p||'paid'; a.licId=v.payload.t||'';
   try{save()}catch(e){}
   try{if(typeof auditLog==='function')auditLog('license.activate',a.name,1)}catch(e){}
   toast(T('اتفعّل الحساب','Account activated'),'ok');
@@ -72,7 +106,7 @@ function licBlocked(){
   const demoMode=(typeof DEMO!=='undefined'&&DEMO)&&!window.__licEnforceDemo;
   if(demoMode)return false;
   const a=licAccount();
-  if(a.plan==='paid'&&a.paidUntil&&new Date(a.paidUntil).getTime()>Date.now())return false;
+  if(a.plan&&a.plan!=='trial'&&a.paidUntil&&new Date(a.paidUntil).getTime()>Date.now())return false;
   const s=licDaysLeft();
   return !s.paid&&s.days<=0;
 }
@@ -104,7 +138,10 @@ function licPanel(){
              <input id="lic_key" class="inp" dir="ltr" placeholder="TW-0000-0000"></div>
            <button class="btn" onclick="licActivate(document.getElementById('lic_key').value)">${T('تفعيل','Activate')}</button>
          </div>
-         ${(typeof DEMO!=='undefined'&&DEMO)?`<div class="mtbl-hint" style="margin-top:6px">${T('للعرض بس: الكود المتوقع للنشاط ده','Demo only - the key for this business is')} <b class="mono" dir="ltr">${esc(licKeyFor(a.name))}</b></div>`:''}`}
+         <div class="mtbl-hint" style="margin-top:6px;line-height:1.8">
+           ${T('محتاج كود؟ كلّم صاحب النظام وابعت إثبات التحويل من شاشة «الاشتراك والدفع»، وهيوصلك كود التفعيل. الكود بيحدد الخطة وتاريخ الانتهاء، ومربوط بحسابك.',
+               'Need a key? Contact the system owner and send your transfer proof from the subscription screen; you will get an activation key. The key carries the plan and the end date and is tied to your account.')}
+         </div>`}
   </div>`;
 }
 
@@ -121,4 +158,56 @@ function licPanel(){
       try{ B.insertAdjacentHTML('beforeend', licPanel()) }catch(e){}
     };
   }catch(e){}
+})();
+
+
+/* ---------- إيقاف واضح بدل توست ----------
+   لما التجربة تخلص: شاشة كاملة تقول الحالة وإيه اللي لسه شغال وإزاي تدفع
+   وتاخد الكود — مش رسالة حمرا تطلع وتختفي. والقراءة والتصدير شغالين. */
+function licGateCheck(){
+  try{
+    if(typeof licBlocked!=='function'||typeof licDaysLeft!=='function')return;
+    const s=licDaysLeft();
+    /* تنبيه مرة واحدة في اليوم قبل ما تخلص */
+    if(!s.paid&&s.days>0&&s.days<=3){
+      const key='lic_warn_'+new Date().toISOString().slice(0,10);
+      try{ if(!localStorage.getItem(key)){ localStorage.setItem(key,'1');
+        toast(T('فاضل ','')+s.days+T(' يوم في التجربة — فعّل الحساب عشان الحفظ يفضل شغال.',' days of trial left - activate so saving keeps working.'),'bad',
+          {label:T('تفعيل الحساب','Activate'),fn:()=>{try{go('sys','lic')}catch(e){}}}); } }catch(e){}
+    }
+    if(!licBlocked())return;
+    if(window.__licGateShown)return;
+    window.__licGateShown=true;
+    if(typeof openModal!=='function')return;
+    const a=licAccount();
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px">${T('التجربة خلصت','The trial has ended')}</div>
+      <div>${T('البرنامج بيفتح وكل حاجة تتقرأ وتتصدّر زي ما هي. الحفظ بس واقف لحد التفعيل — بياناتك موجودة ومش هتضيع.',
+              'The program opens and everything stays readable and exportable. Only saving is paused until activation - your data is here and safe.')}</div>
+      <ol style="margin:10px 0;padding-inline-start:20px">
+        <li>${T('كلّم صاحب النظام واتفق على الخطة.','Contact the system owner and agree the plan.')}</li>
+        <li>${T('ابعت إثبات التحويل من شاشة «الاشتراك والدفع».','Send your transfer proof from the subscription screen.')}</li>
+        <li>${T('اكتب كود التفعيل هنا.','Enter the activation key here.')}</li>
+      </ol>
+      <div class="field" style="margin-top:6px"><label>${T('كود التفعيل','Activation key')}</label>
+        <input id="lic_gate_key" class="inp" dir="ltr" placeholder="TW1.xxxxx.yyyyy"></div>
+      <div class="mtbl-hint" style="margin-top:6px">${T('الحساب','Account')}: <b>${esc(a.name)}</b></div>
+    </div>`,{title:T('تفعيل الحساب','Activate the account'),width:600,
+      footer:`<button class="btn sec" onclick="closeModal()">${T('متابعة القراءة بس','Keep reading only')}</button>
+              <button class="btn" onclick="licGateActivate()">${T('تفعيل','Activate')}</button>`});
+  }catch(e){}
+}
+async function licGateActivate(){
+  const el=document.getElementById('lic_gate_key');
+  const ok=await licActivate(el?el.value:'');
+  if(ok){ try{closeModal()}catch(e){} }
+}
+(function(){
+  if(typeof boot!=='function')return;
+  const __licBoot=boot;
+  boot=function(){
+    const r=__licBoot.apply(this,arguments);
+    try{ setTimeout(()=>{try{licGateCheck()}catch(e){}},900) }catch(e){}
+    return r;
+  };
 })();
