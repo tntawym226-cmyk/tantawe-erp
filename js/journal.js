@@ -61,7 +61,7 @@ function jeView(B,tb){
           <th>${T('الحالة','Status')}</th><th></th></tr></thead>
         <tbody>
         ${rows.map(j=>{
-          const L=jeLinesOf(j), t=jeTotals(L), ok=Math.abs(t.diff)<0.005;
+          const L=jeLinesOf(j), t=jeTotals(L), ok=Math.abs(t.diff)<0.005, draft=j.status==='draft';
           return `<tr>
             <td class="mono">${esc2(j.id||'')}</td>
             <td class="mono">${fmtDate(j.dt)}</td>
@@ -70,8 +70,13 @@ function jeView(B,tb){
             <td style="text-align:center"><span class="badge">${L.length}</span></td>
             <td class="num" style="text-align:end">${money2(t.dr)}</td>
             <td class="num" style="text-align:end">${money2(t.cr)}</td>
-            <td>${ok?badge(T('متوازن','Balanced'),'ok'):badge(T('فرق ','Diff ')+money2(Math.abs(t.diff)),'bad')}</td>
-            <td class="act"><button title="${T('تفاصيل','Details')}" onclick="jeOpen('${esc2(j.id)}')">${icon('eye')}</button></td>
+            <td>${draft?badge(T('مسودة','Draft'),'warn'):badge(T('مُرحّل','Posted'),'ok')}
+                ${ok?'':badge(T('فرق ','Diff ')+money2(Math.abs(t.diff)),'bad')}</td>
+            <td class="act">
+              ${draft?`<button title="${T('تعديل','Edit')}" onclick="jeOpen('${esc2(j.id)}')">${icon('edit')}</button>
+                       <button title="${T('ترحيل','Post')}" ${ok?'':'disabled'} onclick="jePost('${esc2(j.id)}')">${icon('check')}</button>`
+                     :`<button title="${T('تفاصيل','Details')}" onclick="jeView2('${esc2(j.id)}')">${icon('eye')}</button>`}
+            </td>
           </tr>`}).join('')||`<tr><td colspan="9">${emptyState(T('مفيش قيود','No entries'))}</td></tr>`}
         </tbody>
         ${rows.length?`<tfoot><tr><td colspan="5">${rows.length} ${T('قيد','entries')}</td>
@@ -92,6 +97,7 @@ function jeNew(){
 }
 function jeOpen(id){
   const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
+  if(j.status&&j.status!=='draft'){ jeView2(id); return }   /* المُرحّل ميتعدلش */
   JE={id:j.id,dt:j.dt,desc:j.desc||'',ref:j.ref||'',lines:JSON.parse(JSON.stringify(jeLinesOf(j)))};
   JE_ERR='';
   jePaint();
@@ -108,7 +114,8 @@ function jePaint(){
     <p>${T('كل سطر على حساب واحد: مدين أو دائن. المجموع لازم يتساوى عشان الحفظ يتفتح.','One account per line, debit or credit. The totals must balance before saving.')}</p>
   </div><div class="ph-a">
     <button class="btn sec" onclick="jeBack()">${T('رجوع','Back')}</button>
-    <button class="btn" id="jeSave" ${ok?'':'disabled'} onclick="jeSave()">${icon('check')} ${T('حفظ القيد','Save entry')}</button>
+    <button class="btn sec" onclick="jeSaveDraft()">${T('حفظ كمسودة','Save draft')}</button>
+    <button class="btn" id="jeSave" ${ok?'':'disabled'} onclick="jeSave()">${icon('check')} ${T('ترحيل القيد','Post entry')}</button>
   </div></div>
 
   <div class="card">
@@ -163,8 +170,8 @@ function jePaint(){
     </div>
   </div>
   <div class="ai-note" id="je_note" style="margin-top:10px;padding:10px 12px;border-radius:10px;background:${ok?'rgba(63,224,164,.07)':'rgba(255,107,107,.08)'};border:1px solid ${ok?'rgba(63,224,164,.22)':'rgba(255,107,107,.28)'};color:var(--ink-2);font-size:12.6px">
-    ${ok?T('القيد متوازن — تقدر تحفظه.','Balanced — you can save it.')
-       :T('الحفظ مقفول لحد ما مجموع المدين يساوي مجموع الدائن.','Saving stays locked until total debit equals total credit.')}
+    ${ok?T('القيد متوازن — تقدر ترحّله للدفاتر.','Balanced — you can post it to the ledger.')
+       :T('الترحيل مقفول لحد ما مجموع المدين يساوي مجموع الدائن. تقدر تحفظه كمسودة وتكمّله بعدين.','Posting stays locked until total debit equals total credit. You can still save it as a draft.')}
     ${JE_ERR?'<br><b>'+esc2(JE_ERR)+'</b>':''}
   </div>`;
   try{if(typeof dfBindForm==='function')dfBindForm()}catch(e){}
@@ -192,25 +199,58 @@ function jeRepaintTotals(){
   if(note){
     note.style.background=ok?'rgba(63,224,164,.07)':'rgba(255,107,107,.08)';
     note.style.borderColor=ok?'rgba(63,224,164,.22)':'rgba(255,107,107,.28)';
-    note.innerHTML=ok?T('القيد متوازن — تقدر تحفظه.','Balanced — you can save it.')
-      :T('الحفظ مقفول لحد ما مجموع المدين يساوي مجموع الدائن. الفرق: ','Saving stays locked until debit equals credit. Difference: ')+money2(Math.abs(t.diff));
+    note.innerHTML=ok?T('القيد متوازن — تقدر ترحّله للدفاتر.','Balanced — you can post it to the ledger.')
+      :T('الترحيل مقفول لحد ما مجموع المدين يساوي مجموع الدائن. تقدر تحفظه كمسودة. الفرق: ','Posting stays locked until debit equals credit. You can still save a draft. Difference: ')+money2(Math.abs(t.diff));
   }
   const foot=document.querySelector('#main tfoot tr');
   if(foot){ const cells=foot.querySelectorAll('td'); if(cells[3])cells[3].innerHTML=ok?badge(T('متوازن','Balanced'),'ok'):badge(T('فرق: ','Diff: ')+money2(Math.abs(t.diff)),'bad') }
 }
-function jeSave(){
+function jeWrite(status){
   const L=JE.lines.filter(l=>l.acc&&((+l.dr||0)!==0||(+l.cr||0)!==0));
-  if(L.length<2){ JE_ERR=T('القيد محتاج سطرين على الأقل بحساب ومبلغ.','At least two lines with an account and an amount.'); jePaint(); return }
-  if(!jeBalanced(JE.lines)){ JE_ERR=T('المجموع مش متساوي.','Totals do not balance.'); jePaint(); return }
   const t=jeTotals(JE.lines);
-  const entry={id:JE.id,dt:JE.dt,ref:JE.ref||'',desc:JE.desc||'',lines:L.map(l=>({acc:l.acc,dr:Math.round((+l.dr||0)*100)/100,cr:Math.round((+l.cr||0)*100)/100,cc:l.cc||'',desc:l.desc||''}))};
+  const entry={id:JE.id,dt:JE.dt,ref:JE.ref||'',desc:JE.desc||'',status,
+    lines:L.map(l=>({acc:l.acc,dr:Math.round((+l.dr||0)*100)/100,cr:Math.round((+l.cr||0)*100)/100,cc:l.cc||'',desc:l.desc||''}))};
   const at=(db.journals||[]).findIndex(x=>String(x.id)===String(JE.id));
   if(at>=0)db.journals[at]=entry; else db.journals.push(entry);
   try{save()}catch(e){}
-  try{if(typeof auditLog==='function')auditLog('journal.save',JE.id,t.dr)}catch(e){}
-  toast(T('اتحفظ القيد ','Saved ')+JE.id+' — '+money2(t.dr),'ok');
-  JE=null;
+  try{if(typeof auditLog==='function')auditLog('journal.'+status,JE.id,t.dr)}catch(e){}
+  return t;
+}
+/* مسودة: أي حالة، ومش بتلمس الدفاتر. ترحيل: لازم متوازن. */
+function jeSaveDraft(){
+  if(!JE.lines.some(l=>l.acc)){ JE_ERR=T('اكتب سطر واحد على الأقل قبل الحفظ.','Add at least one line first.'); jePaint(); return }
+  const t=jeWrite('draft');
+  toast(T('اتحفظت مسودة ','Draft saved ')+JE.id+' — '+money2(t.dr),'ok');
+  JE=null; go('acc','je');
+}
+function jeSave(){
+  const L=JE.lines.filter(l=>l.acc&&((+l.dr||0)!==0||(+l.cr||0)!==0));
+  if(L.length<2){ JE_ERR=T('القيد محتاج سطرين على الأقل بحساب ومبلغ.','At least two lines with an account and an amount.'); jePaint(); return }
+  if(!jeBalanced(JE.lines)){ JE_ERR=T('المجموع مش متساوي — احفظه كمسودة لحد ما يوزن.','Totals do not balance — save it as a draft until they do.'); jePaint(); return }
+  const t=jeWrite('posted');
+  toast(T('اترحّل القيد ','Posted ')+JE.id+' — '+money2(t.dr),'ok');
+  JE=null; go('acc','je');
+}
+function jePost(id){
+  const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
+  const L=jeLinesOf(j), t=jeTotals(L);
+  if(Math.abs(t.diff)>=0.005){ toast(T('مش متوازن — الفرق ','Not balanced — difference ')+money2(Math.abs(t.diff)),'bad'); return }
+  j.status='posted'; j.lines=L;
+  try{save()}catch(e){}
+  toast(T('اترحّل ','Posted ')+j.id,'ok');
   go('acc','je');
+}
+function jeView2(id){
+  const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
+  const L=jeLinesOf(j), t=jeTotals(L);
+  openModal(`<table class="tbl"><thead><tr><th>${T('الحساب','Account')}</th><th style="text-align:end">${T('مدين','Debit')}</th>
+    <th style="text-align:end">${T('دائن','Credit')}</th><th>${T('مركز التكلفة','Cost center')}</th><th>${T('البيان','Note')}</th></tr></thead>
+    <tbody>${L.map(l=>`<tr><td>${esc2(l.acc||'')}</td><td class="num" style="text-align:end">${l.dr?money2(l.dr):''}</td>
+      <td class="num" style="text-align:end">${l.cr?money2(l.cr):''}</td><td>${esc2(l.cc||'—')}</td><td>${esc2(l.desc||'')}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${money2(t.dr)}</td>
+      <td class="num" style="text-align:end">${money2(t.cr)}</td><td colspan="2"></td></tr></tfoot></table>
+    <div class="ai-note" style="margin-top:10px">${T('قيد مُرحّل — مش بيتعدل. لو فيه غلط اعمل قيد عكسي.','Posted entries are read-only. To correct one, post a reversing entry.')}</div>`,
+    {title:esc2(j.id)+' — '+esc2(j.desc||''),width:760});
 }
 function jeExportCsv(){
   const rows=[];

@@ -11,6 +11,8 @@ function jeLines(j){
 function ledgerFlat(){
   const out=[];
   (db.journals||[]).forEach(j=>{
+    /* المسودة مش في الدفاتر: قيد لسه بيتكتب مينفعش يغيّر ميزان المراجعة */
+    if(j.status==='draft')return;
     jeLines(j).forEach(l=>{
       out.push({dt:j.dt,ref:j.ref||j.id||'',desc:l.desc||j.desc||'',acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,entry:j.id,cc:l.cc||j.cc||''});
     });
