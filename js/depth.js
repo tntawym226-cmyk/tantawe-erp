@@ -160,6 +160,12 @@ function periodRange(kind){
 }
 function periodPreset(setter,kind){
   const r=periodRange(kind);
+  /* كشف الحساب بيعرّف stmtPreset(from,to) — مش (side,value) زي باقي الشاشات.
+     زمان كانت بتتنادي بالطريقة التانية فكانت بتكتب كلمة «to» في خانة «من تاريخ» */
+  if(setter==='stmtPreset'){
+    if(typeof stmtPreset==='function')stmtPreset(r.from,r.to);
+    return;
+  }
   if(typeof window[setter]==='function'){
     window[setter]('from',r.from);
     window[setter]('to',r.to);
