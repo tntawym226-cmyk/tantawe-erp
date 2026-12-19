@@ -851,7 +851,7 @@ function demoBar(){
     /* زرار واتساب الثابت بيقعد فوق الشريط بالظبط، مش فوق المحتوى */
     const w=document.querySelector('#demoWa'); if(w)w.style.bottom=(d.offsetHeight+14)+'px';
     /* زرار المساعد كان بيتخبى تحت شريط الديمو على الموبايل — بنطلعه فوقه */
-    const a=document.querySelector('#aiFab'); if(a&&innerWidth<=700)a.style.bottom=(d.offsetHeight+12)+'px'};
+    const a=document.querySelector('#aiFab'); if(a&&innerWidth<=700)a.style.bottom='calc('+(d.offsetHeight+16)+'px + env(safe-area-inset-bottom,0px))'};
   fit();
   window.addEventListener('resize',fit);
 }

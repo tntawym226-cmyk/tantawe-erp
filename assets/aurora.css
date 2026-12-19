@@ -1110,3 +1110,11 @@ body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple
   /* مساحة تحت آخر كارت عشان زرار المساعد ميغطيش محتوى */
   body{padding-bottom:calc(64px + 56px)}
 }
+
+/* ---- زرار المساعد على الموبايل: دايرة صغيرة تحت على اليمين، أيقونة بس ----
+   كان pill عريض على الشمال بيقع فوق الكروت وبيتقص من حرف الشاشة */
+@media(max-width:640px){
+  #aiFab{left:auto;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;justify-content:center;gap:0;box-shadow:0 16px 30px -14px rgba(0,0,0,.7)}
+  #aiFab b{display:none}
+  #aiFab span{font-size:21px;line-height:1}
+}
