@@ -78,7 +78,13 @@ function tbSet(k,v){window.__tbRange[k]=v;render()}
 /* الأستاذ بيفتح على أول حساب فرعي **له حركة فعلية** — مش على حساب ملخّص
    زي «الأصول المتداولة» اللي مالوش قيود، فكان بيقول «لا حركة» على دفتر مليان */
 function glDefaultAcc(){
-  const leaf=(db.coa||[]).filter(a=>a.parent);
+  /* الحساب التفصيلي = له أب ومش أب لحساب تاني. «الأصول المتداولة» لها أب،
+     بس هي أب للخزينة والبنوك، فهي حساب ملخّص ومينفعش تكون الافتراضي */
+  const all=(db.coa||[]);
+  /* parent متخزّن كـ**كود** الحساب الأب مش اسمه، فالحساب التفصيلي هو اللي
+     كوده مش مستخدم كأب لأي حساب تاني */
+  const parentCodes=new Set(all.map(a=>String(a.parent||'')).filter(Boolean));
+  const leaf=all.filter(a=>a.parent&&a.code&&!parentCodes.has(String(a.code)));
   const flat=ledgerFlat();
   const moved=leaf.filter(a=>flat.some(l=>l.acc===a.name));
   if(moved.length)return moved[0].name;

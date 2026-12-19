@@ -214,7 +214,7 @@ function hrPostPayroll(){
     {acc:hrSalAcc(),dr:earned,cr:0,desc:T('رواتب الشهر المكتسبة','Salary earned this month')},
     {acc:hrAdvAcc(),dr:0,cr:+tot.advance.toFixed(2),desc:T('خصم سلف','Advance deductions')},
     {acc:hrPayAcc(),dr:0,cr:+tot.net.toFixed(2),desc:T('صافي مستحق للموظفين','Net owed to staff')}
-  ]);
+  ],id);
   db.payrolls=db.payrolls||[];
   db.payrolls.push({id,month,total:+tot.net.toFixed(2),earned,advance:+tot.advance.toFixed(2),
     lines,entry:je.id,dt,paid:false,paidEntry:'',paidFrom:''});

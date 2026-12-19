@@ -661,7 +661,7 @@ const chan=(nm,dv)=>{
 const jr=(desc,dr,cr,amt,ref)=>{
   if(!dr||!cr)throw new Error('قيد بدون حساب: '+(desc||''));
   [dr,cr].forEach(a=>{ if(!(db.coa||[]).some(x=>x.name==a)) ensureAcc(a,inferAccType(a),inferAccParent(a),'') });
-  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc,ref:ref||''});
+  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc,ref:ref||'',doc:ref||''});
 };
 /* one-time relink: an entry that names a document number in its own text gets
    that number as its ref. Nothing is guessed - no match, no ref. */

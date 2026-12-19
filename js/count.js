@@ -80,7 +80,7 @@ function scPost(){
                          {acc:ACC.inv,dr:0,cr:shortVal,desc:T('عجز جرد','Count shortage')});
   if(overVal)lines.push({acc:ACC.inv,dr:overVal,cr:0,desc:T('زيادة جرد','Count surplus')},
                         {acc:acc,dr:0,cr:overVal,desc:T('زيادة جرد','Count surplus')});
-  const entry=postJE(dt,ref,T('تسوية جرد مخزون','Stock count adjustment')+' - '+ref,lines);
+  const entry=postJE(dt,ref,T('تسوية جرد مخزون','Stock count adjustment')+' - '+ref,lines,ref);
   if(typeof log==='function')log(T('ترحيل جرد ','Posted stock count ')+ref);
   try{save()}catch(e){}
   window.__scLast={ref:ref,entry:entry.id,net:Math.round(t.net*100)/100,lines:rows.length,dt:dt};

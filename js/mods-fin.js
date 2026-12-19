@@ -70,7 +70,7 @@ function expApprove(id){
   const je=postJE(c.dt||today(),c.id,T('مطالبة مصروف','Expense claim')+' - '+(c.emp||''),[
     {acc,dr:amt,cr:0,desc:c.note||c.type||''},
     {acc:ch,dr:0,cr:amt,desc:T('صرف من الخزينة','Paid from cash')}
-  ]);
+  ],c.id);
   const chan=(db.channels||[]).find(x=>x.name===ch);
   if(chan)chan.balance=(+chan.balance||0)-amt;
   c.state='مدفوع'; c.entry=je.id; c.paidAt=today();

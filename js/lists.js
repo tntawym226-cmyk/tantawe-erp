@@ -555,6 +555,15 @@ function deleteRecord(tbId,index){
   if(!guardWrite('delete'))return;
   const tb=findTab(tbId), rec=(db[tb.coll]||[])[index]; if(!rec)return;
   if(deleteBlocked(tb,rec))return;
+  /* حركة مخزون جاية من مستند مرحّل: مينفعش تتشال من هنا وتسيب قيدها.
+     الإلغاء من مستنده الأصلي عشان القيد يتعكس مع الحركة */
+  if(tb.coll==='invMoves'){
+    const linked=(db.journals||[]).some(j=>!j.reversalOf&&j.ref&&(j.ref===rec.ref||j.ref===rec.doc));
+    if(linked){
+      toast(T('الحركة دي ناتجة عن مستند مرحّل — الغِ المستند من شاشته بدل ما تحذف الحركة، عشان القيد يتعكس معاها.','This movement comes from a posted document - void that document instead, so the entry is reversed with it.'),'bad');
+      return;
+    }
+  }
   const posted=(db.journals||[]).some(j=>!j.reversalOf&&(j.ref===rec.id||j.doc===rec.id||j.ref===rec.no));
   if(posted&&TRANSACTIONAL.has(tb.coll)){
     confirmDialog(T('السند مرحّل في الدفاتر','This record is posted'),

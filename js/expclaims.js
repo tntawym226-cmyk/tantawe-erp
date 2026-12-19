@@ -29,7 +29,7 @@ function xpApprove(id){
   const amt=Math.round((+c.amt||0)*100)/100;
   const je=postJE(c.dt||today(),c.id,T('اعتماد مطالبة مصروف','Expense claim approved')+' - '+(c.emp||''),[
     {acc:xpExpAcc(c),dr:amt,cr:0,desc:c.note||c.type||''},
-    {acc:XP_PAYABLE,dr:0,cr:amt,desc:T('مستحق للموظف','Owed to the employee')}]);
+    {acc:XP_PAYABLE,dr:0,cr:amt,desc:T('مستحق للموظف','Owed to the employee')}],c.id);
   c.state='معتمد'; c.approveEntry=je.id; c.approvedAt=today();
   if(typeof log==='function')log(T('اعتماد مطالبة ','Approved claim ')+c.id);
   try{save()}catch(e){}

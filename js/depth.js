@@ -651,12 +651,12 @@ function stockValuationSync(){
     if(cfg.stock>0){
       const e=postJE(d.date,d.no,T('استلام مخزون','Goods received')+' - '+d.no,[
         {acc:ACC.inv,dr:val,cr:0,desc:T('مخزون مستلم','Stock received')},
-        {acc:grniAcc(),dr:0,cr:val,desc:T('بانتظار الفاتورة','Awaiting the bill')}]);
+        {acc:grniAcc(),dr:0,cr:val,desc:T('بانتظار الفاتورة','Awaiting the bill')}],d.id);
       d.valEntry=e.id;
     }else{
       const e=postJE(d.date,d.no,T('تكلفة بضاعة مسلّمة','Cost of goods delivered')+' - '+d.no,[
         {acc:ACC.cogs,dr:val,cr:0,desc:T('تكلفة المبيعات','Cost of sales')},
-        {acc:ACC.inv,dr:0,cr:val,desc:T('صرف مخزون','Stock issued')}]);
+        {acc:ACC.inv,dr:0,cr:val,desc:T('صرف مخزون','Stock issued')}],d.id);
       d.valEntry=e.id;
     }
     n++;
