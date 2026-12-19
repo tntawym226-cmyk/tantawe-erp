@@ -185,10 +185,12 @@ function repAdminView(B,tb){
   const srcF=window.__rptSrc||'';
   const all=[].concat(sys.map(s=>{const m=RPT_SYS_SRC[s.id]||RPT_SYS_SRC[String(s.id).replace(/^r_/,'')]||{src:'—',cols:0};
       return {id:s.id,name:s.name,src:m.src,cols:m.cols?m.cols+' أعمدة':'—',system:true,last:'لحظي',owner:'النظام',sched:false}}),
-    saved.map(r=>({id:r.id,name:r.name,src:(rptSrc(r.src)||{label:'—'}).label,cols:(r.cols||[]).length+' أعمدة',system:false,last:r.lastRun||'—',owner:r.owner||'—',sched:!!(r.sched&&r.sched.on)})));
+    saved.map(r=>({id:r.id,name:r.name,src:r.sql?T('كويري SQL','SQL query'):(rptSrc(r.src)||{label:'—'}).label,cols:r.sql?T('نتيجة حرة','free'):(r.cols||[]).length+' أعمدة',system:false,last:r.lastRun||'—',owner:r.owner||'—',sched:!!(r.sched&&r.sched.on),sql:!!r.sql})));
   const shown=all.filter(x=>(!q||String(x.name).indexOf(q)>=0)&&(!srcF||x.src===srcF));
   const srcs=[...new Set(all.map(x=>x.src))];
+  const sqlP=(typeof sqlPanelHTML==='function')?sqlPanelHTML():'';
   B.innerHTML=`${pageHead(T('إدارة التقارير','Report manager'),T('كل تقاريرك في مكان واحد: النظامية واللي بتعملها بنفسك.','All your reports in one place: built-in and your own.'),`<button class="btn" onclick="rptOpen('')">+ ${T('تقرير جديد','New report')}</button>`,'file')}
+  ${sqlP}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px;flex-wrap:wrap;gap:8px">
     <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(q)}" placeholder="${T('بحث بالاسم…','Search by name…')}" oninput="window.__rptQ=this.value;render()"></div>
     <select class="select" style="max-width:200px" onchange="window.__rptSrc=this.value;render()"><option value="">${T('كل المصادر','All sources')}</option>${srcs.map(s=>`<option ${srcF===s?'selected':''}>${esc2(s)}</option>`).join('')}</select>
@@ -232,6 +234,8 @@ function rptDel(id){
 }
 function rptRunSaved(id){
   const r=rptFind(id); if(!r)return;
+  /* تقرير كويري: بيتفتح في نفس الخانة وبيشتغل على طول */
+  if(r.sql&&typeof sqlState==='function'){ const st=sqlState(); st.q=r.sql; st.res=null; go('rep','rb'); setTimeout(()=>{try{sqlRun()}catch(e){}},60); return }
   window.__rptDraft=JSON.parse(JSON.stringify(r)); go('rep','rpb');
 }
 

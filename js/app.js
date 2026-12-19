@@ -1038,12 +1038,45 @@ function boot(){
  const on=!!db.session;
  /* no session on a cloud build: the entry screen must offer sign-up, sign-in and
     the demo. The old local user/password box is only for an offline copy. */
- if(!on&&cloudReady()){login.classList.add('hidden');app.classList.add('hidden');authShow('signin');return}
+ if(!on&&cloudReady()){
+  login.classList.add('hidden');app.classList.add('hidden');
+  /* فيه جلسة سحابية سارية ومفيش مستخدم محلي: مانلفّش بيه على شاشة البريد تاني */
+  const cs=(typeof sessGet==='function')?sessGet():null;
+  if(cs&&cs.user){
+    AUTH.open=true;AUTH.view='local';AUTH.err='';
+    AUTH.msg=T('تم الدخول بحسابك. اختار المستخدم اللي هتشتغل بيه.','Signed in. Choose the user to work as.');
+    try{authRender()}catch(e){}
+    return;
+  }
+  authShow('signin');return;
+ }
  login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
  cname.textContent=S().name;
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
  render();licPaint();cloudSyncOnBoot();
+ try{defPwdBanner()}catch(e){}
+}
+/* بانر أحمر ثابت: كلمة سر افتراضية معروفة = أي حد يدخل. مش بنجبر التغيير،
+   بس البانر بيفضل لحد ما تتغيّر. */
+async function defPwdBanner(){
+  if(DEMO)return;
+  try{
+    const bad=[];
+    for(const u of (db.users||[])){
+      if(!u)continue;
+      if(u.password!=null&&String(u.password)==='1234'){bad.push(u.username);continue}
+      if(u.passHash){ try{ if(await pwdHash('1234',u.salt)===u.passHash)bad.push(u.username) }catch(e){} }
+    }
+    const el=document.getElementById('defPwdBar');
+    if(!bad.length){ if(el)el.remove(); return }
+    if(el)return;
+    const d=document.createElement('div');
+    d.id='defPwdBar'; d.className='defpwd-bar';
+    d.innerHTML='<span>⚠️ '+T('كلمة السر دي افتراضية وأي حد يعرفها — غيّرها دلوقتي','This password is a default anyone knows — change it now')+'</span>'+
+      '<button class="btn sm" onclick="go(\'cmp\',\'us\')">'+T('غيّرها','Change it')+'</button>';
+    document.body.appendChild(d);
+  }catch(e){}
 }
 function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 /* جذر مشكلة «١٥ تاب بلا المزيد»: الرسم القديم ده كان بيشتغل وقت تحميل الصفحة
@@ -2417,6 +2450,13 @@ async function obSubmit(){
   const btn=document.querySelector('#ob_go');if(btn){btn.disabled=true;btn.textContent='…'}
   /* a new activity is a new book: nothing from the previous one may follow it */
   db=seed();db.tenantKey=SLUG_TK||newTenantKey();
+  /* الدفتر الجديد مبيتعملش بكلمة سر مكتوبة في الكود: المدير بياخد اللي كتبه صاحب
+     النشاط، وأي مستخدم افتراضي تاني (acc1) بيتشال */
+  try{
+    db.users=(db.users||[]).filter(u=>u&&u.username==='admin');
+    const au=db.users[0];
+    if(au){ await pwdSet(au,pass); delete au.password; au.mustChange=false }
+  }catch(e){}
   db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
   S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
   db.session='admin';
@@ -2747,7 +2787,11 @@ async function accSignOut(){
   try{if(s&&s.access_token)await sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}
   sessSet(null);db.session=null;save();boot();
 }
-async function accRecover(email){return sbFetch('/auth/v1/recover',{method:'POST',body:{email}})}
+async function accRecover(email){
+  /* من غير redirect_to الإيميل بيرجع على localhost — اللينك لازم يرجع للموقع */
+  const back=location.origin+location.pathname;
+  return sbFetch('/auth/v1/recover',{method:'POST',body:{email,options:{redirect_to:back}}})
+}
 async function accSetPassword(token,password){return sbFetch('/auth/v1/user',{method:'PUT',body:{password},token})}
 /* ---------- المزامنة ---------- */
 let accTimer=null;

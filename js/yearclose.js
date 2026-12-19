@@ -225,7 +225,7 @@ function ycConfirm(){
   const opts=ycRetainedOptions();
   const cur=ycRetained()||((opts[0]||{}).name||'');
   const line=(l,v)=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${l}</span><b>${v}</b></div>`;
-  openModal(T('تأكيد إقفال السنة ','Confirm closing ')+p.fy.name,`
+  openModal(`
     <div style="font-size:13px;line-height:1.9">
       ${line(T('السنة المالية','Fiscal year'),esc2(p.fy.name)+' · '+fmtDate(p.from)+' — '+fmtDate(p.to))}
       ${line(T('إجمالي الإيرادات','Total revenue'),money2(p.revTotal)+' ('+p.rev.length+')')}
@@ -240,7 +240,7 @@ function ycConfirm(){
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
       <button class="btn" onclick="ycRun({retained:document.getElementById('yc_ret').value})" ${blk.length?'disabled aria-disabled="true"':''}>${T('أقفل السنة','Close the year')}</button>
-    </div>`);
+    </div>`,{title:T('تأكيد إقفال السنة ','Confirm closing ')+esc2(p.fy.name),width:620});
 }
 
 function ycLockPeriods(){

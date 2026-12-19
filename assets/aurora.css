@@ -1118,3 +1118,10 @@ body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple
   #aiFab b{display:none}
   #aiFab span{font-size:21px;line-height:1}
 }
+
+/* ---- بانر كلمة السر الافتراضية ---- */
+.defpwd-bar{position:fixed;top:0;left:0;right:0;z-index:120;display:flex;align-items:center;gap:10px;justify-content:center;
+  padding:9px 14px;background:linear-gradient(180deg,#7f1d1d,#b91c1c);color:#fff;font-size:13px;font-weight:800;
+  box-shadow:0 10px 26px -14px rgba(0,0,0,.8);flex-wrap:wrap}
+.defpwd-bar .btn{background:#fff;color:#7f1d1d;border:0;padding:5px 12px;font-size:12.5px}
+@media(max-width:640px){ .defpwd-bar{font-size:12px;padding:8px 10px;gap:6px} }
