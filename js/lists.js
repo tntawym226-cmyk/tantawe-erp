@@ -145,6 +145,7 @@ function crudView(B,tb){
           ${cols.map(f=>`<th class="sortable c-${f.k}" onclick="listSort('${tb.id}','${f.k}')">${esc2(fLabel(f))}<span class="sarrow">▾</span></th>`).join('')}
           ${coll==='customers'?`<th class="c-bal" style="text-align:end">${T('المستحق','Owed')}</th>`:''}
           ${coll=='fixedAssets'?`<th>${T('صافي القيمة','Net value')}</th>`:''}
+          ${coll==='channels'?`<th class="c-bal" style="text-align:end">${T('الرصيد','Balance')}</th>`:''}
           <th style="width:110px"></th></tr></thead>
         <tbody id="lb_${tb.id}"></tbody>
       </table>
@@ -241,10 +242,12 @@ function drawList(tb){
       }).join('')}
       ${tb.coll==='customers'?`<td class="c-bal num" style="text-align:end">${money2(typeof lfPartyOpen==='function'?(lfPartyOpen(r.name,'sales')||0):0)}</td>`:''}
       ${tb.coll=='fixedAssets'?`<td class="num">${money2((+r.val||0)-(+r.accDep||0))}</td>`:''}
+      ${tb.coll==='channels'?`<td class="c-bal num" style="text-align:end">${money2(channelLedgerBal(r.name))}</td>`:''}
       <td class="act">
         <button title="${T('تفاصيل','Details')}" onclick="recordDetails('${tb.id}',${i})">${icon('eye')}</button>
         ${TRANSACTIONAL.has(tb.coll)?'':`<button title="${T('تعديل','Edit')}" onclick="openRecordForm('${tb.id}',${i})">${icon('edit')}</button>`}
         <button title="${T('طباعة','Print')}" onclick="printRow('${tb.id}',${i})">${icon('print')}</button>
+        ${tb.coll==='channels'?`<button class="btn sec sm" onclick="channelOpening('${esc2(r.name)}')">${T('رصيد افتتاحي','Opening balance')}</button>`:''}
         ${tb.coll==='advances'
           ?`<button class="btn sec sm" onclick="deleteRecord('${tb.id}',${i})">${T('إلغاء السلفة','Void the advance')}</button>`
           :`<button title="${T('حذف','Delete')}" onclick="deleteRecord('${tb.id}',${i})">${icon('trash')}</button>`}
@@ -511,6 +514,46 @@ function itemStockWhere(rec){
 /* deleting a record the books still point at leaves a balance with nobody
    attached to it. say exactly what blocks it, and for a product offer the
    honest alternative: archive it. */
+/* رصيد الخزينة من الدفاتر مش من خانة: أي رقم مكتوب في الخانة كان بيحرّك
+   الخزينة من غير قيد، فالخزينة في الشاشة تختلف عن الأستاذ */
+function channelLedgerBal(name){
+  try{ return Math.round(accTotalsRange(name,'','').net*100)/100 }catch(e){ return Math.round((+(db.channels||[]).find(c=>c.name===name)?.balance||0)*100)/100 }
+}
+/* رصيد افتتاحي للخزينة: قيد حقيقي بتاريخه، مش كتابة في خانة */
+function channelOpening(name){
+  const ch=(db.channels||[]).find(c=>c.name===name); if(!ch)return;
+  const cur=channelLedgerBal(name);
+  openModal(`<div class="form-grid">
+      <div class="field"><label>${T('الرصيد الافتتاحي','Opening balance')}</label>
+        <input id="co_amt" class="inp" type="number" step="any" value=""></div>
+      <div class="field"><label>${T('التاريخ','Date')}</label>
+        <input id="co_dt" class="inp date-mask" type="text" value="${esc2(today())}"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
+      ${T('الرصيد الحالي من الدفاتر','Balance from the books')}: <b>${money2(cur)}</b><br>
+      ${T('الرصيد الافتتاحي بيتسجل كقيد: مدين الخزينة / دائن أرصدة افتتاحية. مش كتابة في خانة.',
+          'An opening balance is posted as an entry: cash debited, opening balances credited. It is not typed into a field.')}
+    </div>`,{title:T('رصيد افتتاحي - ','Opening balance - ')+esc2(name),width:560,
+    footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
+            <button class="btn" onclick="channelOpeningSave('${esc2(name)}')">${T('ارحّل القيد','Post the entry')}</button>`});
+}
+function channelOpeningSave(name){
+  const amt=Math.round((+((document.getElementById('co_amt')||{}).value||0))*100)/100;
+  const el=document.getElementById('co_dt');
+  const dt=(el&&(el.dataset.iso||el.value))||today();
+  if(!(amt>0)){toast(T('اكتب مبلغ أكبر من صفر','Enter an amount above zero'),'bad');return}
+  if(typeof periodGuard==='function'&&periodGuard(dt,T('رصيد افتتاحي','an opening balance')))return;
+  const off=(typeof ensureAcc==='function')?ensureAcc('أرصدة افتتاحية','حقوق ملكية','3','3103'):'أرصدة افتتاحية';
+  try{
+    postJE(dt,'OB-'+name,T('رصيد افتتاحي - ','Opening balance - ')+name,[
+      {acc:name,dr:amt,cr:0,desc:T('رصيد افتتاحي','Opening balance')},
+      {acc:off,dr:0,cr:amt,desc:T('رصيد افتتاحي','Opening balance')}],'OB-'+name);
+    if(typeof chan==='function')chan(name,0);   /* الرصيد المحسوب هو المصدر */
+    audit('create','channels',name,[{k:'opening',from:'',to:String(amt)}]);
+    save();closeModal();render();
+    toast(T('اترحّل الرصيد الافتتاحي ','Opening balance posted ')+money2(amt),'ok');
+  }catch(e){toast(String(e&&e.message||e),'bad')}
+}
 function deleteBlocked(tb,rec){
   /* السلفة اللي اتخصمت في مسير رواتب مينفعش تتلغي: الخصم مرحّل في المسير،
      وإلغاؤها بيسيب المسير خصم سلفة مش موجودة */

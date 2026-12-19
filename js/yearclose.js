@@ -124,6 +124,9 @@ function ycRun(opt){
   const L=lockUntil();
   if(!L||L<p.to)db.settings.lockUntil=p.to;
 
+  /* قيد افتتاحي لأول السنة الجديدة: من غير كده ميزان السنة الجديدة بيقول
+     «لا حركة في الفترة» وهو فيه أرصدة — وده بيوهم إن الدفاتر فاضية */
+  try{ ycOpeningEntry(fy,nm); }catch(e){}
   db.closings=db.closings||[];
   db.closings.push({yr:fy.name,dt:today(),net:p.net,rev:p.revTotal,exp:p.expTotal,
     retained,lines:lines.length,ref:je.ref,reverted:false});
@@ -133,6 +136,32 @@ function ycRun(opt){
   render();
   toast(T('اتقفلت السنة '+fy.name+' — صافي '+money2(p.net)+' على '+retained,'Year '+fy.name+' closed - net '+money2(p.net)+' to '+retained),'ok');
   return true;
+}
+
+/* الأرصدة اللي بتتفتح بيها السنة الجديدة: الحسابات المدينة والدائنة (أصول/
+   التزامات/حقوق ملكية) بعد قيد الإقفال، كلها في قيد واحد بتاريخ 1/1 */
+function ycOpeningEntry(fy,nextName){
+  const from=String(fy.from||'').slice(0,10), to=String(fy.to||'').slice(0,10);
+  const ref='OPEN-'+nextName;
+  if((db.journals||[]).some(j=>String(j.ref||'')===ref))return 0;
+  const parentCodes=new Set((db.coa||[]).map(a=>String(a.parent||'')));
+  const lines=[];
+  (db.coa||[]).forEach(a=>{
+    const t=String(a.type||'');
+    if(['أصول','التزامات','حقوق ملكية'].indexOf(t)<0)return;
+    if(parentCodes.has(String(a.code||'')))return;      /* الحسابات الملخّصة مش بتتقفل لوحدها */
+    const r=accTotalsRange(a.name,from,to);
+    const net=Math.round(((+r.dr||0)-(+r.cr||0))*100)/100;
+    if(Math.abs(net)<0.005)return;
+    lines.push(net>0?{acc:a.name,dr:net,cr:0,desc:T('رصيد افتتاحي','Opening balance')}
+                    :{acc:a.name,dr:0,cr:-net,desc:T('رصيد افتتاحي','Opening balance')});
+  });
+  if(!lines.length)return 0;
+  const dr=Math.round(lines.reduce((s,l)=>s+(+l.dr||0),0)*100)/100;
+  const cr=Math.round(lines.reduce((s,l)=>s+(+l.cr||0),0)*100)/100;
+  if(Math.abs(dr-cr)>0.05)return 0;                     /* مش متوازن: مانرحّلش قيد غلط */
+  postJE(nextName+'-01-01',ref,T('قيد افتتاحي ','Opening entry ')+nextName,lines,ref);
+  return lines.length;
 }
 
 /* ---------- الرجوع ---------- */
