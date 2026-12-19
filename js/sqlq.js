@@ -155,11 +155,26 @@ function sqlSaveReport(){
     sched:{on:false,freq:'week'},owner:(db.session||'admin'),lastRun:''});
   save(); toast(T('اتحفظ كتقرير','Saved as a report'),'ok'); render();
 }
+/* الليبل العربي لعمود نتيجة: من نفس خريطة الجداول، مش خريطة تانية */
+function sqlColLabel(c){
+  const key=String(c||'').toLowerCase();
+  try{
+    for(const t of sqlTables()){
+      const f=t.cols.find(x=>String(x.k).toLowerCase()===key);
+      if(f)return f.l;
+    }
+  }catch(e){}
+  return String(c||'');
+}
+function sqlCellVal(v){
+  if(v===null||v===undefined)return '—';
+  return typeof v==='number'?fmtNum(v,2):String(v);
+}
 function sqlPanelHTML(){
   const st=sqlState();
   const res=st.res;
   const tables=sqlTables();
-  const tbl=`<div class="card tight" style="margin-top:10px">
+  const tbl=`<div class="card tight sql-schema" style="margin-top:10px">
     <div class="card-h"><h3>${T('الجداول والأعمدة','Tables & columns')}</h3><span class="sp"></span>
       <span class="badge">${tables.length} ${T('جدول','tables')}</span>
       <button class="btn sec sm" onclick="sqlState().schema=false;render()">${T('إغلاق','Close')}</button></div>
@@ -187,9 +202,15 @@ function sqlPanelHTML(){
     </div>
     ${res&&res.err?`<div class="lic-note" style="margin-top:10px;background:var(--bad-soft,rgba(255,128,114,.12));border-color:rgba(255,128,114,.4)">
       <b>${T('الاستعلام فيه مشكلة','Query error')}:</b> ${esc2(sqlErrAr(res.err))}</div>`:''}
-    ${res&&!res.err?`<div class="table-wrap" style="margin-top:10px;max-height:360px;overflow:auto">
+    ${res&&!res.err?`<div class="table-wrap sql-res-tbl" style="margin-top:10px;max-height:360px;overflow:auto">
       <table class="tbl compact"><thead><tr>${res.cols.map(c=>`<th class="mono" style="font-size:11px">${esc2(c)}</th>`).join('')}</tr></thead>
-      <tbody>${res.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${typeof v==='number'?'num':'mono'}" style="font-size:11.5px">${v===null?'<span style="color:var(--muted)">—</span>':esc2(typeof v==='number'?fmtNum(v,2):String(v))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${res.cols.length||1}" class="empty">${T('مفيش صفوف مطابقة','No matching rows')}</td></tr>`}</tbody></table></div>`:''}
+      <tbody>${res.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${typeof v==='number'?'num':'mono'}" style="font-size:11.5px">${v===null?'<span style="color:var(--muted)">—</span>':esc2(typeof v==='number'?fmtNum(v,2):String(v))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${res.cols.length||1}" class="empty">${T('مفيش صفوف مطابقة','No matching rows')}</td></tr>`}</tbody></table></div>
+      <div class="sql-res-cards">${res.rows.map(r=>{
+        const first=res.cols.length?sqlCellVal(r[0]):'';
+        return `<div class="sql-card"><div class="sql-card-h">${esc2(first)}</div>
+          ${res.cols.slice(1).map((c,i)=>`<div class="sql-row"><span>${esc2(sqlColLabel(c))}</span><b class="${typeof r[i+1]==='number'?'num':''}">${esc2(sqlCellVal(r[i+1]))}</b></div>`).join('')}
+        </div>`;
+      }).join('')||`<div class="empty" style="padding:14px">${T('مفيش صفوف مطابقة','No matching rows')}</div>`}</div>`:''}
   </div>`;
   return head+(st.schema?tbl:'');
 }

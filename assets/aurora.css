@@ -1125,3 +1125,17 @@ body,.ttl-ic{font-family:Cairo,Tahoma,'Segoe UI Emoji','Noto Color Emoji','Apple
   box-shadow:0 10px 26px -14px rgba(0,0,0,.8);flex-wrap:wrap}
 .defpwd-bar .btn{background:#fff;color:#7f1d1d;border:0;padding:5px 12px;font-size:12.5px}
 @media(max-width:640px){ .defpwd-bar{font-size:12px;padding:8px 10px;gap:6px} }
+
+/* ---- نتائج الكويري على الموبايل: كارت لكل صف، مفيش تمرير أفقي ---- */
+.sql-res-cards{display:none}
+@media(max-width:640px){
+  .sql-res-tbl{display:none!important}
+  .sql-res-cards{display:grid;gap:8px;margin-top:10px}
+  .sql-card{border:1px solid var(--line-2);border-radius:12px;padding:9px 11px;background:var(--paper-2)}
+  .sql-card-h{font-weight:900;font-size:12.5px;margin-bottom:6px;color:var(--brand)}
+  .sql-row{display:flex;gap:10px;align-items:baseline;font-size:12px;padding:2px 0}
+  .sql-row span{color:var(--muted);font-weight:800}
+  .sql-row b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+  /* زرار المساعد العائم مبيغطيش آخر صف في لوحة الجداول */
+  .sql-schema{padding-bottom:64px}
+}
