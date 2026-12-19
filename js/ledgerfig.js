@@ -134,12 +134,12 @@ function lfFiscalYear(){
 function lfPnl(from,to){
   const rev=[],cogs=[],opex=[];
   (db.coa||[]).filter(a=>a.type==='إيرادات'&&a.parent).forEach(a=>{
-    const v=lfR2(-accTotalsRange(a.name,from||'',''||to||'').net);
+    const v=lfR2(-accTotalsRange(a.name,from||'',''||to||'',{noClose:true}).net);
     if(Math.abs(v)>0.01)rev.push({name:a.name,v});
   });
   const COGS=['تكلفة المشتريات','فروق جرد المخزون'];
   (db.coa||[]).filter(a=>a.type==='مصروفات'&&a.parent).forEach(a=>{
-    const v=lfR2(accTotalsRange(a.name,from||'',''||to||'').net);
+    const v=lfR2(accTotalsRange(a.name,from||'',''||to||'',{noClose:true}).net);
     if(Math.abs(v)<=0.01)return;
     (COGS.includes(a.name)?cogs:opex).push({name:a.name,v});
   });

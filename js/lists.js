@@ -439,6 +439,17 @@ function saveRecordForm(tbId,index){
   if(chf&&!row[chf.k]){toast('اعمل خزينة الأول من المخازن › الخزائن والبنوك','bad');return}
   if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
   if(tb.id=='si'&&S().maxDisc&&row.disc>S().maxDisc){toast(T('الخصم أعلى من الحد المسموح','Discount above the allowed maximum'),'bad');return}
+  /* خزينة سالبة: ممنوع افتراضيًا، ولو الإعداد «السماح بالرصيد السالب» مفتوح
+     بيحذّر ويطلب تأكيد صريح — مش يعدّي صامت */
+  if(tb.coll==='payments'||tb.coll==='expVouchers'){
+    const chName=row.chan||row.ch, amt=+row.amt||0;
+    const ch=(db.channels||[]).find(c=>c.name===chName);
+    if(ch&&amt>0&&amt>(+ch.balance||0)+0.005){
+      const msg=T('الخزينة «','Cash account "')+chName+T('» فيها ','" has ')+money2(+ch.balance||0)+T(' والمبلغ المطلوب ',' and the amount is ')+money2(amt);
+      if(!S().allowNeg){toast(msg+T(' — الرصيد مش كفاية. الإعداد «السماح بالرصيد السالب» مقفول.',' - not enough balance. "Allow negative balance" is off.'),'bad');return}
+      if(!confirm(msg+T('\nالرصيد هيبقى سالب. تكمل؟','\nThe balance will go negative. Continue?')))return;
+    }
+  }
   const isEdit=index!==undefined&&index!==null;
   if(isEdit){
     const rec=db[tb.coll][index];
@@ -446,6 +457,7 @@ function saveRecordForm(tbId,index){
     Object.keys(row).forEach(k=>{if(String(rec[k]??'')!==String(row[k]??''))changes.push({k,from:rec[k],to:row[k]})});
     Object.assign(rec,row);
     audit('edit',tb.coll,rec.id||('#'+(index+1)),changes);
+    if(tb.coll==='items'&&typeof ioAfterSave==='function'){try{ioAfterSave(rec)}catch(e){}}
     log(T('تعديل في ','Edit in ')+L(tb.title)+(rec.id?' '+rec.id:''));
     save();closeModal();render();
     toast(T('تم حفظ التعديلات','Changes saved'),'ok');
@@ -455,6 +467,8 @@ function saveRecordForm(tbId,index){
   if(tb.num)row.id=nextRecordNo(tb);
   if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
   db[tb.coll].push(row);
+  /* الصنف الجديد: رصيده الافتتاحي بيتقيّد في الدفاتر، مش رقم على الشاشة بس */
+  if(tb.coll==='items'&&typeof ioAfterSave==='function'){try{ioAfterSave(row)}catch(e){}}
   /* سند تحصيل أو دفعة جديدة: التوزيع على الفواتير يتعمل دلوقتي، مش عند التحميل،
      عشان المستخدم يشوف «المسدد» اتغير فورًا من غير reload */
   if((tb.coll==='revVouchers'||tb.coll==='expVouchers'||tb.coll==='collections'||tb.coll==='payments')&&typeof reconcileSettlements==='function'){try{reconcileSettlements()}catch(e){}}

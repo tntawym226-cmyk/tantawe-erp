@@ -20,10 +20,13 @@ function ledgerFlat(){
   return out;
 }
 function accByType(t){return (db.coa||[]).filter(a=>a.type===t)}
-function accTotalsRange(accName,from,to){
+function accTotalsRange(accName,from,to,opts){
   let dr=0,cr=0;
   ledgerFlat().forEach(l=>{
     if(l.acc!==accName)return;
+    /* قائمة الدخل بتتحسب قبل قيد الإقفال: قيد CLOSE- بيفرّغ الإيرادات
+       والمصروفات على الأرباح المرحلة، فلو اتحسب معاهم السنة المقفولة تطلع صفر */
+    if(opts&&opts.noClose&&/^(REV-)?CLOSE-/.test(String(l.ref||'')))return;
     if(from&&l.dt<from)return;
     if(to&&l.dt>to)return;
     dr+=l.dr;cr+=l.cr;

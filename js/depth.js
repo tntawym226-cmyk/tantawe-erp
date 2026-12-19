@@ -361,7 +361,7 @@ agingView=function(B,tb){
       <span class="delta">${Math.round(colT[i]/(colT.reduce((a,b)=>a+b,0)||1)*100)}% ${T('من المستحق','of the total')}</span></div>`).join('')}
   </div>
   <div class="card tight"><div class="card-h" style="padding:14px 18px 0"><h3>${T('لكل طرف','By party')}</h3><span class="sp"></span>
-      <span class="badge brand">${T('إجمالي المستحق','Total outstanding')}: ${money2(colT.reduce((a,b)=>a+b,0))}</span>
+      <span class="badge brand">${T('إجمالي المستحق','Total outstanding')}: ${money2(grand)}</span>
       <span class="badge">${list.length}</span></div>
     <div class="table-wrap" style="border:0;border-radius:0">
     <table class="tbl"><thead><tr><th>${T('الطرف','Party')}</th><th style="text-align:end">0-30</th><th style="text-align:end">31-60</th>
@@ -369,8 +369,8 @@ agingView=function(B,tb){
       <tbody>${list.map(x=>`<tr><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="badge ok" style="font-size:10.5px">${T('رصيد دائن','Credit balance')}</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${money0(v)}</td>`).join('')}
         <td class="num" style="text-align:end;font-weight:900">${money2(x.total)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا مستحقات','Nothing outstanding'))}</td></tr>`}</tbody>
-      ${list.length?`<tfoot><tr><td>${T('الإجمالي','Total')}</td>${colT.map(v=>`<td class="num" style="text-align:end">${money2(v)}</td>`).join('')}
-        <td class="num" style="text-align:end">${money2(colT.reduce((a,b)=>a+b,0))}</td></tr></tfoot>`:''}
+      ${list.length?`<tfoot><tr><td>${T('الإجمالي','Total')}${creditsTotal?` <span class="sub" style="font-weight:400">(${T('منها','of which')} ${money2(creditsTotal)} ${T('أرصدة دائنة','credit balances')})</span>`:''}</td>${colT.map(v=>`<td class="num" style="text-align:end">${money2(v)}</td>`).join('')}
+        <td class="num" style="text-align:end">${money2(grand)}</td></tr></tfoot>`:''}
     </table></div></div>
   <div class="card tight"><div class="card-h" style="padding:14px 18px 0"><h3>${T('المستندات المفتوحة','Open documents')}</h3><span class="sub">${T('الأقدم أولاً','oldest first')}</span><span class="sp"></span><span class="badge">${detail.length}</span></div>
     <div class="table-wrap" style="border:0;border-radius:0">
