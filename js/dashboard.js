@@ -10,6 +10,8 @@ function axisTick(v){
   const a=Math.abs(v);
   if(a>=1e6)return (v/1e6).toFixed(a>=1e7?0:1).replace(/\.0$/,'')+'M';
   if(a>=1e3)return (v/1e3).toFixed(a>=1e4?0:1).replace(/\.0$/,'')+'k';
+  /* محور بقيم ١/١/١/٠ كان بيبان غلط على دفتر فاضي */
+  if(a<10&&Math.abs(v-Math.round(v))>0.05)return v.toFixed(1);
   return String(Math.round(v));
 }
 function niceMax(v){
@@ -80,6 +82,8 @@ function donut(parts,opts){
   const size=opts.size||150,r=size/2-8,cx=size/2,cy=size/2;
   const total=parts.reduce((s,p)=>s+(+p.v||0),0)||1;
   let a=-Math.PI/2,g='';
+  /* حلقة رمادية تحت الدونات: الدفتر الفاضي يفضل شكله دونات، مش دايرة فاضية */
+  if(opts.track)g+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="18"/>`;
   parts.forEach((p,i)=>{
     const ang=(+p.v||0)/total*Math.PI*2;
     const x1=cx+r*Math.cos(a),y1=cy+r*Math.sin(a),x2=cx+r*Math.cos(a+ang),y2=cy+r*Math.sin(a+ang);
@@ -313,7 +317,6 @@ function dashHome(){
 
   const dLabel=new Date().toLocaleDateString(LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   main.innerHTML=`
-  ${emptyStart()}
   <div class="hero">
     <div class="h-l">
       <div class="h-kicker">${T('لوحة التحكم','Dashboard')} · ${esc2(dLabel)}</div>
@@ -327,7 +330,8 @@ function dashHome(){
          بنحط جملة مفهومة بدلها لحد ما يبقى فيه ٣ شهور فيها حركة فعلاً */
       const vals=(mt.sales||[]).map(v=>+v||0);
       const live=vals.filter(v=>v>0).length;
-      if(live<3)return `<div class="h-empty"><b>${T('لسه مفيش اتجاه','No trend yet')}</b><span>${T('محتاج ٣ شهور فيها حركة عشان أرسم الاتجاه. أول فاتورة هتبان هنا.','Three months with movement are needed before a trend can be drawn. The first invoice shows up here.')}</span></div>`;
+      /* الدفتر الفاضي بيفضل فيه الجراف — خط على الصفر ومعاه سطر قصير،
+         بدل بلوك «لسه مفيش اتجاه» اللي كان بيخلي الشكل ناقص */
       return lineChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales}],{height:112,mini:true});
     })()}</div>
     <div class="h-acts">
@@ -358,20 +362,22 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('المبيعات والمشتريات','Sales & purchases')}</h3><span class="sub">${T('آخر 6 أشهر','last 6 months')}</span><span class="sp"></span>
         <span class="badge brand dot">${T('مبيعات','Sales')}</span><span class="badge dot">${T('مشتريات','Purchases')}</span></div>
-      <div style="height:215px">${dashHas([mt.sales,mt.purch])?barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#37bdf8',data:mt.purch}]):dashEmpty(T('لسه مفيش مبيعات ولا مشتريات','No sales or purchases yet'),T('أول فاتورة بتتسجل هتظهر هنا في الرسم.','The first invoice you post shows up in this chart.'))}</div>
+      <div style="height:215px">${barChart(mt.labels,[{name:T('مبيعات','Sales'),color:'#3fe0a4',data:mt.sales},{name:T('مشتريات','Purchases'),color:'#37bdf8',data:mt.purch}])}</div>
+      ${dashHas([mt.sales,mt.purch])?'':`<div class="cmuted" style="font-size:11.5px;margin-top:6px">${T('الشهور فاضية لحد أول فاتورة — الرسم بيتملي لوحده.','Months stay empty until the first invoice; the chart fills itself.')}</div>`}
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أعمار المستحقات','Receivables aging')}</h3><span class="sp"></span><span class="sub">${money2(recv)}</span></div>
-      ${!dashHas([ag])?dashEmpty(T('مفيش مستحقات','Nothing outstanding'),T('لما تتسجل فاتورة آجلة هتتوزع هنا على فترات التأخير.','Credit invoices will be split here by how late they are.')):`<div style="display:flex;gap:14px;align-items:center">
-        <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#3fe0a4'},{k:'31-60',v:ag[1],color:'#8fe3c8'},{k:'61-90',v:ag[2],color:'#ffc266'},{k:'90+',v:ag[3],color:'#ff8072'}])}</div>
+      ${(()=>{const anyAg=dashHas([ag]);return `<div style="display:flex;gap:14px;align-items:center">
+        <div style="width:150px;height:150px;flex:0 0 150px">${donut([{k:'0-30',v:ag[0],color:'#3fe0a4'},{k:'31-60',v:ag[1],color:'#8fe3c8'},{k:'61-90',v:ag[2],color:'#ffc266'},{k:'90+',v:ag[3],color:'#ff8072'}],{track:!anyAg})}</div>
         <div style="flex:1;display:grid;gap:7px">
           ${[['0-30','#3fe0a4',ag[0]],['31-60','#8fe3c8',ag[1]],['61-90','#ffc266',ag[2]],['90+','#ff8072',ag[3]]].map(([lb,c,v])=>
             `<div data-viz="1" style="display:flex;align-items:center;gap:8px;font-size:12px">
               <span style="width:9px;height:9px;border-radius:99px;background:${c}"></span>
               <span style="color:var(--muted);font-weight:800;min-width:44px">${lb}</span>
               <b class="mono" style="margin-inline-start:auto">${money2(v)}</b></div>`).join('')}
+          ${anyAg?'':`<div class="cmuted" style="font-size:11.5px">${T('مفيش مستحقات دلوقتي — الأرقام بتتملي أول ما تتسجل فاتورة آجلة.','Nothing outstanding yet — these fill in with the first credit invoice.')}</div>`}
         </div>
-      </div>`}
+      </div>`})()}
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2);display:flex;gap:8px">
         <button class="btn sec sm" onclick="go('rep','r1')">${T('كشف العملاء','Customer statement')}</button>
         <button class="btn sec sm" onclick="go('rep','age')">${T('تقرير الأعمار','Aging report')}</button>
@@ -383,14 +389,18 @@ function dashHome(){
     <div class="card">
       <div class="card-h"><h3>${T('الحركة النقدية','Cash movement')}</h3><span class="sub">${T('داخل وخارج','in & out')}</span><span class="sp"></span>
         <span class="badge ok dot">${T('داخل','In')}</span><span class="badge bad dot">${T('خارج','Out')}</span></div>
-      <div style="height:190px">${dashHas([cf.inn,cf.out])?lineChart(cf.labels,[{name:T('داخل','In'),color:'#3fe0a4',data:cf.inn},{name:T('خارج','Out'),color:'#ff8072',data:cf.out}]):dashEmpty(T('لسه مفيش حركة نقدية','No cash movement yet'),T('التحصيل والدفع هيظهروا هنا.','Receipts and payments show up here.'))}</div>
+      <div style="height:190px">${lineChart(cf.labels,[{name:T('داخل','In'),color:'#3fe0a4',data:cf.inn},{name:T('خارج','Out'),color:'#ff8072',data:cf.out}])}</div>
+      ${dashHas([cf.inn,cf.out])?'':`<div class="cmuted" style="font-size:11.5px;margin-top:6px">${T('مفيش تحصيل ولا دفع لسه — الخطين على الصفر لحد أول حركة.','No receipts or payments yet; both lines sit at zero until the first one.')}</div>`}
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('أكبر العملاء','Top customers')}</h3><span class="sp"></span><button class="link-btn" onclick="go('sales','cu')">${T('الكل','All')}</button></div>
       ${topCust.map((c,i)=>`<div style="margin-bottom:9px">
         <div style="display:flex;gap:8px;font-size:12.3px;margin-bottom:4px"><b style="font-weight:700">${esc2(c.n)}</b><span class="mono" style="margin-inline-start:auto;color:var(--muted)">${money2(c.v)}</span></div>
         <div style="height:6px;border-radius:9px;background:var(--paper-2);overflow:hidden"><div style="width:${Math.max(3,(c.v/topMax*100)).toFixed(1)}%;height:100%;border-radius:9px;background:${PALETTE[i%PALETTE.length]}"></div></div>
-      </div>`).join('')||`<div class="empty">${T('لا مبيعات بعد','No sales yet')}</div>`}
+      </div>`).join('')||[0,1,2,3].map(()=>`<div style="margin-bottom:9px">
+        <div style="display:flex;gap:8px;font-size:12.3px;margin-bottom:4px"><b style="font-weight:700;color:var(--muted)">—</b><span class="mono" style="margin-inline-start:auto;color:var(--muted)">${money2(0)}</span></div>
+        <div style="height:6px;border-radius:9px;background:var(--paper-2);overflow:hidden"><div style="width:3%;height:100%;border-radius:9px;background:rgba(255,255,255,.14)"></div></div>
+      </div>`).join('')+`<div class="cmuted" style="font-size:11.5px">${T('أول عميل بيفوتر هيتكتب هنا بالترتيب.','Your first invoiced customer lands here, ranked.')}</div>`}
     </div>
   </div>
 
@@ -415,7 +425,8 @@ function dashHome(){
         <div class="gs-row" onclick="go('acc','tb')"><div class="gi">${icon('book')}</div><div class="gt"><b>${T('ميزان المراجعة','Trial balance')}</b><small>${T('تأكد إن الحسابات متوازنة','check the books balance')}</small></div></div>
       </div>
     </div>
-  </div>`;
+  </div>
+  ${emptyStart()}`;
   animateHero();
 }
 

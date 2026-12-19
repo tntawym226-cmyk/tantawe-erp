@@ -442,6 +442,8 @@ body.demo .work{min-height:calc(100vh - 52px)}
 /* ---------------- responsive ---------------- */
 @media(max-width:1180px){ .grid3{grid-template-columns:1fr 1fr} }
 @media(max-width:1024px){ .grid2,.grid2.even{grid-template-columns:1fr} .grid3{grid-template-columns:1fr} .hero .h-spark{display:none} }
+/* الموبايل: كارت واحد في السطر تحت ٦٤٠px، ومفيش تمرير أفقي */
+@media(max-width:640px){ .kpis{grid-template-columns:1fr!important} .hero .h-acts{width:100%;display:grid;grid-template-columns:1fr;gap:8px} .hero .h-acts .btn{width:100%;justify-content:center} }
 @media(max-width:900px){
   :root{--side-w:0px}
   .shell{grid-template-columns:1fr}
