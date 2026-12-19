@@ -24,7 +24,9 @@ function licAccount(){
   const L=db.license;
   if(!L.account){
     const st=(typeof S==='function')?S():{};
-    L.account={name:st.name||'نشاطي',owner:st.owner||'',created:new Date().toISOString(),
+    /* صاحب الحساب: إعدادات النشاط، وإلا شخص ملف الترخيص، وإلا أول مستخدم */
+    const owner=st.owner||((db.license&&db.license.profile&&db.license.profile.person)||'')||((db.users||[])[0]||{}).name||'';
+    L.account={name:st.name||'نشاطي',owner,created:new Date().toISOString(),
       plan:'trial',paidUntil:null,key:'',activatedAt:null};
     try{save()}catch(e){}
   }
@@ -38,7 +40,8 @@ function licDaysLeft(){
   }
   const L=db.license||{}, start=L.start||new Date(a.created||Date.now()).getTime();
   const end=start+TRIAL_LIC_DAYS*86400000;
-  return {paid:false,days:Math.max(0,Math.ceil((end-Date.now())/86400000)),until:new Date(end).toISOString()};
+  return {paid:false,days:Math.max(0,Math.ceil((end-Date.now())/86400000)),
+    until:new Date(end).toISOString(),startedAt:new Date(start).toISOString()};
 }
 function licActivate(code){
   const a=licAccount();
@@ -85,6 +88,7 @@ function licPanel(){
       <div class="lic-kv"><small>${T('صاحب الحساب','Account owner')}</small><b>${esc(a.owner||'—')}</b></div>
       <div class="lic-kv"><small>${T('الحالة','Status')}</small><b>${s.paid?badge(T('مفعّل','Active'),'ok'):(s.days>0?badge(T('تجربة — ','Trial — ')+s.days+' '+T('يوم','days'),'warn'):badge(T('التجربة خلصت','Trial ended'),'bad'))}</b></div>
       <div class="lic-kv"><small>${s.paid?T('الاشتراك لحد','Paid until'):T('التجربة لحد','Trial ends')}</small><b>${esc(exp)}</b></div>
+      ${s.paid?'':`<div class="lic-kv"><small>${T('بداية التجربة','Trial started')}</small><b>${esc((typeof fmtDate==='function')?fmtDate(String(s.startedAt).slice(0,10)):s.startedAt)} · ${TRIAL_LIC_DAYS} ${T('يوم','days')}</b></div>`}
     </div>
     <div style="margin:12px 0 4px;height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden">
       <div style="height:100%;width:${pct}%;background:${s.paid?'var(--brand)':(s.days<=3?'var(--bad)':'var(--warn)')}"></div>

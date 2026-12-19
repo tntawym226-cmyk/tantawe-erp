@@ -13,7 +13,7 @@ function demoData(){
   });
   d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'سالم عبد الرحمن',companyEn:'Nile Trading & Supply',personEn:'Salem Abdelrahman',phone:'01001234567',
     email:'info@nile-trade.com',activity:'تجارة تجزئة',city:'القاهرة',users:'3 - 5',createdAt:new Date().toISOString()},
-    start:Date.now()-2*86400000,trialDays:15};
+    start:Date.now(),trialDays:15};
   d.warehouses=[{name:'المخزن الرئيسي',loc:'مدينة نصر',keeper:'كريم فؤاد',br:'الفرع الرئيسي'},
                 {name:'مخزن فرع الجيزة',loc:'الجيزة',keeper:'سيد علي',br:'الفرع الرئيسي'}];
   d.itemGroups=[{name:'أدوات كهربائية',acc:'المخزون'},{name:'عدد يدوية',acc:'المخزون'},{name:'مواسير وسباكة',acc:'المخزون'}];
