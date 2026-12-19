@@ -145,7 +145,7 @@ function crudView(B,tb){
           ${cols.map(f=>`<th class="sortable c-${f.k}" onclick="listSort('${tb.id}','${f.k}')">${esc2(fLabel(f))}<span class="sarrow">▾</span></th>`).join('')}
           ${coll==='customers'?`<th class="c-bal" style="text-align:end">${T('المستحق','Owed')}</th>`:''}
           ${coll=='fixedAssets'?`<th>${T('صافي القيمة','Net value')}</th>`:''}
-          ${coll==='channels'?`<th class="c-bal" style="text-align:end">${T('الرصيد','Balance')}</th>`:''}
+          ${coll==='channels'?`<th class="c-bal" style="text-align:end" title="${T('رصيد الحساب اللي الخزينة مربوطة بيه — أكتر من خزينة ممكن يشتركوا في نفس الحساب','The balance of the account this box is linked to - more than one box can share the same account')}">${T('رصيد الحساب','Account balance')}</th>`:''}
           <th style="width:110px"></th></tr></thead>
         <tbody id="lb_${tb.id}"></tbody>
       </table>
@@ -521,13 +521,16 @@ function channelLedgerBal(name){
     /* الأستاذ بيرسم أسماء الحسابات على الحسابات الفرعية (accMap في depth.js)،
        فالمقارنة بالاسم الخام لوحده كانت بترجع صفر */
     const target=(typeof accMap==='function')?accMap(name):name;
+    /* نفس أساس قائمة المركز المالي: رصيد الحساب اللي الخزينة مربوطة بيه،
+       بالرصيد الافتتاحي، من بداية السنة المالية. قبل كده الشاشة كانت بتحسب
+       حركة الأستاذ لوحدها، فالخزينة تقرا رقم والميزانية تقرا رقم تاني. */
+    const fyFrom=(typeof bsStartFor==='function')?bsStartFor(today()):'';
+    const r=accTotalsRange(target,fyFrom,'').net;
+    if(Math.abs(r)>0.004)return Math.round(r*100)/100;
     let n=0;
     const rows=(typeof lfRows==='function')?lfRows():[];
     rows.forEach(l=>{ if(l.acc===name||l.acc===target)n+=(+l.dr||0)-(+l.cr||0) });
     if(Math.abs(n)>0.004)return Math.round(n*100)/100;
-    const fyFrom=(typeof bsStartFor==='function')?bsStartFor(today()):'';
-    const r=accTotalsRange(name,fyFrom,'').net;
-    if(Math.abs(r)>0.004)return Math.round(r*100)/100;
     return Math.round((+(db.channels||[]).find(c=>c.name===name)?.balance||0)*100)/100;
   }catch(e){ return Math.round((+(db.channels||[]).find(c=>c.name===name)?.balance||0)*100)/100 }
 }
