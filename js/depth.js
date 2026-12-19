@@ -137,8 +137,8 @@ screenTools=function(B,tb){
   const bar=document.createElement('div');
   bar.className='screen-tools';
   bar.innerHTML=`<span>${T('تصدير أو طباعة','Export or print')}</span>
-    <button onclick="screenExport(this)">${icon('download')} Excel</button>
-    <button onclick="screenPrint(this)">${icon('print')} ${T('طباعة / PDF','Print / PDF')}</button>`;
+    <button class="btn sec" onclick="screenExport(this)">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
+    <button class="btn sec" onclick="screenPrint(this)">${icon('print')} ${T('طباعة','Print')}</button>`;
   const host=B.querySelector('.page-head');
   const after=strip||host;
   if(after&&after.parentNode)after.parentNode.insertBefore(bar,after.nextSibling);
@@ -181,9 +181,12 @@ rangeBar=function(id,from,to,onChange){
 };
 
 /* every report gets print + export, without rewriting each screen */
-function reportActions(){
-  return `<button class="btn sec" onclick="exportReport(window.__repId||'')">${icon('download')} Excel</button>
-    <button class="btn sec" onclick="printReport(window.__repId||'')">${icon('print')} ${T('طباعة / PDF','Print / PDF')}</button>`;
+/* زوج واحد للتصدير والطباعة في كل التقارير: نفس الترتيب ونفس المقاس
+   ونفس الأيقونات. أي شاشة تقرير بتستخدم الدالة دي، مش بتكتب أزرارها */
+function reportActions(id){
+  const k=id||window.__repId||'';
+  return `<button class="btn sec" onclick="exportReport('${k}')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
+    <button class="btn sec" onclick="printReport('${k}')">${icon('print')} ${T('طباعة','Print')}</button>`;
 }
 function withReportActions(id,fn,opts){
   return function(B,tb){

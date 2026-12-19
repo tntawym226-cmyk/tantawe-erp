@@ -181,7 +181,8 @@ function auditView(B,tb){
 /* ---------------- branding & numbering ---------------- */
 function brandView(B,tb){
   const s=S();
-  B.innerHTML=`${pageHead(T('هوية الشركة والطباعة','Brand & print'),T('الشعار وبيانات الشركة اللي تظهر في كل مستند مطبوع.','The logo and company details that appear on every printed document.'),'','building')}
+  B.innerHTML=`${pageHead(T('هوية الشركة والطباعة','Brand & print'),T('الشعار وبيانات الشركة اللي تظهر في كل مستند مطبوع.','The logo and company details that appear on every printed document.'),
+    `<button class="btn" onclick="settingsSaved()">${T('حفظ الإعدادات','Save settings')}</button>`,'building')}
   <div class="grid2">
     <div class="card">
       <div class="card-h"><h3>${T('الشعار','Logo')}</h3></div>
@@ -221,7 +222,10 @@ function brandView(B,tb){
     </div>
   </div>`;
 }
-function setS(k,v){S()[k]=v;save();toast(T('تم الحفظ','Saved'),'ok');if(k==='logo'||k==='name'){paintNav()}}
+/* الحفظ الصامت وقت التغيير (الشعار لازم يظهر فورًا)، والتأكيد بيطلع مرة
+   واحدة من زر «حفظ الإعدادات» اللي في نفس المكان في كل تاب */
+function setS(k,v){S()[k]=v;save();if(k==='logo'||k==='name'){paintNav()}}
+function settingsSaved(){ save(); toast(T('اتحفظت الإعدادات','Settings saved'),'ok') }
 function logoPick(el){
   const f=el.files&&el.files[0]; if(!f)return;
   const r=new FileReader();
@@ -234,9 +238,12 @@ function previewInvoice(){
   if(!d){toast(T('لا فواتير للمعاينة','No invoice to preview'),'warn');return}
   docPrint(d.id);
 }
+let __pfxStage={};
 function numberingView(B,tb){
+  __pfxStage={};
   const rows=Object.keys(DOCS).map(t=>({t,prefix:docPrefixOf(t),next:peekDocNo(t),count:docsOf(t).length}));
-  B.innerHTML=`${pageHead(T('ترقيم المستندات','Document numbering'),T('بادئة كل نوع مستند والرقم اللي هيتولد بعدها.','The prefix for each document type and the number it will produce next.'),'','file')}
+  B.innerHTML=`${pageHead(T('ترقيم المستندات','Document numbering'),T('بادئة كل نوع مستند والرقم اللي هيتولد بعدها.','The prefix for each document type and the number it will produce next.'),
+    `<button class="btn" onclick="pfxSaveAll()">${T('حفظ الإعدادات','Save settings')}</button>`,'file')}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px;flex-wrap:wrap;gap:8px">
     <span class="sub" style="white-space:normal">الرقم بيتحفظ في عدّاد بيمشي لقدّام بس — مسح مستند بيسيب فجوة ومش بيرجّع رقمه، والبادئة بتتحفظ في إعدادات الحساب فبتوصل معاك على أي جهاز.</span>
     <span class="sp"></span><span class="badge">${rows.length}</span>
@@ -244,7 +251,7 @@ function numberingView(B,tb){
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('النوع','Type')}</th><th>${T('البادئة','Prefix')}</th><th>${T('الرقم القادم','Next number')}</th><th>${T('عدد المستندات','Documents')}</th></tr></thead>
     <tbody>${rows.map(r=>`<tr><td><b>${esc2(docLab(r.t))}</b></td>
-      <td><input class="inp" dir="ltr" style="max-width:130px;text-align:left;font-family:var(--mono,monospace)" value="${esc2(r.prefix)}" onchange="docPrefixSet('${r.t}',this.value)"></td>
+      <td><input class="inp" dir="ltr" style="max-width:130px;text-align:left;font-family:var(--mono,monospace)" value="${esc2(r.prefix)}" onchange="__pfxStage['${r.t}']=this.value"></td>
       <td class="mono" dir="ltr" style="text-align:left">${esc2(r.next)}</td><td class="num">${r.count}</td></tr>`).join('')}</tbody></table></div></div>`;
   B.__tools=1;   /* شاشة إعدادات: مفيش بحث ولا تصدير فوق جدول من ١٢ سطر */
 }
@@ -258,6 +265,26 @@ function migratePrefixesOnce(){
     Object.keys(p).forEach(k=>{ if(DOCS[k]&&!S()['pfx_'+k]){ S()['pfx_'+k]=String(p[k]||''); moved++ } });
     if(moved&&typeof save==='function')save();
   }catch(e){}
+}
+/* الحفظ بقى بزر واحد في نفس مكانه في كل تابات الإعدادات، مش أوتوماتيك
+   في تاب وزرار في تاب — الخلط ده اللي بيوقف المستخدم */
+function pfxSaveAll(){
+  const keys=Object.keys(__pfxStage||{});
+  if(!keys.length){ toast(T('مفيش تغيير','Nothing changed'),'ok'); return }
+  const clean={};
+  for(const t of keys){
+    const v=String(__pfxStage[t]||'').replace(/\s+/g,'').slice(0,12);
+    if(!v){ toast(T('البادئة مش فاضية — اكتب حاجة زي INV-','The prefix cannot be empty'),'bad'); return }
+    clean[t]=v;
+  }
+  const all=Object.keys(DOCS).map(t=>({t,p:clean[t]!==undefined?clean[t]:docPrefixOf(t)}));
+  const dup=all.find(a=>all.some(b=>b.t!==a.t&&b.p===a.p));
+  if(dup){ toast(T('البادئة دي مستخدمة في أكتر من نوع — لازم كل نوع يبقى لوحده','Two document types cannot share a prefix'),'bad'); return }
+  for(const t of keys){ const v=clean[t]; S()['pfx_'+t]=v; DOCS[t].prefix=v }
+  log(T('تعديل بادئات الترقيم','Numbering prefixes changed'));
+  save();
+  toast(T('اتحفظت البادئات','Prefixes saved'),'ok');
+  render();
 }
 function docPrefixSet(type,v){
   const clean=String(v||'').replace(/\s+/g,'').slice(0,12);
@@ -281,7 +308,8 @@ function taxSettingsView(B,tb){
   let taxed=0,taxSum=0;
   (db.docs||[]).forEach(d=>{ try{const t=docTotals(d); if((+t.tax||0)>0){taxed++; taxSum+=+t.tax}}catch(e){} });
   const m2=n=>money(Math.round((+n||0)*100)/100);
-  B.innerHTML=`${pageHead(T('إعدادات الضرائب','Tax settings'),T('النسبة اللي بتتحسب على كل مستند، الحساب اللي بترحل عليه، وأثرها على فاتورة.','The rate applied on every document, the account it posts to, and what it does to an invoice.'),'','％')}
+  B.innerHTML=`${pageHead(T('إعدادات الضرائب','Tax settings'),T('النسبة اللي بتتحسب على كل مستند، الحساب اللي بترحل عليه، وأثرها على فاتورة.','The rate applied on every document, the account it posts to, and what it does to an invoice.'),
+    `<button class="btn" id="taxSave">${T('حفظ الإعدادات','Save settings')}</button>`,'％')}
   <div class="card tight" style="margin-bottom:10px"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الضريبة','Tax')}</th><th>${T('النسبة %','Rate %')}</th><th>${T('حساب المبيعات','Sales account')}</th><th>${T('حساب المشتريات','Purchase account')}</th><th>${T('على فاتورة 1,000','On a 1,000 invoice')}</th><th>${T('مستندات عليها ضريبة','Documents with tax')}</th></tr></thead>
     <tbody><tr>
@@ -301,7 +329,6 @@ function taxSettingsView(B,tb){
     <div class="table-wrap" style="border:0"><table class="tbl"><tbody id="taxExample">${taxExampleRows(vat,s.taxIncl)}</tbody></table></div>
   </div>
   <div class="card"><div class="set-actions" style="margin-top:0">
-    <button class="btn" id="taxSave">${T('حفظ الإعدادات','Save settings')}</button>
     <button class="btn sec" onclick="go('rep','vat')">${T('تقرير الضريبة','Tax report')}</button>
     <button class="btn sec" onclick="go('sys','accmap')">${T('ربط الحسابات','Account mapping')}</button>
   </div></div>`;
@@ -316,7 +343,7 @@ function taxSettingsView(B,tb){
     S().taxRate=Math.max(0,+($('#s_taxRate').value)||0);
     S().taxIncl=$('#s_taxIncl').checked;
     log(T('تعديل إعدادات الضرائب','Tax settings changed')); save();
-    toast(T('اتحفظ','Saved'),'ok'); render();
+    toast(T('اتحفظت الإعدادات','Settings saved'),'ok'); render();
   };
 }
 function taxExampleRows(rate,incl){

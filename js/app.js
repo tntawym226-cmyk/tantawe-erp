@@ -1207,7 +1207,10 @@ function setView(B,tb){
   }else{
     body='<div class="set-grid">'+g.f.map(cell).join('')+'</div>';
   }
-  B.innerHTML=`<div class="card"><h3>${iconOf(g.icon)} ${g.title}</h3><form id="sf">${body}<div class="set-actions"><button class="btn">حفظ الإعدادات</button></div></form></div>`;
+  /* زرار الحفظ في نفس مكانه في كل تابات الإعدادات: رأس الصفحة */
+  B.innerHTML=`${pageHead(g.title,T('كل تغيير هنا بيسري على الشاشات اللي بتستخدمه.','Every change here applies to the screens that use it.'),
+      `<button class="btn" type="submit" form="sf">${T('حفظ الإعدادات','Save settings')}</button>`,iconOf(g.icon))}
+  <div class="card"><form id="sf">${body}</form></div>`;
   $('#sf').onsubmit=e=>{
     e.preventDefault();
     const bad=[];
@@ -1234,7 +1237,7 @@ function setView(B,tb){
     if(bad.length){toast(T('أرقام مش مظبوطة: ','Bad numbers: ')+bad.join(' · '),'bad');return}
     log('تعديل '+g.title);save();
     if(cname)cname.textContent=S().name;
-    toast(T('اتحفظ','Saved'),'ok');render();
+    toast(T('اتحفظت الإعدادات','Settings saved'),'ok');render();
   };
 }
 

@@ -53,8 +53,9 @@ function trialBalanceView(B,tb){
   const rows=tbRows(st.from,st.to);
   const totDr=rows.reduce((s,r)=>s+r.dr,0), totCr=rows.reduce((s,r)=>s+r.cr,0);
   B.innerHTML=`${pageHead(L(tb.title),T('كل حساب برصيده المدين والدائن من القيود المرحّلة.','Every account with its debit and credit from posted entries.'),
-    `<button class="btn sec" onclick="printReport('tb')">${icon('print')} ${T('طباعة','Print')}</button>
-     <button class="btn sec" onclick="exportReport('tb')">${icon('download')} ${T('تصدير','Export')}</button>`,'book')}
+    (typeof reportActions==='function'?reportActions('tb')
+      :`<button class="btn sec" onclick="exportReport('tb')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
+        <button class="btn sec" onclick="printReport('tb')">${icon('print')} ${T('طباعة','Print')}</button>`),'book')}
   ${rangeBar('tbSum',st.from,st.to,'tbSet')}
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الكود','Code')}</th><th>${T('الحساب','Account')}</th><th>${T('النوع','Type')}</th>
@@ -255,7 +256,8 @@ function statementView(B,tb,side){
   const headRow={dt:from||'',ref:'—',desc:T('رصيد افتتاحي','Opening balance'),dr:0,cr:0,bal:opening,open:true};
   const show=prior.length?[headRow].concat(rows):rows;
   B.innerHTML=`${pageHead(L(tb.title),T('كشف حساب بالفترة والرصيد الافتتاحي والرصيد الجاري مع كل مستند ودفعة.','A statement for a period, with the opening balance and a running balance on every document and payment.'),
-    `<button class="btn sec" onclick="printStatement('${side}')">${icon('print')} ${T('طباعة','Print')}</button>
+    `<button class="btn sec" onclick="exportReport('${side==='cust'?'stmtC':'stmtV'}')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
+     <button class="btn sec" onclick="printStatement('${side}')">${icon('print')} ${T('طباعة','Print')}</button>
      <button class="btn sec" onclick="exportReport('stmt')">${icon('download')} ${T('تصدير','Export')}</button>`,side==='sales'?'users':'truck')}
   <div class="card"><div class="form-grid">
     <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')}</label>

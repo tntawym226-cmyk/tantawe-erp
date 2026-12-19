@@ -662,8 +662,8 @@ function repListTable(B,tb){
   window.__rep=FR;
   B.innerHTML=`
   ${pageHead(L(tb.title),T('تقرير مبني على بياناتك الحالية.','Report built from your current data.'),`
-    <button class="btn sec" onclick="exportReport('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
-    <button class="btn sec" onclick="printReport('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,tb.icon)}
+    ${(typeof reportActions==='function')?reportActions(tb.id):`<button class="btn sec" onclick="exportReport('${tb.id}')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
+    <button class="btn sec" onclick="printReport('${tb.id}')">${icon('print')} ${T('طباعة','Print')}</button>`}`,tb.icon)}
   ${R.tie?`<div style="margin-bottom:8px">${tieBadge(R.tie.ok,R.tie.diff,R.tie.what)}</div>`:''}
   ${tb.chart===false?'':repChartSvg(FR)}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">

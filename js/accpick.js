@@ -153,7 +153,7 @@ function accSet(key,val){
       return false;
     }
   }
-  m[key]=val||''; save(); toast(T('تم الحفظ','Saved'),'ok'); return true;
+  m[key]=val||''; save(); return true;   /* التأكيد من زر الحفظ، مش من كل تغيير */
 }
 function accMapView(B){
   const m=accMapDefaults();
@@ -169,7 +169,8 @@ function accMapView(B){
       </select>${m[k]?'':`<div class="sub" style="color:var(--warn)">${T('لو اتساب فاضي، الترحيل هيتوقف برسالة','posting stops with a message')}</div>`}</td></tr>`;
   };
   B.innerHTML=`
-  ${typeof pageHead==='function'?pageHead(T('إعدادات الحسابات','Account settings'),T('كل عملية بترحل على الحساب اللي تحدده هنا. التغيير بيسري على القيود الجديدة بس.','Every operation posts to the account you set here. Changes apply to new entries only.')):''}
+  ${typeof pageHead==='function'?pageHead(T('إعدادات الحسابات','Account settings'),T('كل عملية بترحل على الحساب اللي تحدده هنا. التغيير بيسري على القيود الجديدة بس.','Every operation posts to the account you set here. Changes apply to new entries only.'),
+    `<button class="btn" onclick="settingsSaved()">${T('حفظ الإعدادات','Save settings')}</button>`):''}
   <div class="card"><div class="card-h"><h3>${T('ربط الحسابات','Account mapping')}</h3></div>
     <div class="tw"><table><thead><tr><th>${T('العملية','Operation')}</th><th>${T('الحساب','Account')}</th></tr></thead>
     <tbody>${keys.map(row).join('')}</tbody></table></div>

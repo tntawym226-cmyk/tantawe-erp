@@ -323,8 +323,8 @@ function repBuilderView(B,tb){
     <div class="toolbar" style="gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="rptSave()">${T('حفظ','Save')}</button>
       <button class="btn sec" onclick="rptSaveAs()">${T('حفظ كنسخة','Save as copy')}</button>
-      <button class="btn sec" onclick="rptExport()">⬇ ${T('تصدير Excel/CSV','Export CSV')}</button>
-      <button class="btn sec" onclick="rptPrint()">🖨️ ${T('طباعة / PDF','Print / PDF')}</button>
+      <button class="btn sec" onclick="rptExport()">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
+      <button class="btn sec" onclick="rptPrint()">${icon('print')} ${T('طباعة','Print')}</button>
       <label class="chk"><input type="checkbox" ${rep.sched&&rep.sched.on?'checked':''} onchange="window.__rptDraft.sched=window.__rptDraft.sched||{};window.__rptDraft.sched.on=this.checked;render()"><span>${T('جدولة','Schedule')}</span></label>
       <select class="select" style="max-width:150px" onchange="window.__rptDraft.sched=window.__rptDraft.sched||{};window.__rptDraft.sched.freq=this.value;render()">
         ${[['day','كل يوم'],['week','كل أسبوع'],['month','كل شهر']].map(([id,ar])=>`<option value="${id}" ${((rep.sched||{}).freq||'week')===id?'selected':''}>${ar}</option>`).join('')}</select>
