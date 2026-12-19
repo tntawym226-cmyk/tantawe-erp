@@ -794,7 +794,13 @@ const H={
     مابتشوفهاش، وخصمها في مسير الرواتب بيطلع حساب السلف من غير مقابل */
  advances:r=>{
    const amt=Math.round((+r.amt||0)*100)/100;
-   if(!r.emp||!(amt>0))return false;
+   /* من غير موظف مفيش سلفة: الرفض الصامت كان بيخلي الشاشة تحس إنها واقفة */
+   if(!r.emp){
+     toast(T('اختار الموظف الأول — مفيش موظفين في الدفتر لسه','Pick the employee first - there are no employees in the book yet'),
+       'bad',{label:T('الموظفين','Employees'),fn:()=>{try{go('hr','em')}catch(e){}}});
+     return false;
+   }
+   if(!(amt>0))return false;
    const ch=r.chan||(typeof defaultChannel==='function'?defaultChannel():((db.channels||[])[0]||{}).name||'');
    if(!ch){toast(T('مفيش خزينة تصرف منها السلفة — اعمل خزينة الأول','No cash account to pay the advance from - add one first'),'bad');return false}
    const chRec=(db.channels||[]).find(c=>c.name===ch);
