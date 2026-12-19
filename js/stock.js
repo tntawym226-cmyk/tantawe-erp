@@ -97,7 +97,7 @@ function stockLedgerView(B){
       <span class="delta ${low?'down':''}">${low?T('تحت حد الطلب','below reorder'):T('متوفر','in stock')}</span></div>
     <div class="kpi"><span class="k-ic" style="background:var(--ok-soft)">${icon('arrow')}</span><small>${T('إجمالي الداخل','Total in')}</small><b>${fmtNum(totalIn,0)}</b><span class="delta">${T('خلال الفترة','in period')}</span></div>
     <div class="kpi"><span class="k-ic" style="background:var(--warn-soft)">${icon('arrow')}</span><small>${T('إجمالي الخارج','Total out')}</small><b>${fmtNum(totalOut,0)}</b><span class="delta">${T('خلال الفترة','in period')}</span></div>
-    <div class="kpi"><span class="k-ic" style="background:var(--info-soft)">${icon('coins')}</span><small>${T('قيمة الحركة','Movement value')}</small><b>${money2(moveValue({item:STK.item,qty:net}))}</b><span class="delta">${T('بسعر التكلفة','at cost')}</span></div>
+    <div class="kpi"><span class="k-ic" style="background:var(--info-soft)">${icon('coins')}</span><small>${T('صافي قيمة الحركة','Net movement value')}</small><b>${money2(moveValue({item:STK.item,qty:net}))}</b><span class="delta">${T('داخل − خارج بسعر التكلفة','in − out at cost')}</span></div>
   </div>
 
   <div class="card tight">
