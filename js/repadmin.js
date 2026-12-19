@@ -371,22 +371,32 @@ function rptExport(){
   const {d,out}=rptCurrent();
   const per=rptPeriodRange(d.period);
   const cols=out.cols.map(c=>c.label);
-  /* الملف بأرقام خام (74442.00) مش منسّقة بعملة — عشان ينفع يتجمع في Excel */
-  const raw=v=>typeof v==='number'?Math.round(v*100)/100:v;
-  const rows=(out.rows||[]).map(r=>r.map(raw));
-  /* سطر الإجمالي بينزل في الملف زي ما هو في الشاشة، وسطور فوق بتقول الملف ده إيه */
+  const raw=v=>typeof v==='number'?(Math.round(v*100)/100):v;
+  const cell=v=>{const x=raw(v===undefined||v===null?'':v);const t=String(x);
+    return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+  const lines=[];
+  lines.push([cell(T('التقرير','Report')),cell(d.name||'')].join(','));
+  lines.push([cell(T('الفترة','Period')),cell((per.from?dfIsoToMask(per.from):'—')+' → '+(per.to?dfIsoToMask(per.to):'—'))].join(','));
+  lines.push([cell(T('تاريخ التصدير','Exported')),cell(today())].join(','));
+  lines.push('');
+  lines.push(cols.map(cell).join(','));
+  (out.rows||[]).forEach(r=>lines.push(r.map(cell).join(',')));
+  /* سطر الإجمالي في الملف زي الشاشة بالظبط (من غير الصفوف الفرعية عشان مايتحسبش مرتين) */
   const numIdx=out.cols.map((c,i)=>c.type==='n'?i:-1).filter(i=>i>=0);
   if(numIdx.length){
-    const totalRow=cols.map((_,i)=>i===0?T('الإجمالي','Total'):(numIdx.indexOf(i)>=0?money(out.rows.filter((r,ri)=>(out.marks||[])[ri]!=='sub').reduce((a,r)=>a+(rptNum(r[i])||0),0)):''));
-    rows.push(totalRow);
+    const tr=cols.map((_,i)=>{
+      if(i===0)return cell(T('الإجمالي','Total'));
+      if(numIdx.indexOf(i)<0)return cell('');
+      return cell(out.rows.filter((r,ri)=>(out.marks||[])[ri]!=='sub').reduce((a,r)=>a+(rptNum(r[i])||0),0));
+    });
+    lines.push(tr.join(','));
   }
-  const meta=[
-    [T('التقرير','Report'),d.name||''],
-    [T('الفترة','Period'),(per.from?dfIsoToMask(per.from):'—')+' → '+(per.to?dfIsoToMask(per.to):'—')],
-    [T('تاريخ التصدير','Exported'),today()]
-  ];
-  const body=[].concat(meta.map(m=>[m[0],m[1]]),[[]],[cols],rows);
-  exportCSV((d.name||'report')+'-'+today()+'.csv',cols,body);
+  const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=(d.name||'report')+'-'+today()+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  toast(T('تم تنزيل الملف — يفتح في Excel','File downloaded — opens in Excel'),'ok');
 }
 function rptPrint(){
   const {d,out}=rptCurrent();
