@@ -59,8 +59,8 @@ function stockLedgerView(B){
       <td><b>${esc2(m.ref||m.id||'—')}</b>${m.note?`<div style="color:var(--muted);font-size:11px">${esc2(m.note)}</div>`:''}</td>
       <td><span class="badge ${signed>0?'ok':'warn'} dot">${esc2(m.type||'')}</span></td>
       <td>${esc2(m.wh||'—')}</td>
-      <td class="num pos" style="text-align:end">${signed>0?fmtNum(Math.abs(signed),0):'—'}</td>
-      <td class="num neg" style="text-align:end">${signed<0?fmtNum(Math.abs(signed),0):'—'}</td>
+      <td class="num pos" style="text-align:end">${fmtNum(signed>0?Math.abs(signed):0,0)}</td>
+      <td class="num neg" style="text-align:end">${fmtNum(signed<0?Math.abs(signed):0,0)}</td>
       <td class="num" style="text-align:end"><b>${fmtNum(run,0)}</b></td>
       <td class="num" style="text-align:end;color:var(--muted)">${money2(moveValue(m))}</td>
     </tr>`}).join('');
