@@ -149,16 +149,32 @@ function ycOpeningEntry(fy,nextName){
   (db.coa||[]).forEach(a=>{
     const t=String(a.type||'');
     if(['أصول','التزامات','حقوق ملكية'].indexOf(t)<0)return;
-    if(parentCodes.has(String(a.code||'')))return;      /* الحسابات الملخّصة مش بتتقفل لوحدها */
-    const r=accTotalsRange(a.name,from,to);
+    /* الحساب اللي عليه رصيد بيتنقل، حتى لو له حسابات فرعية: accTotalsRange
+       بيقري الحساب نفسه مش مجموعه، والرصيد اللي على حساب أب كان بيضيع
+       (237,000 أصول ثابتة في الديمو اختفت من الميزانية بعد الإقفال) */
+    /* الرصيد اللي بيتنقل للسنة الجديدة هو الرصيد التراكمي لحد تاريخ الإقفال،
+       مش حركة السنة المقفولة لوحدها — بحركة السنة بس، أصول اتسجلت في سنة
+       أقدم كانت بتختفي من الميزانية بعد الإقفال (237,000 في الديمو). */
+    const r=accTotalsRange(a.name,'',to);
     const net=Math.round(((+r.dr||0)-(+r.cr||0))*100)/100;
     if(Math.abs(net)<0.005)return;
     lines.push(net>0?{acc:a.name,dr:net,cr:0,desc:T('رصيد افتتاحي','Opening balance')}
                     :{acc:a.name,dr:0,cr:-net,desc:T('رصيد افتتاحي','Opening balance')});
   });
   if(!lines.length)return 0;
-  const dr=Math.round(lines.reduce((s,l)=>s+(+l.dr||0),0)*100)/100;
-  const cr=Math.round(lines.reduce((s,l)=>s+(+l.cr||0),0)*100)/100;
+  let dr=Math.round(lines.reduce((s,l)=>s+(+l.dr||0),0)*100)/100;
+  let cr=Math.round(lines.reduce((s,l)=>s+(+l.cr||0),0)*100)/100;
+  /* الرصيد التراكمي بيشمل نتائج سنين قديمة اتقفلتش: مكانها الأرباح المرحلة،
+     وإلا القيد يطلع مش متوازن وميتحطّش خالص والسنة الجديدة تبدأ من غير أرصدة */
+  const diff=Math.round((dr-cr)*100)/100;
+  if(Math.abs(diff)>0.005){
+    const ret=(typeof ycRetained==='function'&&ycRetained())||'';
+    if(!ret)return 0;
+    lines.push(diff>0?{acc:ret,dr:0,cr:diff,desc:T('أرباح سنين سابقة','Prior years result')}
+                     :{acc:ret,dr:-diff,cr:0,desc:T('أرباح سنين سابقة','Prior years result')});
+    dr=Math.round(lines.reduce((s,l)=>s+(+l.dr||0),0)*100)/100;
+    cr=Math.round(lines.reduce((s,l)=>s+(+l.cr||0),0)*100)/100;
+  }
   if(Math.abs(dr-cr)>0.05)return 0;                     /* مش متوازن: مانرحّلش قيد غلط */
   postJE(nextName+'-01-01',ref,T('قيد افتتاحي ','Opening entry ')+nextName,lines,ref);
   return lines.length;

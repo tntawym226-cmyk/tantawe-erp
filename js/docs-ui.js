@@ -423,6 +423,9 @@ function docBack(type){go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].doc
    المستقبل؛ الاستثناءات (مرتجع/إشعار/جرد، وعرض السعر والأمر) مكتوبة بالاسم. */
 const DOC_NEG_OK=['credit','debit','return','ret','invCount'];
 const DOC_FUTURE_OK=['quote','order','po','so','rfq'];
+/* مستندات بتحرّك كمية بس (أمر تسليم / إذن استلام): مالهاش سعر، فسطر بسعر صفر
+   مش غلطة — وكان بيقفل الإقفال في وش العميل من غير سبب */
+const DOC_NOPRICE_OK=['delivery','receipt'];
 function docValidate(){
   const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
   const d=String((DOC&&DOC.date)||'').slice(0,10);
@@ -444,7 +447,7 @@ function docValidate(){
     if(isFinite(q)&&q===0&&String(l.item||'').trim())return T('كمية صفر في السطر: ','Zero quantity on line: ')+(l.item||'');
     const p=+l.price;
     if(isFinite(p)&&p<0)return T('سعر سالب في السطر: ','Negative price on line: ')+(l.item||'');
-    if(isFinite(p)&&p===0&&String(l.item||'').trim())return T('سعر صفر في السطر: ','Zero price on line: ')+(l.item||'');
+    if(isFinite(p)&&p===0&&String(l.item||'').trim()&&DOC_NOPRICE_OK.indexOf(DOC.type)<0)return T('سعر صفر في السطر: ','Zero price on line: ')+(l.item||'');
     if(l.disc!=null&&+l.disc>100)return T('خصم أكبر من ١٠٠٪ في السطر: ','Discount over 100% on line: ')+(l.item||'');
   }
   if(DOC&&DOC.disc!=null&&+DOC.disc>100)return T('الخصم أكبر من ١٠٠٪','Discount is over 100%');

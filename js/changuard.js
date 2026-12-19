@@ -237,7 +237,18 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
           /* الحساب اللي الخزينة مربوطة بيه لازم يفضل في القايمة، حتى لو بقى
              حساب رئيسي بعد ما اتعمل له فرعي — وإلا مفيش خزينة تقدر تتربط بيه */
           if(want&&![...sel.options].some(o=>o.value===want)){
-            const op=document.createElement('option');op.value=want;op.textContent=want;sel.appendChild(op);
+            const acc=(db.coa||[]).find(a=>a.name===want);
+            const op=document.createElement('option');op.value=want;
+            op.textContent=acc?(String(acc.code)+' · '+acc.name):want;
+            sel.appendChild(op);
+            /* وفي مكانه الصح بالكود، مش آخر القايمة */
+            const codeOf=o=>{const m=String(o.textContent||'').match(/^(\S+)\s*·/);return m?m[1]:''};
+            const first=[...sel.options].find(o=>!o.value)||null;
+            const rest=[...sel.options].filter(o=>o.value).sort((a,b)=>String(codeOf(a)).localeCompare(String(codeOf(b)),'en',{numeric:true}));
+            sel.innerHTML='';
+            if(first)sel.appendChild(first);
+            rest.forEach(o=>sel.appendChild(o));
+            sel.value=want;
           }
           if(!sel.value)sel.value=want;
         }

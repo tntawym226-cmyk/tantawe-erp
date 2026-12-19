@@ -32,7 +32,11 @@ function accTotalsRange(accName,from,to,opts){
     dr+=l.dr;cr+=l.cr;
   });
   const a=(db.coa||[]).find(x=>x.name===accName);
-  const open=(a&&a.openBal)||0;
+  /* بعد الإقفال فيه قيد OPEN- بيحمل الأرصدة للسنة الجديدة: لو ضفنا openBal
+     كمان، الرصيد الافتتاحي بيتحسب مرتين (48,140 بقى 119,240 بعد الإقفال).
+     وجود قيد افتتاحي معناه إن الرصيد بقى في الأستاذ، فمفيش إضافة تانية. */
+  const carried=(db.journals||[]).some(j=>/^OPEN-/.test(String(j.ref||'')));
+  const open=(!carried&&a&&a.openBal)||0;
   const sign=['أصول','مصروفات'].includes(a&&a.type)?1:-1;
   if(open){if(sign>0)dr+=+open;else cr+=+open}
   return {dr,cr,net:dr-cr};

@@ -243,8 +243,12 @@ function drawList(tb){
       ${tb.coll==='customers'?`<td class="c-bal num" style="text-align:end">${money2(typeof lfPartyOpen==='function'?(lfPartyOpen(r.name,'sales')||0):0)}</td>`:''}
       ${tb.coll=='fixedAssets'?`<td class="num">${money2((+r.val||0)-(+r.accDep||0))}</td>`:''}
       ${tb.coll==='channels'?`<td class="c-bal num" style="text-align:end">${money2(channelLedgerBal(r.name))}${(()=>{try{
-        const accName=(typeof channelAcc==='function')?channelAcc(r.name):String(r.acc||'');
-        const sh=(typeof chanShareWith==='function')?chanShareWith(accName,r.name):[];
+        /* اللافتة بس لما الخزينة مربوطة بحساب فعلاً — خزينة بدون حساب مش «مشتركة» */
+        const raw=String(r.acc||'').trim();
+        if(!raw)return '';
+        const byName=(db.coa||[]).find(a=>a.name===raw);
+        const accName=byName?byName.name:((db.coa||[]).find(a=>String(a.code)===raw)||{}).name||'';
+        const sh=accName&&(typeof chanShareWith==='function')?chanShareWith(accName,r.name):[];
         return sh.length?`<div style="font-size:10.5px;line-height:1.5;color:#f59e0b;font-weight:800">${T('مشترك مع ','Shared with ')}${esc2(sh.join('، '))}</div>`:'';
       }catch(e){return ''}})()}</td>`:''}
       <td class="act">
