@@ -400,6 +400,14 @@ function modHome(m){
   ${m.id==='rep'?repHomeExtra(tabs):''}`;
 }
 /* شاشة التقارير كانت ٦ بلاطات في نص صفحة فاضية — بنحط تحتها آخر اللي فتحته وعدّادين */
+/* اقتراحات بدل كارت فاضي: أهم تلات تقارير موجودة فعلاً في الموديول */
+function suggestReports(){
+  const want=['r_tb','r_is','stmtC','r_bs','age'];
+  const out=[];
+  want.forEach(id=>{const t=findTab(id); if(t&&out.length<3&&out.indexOf(t)<0)out.push(t)});
+  if(!out.length){const rep=MODS.find(m=>m.id==='rep'); (rep?rep.tabs:[]).slice(0,3).forEach(t=>out.push(t))}
+  return out;
+}
 function repHomeExtra(tabs){
   const rec=repRecent();
   const last=(db&&(db.updatedAt||db.savedAt))||today();
@@ -407,7 +415,10 @@ function repHomeExtra(tabs){
     <div class="card"><div class="card-h"><h3>${T('آخر التقارير اللي فتحتها','Recently opened reports')}</h3><span class="sp"></span><span class="badge">${rec.length}</span></div>
       ${rec.length
         ? `<table class="tbl"><tbody>${rec.slice(0,5).map(r=>`<tr><td><b>${esc2(r.title)}</b></td><td style="text-align:end;color:var(--muted);white-space:nowrap">${esc2(r.when)}</td></tr>`).join('')}</tbody></table>`
-        : `<div class="empty"><div class="e-ic">${icon('chart')}</div><b>${T('لسه مفتحتش تقرير','No report opened yet')}</b><div style="color:var(--muted);font-size:12px;margin-top:5px">${T('افتح أي تقرير من البلاطات اللي فوق وهتلاقيه هنا','Open any report above and it will show here')}</div></div>`}
+        : `<div class="sub" style="font-size:12px;margin-bottom:8px">${T('أكتر تقارير بتتفتح — ابدأ بواحد منهم','Most used reports - start with one of these')}</div>
+           <div style="display:flex;flex-direction:column;gap:8px">
+             ${suggestReports().map(t=>`<button class="btn sec" style="justify-content:space-between;display:flex;align-items:center;width:100%" onclick="go('rep','${t.id}')"><span>${esc2(L(t.title))}</span><span>${icon('arrow')}</span></button>`).join('')}
+           </div>`}
     </div>
     <div class="card"><div class="card-h"><h3>${T('نظرة سريعة','At a glance')}</h3></div>
       <div style="display:flex;flex-direction:column;gap:12px;padding:6px 2px">

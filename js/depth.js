@@ -792,7 +792,10 @@ function repHome(m){
   window.__repAll=per;
   const active=window.__repCat||'all';
   const cats=REP_CATS.map(([id,label,ic])=>({id,label,ic,n:tabs.filter(t=>(t.cat||'tools')===id).length})).filter(c=>c.n);
-  const shown=active==='all'?tabs:tabs.filter(t=>(t.cat||'tools')===active);
+  /* الترتيب بنفس ترتيب شريط الفلتر: مالية الأول، وأهم تقرير في أول خانة */
+  const catIdx=t=>{const i=REP_CATS.findIndex(c=>c[0]===(t.cat||'tools'));return i<0?99:i};
+  const ordered=tabs.slice().sort((a,b)=>catIdx(a)-catIdx(b));
+  const shown=active==='all'?ordered:ordered.filter(t=>(t.cat||'tools')===active);
   const chip=(id,label,n)=>`<button class="${active===id?'on':''}" onclick="window.__repCat='${id}';render()">${esc2(label)} <b>${n}</b></button>`;
   const main=$1('#main');
   main.innerHTML=`

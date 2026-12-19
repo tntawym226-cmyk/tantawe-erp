@@ -247,5 +247,5 @@ body.dense .tbl td,body.dense .tbl th{padding:5px 8px}
 @media(max-width:700px){.rep-grid{grid-template-columns:1fr}}
 .rep-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .rep-filter button{border:1px solid var(--bd);background:#fff;border-radius:99px;padding:6px 14px;font-size:12.5px;color:#334155;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-.rep-filter button.on{background:var(--b);color:#fff;border-color:var(--b)}
+.rep-filter button.on{background:#059669;color:#fff;border-color:#059669}
 .rep-filter button b{font-weight:800;font-size:11.5px;opacity:.85}
