@@ -937,7 +937,8 @@ function boot(){
  }
  accHashCheck();
  if(CLIENT_SLUG&&cloudReady()&&!brandDone)brandLoad().then(b=>{if(b&&b.name)boot()});
- if(cloudReady()&&sessGet()&&!db.session)db.session='admin';
+ /* جلسة سحابية لوحدها مش دليل إن اللي داخل مدير: بنحسب الدور من الدفتر نفسه */
+ if(cloudReady()&&sessGet()&&!db.session){ try{ db.session=sessionForPulledBook('') }catch(e){} }
  if(cloudReady()&&sessGet())ownerRefresh();
  const reg=!!(db.license&&db.license.profile);
  const localOK=!!(db.license&&db.license.localOnly&&!sessGet());
@@ -2727,6 +2728,18 @@ function accAfterSave(){
   clearTimeout(accTimer);
   accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(e=>{accPaint('error');if(String(e&&e.message)=='conflict')supNote('البيانات اتغيرت من جهاز تاني — محدش اتحفظ. اعمل تحديث وكرر التعديل.')})},2500);
 }
+/* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
+   عام، ومستخدم بنفس الإيميل بيدخل باسمه، وأي حد تاني مفيش له جلسة.
+   الدالة مسمّاة ومستقلة عشان تتقاس بتيست، مش سطر مدفون جوه السحب. */
+function sessionForPulledBook(keepSession, sess){
+  const s=sess||((typeof sessGet==='function')?sessGet():null);
+  const uid=(s&&s.user&&s.user.id)||'';
+  const mail=String((s&&s.user&&s.user.email)||'').trim().toLowerCase();
+  const owns=!!uid&&String(db.ownerUserId||'')===String(uid);
+  const u=(db.users||[]).find(x=>String(x.email||'').trim().toLowerCase()&&String(x.email||'').trim().toLowerCase()===mail);
+  if(owns)return keepSession||((db.users&&db.users.length)?null:'admin');
+  return u?u.username:null;
+}
 async function accAfterSignIn(isNew){
   const s=sessGet();
   /* الجلسة بتيجي من الدور الفعلي: صاحب الدفتر بس هو اللي بيبقى مدير عام.
@@ -2755,7 +2768,9 @@ async function accAfterSignIn(isNew){
     if(row&&row.data&&dbHasData(row.data)){
       if(dbHasData(db)){try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}}
       const base=seed();
-      db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:'admin'};
+      const keepSession=db.session;
+      db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:null};
+      try{ db.session=sessionForPulledBook(keepSession) }catch(e){ db.session=null }
       db.schema=Math.max(+db.schema||0,+base.schema||0,3);
       if(!db.license)db.license={};db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
       save();log('تم تحميل بيانات الحساب من السحابة');

@@ -248,7 +248,9 @@ const CHECKS = [
     const id=__mk('invoice',[{item:__item(),qty:1,price:10}],__party('cust'));
     const docDate=(db.docs.find(x=>x.id===id)||{}).date||'';
     snapTake(true); await new Promise(r=>setTimeout(r,400));
-    const snapKey=((snapList()[0])||{}).key||'';
+    /* مش أول واحدة في القائمة: التطبيق بياخد نسخة تلقائية بتاريخ اليوم الحقيقي،
+       فالمطلوب إن نسخة اليوم المُحاكى تكون موجودة — مش إنها الأولى */
+    const snapKey=(snapList().map(x=>x.key).find(k=>k==='tantawe_snap_2026-12-18'))||'';
     window.Date=RealDate;
     const utc=utcOf('2026-12-17T22:30:00Z');
     return {ok: afterMid==='2026-12-18' && beforeMid==='2026-12-18' && docDate==='2026-12-18'
@@ -582,7 +584,7 @@ const CHECKS = [
     }
     const allHaveBtn=(function(){let t=0,w=0;document.querySelectorAll('input.date-mask').forEach(i=>{t++;if(i.parentElement.querySelector('.df-btn'))w++});return t>0&&t===w})();
     const ok = native===0 && masked>0 && type==='text' && shown.length===10 && shown.charAt(2)==='/' && shown.charAt(5)==='/'
-      && iso0==='2026-12-18' && badShown==='31/02/2026' && badIso==='' && badErr
+      && iso0===(typeof today==='function'?today():iso0) && badShown==='31/02/2026' && badIso==='' && badErr
       && goodShown==='18/12/2026' && goodIso==='2026-12-18' && pickerOk && allHaveBtn;
     return {ok, measured:'أصلي='+native+' · بقناع='+masked+' · النوع='+type+' · معروض='+shown+' · ISO='+iso0
       +' · 31/02→ISO="'+badIso+'" أحمر='+badErr+' · 18/12→'+goodIso

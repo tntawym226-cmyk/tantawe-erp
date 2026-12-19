@@ -272,6 +272,19 @@ trialBalanceView=function(B,tb){
   }catch(e){}
 };
 
+/* طرف عنده رصيد في الأستاذ ومفيش عليه مستند مفتوح (تحصيل زيادة أو دفعة مقدمة
+   من غير فاتورة): بيدخل الأعمار برصيد صفر عشان الخصم يحوّله لسالب، وإلا الفلوس
+   اللي علينا له تختفي والإجمالي يفرق عن الأستاذ. دالة مسمّاة عشان التيست يعطّلها. */
+function ageAddLedgerOnlyParties(byPartner,side){
+  try{
+    const allP=(side==='sales'?(db.customers||[]):(db.vendors||[])).map(x=>x.name);
+    allP.forEach(p=>{
+      if(byPartner[p])return;
+      const open=(typeof lfPartyOpen==='function'?(lfPartyOpen(p,side)||0):0);
+      if(Math.abs(open)>0.005)byPartner[p]={p,total:0,b:[0,0,0,0]};
+    });
+  }catch(e){}
+}
 agingView=function(B,tb){
   const side=(window.__ageSide||'sales');
   const rows=settlementOutstanding().filter(r=>DOCS[r.doc.type].side===side);
@@ -301,6 +314,10 @@ agingView=function(B,tb){
     if(typeof lfUnallocated==='function')off+=(lfUnallocated(x.name,side)||0);
     if(off>0.005)notesOff[x.name]=(notesOff[x.name]||0)+off;
   });
+  /* طرف عنده رصيد في الأستاذ ومفيش عليه مستند مفتوح (تحصيل زيادة أو دفعة مقدمة
+     من غير فاتورة) لازم يدخل الأعمار برصيد صفر عشان الخصم يحوّله لسالب،
+     وإلا الإجمالي يفرق عن الأستاذ والفلوس اللي علينا له تختفي */
+  ageAddLedgerOnlyParties(byPartner,side);
   Object.keys(byPartner).forEach(p=>{
     let off=notesOff[p]||0; if(!off)return;
     const x=byPartner[p]; let left=off;

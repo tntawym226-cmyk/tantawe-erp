@@ -374,7 +374,7 @@ function saveRecordForm(tbId,index){
     return;
   }
   /* الاسم مطلوب: عميل/مورد/صنف بلا اسم بيفسد كل تقرير بعده */
-  const NAME_REQ={customers:['name'],vendors:['name'],items:['name'],itemGroups:['name'],warehouses:['name'],branches:['name'],channels:['name'],employees:['name']};
+  const NAME_REQ={customers:['name'],vendors:['name'],items:['name'],itemGroups:['name'],warehouses:['name'],branches:['name'],channels:['name'],employees:['name'],fixedAssets:['name']};
   const reqKeys=NAME_REQ[tb.coll]||[];
   for(const k of reqKeys){
     if(!String(row[k]||'').trim()){
@@ -397,6 +397,23 @@ function saveRecordForm(tbId,index){
       toast(T('الاسم ده موجود بالفعل — ','That name already exists - ')+T('اختار اسم تاني','pick another name'),'bad');
       fieldError(document.getElementById('rf_name'), T('مكرر: ','Duplicate: ')+String(row.name||'').trim());
       return;
+    }
+  }
+  /* سجل الأصول: أصل من غير كود أو بتكلفة صفر أو خردة أكبر من التكلفة بيفسد
+     الإهلاك والتقارير — نفس قواعد «شراء أصل» بالظبط */
+  if(tb.coll==='fixedAssets'){
+    const cost=+row.val, salv=+row.salvage;
+    if(!String(row.code||'').trim()){
+      fieldError(document.getElementById('rf_code'), T('كود الأصل مطلوب','Asset code is required'));
+      toast(T('مرفوض: ','Rejected: ')+T('كود الأصل مطلوب','asset code is required'),'bad');return;
+    }
+    if(!isFinite(cost)||cost<=0){
+      fieldError(document.getElementById('rf_val'), T('التكلفة لازم تكون أكبر من صفر','Cost must be above zero'));
+      toast(T('مرفوض: ','Rejected: ')+T('التكلفة التاريخية لازم تكون أكبر من صفر','historic cost must be above zero'),'bad');return;
+    }
+    if(isFinite(salv)&&salv>cost){
+      fieldError(document.getElementById('rf_salvage'), T('الخردة أكبر من التكلفة','Salvage is above cost'));
+      toast(T('مرفوض: ','Rejected: ')+T('قيمة الخردة أكبر من التكلفة — مش منطقي','salvage value is above cost'),'bad');return;
     }
   }
   const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
