@@ -235,29 +235,98 @@ function previewInvoice(){
   docPrint(d.id);
 }
 function numberingView(B,tb){
-  const s=S();
-  const rows=Object.keys(DOCS).map(t=>({t,prefix:DOCS[t].prefix,next:nextDocNo(t),count:docsOf(t).length}));
-  B.innerHTML=`${pageHead(T('ترقيم المستندات','Document numbering'),T('بادئة كل نوع مستند والرقم القادم.','The prefix for each document type and the next number.'),'','file')}
+  const rows=Object.keys(DOCS).map(t=>({t,prefix:docPrefixOf(t),next:peekDocNo(t),count:docsOf(t).length}));
+  B.innerHTML=`${pageHead(T('ترقيم المستندات','Document numbering'),T('بادئة كل نوع مستند والرقم اللي هيتولد بعدها.','The prefix for each document type and the number it will produce next.'),'','file')}
+  <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px;flex-wrap:wrap;gap:8px">
+    <span class="sub" style="white-space:normal">الرقم بيتحفظ في عدّاد بيمشي لقدّام بس — مسح مستند بيسيب فجوة ومش بيرجّع رقمه، والبادئة بتتحفظ في إعدادات الحساب فبتوصل معاك على أي جهاز.</span>
+    <span class="sp"></span><span class="badge">${rows.length}</span>
+  </div></div>
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('النوع','Type')}</th><th>${T('البادئة','Prefix')}</th><th>${T('الرقم القادم','Next number')}</th><th>${T('عدد المستندات','Documents')}</th></tr></thead>
     <tbody>${rows.map(r=>`<tr><td><b>${esc2(docLab(r.t))}</b></td>
-      <td><input class="inp" style="max-width:120px" value="${esc2(r.prefix)}" onchange="docPrefixSet('${r.t}',this.value)"></td>
-      <td class="mono">${esc2(r.next)}</td><td class="num">${r.count}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="card"><div class="form-grid">
-    <div class="field"><label>${T('رمز العملة','Currency symbol')}</label><input class="inp" value="${esc2(s.currency||'')}" onchange="setS('currency',this.value);render()"></div>
-    <div class="field"><label>${T('العملة الأساسية','Base currency')}</label><input class="inp" value="${esc2(s.baseCur||'')}" onchange="setS('baseCur',this.value)"></div>
-    <div class="field"><label>${T('نسبة ضريبة القيمة المضافة %','VAT rate %')}</label><input type="number" class="inp" value="${esc2(s.taxRate||0)}" onchange="setS('taxRate',+this.value);render()"></div>
-    <div class="field"><label>${T('أقصى خصم مسموح %','Max discount %')}</label><input type="number" class="inp" value="${esc2(s.maxDisc||0)}" onchange="setS('maxDisc',+this.value)"></div>
-  </div></div>`;
+      <td><input class="inp" dir="ltr" style="max-width:130px;text-align:left;font-family:var(--mono,monospace)" value="${esc2(r.prefix)}" onchange="docPrefixSet('${r.t}',this.value)"></td>
+      <td class="mono" dir="ltr" style="text-align:left">${esc2(r.next)}</td><td class="num">${r.count}</td></tr>`).join('')}</tbody></table></div></div>`;
+  B.__tools=1;   /* شاشة إعدادات: مفيش بحث ولا تصدير فوق جدول من ١٢ سطر */
+}
+/* البادئة بقت إعداد حساب (pfx_<type>) مش localStorage. النسخ القديم بيتنقل مرة واحدة. */
+let __pfxMigrated=false;
+function migratePrefixesOnce(){
+  if(__pfxMigrated)return; __pfxMigrated=true;
+  try{
+    const p=JSON.parse(localStorage.getItem('tantawe_prefixes')||'null'); if(!p)return;
+    let moved=0;
+    Object.keys(p).forEach(k=>{ if(DOCS[k]&&!S()['pfx_'+k]){ S()['pfx_'+k]=String(p[k]||''); moved++ } });
+    if(moved&&typeof save==='function')save();
+  }catch(e){}
 }
 function docPrefixSet(type,v){
-  DOCS[type].prefix=v;
-  try{localStorage.setItem('tantawe_prefixes',JSON.stringify(Object.keys(DOCS).reduce((o,k)=>(o[k]=DOCS[k].prefix,o),{})))}catch(e){}
+  const clean=String(v||'').replace(/\s+/g,'').slice(0,12);
+  if(!clean){ toast(T('البادئة مش فاضية — اكتب حاجة زي INV-','The prefix cannot be empty'),'bad'); render(); return }
+  const clash=Object.keys(DOCS).filter(t=>t!==type&&docPrefixOf(t)===clean);
+  if(clash.length){ toast(T('البادئة دي مستخدمة في ','That prefix is already used by ')+docLab(clash[0]),'bad'); render(); return }
+  S()['pfx_'+type]=clean; DOCS[type].prefix=clean;
+  log(T('تعديل بادئة ','Prefix changed ')+docLab(type)+': '+clean);
+  save();
+  toast(T('اتحفظ — الرقم القادم ','Saved - next number ')+clean+(docSeqLast(type)+1),'ok');
   render();
 }
-(function restorePrefixes(){
-  try{const p=JSON.parse(localStorage.getItem('tantawe_prefixes')||'null');if(p)Object.keys(p).forEach(k=>{if(DOCS[k])DOCS[k].prefix=p[k]})}catch(e){}
-})();
+
+/* ---------- إعدادات الضرائب: نفس معيار شاشة الترقيم ---------- */
+function taxSettingsView(B,tb){
+  const s=S();
+  const vat=Math.max(0,+s.taxRate||0);
+  /* حسابات الضريبة بتيجي من «ربط الحسابات» — نفس اللي الترحيل بيمشي عليه */
+  const acctOut=(typeof accFor==='function'?accFor('vatOut'):'')||'';
+  const acctIn=(typeof accFor==='function'?accFor('vatIn'):'')||'';
+  let taxed=0,taxSum=0;
+  (db.docs||[]).forEach(d=>{ try{const t=docTotals(d); if((+t.tax||0)>0){taxed++; taxSum+=+t.tax}}catch(e){} });
+  const m2=n=>money(Math.round((+n||0)*100)/100);
+  B.innerHTML=`${pageHead(T('إعدادات الضرائب','Tax settings'),T('النسبة اللي بتتحسب على كل مستند، الحساب اللي بترحل عليه، وأثرها على فاتورة.','The rate applied on every document, the account it posts to, and what it does to an invoice.'),'','％')}
+  <div class="card tight" style="margin-bottom:10px"><div class="table-wrap" style="border:0">
+    <table class="tbl"><thead><tr><th>${T('الضريبة','Tax')}</th><th>${T('النسبة %','Rate %')}</th><th>${T('حساب المبيعات','Sales account')}</th><th>${T('حساب المشتريات','Purchase account')}</th><th>${T('على فاتورة 1,000','On a 1,000 invoice')}</th><th>${T('مستندات عليها ضريبة','Documents with tax')}</th></tr></thead>
+    <tbody><tr>
+      <td><b>${T('ضريبة القيمة المضافة','VAT')}</b></td>
+      <td><input id="s_taxRate" type="number" min="0" max="100" step="any" class="inp" style="max-width:100px" value="${vat}"></td>
+      <td>${acctOut?esc2(acctOut):`<span class="badge bad">${T('مش متظبط','Not mapped')}</span>`}</td>
+      <td>${acctIn?esc2(acctIn):`<span class="badge bad">${T('مش متظبط','Not mapped')}</span>`}</td>
+      <td class="num" id="taxOn1000">${m2(1000*vat/100)}</td>
+      <td class="num">${taxed} <span class="sub">(${m2(taxSum)})</span></td>
+    </tr></tbody></table></div></div>
+  <div class="card"><div class="card-h"><h3>${T('خيارات','Options')}</h3></div>
+    <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="s_taxIncl" ${s.taxIncl?'checked':''}><span>${T('الأسعار شاملة الضريبة','Prices include tax')}</span></label>
+    <div class="sub" style="font-size:12px;line-height:1.7">${T('لو مفعّل: السعر اللي بتدخله في الفاتورة فيه الضريبة، والنظام بيطلّع منها الصافي والضريبة. لو مقفول: الضريبة بتتضاف على السعر.','On: the price you type already includes tax and the system splits it out. Off: tax is added on top of the price.')}</div>
+  </div>
+  <div class="card"><div class="card-h"><h3>${T('مثال حي على الأرقام الحالية','Live example with the current numbers')}</h3></div>
+    <div class="table-wrap" style="border:0"><table class="tbl"><tbody id="taxExample">${taxExampleRows(vat,s.taxIncl)}</tbody></table></div>
+  </div>
+  <div class="set-actions">
+    <button class="btn" id="taxSave">${T('حفظ الإعدادات','Save settings')}</button>
+    <button class="btn sec" onclick="go('rep','vat')">${T('تقرير الضريبة','Tax report')}</button>
+    <button class="btn sec" onclick="go('sys','accmap')">${T('ربط الحسابات','Account mapping')}</button>
+  </div>`;
+  B.__tools=1;
+  const sync=()=>{
+    const r=Math.max(0,+($('#s_taxRate').value)||0);
+    $('#taxOn1000').textContent=m2(1000*r/100);
+    $('#taxExample').innerHTML=taxExampleRows(r,$('#s_taxIncl').checked);
+  };
+  $('#s_taxRate').oninput=sync; $('#s_taxIncl').onchange=sync;
+  $('#taxSave').onclick=()=>{
+    S().taxRate=Math.max(0,+($('#s_taxRate').value)||0);
+    S().taxIncl=$('#s_taxIncl').checked;
+    log(T('تعديل إعدادات الضرائب','Tax settings changed')); save();
+    toast(T('اتحفظ','Saved'),'ok'); render();
+  };
+}
+function taxExampleRows(rate,incl){
+  const r=Math.max(0,+rate||0)/100;
+  const m2=n=>money(Math.round((+n||0)*100)/100);
+  const gross=incl?1000:1000*(1+r), net=incl?1000/(1+r):1000, tax=gross-net;
+  return `<tr><td>${T('السعر اللي بتدخله في الفاتورة','The price you type on the invoice')}</td><td class="num">${m2(1000)}</td></tr>
+    ${incl?`<tr><td>${T('الصافي بعد ما نشيل الضريبة','Net after taking tax out')}</td><td class="num">${m2(net)}</td></tr>`:''}
+    <tr><td>${T('الضريبة','Tax')} (${fmtNum(rate,0)}%)</td><td class="num">${m2(tax)}</td></tr>
+    <tr><td><b>${T('الإجمالي اللي على العميل','Total on the customer')}</b></td><td class="num"><b>${m2(gross)}</b></td></tr>`;
+}
 
 /* ---------------- install admin tabs ---------------- */
 function installAdminTabs(){
@@ -267,6 +336,7 @@ function installAdminTabs(){
   if(sys){
     set(sys,'logs',{custom:auditView});
     set(sys,'snum',{custom:numberingView});
+    set(sys,'stax',{custom:taxSettingsView});
     const comp=sys.tabs.find(t=>t.id==='company');
     if(comp){comp.hidden=true}
     sys.tabs.unshift({id:'brand',title:'الهوية والطباعة',icon:'building',custom:brandView});

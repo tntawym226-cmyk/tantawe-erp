@@ -51,7 +51,7 @@ function accMapDefaults(){
       return any?any.name:'';
     };
     db.accMap={
-      inventory:find('أصول','المخزون'), cogs:find('مصروفات','تكلفة المبيعات'),
+      inventory:find('أصول','المخزون'), cogs:cogsDefault(),
       ar:find('أصول','العملاء'), ap:find('التزامات','الموردون'),
       vatOut:find('التزامات','ضريبة القيمة المضافة'), vatIn:find('التزامات','ضريبة القيمة المضافة'),
       cash:find('أصول','الخزينة'), stockAdj:'', depExpense:'', depAccum:'', retained:'', fx:'', discount:'',
@@ -60,9 +60,31 @@ function accMapDefaults(){
     };
     try{save()}catch(e){}
   }
+  accMapFix();
   return db.accMap;
 }
+/* تكلفة المبيعات: الافتراضي القديم كان بياخد أول حساب مصروفات مش اسمه «تكلفة»،
+   فكانت تكلفة البضاعة المبيعة تترحل على «الرواتب والأجور». الأولوية لحساب تكلفة. */
+function cogsDefault(){
+  const pool=(db.coa||[]).filter(x=>x.type==='مصروفات'&&x.parent&&accKids(x.code).length===0);
+  const pick=pool.find(x=>/تكلفة المبيعات/.test(x.name))||pool.find(x=>/تكلفة/.test(x.name))||pool[0];
+  return pick?pick.name:'';
+}
+/* تصحيح خريطة اترحلت غلط على كتب قديمة (تكلفة المبيعات على حساب مش تكلفة) */
+function accMapFix(){
+  if(db.accMapFix1||!db.accMap||typeof db.accMap!=='object')return;
+  db.accMapFix1=1;
+  const cur=String(db.accMap.cogs||'');
+  if(cur&&!/تكلفة/.test(cur)){ const v=cogsDefault(); if(v){db.accMap.cogs=v; try{save()}catch(e){}} }
+}
 function accFor(k){const m=accMapDefaults();return (m&&m[k])||''}
+/* الحساب اللي الترحيل بيمشي عليه فعلاً: من «ربط الحسابات» لو متظبط، وإلا الاسم
+   الافتراضي. من غير كده الشاشة كانت بتتحفظ ومحدش بيقراها. */
+function mapAcc(key,fallback){
+  const m=(typeof db!=='undefined'&&db&&db.accMap&&typeof db.accMap==='object')?db.accMap:null;
+  const v=m?m[key]:'';
+  return v||fallback;
+}
 /* a posting that has no configured account stops here instead of inventing one */
 function accNeed(k,labelAr){
   const a=accFor(k);

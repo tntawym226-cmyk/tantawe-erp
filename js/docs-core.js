@@ -77,8 +77,13 @@ function docTotals(d){
   (d.lines||[]).forEach(l=>{
     const gross=(+l.qty||0)*(+l.price||0);
     const dsc=gross*((+l.disc||0)/100);
-    const net=gross-dsc;
-    const tx=l.tax===false?0:net*((+S().taxRate||0)/100);
+    const grossIncl=gross-dsc;
+    /* «الأسعار شاملة الضريبة»: السعر المدخل فيه الضريبة، فالصافي = السعر/(1+النسبة)
+       والضريبة = الفرق. قبل كده السويتش كان موجود ومش بيغيّر أي حاجة. */
+    const rate=(+S().taxRate||0)/100;
+    const incl=S().taxIncl===true&&rate>0;
+    const net=(incl&&l.tax!==false)?grossIncl/(1+rate):grossIncl;
+    const tx=l.tax===false?0:(incl?grossIncl-net:net*rate);
     /* نفس التقريب بيتكتب على السطر كمان: _tax كان بيطلع 14.000000000000002
        وده بيتسرب في أي تصدير JSON أو CSV */
     l._net=Math.round(net*100)/100; l._tax=Math.round(tx*100)/100; l._total=Math.round((net+tx)*100)/100;
@@ -98,11 +103,33 @@ function docCost(d){
   });
   return c;
 }
+/* ---------- الترقيم: عدّاد محفوظ، مش max+1 ----------
+   قبل كده الرقم القادم كان = أعلى رقم موجود + 1، فمسح آخر مستند بيرجّع نفس
+   الرقم اللي بعده — ورقم مستند مكرر مشكلة تدقيق وضرائب ومطابقة، مش شكل.
+   دلوقتي في عدّاد في db.seq بيمشي لقدّام بس: مسح مستند بيسيب فجوة، ومش بيرجّع رقم.
+   والبادئة بتتقرا من إعدادات الحساب (pfx_<type>) مش من المتصفح. */
+function docPrefixOf(type){
+  try{if(typeof migratePrefixesOnce==='function')migratePrefixesOnce()}catch(e){}
+  try{const v=S()['pfx_'+type]; if(v!=null&&String(v).length)DOCS[type].prefix=String(v)}catch(e){}
+  return (DOCS[type]&&DOCS[type].prefix)||'';
+}
+/* آخر أرقام في نص المستند (INV-1017 → 1017، OB-AR-1001 → 1001). بنقرا آخر
+   مجموعة أرقام بس، عشان بادئة فيها أرقام (INV2026-) ما تفسدش العدّاد */
+function docLastNo(no){ const m=String(no==null?'':no).match(/(\d+)\s*$/); return m?+m[1]:0 }
+function docSeqLast(type){
+  if(!db.seq||typeof db.seq!=='object')db.seq={};
+  let mx=0; docsOf(type).forEach(d=>{const n=docLastNo(d.no); if(n>mx)mx=n});
+  const cur=Math.max(+db.seq[type]||0,mx,1000);
+  return cur;
+}
+/* للعرض بس: الرقم اللي هيتولد كمان، من غير ما يحجز */
+function peekDocNo(type){ return docPrefixOf(type)+(docSeqLast(type)+1) }
 function nextDocNo(type){
-  const P=DOCS[type].prefix;
-  const nums=docsOf(type).map(d=>parseInt(String(d.no||'').replace(/[^\d]/g,''),10)||0);
-  const n=(nums.length?Math.max(...nums):1000)+1;
-  return P+n;
+  if(!db.seq||typeof db.seq!=='object')db.seq={};
+  const n=docSeqLast(type)+1;
+  db.seq[type]=n;                 /* محجوز من دلوقتي: مسح المستند مبيرجّعش الرقم */
+  try{if(typeof save==='function')save()}catch(e){}
+  return docPrefixOf(type)+n;
 }
 /* ---------- posting ---------- */
 function postStock(d,sign){
@@ -125,33 +152,33 @@ function postStock(d,sign){
 }
 function postLedger(d){
   const t=docTotals(d),type=d.type,side=DOCS[type].side;
-  const partnerAcc=side==='sales'?ACC.ar:ACC.ap;
+  const partnerAcc=side==='sales'?mapAcc('ar',ACC.ar):mapAcc('ap',ACC.ap);
   const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
   /* التقريب وقت التخزين: 28.000000000000004 في القيد بيطلع في أي تصدير أو تقرير */
   const r2=n=>Math.round((+n||0)*100)/100;
   const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:r2(dr),cr:r2(cr),desc:desc||'',cc:d.cc||''});
   if(type==='invoice'){
     add(partnerAcc,t.total,0,'فاتورة '+d.no);
-    add(ACC.rev,0,t.untaxed,'مبيعات');
-    if(t.tax)add(ACC.vat,0,t.tax,'ضريبة القيمة المضافة');
+    add(mapAcc('sales',ACC.rev),0,t.untaxed,'مبيعات');
+    if(t.tax)add(mapAcc('vatOut',ACC.vat),0,t.tax,'ضريبة القيمة المضافة');
     const cost=docCost(d);
-    if(cost){add(ACC.cogs,cost,0,'تكلفة المبيعات');add(ACC.inv,0,cost,'صرف مخزون')}
+    if(cost){add(mapAcc('cogs',ACC.cogs),cost,0,'تكلفة المبيعات');add(mapAcc('inventory',ACC.inv),0,cost,'صرف مخزون')}
   }else if(type==='credit'){
-    add(ACC.rev,t.untaxed,0,'مرتجع مبيعات');
-    if(t.tax)add(ACC.vat,t.tax,0,'ضريبة القيمة المضافة');
+    add(mapAcc('sales',ACC.rev),t.untaxed,0,'مرتجع مبيعات');
+    if(t.tax)add(mapAcc('vatOut',ACC.vat),t.tax,0,'ضريبة القيمة المضافة');
     add(partnerAcc,0,t.total,'إشعار دائن '+d.no);
     const cost=docCost(d);
-    if(cost){add(ACC.inv,cost,0,'إضافة مخزون');add(ACC.cogs,0,cost,'تكلفة المرتجع')}
+    if(cost){add(mapAcc('inventory',ACC.inv),cost,0,'إضافة مخزون');add(mapAcc('cogs',ACC.cogs),0,cost,'تكلفة المرتجع')}
   }else if(type==='bill'){
     /* perpetual inventory: a purchase is an asset, not an expense.
        the cost only reaches the P&L when the goods are sold. */
-    add(ACC.inv,t.untaxed,0,'مخزون - '+d.no);
-    if(t.tax)add(ACC.vat,t.tax,0,'ضريبة مشتريات');
+    add(mapAcc('inventory',ACC.inv),t.untaxed,0,'مخزون - '+d.no);
+    if(t.tax)add(mapAcc('vatIn',ACC.vat),t.tax,0,'ضريبة مشتريات');
     add(partnerAcc,0,t.total,'فاتورة '+d.no);
   }else if(type==='debit'){
     add(partnerAcc,t.total,0,'إشعار مدين '+d.no);
-    add(ACC.inv,0,t.untaxed,'مرتجع مشتريات - '+d.no);
-    if(t.tax)add(ACC.vat,0,t.tax,'ضريبة مشتريات');
+    add(mapAcc('inventory',ACC.inv),0,t.untaxed,'مرتجع مشتريات - '+d.no);
+    if(t.tax)add(mapAcc('vatIn',ACC.vat),0,t.tax,'ضريبة مشتريات');
   }
   db.journals.push(entry);
   return entry;

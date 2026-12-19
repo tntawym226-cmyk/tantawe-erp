@@ -531,7 +531,8 @@ const SET=[
 {id:'sinv',title:'إعدادات المخازن',icon:'🏬',f:[b('allowNeg','السماح بالبيع بالسالب'),b('trackMoves','تسجيل حركة الأصناف'),n('lowStock','حد التنبيه الافتراضي للمخزون'),b('lowAlert','تنبيه عند نقص الأصناف')]},
 {id:'sui',title:'التحكم في العرض والأعمدة',icon:'👁️',f:[b('showDiscCol','إظهار عمود الخصم في الجدول والطباعة'),b('showTaxCol','إظهار قيمة الضريبة منفصلة')]},
 {id:'shr',title:'إعدادات الموارد البشرية',icon:'👥',f:[n('workDays','أيام العمل في الشهر'),n('insRate','نسبة التأمينات %'),n('otRate','معدل الإضافي'),b('hrAdj','احتساب السلف والخصومات في المسير')]},
-{id:'stax',title:'إعدادات الضرائب',icon:'％',f:[n('taxRate','نسبة ضريبة القيمة المضافة %'),n('whRate','ضريبة الخصم والإضافة %'),b('taxIncl','الأسعار شاملة الضريبة')]},
+/* شاشة الضرائب ليها رسم مخصص (taxSettingsView) — الجدول اللي بيوريك أثر النسبة */
+{id:'stax',title:'إعدادات الضرائب',icon:'％',f:[n('taxRate','نسبة ضريبة القيمة المضافة %'),b('taxIncl','الأسعار شاملة الضريبة')]},
 {id:'snum',title:'ترقيم المستندات',icon:'🔢',f:[t('sinvPrefix','بادئة فواتير المبيعات'),t('pinvPrefix','بادئة فواتير المشتريات'),t('docPrefix','بادئة باقي المستندات')]},
 {id:'sprint',title:'إعدادات الطباعة',icon:'🖨️',f:[
  b('askPrint','سؤال الطباعة بعد كل حفظ'),
@@ -1130,7 +1131,10 @@ function setView(B,tb){
   const cell=f=>{
     if(f.t=='b')return '<div class="set-cell"><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'>'+esc(f.l)+'</label>'+hint(f.k)+'</div>';
     if(f.t=='d'){const dv=String(S()[f.k]||'');return '<div class="set-cell"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
-    return '<div class="set-cell">'+inp(f,tb,'s_',S()[f.k]??'')+hint(f.k)+'</div>';
+    /* الخانة الفاضية كانت بتتعرض فاضية رغم إن ليها افتراضي شغال في الكود
+       (قفل الحساب ٥، صلاحية الباسورد ٠) — المستخدم كان بيفتكرها مش متظبطة */
+    const cur=(S()[f.k]===undefined||S()[f.k]===null)?(f.v!==undefined?f.v:''):S()[f.k];
+    return '<div class="set-cell">'+inp(f,tb,'s_',cur)+hint(f.k)+'</div>';
   };
   let body='';
   if(SET_GROUPS[g.id]){

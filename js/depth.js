@@ -660,16 +660,16 @@ const __postLedger=postLedger;
 postLedger=function(d){
   if(!d||!d.noStock)return __postLedger(d);
   const t=docTotals(d),side=DOCS[d.type].side;
-  const partnerAcc=side==='sales'?ACC.ar:ACC.ap;
+  const partnerAcc=side==='sales'?mapAcc('ar',ACC.ar):mapAcc('ap',ACC.ap);
   const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(d.type)+' - '+d.partner,lines:[]};
   const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:+dr||0,cr:+cr||0,desc:desc||''});
   if(d.type==='invoice'){
     add(partnerAcc,t.total,0,'فاتورة '+d.no);
-    add(ACC.rev,0,t.untaxed,'مبيعات');
-    if(t.tax)add(ACC.vat,0,t.tax,'ضريبة القيمة المضافة');
+    add(mapAcc('sales',ACC.rev),0,t.untaxed,'مبيعات');
+    if(t.tax)add(mapAcc('vatOut',ACC.vat),0,t.tax,'ضريبة القيمة المضافة');
   }else{
     add(grniAcc(),t.untaxed,0,'تسوية استلام '+d.no);
-    if(t.tax)add(ACC.vat,t.tax,0,'ضريبة مشتريات');
+    if(t.tax)add(mapAcc('vatIn',ACC.vat),t.tax,0,'ضريبة مشتريات');
     add(partnerAcc,0,t.total,'فاتورة '+d.no);
   }
   db.journals.push(entry);
