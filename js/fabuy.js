@@ -30,19 +30,28 @@ function fabBuy(){
     toast(T('مش عندك صلاحية شراء أصل','You cannot buy an asset'),'bad');return false;
   }
   db.fixedAssets=db.fixedAssets||[];
-  const code='FA-'+String((db.fixedAssets||[]).length+1).padStart(3,'0');
+  /* الكود والمرجع من أعلى رقم موجود، مش من عدد الصفوف: مسح أصل كان بيرجّع
+     نفس FAB-1 للشراء اللي بعده، فالعكس بيلاقي قيد أصل تاني ويعكسه */
+  const code=(function(){
+    let n=(db.fixedAssets||[]).reduce((m,r)=>{const x=String(r.code||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0);
+    let c; do{ n++; c='FA-'+String(n).padStart(3,'0') }while((db.fixedAssets||[]).some(r=>String(r.code||'')===c));
+    return c;
+  })();
   const credit=method==='credit'?FA_PAYABLE:chName;
-  const ref='FAB-'+((db.assetBuys||[]).length+1);
+  const ref='FAB-'+(1+Math.max(
+    (db.assetBuys||[]).reduce((m,b)=>{const x=String(b.id||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0),
+    (db.journals||[]).reduce((m,j)=>{const x=String(j.ref||'').match(/^FAB-(\d+)$/);return x?Math.max(m,+x[1]):m},0)));
+  const assetId=(typeof nextId==='function')?nextId():('FA'+Date.now().toString(36));
   const je=postJE(dt,ref,T('شراء أصل ثابت','Fixed-asset purchase')+' - '+name,[
     {acc:DEP_PARENT,dr:cost,cr:0,desc:T('أصل ثابت','Fixed asset')+' - '+name},
-    {acc:credit,dr:0,cr:cost,desc:method==='credit'?T('مستحق لمورد الأصل','Owed to the asset supplier'):T('دفع من الخزينة','Paid from cash')}]);
+    {acc:credit,dr:0,cr:cost,desc:method==='credit'?T('مستحق لمورد الأصل','Owed to the asset supplier'):T('دفع من الخزينة','Paid from cash')}],assetId);
   if(method!=='credit')fabCash(chName,-cost);
   /* الشراء بيسجّل تاريخ تشغيل = تاريخ الشراء افتراضيًا (يتعدل من سجل الأصل) */
-  const a={code:code,name:name,acc:DEP_PARENT,depAcc:DEP_ACC,wh:'',dt:dt,inService:(window.__fab_svc||dt),val:cost,
+  const a={id:assetId,code:code,name:name,acc:DEP_PARENT,depAcc:DEP_ACC,wh:'',dt:dt,inService:(window.__fab_svc||dt),val:cost,
     salvage:salvage,lifeYears:life,rate:Math.round((100/life)*100)/100,accDep:0,buyRef:ref,buyEntry:je.id};
   db.fixedAssets.push(a);
   db.assetBuys=db.assetBuys||[];
-  db.assetBuys.push({id:ref,dt:dt,name:name,code:code,cost:cost,method:method,
+  db.assetBuys.push({id:ref,dt:dt,name:name,code:code,cost:cost,method:method,assetId:assetId,
     paidTo:credit,entry:je.id,settled:method!=='credit'});
   if(typeof log==='function')log(T('شراء أصل ثابت ','Bought asset ')+name+' · '+ref);
   try{save()}catch(e){}

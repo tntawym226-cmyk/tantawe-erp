@@ -278,7 +278,12 @@ function writeRefused(wa){
 function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); return Number.isFinite(n)?n:def }
 const save=()=>{if(DEMO)return;
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
-  {const __wa=writeAuthority(); if(!__wa.ok)return writeRefused(__wa);}if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
+  {const __wa=writeAuthority(); if(!__wa.ok)return writeRefused(__wa);}
+  /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
+     اتحفظ من غير واحد (مسار زي شراء أصل مش بيمر على المرقّم) الإلغاء بيدوّر
+     بالرقم المعروض ويلاقي أول قيد مطابق — وده اللي عكس قيد أصل تاني */
+  try{ if(typeof ensureRecordIds==='function')ensureRecordIds(false) }catch(e){}
+  if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
   try{if(SLUG_TK)db.tenantKey=SLUG_TK;else if(!db.tenantKey)db.tenantKey='local';
     const su=(typeof sessGet==='function')?sessGet():null;
     const suid=(su&&su.user&&su.user.id)||'';
@@ -771,6 +776,21 @@ const H={
  depreciations:r=>{
    const a=db.fixedAssets.find(x=>x.name==r.asset);
    if(a){a.accDep=(+a.accDep||0)+r.amt;jr('إهلاك أصل: '+r.asset,a.depAcc||'المصروفات',a.acc||'الأصول الثابتة',r.amt,r.id||r.no)}
+ },
+ /* السلفة بتطلع فلوس من الخزينة: من غير قيد بتفضل رقم على الشاشة والدفاتر
+    مابتشوفهاش، وخصمها في مسير الرواتب بيطلع حساب السلف من غير مقابل */
+ advances:r=>{
+   const amt=Math.round((+r.amt||0)*100)/100;
+   if(!r.emp||!(amt>0))return false;
+   const ch=r.chan||(typeof defaultChannel==='function'?defaultChannel():((db.channels||[])[0]||{}).name||'');
+   if(!ch){toast(T('مفيش خزينة تصرف منها السلفة — اعمل خزينة الأول','No cash account to pay the advance from - add one first'),'bad');return false}
+   const chRec=(db.channels||[]).find(c=>c.name===ch);
+   if(chRec&&amt>(+chRec.balance||0)+0.005&&!S().allowNeg){
+     toast(T('رصيد ','Balance of ')+ch+T(' مش كفاية للسلفة',' is not enough for this advance'),'bad');return false;
+   }
+   const acc=ensureAcc('سلف الموظفين','أصول','11','1106');
+   chan(ch,-amt);
+   jr(T('سلفة موظف: ','Employee advance: ')+(r.emp||''),acc,ch,amt,r.id||r.no);
  },
  payrolls:r=>{let tot=sum(db.employees,'sal');if(S().hrAdj)tot+=sum(db.penBon.filter(x=>x.type=='مكافأة'),'amt')-sum(db.penBon.filter(x=>x.type=='خصم'),'amt')-sum(db.advances,'amt');r.total=Math.max(0,tot)}};
 

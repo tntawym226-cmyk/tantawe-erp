@@ -58,12 +58,31 @@ function scCancelLast(){
   if(!j){toast(T('مفيش جرد مرحّل يتلغي','No posted count to void'),'warn');return}
   if(typeof guardWrite==='function'&&!guardWrite('delete'))return;
   confirmDialog(T('إلغاء جرد مرحّل','Void a posted count'),
-    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بقيمة','for')} ${money2((j.lines||[]).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل.','The original stays in the register.')}`,
+    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بقيمة','for')} ${money2((j.lines||[]).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
     ()=>{
       const n=reverseDocEntries(null,j.ref,j.ref);
-      try{audit('reverse','stockCount',j.ref,[{k:'reverse',from:'',to:String(n)}])}catch(e){}
+      /* الكمية كمان: عكس الدفاتر لوحده كان بيسيب رصيد المخزون في الدفاتر صفر
+         والكمية الحقيقية على الصنف — رقمين متناقضين على نفس الشاشة */
+      let q=0,missed=0;
+      (db.adjustments||[]).forEach(a=>{
+        if(a.countRef!==j.ref||a.voided)return;
+        const it=(db.items||[]).find(x=>x.name===a.item);
+        a.voided=true;
+        if(!it||a.before===undefined||a.before===null){missed++;return}
+        const diff=Math.round(((+it.qty||0)-(+a.before||0))*100)/100;
+        if(Math.abs(diff)>0.0001&&typeof stockPostMove==='function')
+          stockPostMove({dt:today(),type:T('إلغاء جرد','Count voided'),item:a.item,wh:it.wh,
+            qty:Math.abs(diff),dir:diff>0?1:-1,ref:j.ref,unitCost:scCost(it),
+            note:T('إلغاء الجرد ','Voided count ')+j.ref});
+        it.qty=+a.before||0;
+        q++;
+      });
+      try{audit('reverse','stockCount',j.ref,[{k:'reverse',from:'',to:String(n)},{k:'qtyRestored',from:'',to:String(q)}])}catch(e){}
       save();render();
-      toast(n?T('اتلغى الجرد وقيده اتعكس','The count is voided and its entry reversed'):T('مش قادر أعكس القيد','Could not reverse the entry'),n?'ok':'bad');
+      toast((n||q)?(T('اتلغى الجرد وقيده اتعكس','The count is voided and its entry reversed')
+              +(q?T(' ورجعت كمية ',' and the quantity of ')+q+T(' صنف',' items went back'):'')
+              +(missed?T(' · ',' · ')+missed+T(' صنف من جرد قديم مالوش رصيد سابق مسجّل — ظبط كميته يدوي',' item(s) came from an older count with no recorded previous quantity - set those by hand'):''))
+            :T('مش قادر أعكس القيد','Could not reverse the entry'),(n||q)?'ok':'bad');
     },T('الغِ الجرد','Void the count'),'danger',T('رجوع','Back'));
 }
 function scClear(){window.__scSheet={dt:today(),note:'',counted:{}};render()}
@@ -89,11 +108,16 @@ function scPost(){
   rows.forEach(r=>{
     const adjId='ADJ-'+((db.adjustments||[]).length+1);
     adjIds.push(adjId);
-    db.adjustments.push({id:adjId,dt:dt,item:r.it.name,qty:r.counted,countRef:ref,
-      reason:s.note||T('جرد فعلي','Physical count')});
-    if(typeof stockPostMove==='function')
-      stockPostMove({dt:dt,type:T('تسوية جرد','Stock count'),item:r.it.name,wh:r.it.wh,
+    /* before = الرصيد المسجّل قبل الجرد. من غيره إلغاء الجرد بيعرف يعكس
+       القيد بس مش يعرف يرجّع الكمية، وده اللي ساب المخزون صفر والكمية ٧ */
+    const rec={id:adjId,dt:dt,item:r.it.name,qty:r.counted,before:r.sys,countRef:ref,
+      reason:s.note||T('جرد فعلي','Physical count')};
+    db.adjustments.push(rec);
+    if(typeof stockPostMove==='function'){
+      const mv=stockPostMove({dt:dt,type:T('تسوية جرد','Stock count'),item:r.it.name,wh:r.it.wh,
         qty:Math.abs(r.diff),dir:r.diff>0?1:-1,ref:ref,unitCost:r.cost,note:s.note||''});
+      if(mv)rec.moveId=mv.id;
+    }
     r.it.qty=r.counted;
   });
   const lines=[];
@@ -147,7 +171,7 @@ function stockCountSheetView(B){
   const stockTie=Math.abs(stockVal-invAcc)<1;
   const varLedger=scLedgerVar();
   const last=window.__scLast;
-  const adjCount=(db.adjustments||[]).length;
+  const adjCount=(db.adjustments||[]).filter(a=>!a.voided).length;
   B.innerHTML=`${pageHead(T('الجرد وتسوية المخزون','Stock count & adjustment'),
     T('اكتب اللي لقيته فعلاً في المخزن لكل صنف. الشاشة بتحسب الفرق وقيمته، والترحيل بيحرّك المخزون ويسجّل الحركة ويرحّل قيد الفروق على حساب فروق جرد المخزون.',
       'Enter what you actually found for each item. The sheet works out the difference and what it is worth; posting moves the stock, records the movement and raises the variance entry against the stock count adjustment account.'),
@@ -210,7 +234,7 @@ function stockCountSheetView(B){
     <div class="table-wrap" style="border:0;border-radius:0"><table class="tbl compact"><thead><tr>
       <th>${T('الرقم','No.')}</th><th>${T('التاريخ','Date')}</th><th>${T('الصنف','Product')}</th>
       <th style="text-align:end">${T('الرصيد بعد الجرد','Counted')}</th><th>${T('السبب','Reason')}</th></tr></thead><tbody>
-      ${(db.adjustments||[]).slice().reverse().slice(0,12).map(a=>`<tr><td class="mono">${esc2(a.id||'')}</td><td class="mono">${fmtDate(a.dt)}</td>
+      ${(db.adjustments||[]).filter(a=>!a.voided).slice().reverse().slice(0,12).map(a=>`<tr><td class="mono">${esc2(a.id||'')}</td><td class="mono">${fmtDate(a.dt)}</td>
         <td>${esc2(a.item||'')}</td><td class="num" style="text-align:end">${fmtNum(a.qty,0)}</td><td>${esc2(a.reason||'—')}</td></tr>`).join('')
         ||`<tr><td colspan="5">${emptyState(T('لا تسويات بعد','No adjustments yet'))}</td></tr>`}
     </tbody></table></div>

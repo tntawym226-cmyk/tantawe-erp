@@ -15,7 +15,8 @@ const CHQ_ST={
   deposited:['مودَع','Deposited'],
   collected:['محصّل','Collected'],
   returned:['مرتجع','Returned'],
-  replaced:['مستبدل','Replaced']
+  replaced:['مستبدل','Replaced'],
+  void:['ملغي','Voided']
 };
 function chqStLabel(k){const s=CHQ_ST[k]||CHQ_ST.pending;return T(s[0],s[1])}
 
@@ -105,6 +106,26 @@ function chqSave(){
   render();
 }
 function chqFind(id){return chqAll().find(x=>x.id===id)}
+/* إلغاء شيك: بيعكس كل قيوده ويسيبه في السجل بحالة «ملغي» — حذفه كان بيسيب
+   قيوده في الدفاتر من غير مستند يشرحها */
+function chqVoid(id){
+  const c=chqFind(id); if(!c)return false;
+  if(c.status==='void'){toast(T('الشيك ملغي بالفعل','The cheque is already void'),'warn');return false}
+  if(typeof guardWrite==='function'&&!guardWrite('delete'))return false;
+  confirmDialog(T('إلغاء الشيك','Void the cheque'),
+    `${T('هيتعمل قيد عكسي لكل قيود الشيك','Every entry for cheque')} <b>${esc2(c.no)}</b> ${T('بقيمة','for')} ${money2(c.amt)}، ${T('والشيك يفضل في السجل بحالة «ملغي».','and the cheque stays in the register as void.')}`,
+    ()=>{
+      let n=0;
+      try{ if(typeof reverseDocEntries==='function')n=reverseDocEntries(c.id,c.no,c.no) }catch(e){}
+      c.status='void'; c.voidedAt=today();
+      c.hist=c.hist||[]; c.hist.push({at:today(),what:'void'});
+      try{audit('reverse','cheques',c.no,[{k:'void',from:'',to:String(n)}])}catch(e){}
+      try{log(T('إلغاء شيك ','Voided cheque ')+c.no)}catch(e){}
+      save();render();
+      toast(n?T('اتلغى الشيك وقواعيده اتعكست','Cheque voided and its entries reversed'):T('اتلغى الشيك — مكنش له قيد','Cheque voided - it had no entry'),'ok');
+    },T('الغِ الشيك','Void'),'danger',T('رجوع','Back'));
+  return true;
+}
 function chqSet(id,action,extra){
   const c=chqFind(id); if(!c)return;
   const dt=today();
@@ -122,10 +143,10 @@ function chqSet(id,action,extra){
     c.status='collected'; c.collectedAt=dt; c.collectChan=chan;
     if(c.dir==='in'){
       postJE(dt,c.no,T('تحصيل شيك - ','Cheque collected - ')+c.party,
-        [{acc:chanAcc,dr:amt,cr:0},{acc:CHQ.in,dr:0,cr:amt}]);
+        [{acc:chanAcc,dr:amt,cr:0},{acc:CHQ.in,dr:0,cr:amt}],c.id);
     }else{
       postJE(dt,c.no,T('خصم شيك صادر - ','Issued cheque debited - ')+c.party,
-        [{acc:CHQ.out,dr:amt,cr:0},{acc:chanAcc,dr:0,cr:amt}]);
+        [{acc:CHQ.out,dr:amt,cr:0},{acc:chanAcc,dr:0,cr:amt}],c.id);
     }
   }else if(action==='return'){
     if(c.status==='collected'||c.status==='returned'){toast(T('الشيك اتقفل خلاص','The cheque is already closed'),'warn');return}
@@ -135,11 +156,11 @@ function chqSet(id,action,extra){
       /* بيرجع على العميل تاني، والمصاريف البنكية مصروف على الخزنة/البنك */
       const lines=[{acc:ACC.ar,dr:amt,cr:0},{acc:CHQ.in,dr:0,cr:amt}];
       if(fee>0){lines.push({acc:CHQ.fee,dr:fee,cr:0});lines.push({acc:chanAcc,dr:0,cr:fee})}
-      postJE(dt,c.no,T('شيك مرتجع - ','Cheque returned - ')+c.party,lines);
+      postJE(dt,c.no,T('شيك مرتجع - ','Cheque returned - ')+c.party,lines,c.id);
     }else{
       const lines=[{acc:CHQ.out,dr:amt,cr:0},{acc:ACC.ap,dr:0,cr:amt}];
       if(fee>0){lines.push({acc:CHQ.fee,dr:fee,cr:0});lines.push({acc:chanAcc,dr:0,cr:fee})}
-      postJE(dt,c.no,T('شيك صادر مرتجع - ','Issued cheque returned - ')+c.party,lines);
+      postJE(dt,c.no,T('شيك صادر مرتجع - ','Issued cheque returned - ')+c.party,lines,c.id);
     }
   }else if(action==='replace'){
     const newId=extra&&extra.newId;
@@ -246,6 +267,7 @@ function chequesView(B,tb){
             ${(c.status==='pending'||c.status==='deposited')?`<button class="btn sec sm" onclick="chqCollect('${c.id}')">${T('تحصيل','Collect')}</button>
               <button class="btn sec sm" onclick="chqReturn('${c.id}')">${T('مرتجع','Return')}</button>
               <button class="btn sec sm" onclick="chqReplace('${c.id}')">${T('استبدال','Replace')}</button>`:''}
+            ${(c.status!=='void')?`<button class="btn sec sm" onclick="chqVoid('${c.id}')">${T('إلغاء','Void')}</button>`:''}
           </td></tr>`).join(''):`<tr><td colspan="9">${emptyState(T('مفيش شيكات في الحالة دي','No cheques in this state'))}</td></tr>`}</tbody>
       </table>
     </div>

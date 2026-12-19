@@ -19,6 +19,16 @@ function dfMaskToIso(txt){
   return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 }
 function dfMaskTyping(el){
+  /* اللي بيكتب التاريخ بالصيغة الدولية 2026-01-01 أو 20260101 كان القناع
+     بيحوّلها لـ20/26/0101 ويرفضها — والفورم يقول «القيمة دي مش موجودة» */
+  const raw=String(el.value||'').trim();
+  const isoM=raw.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+  if(isoM){
+    const v=isoM[1]+'-'+String(+isoM[2]).padStart(2,'0')+'-'+String(+isoM[3]).padStart(2,'0');
+    const ok=dfMaskToIso(dfIsoToMask(v));
+    if(ok){el.value=dfIsoToMask(v);el.dataset.iso=ok;el.classList.remove('err');delete el.dataset.ymode;
+      if(typeof fieldClear==='function')fieldClear(el);return}
+  }
   const d=String(el.value||'').replace(/\D/g,'').slice(0,8);
   let out=d.slice(0,2);
   if(d.length>2)out+='/'+d.slice(2,4);
@@ -49,7 +59,24 @@ function dfBind(el){
   }
   el.setAttribute('placeholder',DF_PH);
   el.setAttribute('inputmode','numeric'); el.setAttribute('maxlength','10');
-  el.addEventListener('input',()=>dfMaskTyping(el));
+  el.addEventListener('input',(ev)=>{
+    const ch=String((ev&&ev.data)||'');
+    /* أول «-» بعد أربع أرقام معناها المستخدم بيكتب سنة-شهر-يوم: بنسيب الحقل
+       زي ما هو لحد ما التاريخ يكتمل، بدل ما القناع يلخبطه */
+    if(ch&&/[-.]/.test(ch)&&/^\d{4}$/.test(String(el.value||'').replace(ch,''))){
+      el.dataset.ymode='1';
+    }
+    if(el.dataset.ymode==='1'){
+      const v=String(el.value||'').trim();
+      const m=v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+      const iso=m?dfMaskToIso(m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0')):null;
+      el.dataset.iso=iso||'';
+      el.classList.toggle('err',!!(m&&!iso));
+      if(iso&&typeof fieldClear==='function')fieldClear(el);
+      return;
+    }
+    dfMaskTyping(el);
+  });
   dfAttachBtn(el);
   el.addEventListener('blur',()=>{
     if(!el.value)return;

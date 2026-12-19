@@ -61,9 +61,11 @@ const CHECKS=[
   ['٣) التقارير التلاتة: السجل والإهلاك الدوري وصافي القيمة الدفترية', `
     const reg=faRegisterRep(), per=faDepPeriodRep(), bv=faBookRep();
     const r=reg.rows[0]||[], p=per.rows[0]||[], b=bv.rows[0]||[];
-    return {ok: reg.rows.length===1 && +r[4]===120000 && +r[5]===2000 && +r[6]===118000
+    /* أعمدة سجل الأصول بقت: الكود · الأصل · التاريخ · التكلفة · مجمع الإهلاك ·
+       القيمة الدفترية · الحالة — الاختبار كان لسه على ترتيب أقدم */
+    return {ok: reg.rows.length===1 && +r[3]===120000 && +r[4]===2000 && +r[5]===118000
         && per.rows.length===1 && +p[2]===2000 && p[0]==='2026-01'
-        && bv.rows.length===1 && +b[4]===118000 && Math.abs(+b[5]-98.33)<0.01,
+        && bv.rows.length===1 && +b[3]===118000 && Math.abs(+b[4]-98.33)<0.01,
       measured: JSON.stringify({register:r, depreciation:p, bookValue:b})}`],
 
   ['٤) ممنوعات: أصل من غير اسم، وخردة أكبر من التكلفة', `

@@ -62,10 +62,30 @@ function xpApprovePay(id){
   if(xpState(c)==='بانتظار الاعتماد'&&!xpApprove(id))return false;
   return xpPay(id);
 }
+/* void a claim: reverse what its approval and payment posted, keep the record
+   as void so the trail says what happened instead of the row disappearing */
+function xpVoid(id){
+  const c=xpList().find(x=>x.id===id); if(!c)return false;
+  if(c.state==='ملغي'){toast(T('المطالبة دي ملغية بالفعل','This claim is already void'),'warn');return false}
+  if(typeof guardWrite==='function'&&!guardWrite('delete'))return false;
+  confirmDialog(T('إلغاء مطالبة','Void the claim'),
+    `${T('هيتعمل قيد عكسي لكل قيود المطالبة','Every entry for claim')} <b>${esc2(c.id)}</b> ${T('بقيمة','for')} ${money2(c.amt)}، ${T('والمطالبة تفضل في السجل بحالة «ملغي».','and the claim stays in the register as void.')}`,
+    ()=>{
+      let n=0;
+      try{ if(typeof reverseDocEntries==='function')n=reverseDocEntries(c.id,c.id,c.id) }catch(e){}
+      c.state='ملغي'; c.voidedAt=today();
+      try{audit('reverse','expenseClaims',c.id,[{k:'void',from:'',to:String(n)}])}catch(e){}
+      save();render();
+      toast(n?T('اتلغت المطالبة وقيودها اتعكست','Claim voided and its entries reversed'):T('اتلغت المطالبة — مكنش لها قيد','Claim voided - it had no entry'),'ok');
+    },T('الغِ المطالبة','Void'),'danger',T('رجوع','Back'));
+  return true;
+}
 /* what the ledger holds for claims: expense debits and the payable credit */
 function xpLedger(){
   let expense=0, payable=0;
+  const done=new Set((db.journals||[]).filter(j=>j.reversalOf).map(j=>j.reversalOf));
   (db.journals||[]).forEach(j=>{
+    if(j.reversalOf||done.has(j.id))return;
     const isClaim=xpList().some(c=>c.id===j.ref);
     if(!isClaim)return;
     (j.lines||[]).forEach(l=>{
@@ -86,7 +106,8 @@ function xpView(B){
   const pendV=sum(pend), apprV=sum(appr), paidV=sum(paid);
   const tiePayable=Math.abs(led.payable-apprV)<1;
   const tieExpense=Math.abs(led.expense-(apprV+paidV))<1;
-  const stateBadge=c=>xpState(c)==='مدفوع'?badge(T('مدفوع','Paid'),'ok')
+  const stateBadge=c=>xpState(c)==='ملغي'?badge(T('ملغي','Void'),'bad')
+    :xpState(c)==='مدفوع'?badge(T('مدفوع','Paid'),'ok')
     :xpState(c)==='معتمد'?badge(T('معتمد، مستحق للموظف','Approved, unpaid'),'warn')
     :badge(T('بانتظار الاعتماد','Waiting for approval'),'');
   const rows=list.slice().sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||'')));
@@ -120,6 +141,7 @@ function xpView(B){
             <button class="btn sec" onclick="xpApprovePay('${esc2(c.id)}')">${T('اعتماد وصرف','Approve & pay')}</button>`:''}
           ${xpState(c)==='معتمد'?`<button class="btn sec" onclick="xpPay('${esc2(c.id)}')">${T('صرف','Pay')}</button>`:''}
           ${xpState(c)==='مدفوع'?`<span style="font-size:11px;color:var(--muted)">${esc2(c.payEntry||c.entry||'')}</span>`:''}
+          ${xpState(c)!=='ملغي'?`<button class="btn sec" onclick="xpVoid('${esc2(c.id)}')">${T('إلغاء','Void')}</button>`:''}
         </td></tr>`).join('')
         ||`<tr><td colspan="7">${emptyState(T('مفيش مطالبات','No claims'))}</td></tr>`}
       </tbody>

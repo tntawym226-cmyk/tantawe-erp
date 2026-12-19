@@ -422,9 +422,12 @@ function saveRecordForm(tbId,index){
      الإهلاك والتقارير — نفس قواعد «شراء أصل» بالظبط */
   if(tb.coll==='fixedAssets'){
     const cost=+row.val, salv=+row.salvage;
+    /* كود الأصل بيتولد لو المستخدم سيبه فاضي: رفض الحفظ بسبب كود مش مكتوب
+       بيقفل باب إدخال الأصل خالص، والكود مجرد معرّف للعرض */
     if(!String(row.code||'').trim()){
-      fieldError(document.getElementById('rf_code'), T('كود الأصل مطلوب','Asset code is required'));
-      toast(T('مرفوض: ','Rejected: ')+T('كود الأصل مطلوب','asset code is required'),'bad');return;
+      let n=(db.fixedAssets||[]).reduce((m,r)=>{const x=String(r.code||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0);
+      let c; do{ n++; c='FA-'+String(n).padStart(3,'0') }while((db.fixedAssets||[]).some(r=>String(r.code||'')===c));
+      row.code=c;
     }
     if(!isFinite(cost)||cost<=0){
       fieldError(document.getElementById('rf_val'), T('التكلفة لازم تكون أكبر من صفر','Cost must be above zero'));
@@ -562,7 +565,7 @@ function nextId(){
   return 'R-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 }
 /* السجلات القديمة اللي اتخزنت من غير معرّف: بتاخد واحد عند أول تحميل */
-function ensureRecordIds(){
+function ensureRecordIds(doSave){
   let n=0;
   try{
     /* كل مصفوفة سجلات في الدفتر، مش قايمة COLL بس — فيه مجموعات (زي أسباب
@@ -580,7 +583,7 @@ function ensureRecordIds(){
       });
     });
   }catch(e){}
-  if(n)try{save()}catch(e){}
+  if(n&&doSave!==false)try{save()}catch(e){}
   return n;
 }
 function deleteRecord(tbId,index){

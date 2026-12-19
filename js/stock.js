@@ -42,8 +42,12 @@ function postJE(dt,ref,desc,lines,doc){
 function reverseDocEntries(docId,docNo,label){
   if(!docId&&!docNo)return 0;
   const done=new Set((db.journals||[]).filter(j=>j.reversalOf).map(j=>j.reversalOf));
-  const hits=(db.journals||[]).filter(j=>!j.reversalOf&&!done.has(j.id)&&
-    ((docId&&j.doc===docId)||(docId&&j.ref===docId)||(docNo&&j.ref===docNo)));
+  const open=j=>!j.reversalOf&&!done.has(j.id);
+  /* المعرّف الأول وبس، والرقم المعروض يبقى بديل أخير: البحث بالرقم من الأول
+     كان بيلاقي أول قيد بنفس الرقم ويعكس قيد مستند تاني (FAB-1 مرتين) */
+  let hits=(db.journals||[]).filter(j=>open(j)&&docId&&j.doc===docId);
+  if(!hits.length&&docId)hits=(db.journals||[]).filter(j=>open(j)&&j.ref===docId);
+  if(!hits.length&&docNo)hits=(db.journals||[]).filter(j=>open(j)&&j.ref===docNo);
   let n=0;
   hits.forEach(j=>{
     const src=(j.lines&&j.lines.length)?j.lines
