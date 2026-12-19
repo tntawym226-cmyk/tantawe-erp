@@ -272,8 +272,11 @@ function paintNav(){
   const un=$1('#uname'); if(un)un.textContent=userLabel();
   const wh=$1('#who'); if(wh)wh.textContent=(userLabel()||'👤').trim().slice(0,1).toUpperCase()||'👤';
 }
+/* الاسم اللي فوق لازم يكون اللي داخل فعلاً، مش صاحب النشاط */
 function userLabel(){
   try{
+    const u=(db.users||[]).find(x=>x&&x.username===db.session);
+    if(u)return u.name||u.username;
     const p=(db.license&&db.license.profile)||{};
     if(LANG==='en'&&p.personEn)return p.personEn;
     return p.person||db.session||'admin';

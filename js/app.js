@@ -55,7 +55,7 @@ d.branches=[{name:'الفرع الرئيسي'}];d.warehouses=[{name:'المخز�
 d.currencies=[{name:'الجنيه المصري (EGP)',rate:1},{name:'الدولار الأمريكي (USD)',rate:50},{name:'اليورو (EUR)',rate:53},{name:'الريال السعودي (SAR)',rate:13.3}];
 d.fiscalYears=[{name:'2026',from:'2026-01-01',to:'2026-12-31',st:'مفتوحة'}];
 d.groups=[{name:'مدير عام',perms:'all'},{name:'محاسب',perms:'acc,sales,pur,rep'},{name:'مبيعات ومخازن',perms:'sales,inv,rep'}];
-d.users=[{username:'admin',password:'1234',group:'مدير عام'},{username:'acc1',password:'123',group:'محاسب'}];
+d.users=[{username:'admin',name:'سالم عبد الرحمن',password:'1234',group:'مدير عام'},{username:'acc1',name:'منى عبد الله',password:'123',group:'محاسب'}];
 d.dynReports=[{name:'أرصدة الأصناف الحالية',coll:'items',cols:['code','name','wh','qty','cost','price'],filters:[],group:'',agg:'',aggCol:''},{name:'فواتير المبيعات الآجلة',coll:'salesInvoices',cols:['id','dt','cust','item','qty','total'],filters:[{k:'pay',op:'eq',v:'آجل'}],group:'',agg:'',aggCol:''}];
 return d}
 /* ---- one local book per activity ----
@@ -952,7 +952,7 @@ function boot(){
   ['#login','#onboard','#auth'].forEach(q=>{const e=document.querySelector(q);if(e)e.classList.add('hidden')});
   const ap=document.querySelector('#app');if(ap)ap.classList.remove('hidden');
   document.querySelector('#cname').textContent=S().name;
-  document.querySelector('#who').textContent='👤 '+((((db.license||{}).profile||{}).person)||'');
+  document.querySelector('#who').textContent='👤 '+((typeof userLabel==='function'?userLabel():'')||'');
   view={m:null,t:null};render();licPaint();
   const lo=document.querySelector('.top button[onclick*="logout"]');
   if(lo){lo.textContent='ابدأ بنشاطك';lo.setAttribute('onclick','demoExit()')}

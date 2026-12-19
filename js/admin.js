@@ -29,20 +29,19 @@ function perms(){
   const u=users.find(x=>x.username===db.session);
   if(!u)return [];                              /* جلسة مش معروفة = مفيش وحدات */
   const r=rightsOf(groupOf(u));
-  const open=Object.keys(r).filter(k=>r[k]&&r[k].view);
-  /* موديول مقفول لكن فيه شاشة مفتوحة صريح → الموديول بيظهر */
-  const g=groupOf(u), sc=(g&&g.screens)||{};
-  const usc=(u&&u.screens)||{};
-  MODS.forEach(m=>{
-    if(open.includes(m.id))return;
-    const any=(m.tabs||[]).some(t=>{
-      const a=sc[t.id], b=usc[t.id];
-      const on=v=>v===true||(v&&typeof v==='object'&&v.view===true);
-      return on(b)||on(a);
-    });
-    if(any)open.push(m.id);
-  });
-  return open;
+  /* الصلاحية الفعلية لكل شاشة، بنفس دالة التنفيذ (screenRight):
+     مجموعة → استثناء شاشة في المجموعة → استثناء المستخدم بيغلب.
+     الموديول يظهر بس لو فيه شاشة واحدة «عرض» طالعة true. موديول المجموعة
+     سمحت بيه ومفيش فيه شاشة متاحة للمستخدم = مايتعرضش. */
+  const effView=(mid,tid)=>{
+    try{ if(typeof screenRight==='function')return !!screenRight(mid,tid,'view'); }catch(e){}
+    return !!(r[mid]&&r[mid].view);
+  };
+  return MODS.filter(m=>{
+    const tabs=m.tabs||[];
+    if(!tabs.length)return !!(r[m.id]&&r[m.id].view);
+    return tabs.some(t=>effView(m.id,t.id));
+  }).map(m=>m.id);
 }
 function canDo(mid,action){
   /* جلسة مش معروفة = مفيش صلاحيات. قبل كده كانت بترجع «مدير عام» فكان أي اسم
@@ -70,11 +69,12 @@ function usersView(B,tb){
   B.innerHTML=`${pageHead(T('المستخدمون','Users'),T('كل مستخدم بمجموعته وصلاحياته. كلمة المرور تُخزَّن على هذا الجهاز.','Every user with their group and permissions. Passwords are stored on this device.'),
     `<button class="btn" onclick="userForm()">${icon('plus')} ${T('مستخدم','User')}</button>`,'users')}
   <div class="card tight"><div class="table-wrap" style="border:0">
-    <table class="tbl"><thead><tr><th>${T('المستخدم','User')}</th><th>${T('المجموعة','Group')}</th><th>${T('الصلاحيات','Rights')}</th><th></th></tr></thead>
+    <table class="tbl"><thead><tr><th>${T('الاسم','Name')}</th><th>${T('اسم المستخدم','Username')}</th><th>${T('المجموعة','Group')}</th><th>${T('الصلاحيات','Rights')}</th><th></th></tr></thead>
     <tbody>${users.map((u,i)=>{
       const g=groupOf(u),r=rightsOf(g);
       const mods=Object.keys(r).filter(k=>r[k].view).length;
-      return `<tr><td><b>${esc2(u.username)}</b>${u.username===db.session?' <span class="badge brand">'+T('أنت','You')+'</span>':''}</td>
+      return `<tr><td><b>${esc2(u.name||'—')}</b></td>
+        <td class="mono">${esc2(u.username)}${u.username===db.session?' <span class="badge brand">'+T('أنت','You')+'</span>':''}</td>
         <td>${esc2(u.group||'—')}</td><td><span class="badge">${mods} ${T('أقسام','modules')}</span></td>
         <td class="act"><button title="${T('تعديل','Edit')}" onclick="userForm(${i})">${icon('edit')}</button>
         <button title="${T('حذف','Delete')}" onclick="userDelete(${i})">${icon('trash')}</button></td></tr>`}).join('')}</tbody></table></div></div>`;
@@ -82,6 +82,7 @@ function usersView(B,tb){
 function userForm(i){
   const u=i!==undefined?(db.users[i]||{}):{username:'',password:'',group:(db.groups[0]||{}).name};
   openModal(`<div class="form-grid">
+    <div class="field"><label>${T('الاسم الكامل','Full name')}</label><input id="u_full" class="inp" value="${esc2(u.name||'')}" placeholder="${T('الاسم اللي يظهر في الشريط العلوي','The name shown in the top bar')}"></div>
     <div class="field"><label>${T('اسم المستخدم','Username')}</label><input id="u_name" class="inp" value="${esc2(u.username)}"></div>
     <div class="field"><label>${T('كلمة المرور','Password')}</label><input id="u_pw" class="inp" value="" placeholder="${u.passHash?T('سيبة فاضي لو مش عايز تغيّرها','leave blank to keep it'):''}"></div>
     <div class="field"><label>${T('المجموعة','Group')}</label><select id="u_grp" class="select">${(db.groups||[]).map(g=>`<option ${g.name===u.group?'selected':''}>${esc2(g.name)}</option>`).join('')}</select></div>
@@ -90,10 +91,11 @@ function userForm(i){
 }
 async function userSave(i){
   const name=$1('#u_name').value.trim(),pw=$1('#u_pw').value,grp=$1('#u_grp').value;
+  const full=(($1('#u_full')||{}).value||'').trim();
   if(!name||!pw){toast(T('اكتب الاسم وكلمة المرور','Enter a name and password'),'bad');return}
   /* كلمة السر بتتخزن هاش + salt، مش نص صريح */
   const rec=(i===null)?{username:name,group:grp}:db.users[i];
-  rec.username=name; rec.group=grp;
+  rec.username=name; rec.group=grp; if(full)rec.name=full;
   if(typeof pwdSet==='function')await pwdSet(rec,pw); else rec.password=pw;
   if(i===null)db.users.push(rec);
   audit(i===null?'create':'edit','users',name,[]);save();closeModal();render();toast(T('تم الحفظ','Saved'),'ok');
