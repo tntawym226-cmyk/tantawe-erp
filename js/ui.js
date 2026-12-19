@@ -117,6 +117,14 @@ function tieBadge(ok,diff,what){
            :badge(T('فرق: ','Diff: ')+money2(Math.abs(+diff||0))+w,'warn');
 }
 function guardWrite(action,mid){
+  /* الحساب: تجربة خلصت ومش مفعّل = مفيش كتابة (القراءة والتصدير شغالين) */
+  try{
+    const fromUser0=!!(typeof window!=='undefined'&&window.event&&window.event.type);
+    if(typeof licBlocked==='function'&&licBlocked()){
+      if(fromUser0)toast(T('التجربة خلصت — فعّل الحساب عشان تقدر تحفظ. القراءة والتصدير شغالين.','Your trial has ended - activate the account to save. Reading and exporting still work.'),'bad');
+      return false;
+    }
+  }catch(e){}
   /* mid = الوحدة اللي الإجراء بتاعها. من غيرها بناخد الشاشة الحالية (سلوك قديم) */
   const moduleId=mid||(typeof view!=='undefined'&&view.m)||'sales';
   try{

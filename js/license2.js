@@ -63,6 +63,17 @@ function licDeactivateDemo(){
   render();
 }
 
+/* الحفظ بيتقفل لما التجربة تخلص والحساب مش مفعّل. الديمو مستثنى —
+   محمد شرطه إن الديمو يفضل شغال من غير تسجيل دخول. */
+function licBlocked(){
+  const demoMode=(typeof DEMO!=='undefined'&&DEMO)&&!window.__licEnforceDemo;
+  if(demoMode)return false;
+  const a=licAccount();
+  if(a.plan==='paid'&&a.paidUntil&&new Date(a.paidUntil).getTime()>Date.now())return false;
+  const s=licDaysLeft();
+  return !s.paid&&s.days<=0;
+}
+
 function licPanel(){
   const a=licAccount(), s=licDaysLeft();
   const pct=s.paid?100:Math.max(0,Math.min(100,Math.round((TRIAL_LIC_DAYS-s.days)/TRIAL_LIC_DAYS*100)));
