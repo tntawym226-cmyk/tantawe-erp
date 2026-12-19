@@ -111,9 +111,9 @@ function pretView(B,tb){
         <td>${esc2(r.bill.partner||'')}</td>
         <td><b>${esc2(r.item)}</b></td>
         <td class="num" style="text-align:center">${fmtNum(r.billed)}</td>
-        <td class="num" style="text-align:center;color:${r.state==='over'?'var(--bad)':r.retQty>0?'var(--brand)':'var(--muted)'}">${r.retQty?fmtNum(r.retQty):'—'}</td>
+        <td class="num" style="text-align:center;color:${r.state==='over'?'var(--bad)':r.retQty>0?'var(--brand)':'var(--muted)'}">${money0(r.retQty)}</td>
         <td class="num" style="text-align:center;color:${r.left<0?'var(--bad)':'inherit'}">${fmtNum(r.left)}</td>
-        <td class="num" style="text-align:end;font-weight:700">${r.retVal?money2(r.retVal):'—'}</td>
+        <td class="num" style="text-align:end;font-weight:700">${money0(r.retVal)}</td>
         <td style="text-align:center">${badgeOf(r)}</td></tr>`).join('')
         ||`<tr><td colspan="8">${emptyState(T('مفيش فواتير مشتريات مرحّلة','No posted vendor bills'))}</td></tr>`}
       </tbody>

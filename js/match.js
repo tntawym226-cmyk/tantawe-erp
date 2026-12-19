@@ -177,11 +177,11 @@ function matchView(B,tb){
           return `<tr>
             <td>${esc2(l.item)}</td>
             <td class="num" style="text-align:center">${fmtNum(l.oq)}</td>
-            <td class="num" style="text-align:center;color:${Math.abs(rd)>0.001?'var(--bad)':'inherit'}">${l.rq?fmtNum(l.rq):'—'}</td>
-            <td class="num" style="text-align:center;color:${hasBill&&Math.abs(qd)>0.001?'var(--warn,#f0b429)':'inherit'}">${l.bq?fmtNum(l.bq):'—'}</td>
+            <td class="num" style="text-align:center;color:${Math.abs(rd)>0.001?'var(--bad)':'inherit'}">${money0(l.rq)}</td>
+            <td class="num" style="text-align:center;color:${hasBill&&Math.abs(qd)>0.001?'var(--warn,#f0b429)':'inherit'}">${money0(l.bq)}</td>
             <td class="num" style="text-align:end">${money2(l.op)}</td>
-            <td class="num" style="text-align:end">${l.bp?money2(l.bp):'—'}${pd?` <span style="color:var(--bad);font-size:11px">(${pd>0?'+':''}${fmtNum(pd)})</span>`:''}</td>
-            <td class="num" style="text-align:end;color:${hasBill&&Math.abs(qd)>0.001?'var(--bad)':'var(--muted)'}">${hasBill&&qd?fmtNum(qd):'—'}</td>
+            <td class="num" style="text-align:end">${money0(l.bp)}${pd?` <span style="color:var(--bad);font-size:11px">(${pd>0?'+':''}${fmtNum(pd)})</span>`:''}</td>
+            <td class="num" style="text-align:end;color:${hasBill&&Math.abs(qd)>0.001?'var(--bad)':'var(--muted)'}">${hasBill&&money0(qd)}</td>
             <td class="num" style="text-align:end;font-weight:800;color:${hasBill&&Math.abs(vd)>0.5?(vd>0?'var(--bad)':'var(--brand)'):'var(--muted)'}">${hasBill&&Math.abs(vd)>0.5?money2(vd):'—'}</td>
             </tr>`;
         }).join('')||`<tr><td colspan="8">${emptyState(T('الأمر ده مفيش فيه أصناف','This order has no lines'))}</td></tr>`}

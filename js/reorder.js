@@ -105,10 +105,10 @@ function roView(B){
         <td><b>${esc2(r.it.name)}</b>${r.it.wh?`<div style="font-size:11px;color:var(--muted)">${esc2(r.it.wh)}</div>`:''}</td>
         <td class="num" style="text-align:center;color:var(--bad)">${fmtNum(r.qty)}</td>
         <td class="num" style="text-align:center;color:var(--muted)">${fmtNum(r.min)}</td>
-        <td class="num" style="text-align:center;color:${r.onOrder>0.0001?'var(--brand)':'var(--muted)'}">${r.onOrder?fmtNum(r.onOrder):'—'}</td>
+        <td class="num" style="text-align:center;color:${r.onOrder>0.0001?'var(--brand)':'var(--muted)'}">${money0(r.onOrder)}</td>
         <td class="num" style="text-align:center;font-weight:800;color:${r.state==='order'?'var(--brand)':'var(--muted)'}">${r.state==='order'?fmtNum(r.suggest):'—'}</td>
         <td class="num" style="text-align:end;color:var(--muted)">${money2(r.cost)}</td>
-        <td class="num" style="text-align:end;font-weight:700">${r.value?money2(r.value):'—'}</td></tr>`).join('')
+        <td class="num" style="text-align:end;font-weight:700">${money0(r.value)}</td></tr>`).join('')
         ||`<tr><td colspan="8">${emptyState(T('مفيش أصناف تحت حد الطلب','Nothing is below its minimum'))}</td></tr>`}
       </tbody>
       <tfoot><tr style="font-weight:800">

@@ -70,7 +70,7 @@ function ccView(B,tb){
       <td class="num" style="text-align:end">${money2(r.gross)}</td>
       <td class="num" style="text-align:end">${money2(r.exp)}</td>
       <td class="num" style="text-align:end;font-weight:800;color:${r.net>=0?'var(--brand)':'var(--bad)'}">${money2(r.net)}</td>
-      <td class="num" style="text-align:end;color:var(--muted)">${r.budget?money2(r.budget):'—'}</td>
+      <td class="num" style="text-align:end;color:var(--muted)">${money0(r.budget)}</td>
       <td style="text-align:end;min-width:110px">${r.budget?`<div style="display:flex;align-items:center;gap:7px;justify-content:flex-end">
         <div style="flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.08);max-width:70px">
           <div style="height:6px;border-radius:4px;width:${Math.min(100,r.used)}%;background:${r.used>100?'var(--bad)':'var(--brand)'}"></div></div>
@@ -81,7 +81,7 @@ function ccView(B,tb){
     ${rows.length?`<tfoot><tr><td colspan="2">${T('الإجمالي','Total')}</td>
       <td class="num" style="text-align:end">${money2(tot.rev)}</td><td class="num" style="text-align:end">${money2(tot.cost)}</td>
       <td class="num" style="text-align:end">${money2(tot.rev-tot.cost)}</td><td class="num" style="text-align:end">${money2(tot.exp)}</td>
-      <td class="num" style="text-align:end">${money2(tot.net)}</td><td class="num" style="text-align:end">${tot.budget?money2(tot.budget):'—'}</td><td></td></tr></tfoot>`:''}
+      <td class="num" style="text-align:end">${money2(tot.net)}</td><td class="num" style="text-align:end">${money0(tot.budget)}</td><td></td></tr></tfoot>`:''}
     </table></div></div>`;
   window.__rep={cols:[T('مركز التكلفة','Cost centre'),T('مستندات','Docs'),T('الإيرادات','Revenue'),T('تكلفة المبيعات','Cost of sales'),T('ربح إجمالي','Gross'),T('مصروفات','Expenses'),T('صافي','Net'),T('الموازنة','Budget'),T('استهلاك الموازنة','Budget used')],
     rows:rows.map(r=>[r.name,r.docs,r.rev,r.cost,r.gross,r.exp,r.net,r.budget,r.used+'%'])};

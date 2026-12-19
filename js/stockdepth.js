@@ -72,7 +72,7 @@ function stockDepthView(B,tb){
       <td><b>${esc2(r.it.name)}</b><div class="mono" style="color:var(--muted);font-size:11px">${esc2(r.it.code||'')}</div></td>
       <td>${esc2(r.it.wh||'—')}</td>
       <td class="num" style="text-align:center">${fmtNum(r.qty)}</td>
-      <td class="num" style="text-align:center;color:var(--muted)">${r.min?fmtNum(r.min):'—'}</td>
+      <td class="num" style="text-align:center;color:var(--muted)">${money0(r.min)}</td>
       <td class="num" style="text-align:end">${money2(r.value)}</td>
       <td class="mono">${r.last?fmtDate(r.last):'—'}</td>
       <td class="num" style="text-align:center;color:${r.days===null||r.days>60?'var(--bad)':'inherit'}">${r.days===null?'—':r.days}</td>

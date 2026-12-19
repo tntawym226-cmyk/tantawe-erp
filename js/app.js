@@ -302,6 +302,9 @@ const save=()=>{if(DEMO)return;
   if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>{const d=Math.min(4,Math.max(0,+(S().decimals===undefined?2:+S().decimals)));return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+' '+S().currency};
+/* عمود رقمي فاضي أو صفر بيتعرض 0.00 مش «—»: الشرطة في ميزان المراجعة أو كشف
+   الحساب بتتقري «مفيش بيانات» بدل «مفيش حركة»، ودي فرق كبير عند المحاسب. */
+const money0=n=>money2(+n||0);
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
 
 /* ---------- تعريف الحقول ---------- */

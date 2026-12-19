@@ -126,8 +126,8 @@ function kartView(B){
     <th style="text-align:end">${T('الرصيد','Balance')}</th><th>${T('المستند','Document')}</th></tr></thead>
     <tbody>${rows.length?rows.map(r=>`<tr>
       <td class="mono">${fmtDate(r.dt)}</td><td>${esc2(r.type||'')}</td><td>${esc2(r.wh||'—')}</td>
-      <td class="num" style="text-align:end">${r.inQ?fmtNum(r.inQ,2):'—'}</td>
-      <td class="num" style="text-align:end">${r.outQ?fmtNum(r.outQ,2):'—'}</td>
+      <td class="num" style="text-align:end">${money0(r.inQ,2)}</td>
+      <td class="num" style="text-align:end">${money0(r.outQ,2)}</td>
       <td class="num" style="text-align:end"><b>${fmtNum(r.run,2)}</b></td>
       <td class="mono">${esc2(r.ref||'—')}</td></tr>`).join(''):`<tr><td colspan="7">${emptyState(T('مفيش حركات للصنف في الفترة دي','No movements for this item in this period'))}</td></tr>`}</tbody></table></div></div>`;
   window.__rep={cols:[T('التاريخ','Date'),T('الحركة','Movement'),T('المخزن','Warehouse'),T('داخل','In'),T('خارج','Out'),T('الرصيد','Balance'),T('المستند','Document')],

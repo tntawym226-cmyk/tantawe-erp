@@ -68,9 +68,9 @@ function vsView(B,tb){
       <tbody>${rows.map(r=>`<tr>
         <td><b>${esc2(r.name)}</b>${r.known?'':` <span class="badge">${T('مش في قائمة الموردين','not in the supplier list')}</span>`}</td>
         <td class="num" style="text-align:center">${fmtNum(r.count,0)}</td>
-        <td class="num" style="text-align:end">${r.bills?money2(r.bills):'—'}</td>
-        <td class="num" style="text-align:end;color:${r.deb?'var(--brand)':'var(--muted)'}">${r.deb?money2(-r.deb):'—'}</td>
-        <td class="num" style="text-align:end">${r.paid?money2(r.paid):'—'}</td>
+        <td class="num" style="text-align:end">${money0(r.bills)}</td>
+        <td class="num" style="text-align:end;color:${r.deb?'var(--brand)':'var(--muted)'}">${money0(-r.deb)}</td>
+        <td class="num" style="text-align:end">${money0(r.paid)}</td>
         <td class="num" style="text-align:end;font-weight:800;color:${r.bal>0.5?'var(--warn,#f0b429)':'var(--muted)'}">${money2(r.bal)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('مفيش موردين عليهم رصيد','No suppliers owed'))}</td></tr>`}
       </tbody>
@@ -78,7 +78,7 @@ function vsView(B,tb){
         <td>${T('الإجمالي','Total')}</td>
         <td class="num" style="text-align:center">${fmtNum(t.count,0)}</td>
         <td class="num" style="text-align:end">${money2(t.bills)}</td>
-        <td class="num" style="text-align:end">${t.deb?money2(-t.deb):'—'}</td>
+        <td class="num" style="text-align:end">${money0(-t.deb)}</td>
         <td class="num" style="text-align:end">${money2(t.paid)}</td>
         <td class="num" style="text-align:end">${money2(t.bal)}</td></tr></tfoot>
     </table></div>

@@ -58,7 +58,7 @@ function trialBalanceView(B,tb){
     <table class="tbl"><thead><tr><th>${T('الكود','Code')}</th><th>${T('الحساب','Account')}</th><th>${T('النوع','Type')}</th>
       <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td class="mono">${esc2(r.a.code)}</td><td>${esc2(typeof accLabel==='function'?accLabel(r.a):L(r.a.name))}</td><td><span class="badge">${esc2(L(r.a.type))}</span></td>
-        <td class="num" style="text-align:end">${r.dr?fmtNum(r.dr):'—'}</td><td class="num" style="text-align:end">${r.cr?fmtNum(r.cr):'—'}</td>
+        <td class="num" style="text-align:end">${money0(r.dr)}</td><td class="num" style="text-align:end">${money0(r.cr)}</td>
         <td class="num" style="text-align:end;font-weight:800">${fmtNum(Math.abs(r.net))} ${r.net>=0?T('مدين','Dr'):T('دائن','Cr')}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا حركة في الفترة','No movement in this period'))}</td></tr>`}</tbody>
       <tfoot><tr><td colspan="3">${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${fmtNum(totDr)}</td>
@@ -96,7 +96,7 @@ function glView(B,tb){
       <table class="tbl stmt" data-tab="stmt"><thead><tr><th class="s-date">${T('التاريخ','Date')}</th><th class="s-doc">${T('المستند','Document')}</th><th class="s-desc">${T('البيان','Description')}</th>
         <th class="s-dr" style="text-align:end">${T('مدين','Debit')}</th><th class="s-cr" style="text-align:end">${T('دائن','Credit')}</th><th class="s-bal" style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
         <tbody>${openDr?`<tr style="background:rgba(63,224,164,.05)"><td class="mono s-date">—</td><td class="s-doc">${T('افتتاحي','Opening')}</td><td class="s-desc">${T('الرصيد الافتتاحي للحساب','Account opening balance')}</td><td class="num s-dr" style="text-align:end">${openDr>0?fmtNum(openDr):'—'}</td><td class="num s-cr" style="text-align:end">${openDr<0?fmtNum(-openDr):'—'}</td><td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(openDr))}</td></tr>`:''}${rows.map(r=>`<tr><td class="mono s-date">${fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td><td class="s-desc">${esc2(r.desc)}</td>
-          <td class="num s-dr" style="text-align:end">${r.dr?fmtNum(r.dr):'—'}</td><td class="num s-cr" style="text-align:end">${r.cr?fmtNum(r.cr):'—'}</td>
+          <td class="num s-dr" style="text-align:end">${money0(r.dr)}</td><td class="num s-cr" style="text-align:end">${money0(r.cr)}</td>
           <td class="num s-bal" style="text-align:end;font-weight:700">${fmtNum(Math.abs(r.bal))}</td></tr>`).join('')
           ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب','No movement on this account'))}</td></tr>`}</tbody>
         <tfoot><tr><td colspan="3"><b>${T('الرصيد الختامي','Closing balance')}</b>
@@ -205,7 +205,7 @@ function agingView(B,tb){
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الطرف','Party')}</th><th style="text-align:end">0-30</th><th style="text-align:end">31-60</th>
       <th style="text-align:end">61-90</th><th style="text-align:end">+90</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
-      <tbody>${list.map(x=>`<tr${x.total<0?' class="credit-row"':''}><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="cmuted" style="font-size:11px">(${T('رصيد دائن — دفعة مقدمة','credit balance - advance')})</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${v?money2(v):'—'}</td>`).join('')}
+      <tbody>${list.map(x=>`<tr${x.total<0?' class="credit-row"':''}><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="cmuted" style="font-size:11px">(${T('رصيد دائن — دفعة مقدمة','credit balance - advance')})</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${money0(v)}</td>`).join('')}
         <td class="num" style="text-align:end;font-weight:900">${money2(x.total)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا مستحقات','Nothing outstanding'))}</td></tr>`}</tbody>
       ${list.length?`<tfoot><tr><td>${T('الإجمالي','Total')}</td>${colT.map(v=>`<td class="num" style="text-align:end">${money2(v)}</td>`).join('')}
@@ -273,7 +273,7 @@ function statementView(B,tb,side){
       <th class="s-dr" style="text-align:end">${T('مدين','Debit')}</th><th class="s-cr" style="text-align:end">${T('دائن','Credit')}</th><th class="s-bal" style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
       <tbody>${show.map(r=>`<tr${r.open?' style="background:rgba(63,224,164,.06)"':''}><td class="mono s-date">${r.open?(from?fmtDate(from):'—'):fmtDate(r.dt)}</td><td class="mono s-doc">${esc2(r.ref)}</td>
         <td class="s-desc"${r.open?' style="font-weight:800"':''}>${esc2(r.desc)}</td>
-        <td class="num s-dr" style="text-align:end">${r.dr?money2(r.dr):'—'}</td><td class="num s-cr" style="text-align:end">${r.cr?money2(r.cr):'—'}</td>
+        <td class="num s-dr" style="text-align:end">${money0(r.dr)}</td><td class="num s-cr" style="text-align:end">${money0(r.cr)}</td>
         <td class="num s-bal" style="text-align:end;font-weight:800;color:${r.bal<0?'var(--bad)':'inherit'}">${money2(r.bal)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا حركة على هذا الحساب في الفترة','No movement for this party in the period'))}</td></tr>`}
         ${show.length?`<tr style="font-weight:900"><td colspan="3">${T('إجمالي الفترة','Period total')}</td>

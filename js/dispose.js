@@ -156,8 +156,8 @@ function disposeView(B){
       ${done.slice().reverse().map(a=>`<tr><td><b>${esc2(a.name)}</b></td><td class="mono">${esc2(a.dispDate||'')}</td>
         <td class="num" style="text-align:end">${money2(+a.val||0)}</td>
         <td class="num" style="text-align:end">${money2(+a.dispProceeds||0)}</td>
-        <td class="num" style="text-align:end;color:var(--brand)">${a.dispGain?money2(a.dispGain):'—'}</td>
-        <td class="num" style="text-align:end;color:var(--bad)">${a.dispLoss?money2(a.dispLoss):'—'}</td>
+        <td class="num" style="text-align:end;color:var(--brand)">${money0(a.dispGain)}</td>
+        <td class="num" style="text-align:end;color:var(--bad)">${money0(a.dispLoss)}</td>
         <td class="mono">${esc2(a.dispEntry||'')}</td></tr>`).join('')
         ||`<tr><td colspan="7">${emptyState(T('لسه مفيش أصل اتخلص منه','No asset disposed yet'))}</td></tr>`}
     </tbody></table></div>

@@ -83,10 +83,10 @@ function csView(B,tb){
       <tbody>${rows.map(r=>`<tr>
         <td><b>${esc2(r.name)}</b>${r.known?'':` <span class="badge">${T('مش في قائمة العملاء','not in the customer list')}</span>`}</td>
         <td class="num" style="text-align:center">${fmtNum(r.count,0)}</td>
-        <td class="num" style="text-align:end">${r.inv?money2(r.inv):'—'}</td>
-        <td class="num" style="text-align:end;color:${r.cn?'var(--bad)':'var(--muted)'}">${r.cn?money2(-r.cn):'—'}</td>
-        <td class="num" style="text-align:end">${r.col?money2(r.col):'—'}</td>
-        <td class="num" style="text-align:end">${r.adv?money2(r.adv):'—'}</td>
+        <td class="num" style="text-align:end">${money0(r.inv)}</td>
+        <td class="num" style="text-align:end;color:${r.cn?'var(--bad)':'var(--muted)'}">${money0(-r.cn)}</td>
+        <td class="num" style="text-align:end">${money0(r.col)}</td>
+        <td class="num" style="text-align:end">${money0(r.adv)}</td>
         <td class="num" style="text-align:end;font-weight:800;color:${r.bal>0.5?'var(--warn,#f0b429)':'var(--muted)'}">${money2(r.bal)}</td></tr>`).join('')
         ||`<tr><td colspan="7">${emptyState(T('مفيش عملاء برصيد','No customers with a balance'))}</td></tr>`}
       </tbody>
@@ -94,9 +94,9 @@ function csView(B,tb){
         <td>${T('الإجمالي','Total')}</td>
         <td class="num" style="text-align:center">${fmtNum(t.count,0)}</td>
         <td class="num" style="text-align:end">${money2(t.inv)}</td>
-        <td class="num" style="text-align:end">${t.cn?money2(-t.cn):'—'}</td>
+        <td class="num" style="text-align:end">${money0(-t.cn)}</td>
         <td class="num" style="text-align:end">${money2(t.col)}</td>
-        <td class="num" style="text-align:end">${t.adv?money2(t.adv):'—'}</td>
+        <td class="num" style="text-align:end">${money0(t.adv)}</td>
         <td class="num" style="text-align:end">${money2(t.bal)}</td></tr></tfoot>
     </table></div>
     <div class="mtbl-hint">⇠ ${T('اسحب الجدول تشوف التحصيلات والرصيد','Swipe the table for receipts and the balance')}</div>

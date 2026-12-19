@@ -88,7 +88,7 @@ function reconView(B,tb){
     <div class="field"><label>${T('رصيد كشف البنك','Statement balance')}</label>
       <input class="inp" type="number" value="${stmt||''}" placeholder="0.00" onchange="reconStmt(this.value)"></div>
     <div class="field"><label>${T('الفرق','Difference')}</label>
-      <div style="font-size:20px;font-weight:900;padding-top:4px;color:${!stmt?'var(--muted)':(Math.abs(diff)<0.5?'var(--brand)':'var(--bad)')}">${stmt?money2(diff):'—'}</div>
+      <div style="font-size:20px;font-weight:900;padding-top:4px;color:${!stmt?'var(--muted)':(Math.abs(diff)<0.5?'var(--brand)':'var(--bad)')}">${money0(diff)}</div>
       <div style="color:var(--muted);font-size:11.5px">${stmt?T('كشف ناقص دفاتر','Statement minus books'):T('اكتب رصيد كشف البنك الأول','Enter the statement balance first')}</div></div>
     <div class="field"><label>${T('إجراء','Action')}</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap">

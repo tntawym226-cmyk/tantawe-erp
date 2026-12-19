@@ -104,11 +104,11 @@ function repSalesByRep(B,tb){
         <td class="num" style="text-align:center">${fmtNum(r.customers)}</td>
         <td class="num" style="text-align:center">${fmtNum(r.inv)}</td>
         <td class="num" style="text-align:end">${money2(r.rev)}</td>
-        <td class="num" style="text-align:end;color:${r.ret>0?'var(--bad)':'var(--muted)'}">${r.ret?money2(-r.ret):'—'}</td>
+        <td class="num" style="text-align:end;color:${r.ret>0?'var(--bad)':'var(--muted)'}">${money0(-r.ret)}</td>
         <td class="num" style="text-align:end;font-weight:800">${money2(r.net)}</td>
         <td><div style="display:flex;align-items:center;gap:6px">${bar(share(r))}<small style="color:var(--muted)">${fmtNum(share(r))}%</small></div></td>
         <td class="num" style="text-align:end">${money2(r.collected)}</td>
-        <td class="num" style="text-align:end;color:${r.outstanding>0.5?'var(--warn,#f0b429)':'var(--muted)'}">${r.credit?money2(r.outstanding):'—'}</td>
+        <td class="num" style="text-align:end;color:${r.outstanding>0.5?'var(--warn,#f0b429)':'var(--muted)'}">${money0(r.outstanding)}</td>
         <td class="num" style="text-align:end">${money2(r.comm)}</td></tr>`).join('')
         ||`<tr><td colspan="10">${emptyState(T('مفيش مبيعات مسجلة','No sales recorded'))}</td></tr>`}
       </tbody>
@@ -117,7 +117,7 @@ function repSalesByRep(B,tb){
         <td class="num" style="text-align:center">${fmtNum(tot.cust)}</td>
         <td class="num" style="text-align:center">${fmtNum(tot.inv)}</td>
         <td class="num" style="text-align:end">${money2(tot.rev)}</td>
-        <td class="num" style="text-align:end">${tot.ret?money2(-tot.ret):'—'}</td>
+        <td class="num" style="text-align:end">${money0(-tot.ret)}</td>
         <td class="num" style="text-align:end">${money2(tot.net)}</td>
         <td class="num" style="text-align:end">100%</td>
         <td class="num" style="text-align:end">${money2(tot.collected)}</td>

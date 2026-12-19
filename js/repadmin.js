@@ -183,7 +183,7 @@ function repAdminView(B,tb){
   const sys=rptSystemList();
   const q=window.__rptQ||'';
   const srcF=window.__rptSrc||'';
-  const all=[].concat(sys.map(s=>{const m=RPT_SYS_SRC[s.id]||{src:'—',cols:0};
+  const all=[].concat(sys.map(s=>{const m=RPT_SYS_SRC[s.id]||RPT_SYS_SRC[String(s.id).replace(/^r_/,'')]||{src:'—',cols:0};
       return {id:s.id,name:s.name,src:m.src,cols:m.cols?m.cols+' أعمدة':'—',system:true,last:'لحظي',owner:'النظام',sched:false}}),
     saved.map(r=>({id:r.id,name:r.name,src:(rptSrc(r.src)||{label:'—'}).label,cols:(r.cols||[]).length+' أعمدة',system:false,last:r.lastRun||'—',owner:r.owner||'—',sched:!!(r.sched&&r.sched.on)})));
   const shown=all.filter(x=>(!q||String(x.name).indexOf(q)>=0)&&(!srcF||x.src===srcF));

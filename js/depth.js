@@ -363,7 +363,7 @@ agingView=function(B,tb){
     <div class="table-wrap" style="border:0;border-radius:0">
     <table class="tbl"><thead><tr><th>${T('الطرف','Party')}</th><th style="text-align:end">0-30</th><th style="text-align:end">31-60</th>
       <th style="text-align:end">61-90</th><th style="text-align:end">+90</th><th style="text-align:end">${T('الإجمالي','Total')}</th></tr></thead>
-      <tbody>${list.map(x=>`<tr><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="badge ok" style="font-size:10.5px">${T('رصيد دائن','Credit balance')}</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${v?money2(v):'—'}</td>`).join('')}
+      <tbody>${list.map(x=>`<tr><td><b>${esc2(x.p)}</b>${x.total<0?` <span class="badge ok" style="font-size:10.5px">${T('رصيد دائن','Credit balance')}</span>`:''}</td>${x.b.map(v=>`<td class="num" style="text-align:end">${money0(v)}</td>`).join('')}
         <td class="num" style="text-align:end;font-weight:900">${money2(x.total)}</td></tr>`).join('')
         ||`<tr><td colspan="6">${emptyState(T('لا مستحقات','Nothing outstanding'))}</td></tr>`}</tbody>
       ${list.length?`<tfoot><tr><td>${T('الإجمالي','Total')}</td>${colT.map(v=>`<td class="num" style="text-align:end">${money2(v)}</td>`).join('')}
@@ -565,7 +565,7 @@ function docHistory(no){
   });
   const jeHtml=jeRows.length?`<div class="card-h" style="margin-top:6px"><h3>${T('القيد المحاسبي','Accounting entry')}</h3></div>
     <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${T('القيد','Entry')}</th><th>${T('التاريخ','Date')}</th><th>${T('الحساب','Account')}</th><th>${T('مدين','Debit')}</th><th>${T('دائن','Credit')}</th></tr></thead>
-    <tbody>${jeRows.map(r=>`<tr><td class="mono">${esc2(r[0])}</td><td class="mono">${esc2(r[1])}</td><td>${esc2(r[2])}</td><td class="num">${r[3]?money2(r[3]):'—'}</td><td class="num">${r[4]?money2(r[4]):'—'}</td></tr>`).join('')}</tbody></table></div>`
+    <tbody>${jeRows.map(r=>`<tr><td class="mono">${esc2(r[0])}</td><td class="mono">${esc2(r[1])}</td><td>${esc2(r[2])}</td><td class="num">${money0(r[3])}</td><td class="num">${money0(r[4])}</td></tr>`).join('')}</tbody></table></div>`
     :`<div class="ai-warn">${T('المستند ده مالوش قيد مرحّل.','This document has no posted entry.')}</div>`;
   openModal(`${jeHtml}<div style="font-size:13px;color:var(--muted);margin:12px 0 8px">${T('كل حركة اتسجلت على المستند ده، بالترتيب.','Every recorded action on this document, in order.')}</div>
     <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${T('الوقت','When')}</th><th>${T('المستخدم','User')}</th><th>${T('العملية','Action')}</th><th>${T('التفاصيل','Details')}</th></tr></thead>
