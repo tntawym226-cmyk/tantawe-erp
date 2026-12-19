@@ -242,7 +242,11 @@ function drawList(tb){
       }).join('')}
       ${tb.coll==='customers'?`<td class="c-bal num" style="text-align:end">${money2(typeof lfPartyOpen==='function'?(lfPartyOpen(r.name,'sales')||0):0)}</td>`:''}
       ${tb.coll=='fixedAssets'?`<td class="num">${money2((+r.val||0)-(+r.accDep||0))}</td>`:''}
-      ${tb.coll==='channels'?`<td class="c-bal num" style="text-align:end">${money2(channelLedgerBal(r.name))}</td>`:''}
+      ${tb.coll==='channels'?`<td class="c-bal num" style="text-align:end">${money2(channelLedgerBal(r.name))}${(()=>{try{
+        const accName=(typeof channelAcc==='function')?channelAcc(r.name):String(r.acc||'');
+        const sh=(typeof chanShareWith==='function')?chanShareWith(accName,r.name):[];
+        return sh.length?`<div style="font-size:10.5px;line-height:1.5;color:#f59e0b;font-weight:800">${T('مشترك مع ','Shared with ')}${esc2(sh.join('، '))}</div>`:'';
+      }catch(e){return ''}})()}</td>`:''}
       <td class="act">
         <button title="${T('تفاصيل','Details')}" onclick="recordDetails('${tb.id}',${i})">${icon('eye')}</button>
         ${TRANSACTIONAL.has(tb.coll)?'':`<button title="${T('تعديل','Edit')}" onclick="openRecordForm('${tb.id}',${i})">${icon('edit')}</button>`}
@@ -524,7 +528,9 @@ function channelLedgerBal(name){
     /* نفس أساس قائمة المركز المالي: رصيد الحساب اللي الخزينة مربوطة بيه،
        بالرصيد الافتتاحي، من بداية السنة المالية. قبل كده الشاشة كانت بتحسب
        حركة الأستاذ لوحدها، فالخزينة تقرا رقم والميزانية تقرا رقم تاني. */
-    const fyFrom=(typeof bsStartFor==='function')?bsStartFor(today()):'';
+    /* نفس نداء الميزانية بالحرف: bsStartFor('') مش bsStartFor(today()) —
+       بالتاريخ كان بيدوّر على سنة اسمها 2026، ولو مقفولة بيرجع من الأول فيتضاعف */
+    const fyFrom=(typeof bsStartFor==='function')?bsStartFor(''):'';
     const r=accTotalsRange(target,fyFrom,'').net;
     if(Math.abs(r)>0.004)return Math.round(r*100)/100;
     let n=0;

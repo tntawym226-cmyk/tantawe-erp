@@ -88,6 +88,67 @@ function chanRepair(){
   }catch(e){return 0}
 }
 
+/* أكتر من خزينة على نفس الحساب مش غلط محاسبي — بس العميل لازم يعرف قبل ما
+   يحفظ، مش يكتشف بعدين إن الرقم ظاهر في الاتنين. التحذير بيوقف الحفظ،
+   والاختيار بيده: يكمّل على نفس الحساب، أو نعمل حساب خاص للخزينة دي. */
+function chanShareWith(accName,selfName){
+  const nm=String(accName||'').trim();
+  if(!nm)return [];
+  return (db.channels||[])
+    .filter(c=>c&&c.name!==selfName)
+    .filter(c=>{
+      const a=String(c.acc||'').trim();
+      if(!a)return false;
+      const byName=(db.coa||[]).find(x=>x.name===a);
+      return a===nm||(byName&&byName.name===nm);
+    })
+    .map(c=>String(c.name||''));
+}
+function chanNextChildCode(base){
+  const used=new Set((db.coa||[]).map(a=>String(a.code||'')));
+  let n=1; let code;
+  do{ code=String(base)+'-'+String(n).padStart(2,'0'); n++ }while(used.has(code)&&n<100);
+  return code;
+}
+/* حساب خاص للخزينة: حساب فرعي تحت الحساب المشترك (1101-01). بيعمل الحساب
+   الأب «رئيسي»، فبيختفي من قايمة الاختيار — عشان كده قايمة الاختيار بتضيف
+   الحساب الحالي لو مش موجود (شوف openRecordForm تحت). */
+function chanOwnAccount(boxName,baseAccName){
+  const base=(db.coa||[]).find(a=>a.name===baseAccName)||null;
+  if(!base)return '';
+  const nm=String(boxName||'').trim();
+  if(!nm)return '';
+  const already=(db.coa||[]).find(a=>a.name===nm);
+  if(already)return already.name;
+  const used=new Set((db.coa||[]).map(a=>String(a.code||'')));
+  let n=1,code;
+  do{ code=String(base.code)+'-'+String(n).padStart(2,'0'); n++ }while(used.has(code)&&n<100);
+  db.coa.push({code:code,name:nm,type:base.type||CHAN_TYPE,parent:String(base.code),openBal:0});
+  return nm;
+}
+function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
+  const old=document.getElementById('chanShareWarn'); if(old)old.remove();
+  const d=document.createElement('div');
+  d.id='chanShareWarn';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(4,8,16,.74);display:flex;align-items:center;justify-content:center;padding:20px';
+  d.innerHTML=`<div class="card" style="max-width:560px;width:100%;padding:20px;text-align:start">
+    <h3 style="margin:0 0 10px;font-size:16px">${T('الحساب ده مربوط بخزينة تانية','This account is already used by another box')}</h3>
+    <div style="font-size:13px;line-height:1.95;color:var(--ink-2)">
+      ${T('الحساب','Account')} <b>${esc2(accName)}</b> ${T('مربوط كمان بـ','is also linked to')} <b>${esc2(shared.join('، '))}</b>.<br>
+      ${T('لو كملت، الرصيد هيظهر في الاتنين ومش هتقدر تفرّق بينهم.','If you continue, the balance shows on both and you cannot tell them apart.')}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn" id="csOwn">${T('اعمل حساب خاص للخزينة دي','Make a separate account for this box')}</button>
+      <button class="btn sec" id="csGo">${T('تكمّل على نفس الحساب','Continue on the same account')}</button>
+      <button class="btn sec" id="csBack">${T('رجوع','Back')}</button>
+    </div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#csOwn').onclick=()=>{d.remove();onOwn&&onOwn()};
+  d.querySelector('#csGo').onclick=()=>{d.remove();onGo&&onGo()};
+  d.querySelector('#csBack').onclick=()=>{d.remove();onBack&&onBack()};
+  return d;
+}
+
 /* validation + auto account, wired into the cash box screen */
 (function(){
   const __save=window.saveRecordForm;
@@ -117,6 +178,34 @@ function chanRepair(){
             return false;
           }
         }
+        /* الحساب المشترك: وقفة قبل الحفظ، والاختيار بيد العميل */
+        const accName=acc?acc.name:'';
+        if(accName&&!window.__chanAck){
+          const shared=chanShareWith(accName,name);
+          if(shared.length){
+            const args=arguments, self=this;
+            chanShareWarn(shared,name,accName,
+              function(){
+                const own=chanOwnAccount(name,accName);
+                if(!own){toast(T('مش قادر أعمل حساب فرعي هنا','Could not create a sub-account here'),'bad');return}
+                if(el2){
+                  /* الحساب الجديد مش في قايمة الاختيار اللي اترسمت قبل ما يتعمل */
+                  if(el2.tagName==='SELECT'&&![...el2.options].some(o=>o.value===own)){
+                    const op=document.createElement('option');op.value=own;op.textContent=own;el2.appendChild(op);
+                  }
+                  el2.value=own;try{el2.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+                }
+                window.__chanAck=true;
+                try{saveRecordForm.apply(self,args)}finally{window.__chanAck=false}
+              },
+              function(){
+                window.__chanAck=true;
+                try{saveRecordForm.apply(self,args)}finally{window.__chanAck=false}
+              },
+              function(){});
+            return false;
+          }
+        }
         const out=__save.apply(this,arguments);
         try{
           const rec=(db.channels||[]).find(c=>c.name===name);
@@ -143,9 +232,14 @@ function chanRepair(){
       if(tb&&tb.coll==='channels'){
         const sel=document.getElementById('rf_acc');
         const typ=document.getElementById('rf_type');
-        if(sel&&!sel.value){
-          const want=(typ&&typ.value==='بنك')?'البنوك':'الخزينة';
-          if([...sel.options].some(o=>o.value===want))sel.value=want;
+        if(sel){
+          const want=sel.value||((typ&&typ.value==='بنك')?'البنوك':'الخزينة');
+          /* الحساب اللي الخزينة مربوطة بيه لازم يفضل في القايمة، حتى لو بقى
+             حساب رئيسي بعد ما اتعمل له فرعي — وإلا مفيش خزينة تقدر تتربط بيه */
+          if(want&&![...sel.options].some(o=>o.value===want)){
+            const op=document.createElement('option');op.value=want;op.textContent=want;sel.appendChild(op);
+          }
+          if(!sel.value)sel.value=want;
         }
       }
     }catch(e){}
