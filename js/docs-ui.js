@@ -487,7 +487,9 @@ function __docConfirmSave(){
   confirmDoc(id);
   const d=stored||db.docs.find(x=>x.id===id);
   /* تنبيه غير مانع: الفاتورة اتحفظت، بس ناقصة للبوابة */
-  if(typeof etaWarnAfterSave==='function')etaWarnAfterSave(d);
+  /* تنبيه البوابة بعد ترحيل ناجح بس: كان بيغطي رسالة الرفض فيبان المستند
+     كأنه اتحفظ وهو لسه مسودة */
+  if(d&&d.status==='confirmed'&&typeof etaWarnAfterSave==='function')etaWarnAfterSave(d);
   if(d&&d.status==='confirmed'){ if(S().askPrint)docPrint(id); go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab); }
   else { DOC=d;docPaint(); }
 }
