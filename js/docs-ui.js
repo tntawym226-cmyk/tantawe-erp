@@ -241,6 +241,17 @@ function docNew(type,fromDoc){
   if(fromDoc){DOC.lines=JSON.parse(JSON.stringify(fromDoc.lines));DOC.partner=fromDoc.partner;DOC.warehouse=fromDoc.warehouse;DOC.ref=fromDoc.no}
   docPaint();
 }
+/* المرتجع لازم يقول بيرجّع أنهي فاتورة: بنحمّل طرفها وسطورها ومرجعها */
+function docCreditFrom(id){
+  if(!DOC)return;
+  const inv=(db.docs||[]).find(x=>x.id===id);
+  if(!inv){ DOC.source=''; docPaint(); return }
+  DOC.source=inv.id; DOC.ref=inv.no; DOC.partner=inv.partner;
+  DOC.lines=JSON.parse(JSON.stringify(inv.lines||[]));
+  if(!DOC.lines.length)DOC.lines=[{item:'',qty:1,price:0,disc:0,tax:true,wh:DOC.warehouse}];
+  toast(T('اتحمّلت سطور ','Loaded the lines of ')+inv.no,'ok');
+  docPaint();
+}
 function docOpen(id){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
   if(d.status!=='draft'){docPreview(d);return}
@@ -299,6 +310,12 @@ function docPaint(){
       <div class="field"><label>${side==='sales'?T('العميل','Customer'):T('المورد','Supplier')} <span class="req">*</span></label>
         <input id="d_partner" class="inp" list="dl_partners" value="${esc2(d.partner)}" oninput="DOC.partner=this.value">
         <datalist id="dl_partners">${partners.map(p=>`<option value="${esc2(p)}"></option>`).join('')}</datalist></div>
+      ${d.type==='credit'?`<div class="field"><label>${T('الفاتورة الأصلية','Original invoice')}</label>
+        <select class="select" onchange="docCreditFrom(this.value)">
+          <option value="">${T('— اختر الفاتورة —','— pick the invoice —')}</option>
+          ${(db.docs||[]).filter(x=>x.type==='invoice'&&x.status==='confirmed'&&(!d.partner||x.partner===d.partner))
+            .map(x=>`<option value="${esc2(x.id)}" ${d.source===x.id?'selected':''}>${esc2(x.no)} — ${esc2(x.partner)} — ${money2(x.total)}</option>`).join('')}
+        </select></div>`:''}
       <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" class="inp date-mask" type="text" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>
       ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" class="inp date-mask" type="text" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>

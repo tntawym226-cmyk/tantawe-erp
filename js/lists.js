@@ -51,7 +51,9 @@ function fieldInput(f,val,prefix){
       <select id="${id}" class="select">${(f.o||[]).map(o=>`<option value="${esc2(o)}" ${o==v?'selected':''}>${esc2(L(o))}</option>`).join('')}</select></div>`;
   }
   if(f.t=='r'&&f.types&&typeof accPickerOptions==='function'){
-    const opts=accPickerOptions(f.types);
+    /* f.not: استثناء بالاسم — «تكلفة المشتريات» و«فروق الجرد» حسابات تكلفة،
+       مش مصروفات تشغيلية، ومكانها مش في قايمة حساب سند الصرف */
+    const opts=accPickerOptions(f.types).filter(o=>!(f.not&&f.not.test(o.value)));
     return `<div class="field"><label for="${id}">${esc2(fLabel(f))}${f.req?' <span class="req">*</span>':''}</label>
       <select id="${id}" class="select"><option value="">${T('— اختار الحساب —','— pick the account —')}</option>
       ${opts.map(o=>`<option value="${esc2(o.value)}" ${o.value==v?'selected':''}>${esc2(o.code+' · '+o.value)}</option>`).join('')}</select></div>`;
@@ -357,6 +359,21 @@ function validateRecordRow(tb,fs,row){
   }
   return null;
 }
+/* ترقيم السجلات اللي ليها رقم (سندات القبض/الصرف): بادئة النوع من الإعدادات،
+   وعدّاد بيمشي لقدام — كان بياخد S().docPrefix + عدد الصفوف، فالسند بيطلع
+   DOC-2 ولو مسحت سند بيرجّع نفس الرقم */
+function nextRecordNo(tb){
+  const coll=tb.coll, list=db[coll]||[];
+  const def={rv:'RV-',ev:'EV-'}[tb.id]||'';
+  const pfx=(function(){ try{ const v=S()['pfx_'+tb.id]; if(v!=null&&String(v).length)return String(v) }catch(e){} return def||(S()[tb.pf]||'') })();
+  const last=list.reduce((m,r)=>{const x=String(r.id||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0);
+  db.seq=db.seq||{};
+  const key='rec_'+coll;
+  /* السندات بتبدأ من 1000 زي باقي المستندات (INV-1001) */
+  const n=Math.max(last,+db.seq[key]||0,1000)+1;
+  db.seq[key]=n;
+  return pfx+n;
+}
 function saveRecordForm(tbId,index){
   if(!guardWrite(index==null?'create':'edit'))return;
   const tb=findTab(tbId);
@@ -433,7 +450,7 @@ function saveRecordForm(tbId,index){
     return;
   }
   if(typeof H!=='undefined'&&H[tb.coll]&&H[tb.coll](row,tb)===false)return;
-  if(tb.num)row.id=(S()[tb.pf]||'')+((db[tb.coll]||[]).length+1);
+  if(tb.num)row.id=nextRecordNo(tb);
   if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
   db[tb.coll].push(row);
   /* سند تحصيل أو دفعة جديدة: التوزيع على الفواتير يتعمل دلوقتي، مش عند التحميل،

@@ -37,11 +37,10 @@ function jeIso(s){
   return today();
 }
 function jeAccounts(){
-  const coa=(db.coa||[]).filter(a=>a&&a.name);
-  const parents={};
-  coa.forEach(a=>{ if(a.parent)parents[a.parent]=1 });
-  /* الحسابات اللي ليها أبناء مش حسابات ترحيل — القيد بيتكتب على الورقة */
-  return coa.filter(a=>!parents[a.name]);
+  /* نفس قاعدة البرنامج: حساب الترحيل بس (اللي مالوش أبناء)، والأب ملوش
+     رصيد بيتجمع مرتين لو حطينا عليه قيد */
+  if(typeof accPostable==='function')return accPostable();
+  return (db.coa||[]).filter(a=>a&&a.parent&&!((db.coa||[]).some(x=>x.parent===a.code)));
 }
 
 function jeView(B,tb){
