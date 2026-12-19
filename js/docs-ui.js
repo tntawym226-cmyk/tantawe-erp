@@ -316,7 +316,7 @@ function docPaint(){
       <button class="btn sec sm" onclick="docAddLine()">${icon('plus')} ${T('سطر','Line')}</button></div>
     <div class="table-wrap" style="border:0;border-radius:0">
       <table class="tbl" id="docLines">
-        <thead><tr><th style="width:34px">#</th><th>${T('الصنف','Product')}</th><th style="width:90px">${T('الكمية','Qty')}</th>
+        <thead><tr><th style="width:34px">${T('م','#')}</th><th>${T('الصنف','Product')}</th><th style="width:90px">${T('الكمية','Qty')}</th>
           <th style="width:110px">${T('السعر','Price')}</th><th style="width:80px">${T('خصم %','Disc %')}</th>
           <th style="width:70px">${T('ضريبة','Tax')}</th><th style="width:110px;text-align:end">${T('الإجمالي','Total')}</th><th style="width:36px"></th></tr></thead>
         <tbody>
