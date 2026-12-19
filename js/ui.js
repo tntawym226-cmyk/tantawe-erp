@@ -182,10 +182,10 @@ function openModal(html,opts){
   return m;
 }
 function closeModal(){const m=$1('#modal');if(!m)return;m.classList.add('hidden');m.innerHTML=''}
-function confirmDialog(title,msg,onYes,yesLabel,type){
+function confirmDialog(title,msg,onYes,yesLabel,type,cancelLabel){
   openModal(`<div style="font-size:13.2px;line-height:1.85;color:var(--ink-2)">${msg}</div>`,
    {title:esc2(title),width:460,
-    footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
+    footer:`<button class="btn sec" onclick="closeModal()">${cancelLabel||T('إلغاء','Cancel')}</button>
             <button class="btn ${type==='danger'?'red':''}" id="cfmYes">${esc2(yesLabel||T('تأكيد','Confirm'))}</button>`,
     after:m=>{m.querySelector('#cfmYes').onclick=()=>{closeModal();onYes()}}});
 }

@@ -213,7 +213,7 @@ function voidDoc(id){
       const v=db.docs.find(x=>x.id===id);
       if(v){v.voidedAt=new Date().toISOString();save()}
       render();
-    },T('إلغاء','Void'),'danger');
+    },T('إلغاء المستند','Void document'),'danger',T('رجوع','Back'));
 }
 
 /* ---------------- editor ---------------- */
