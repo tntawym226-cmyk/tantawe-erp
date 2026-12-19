@@ -1148,7 +1148,11 @@ function setView(B,tb){
   const curOf=k=>{
     const v=S()[k];
     if(v!==undefined&&v!==null&&v!=='')return v;
-    if(k==='fyStart')return String(today()).slice(0,4)+'-01-01';   /* أول يوم في السنة الحالية */
+    if(k==='fyStart'){                     /* أول يوم في السنة الحالية: يتكتب في الإعدادات فعلاً */
+      const v=String(today()).slice(0,4)+'-01-01';
+      try{S().fyStart=v; if(typeof save==='function')save()}catch(e){}
+      return v;
+    }
     return SETDEF[k]!==undefined?SETDEF[k]:'';
   };
   const optsOf=f=>{
