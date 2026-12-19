@@ -540,7 +540,7 @@ const SET=[
  b('showDiscCol','إظهار عمود الخصم في الجدول والطباعة'),
  b('showTaxCol','إظهار قيمة الضريبة منفصلة'),
  b('slipShowPrices','إظهار الأسعار في أذون المخزن'),
- b('denseRows','صفوف مضغوطة في الجداول (تشوف صفوف أكتر على الشاشة)')]},
+ b('denseRows','صفوف مضغوطة')]},
 {id:'shr',title:'إعدادات الموارد البشرية',icon:'👥',f:[n('workDays','أيام العمل في الشهر'),n('insRate','نسبة التأمينات %'),n('otRate','معدل الإضافي'),b('hrAdj','احتساب السلف والخصومات في المسير')]},
 /* شاشة الضرائب ليها رسم مخصص (taxSettingsView) — الجدول اللي بيوريك أثر النسبة */
 {id:'stax',title:'إعدادات الضرائب',icon:'％',f:[n('taxRate','نسبة ضريبة القيمة المضافة %'),b('taxIncl','الأسعار شاملة الضريبة')]},
@@ -592,7 +592,8 @@ const SET_HINTS={
   revAcc:'الحساب اللي إيراد الفواتير يترحّل عليه في القيد التلقائي',
   expAcc:'الحساب اللي المصروفات تترحّل عليه في القيد التلقائي',
   autoJournal:'لو قافلها، الفواتير مش بتعمل قيد تلقائي وهتحتاج تسجّل القيود بنفسك',
-  fyStart:'الشهر اللي السنة المالية تبدأ منه'
+  fyStart:'الشهر اللي السنة المالية تبدأ منه',
+  denseRows:'بتقصّر كل صف في الجداول فتشوف صفوف أكتر على الشاشة'
 };
 MODS[MODS.length-1].tabs.push({id:'logs',title:'سجل العمليات',icon:'📜',rep:()=>({cols:['العملية'],rows:db.logs.map(l=>[l.msg])})},{id:'bk',title:'النسخ الاحتياطي',icon:'💾',custom:(typeof bkView==='function'?bkView:backupView)},{id:'cfields',title:'الحقول المخصصة',icon:'🧩',custom:cfAdminView},{id:'lic',title:'الحساب والمزامنة',icon:'☁️',custom:accSettingsView});
 const findTab=id=>MODS.flatMap(m=>m.tabs).find(x=>x.id==id);

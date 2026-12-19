@@ -789,14 +789,11 @@ function repHome(m){
   const t0=today();
   const defFrom=String(t0).slice(0,8)+'01';
   const per=window.__repAll||repPeriod()||{from:defFrom,to:t0};
-  window.__repAll=per;   /* التقارير اللي تحت بتقرا نفس الفترة من غير ما تدوس حاجة */
-  const sec=REP_CATS.map(([id,label,ic])=>{
-    const list=tabs.filter(t=>(t.cat||'tools')===id);
-    if(!list.length)return '';
-    return `<div class="rep-sec"><h4>${ic} ${label} <span class="badge">${list.length}</span></h4>
-      <div class="tiles" style="--c:${m.color}">${list.map(t=>
-        `<button class="tile" style="--c:${m.color}" onclick="go('rep','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div></div>`;
-  }).join('');
+  window.__repAll=per;
+  const active=window.__repCat||'all';
+  const cats=REP_CATS.map(([id,label,ic])=>({id,label,ic,n:tabs.filter(t=>(t.cat||'tools')===id).length})).filter(c=>c.n);
+  const shown=active==='all'?tabs:tabs.filter(t=>(t.cat||'tools')===active);
+  const chip=(id,label,n)=>`<button class="${active===id?'on':''}" onclick="window.__repCat='${id}';render()">${esc2(label)} <b>${n}</b></button>`;
   const main=$1('#main');
   main.innerHTML=`
   <div class="page-head"><div class="ph-t">
@@ -807,8 +804,10 @@ function repHome(m){
     <input type="text" class="inp date-mask" id="repAllFrom" data-iso="${esc2(per.from||'')}" value="${esc2(per.from?dfIsoToMask(per.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:140px" onchange="repApplyPeriod()">
     <input type="text" class="inp date-mask" id="repAllTo" data-iso="${esc2(per.to||'')}" value="${esc2(per.to?dfIsoToMask(per.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:140px" onchange="repApplyPeriod()">
     <span class="sub">${T('الفترة دي بتتطبق على كل التقارير اللي تحت','This period applies to every report below')}</span>
-    <span class="sp"></span><span class="badge">${tabs.length}</span>
+    <span class="sp"></span><span class="badge">${shown.length}</span>
   </div></div>
-  ${sec}
+  <div class="rep-filter">${chip('all',T('الكل','All'),tabs.length)}${cats.map(c=>chip(c.id,c.ic+' '+c.label,c.n)).join('')}</div>
+  <div class="rep-grid">${shown.map(t=>
+    `<button class="tile" style="--c:${m.color}" onclick="go('rep','${t.id}')"><span>${icon('arrow')}</span><b>${esc2(L(t.title))}</b></button>`).join('')}</div>
   ${repHomeExtra(tabs)}`;
 }
