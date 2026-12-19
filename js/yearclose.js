@@ -253,9 +253,9 @@ function ycLockPeriods(){
 }
 function ycShowDrafts(){
   const d=ycDrafts();
-  openModal(T('مسودات غير مرحّلة','Unposted drafts'),`
+  openModal(`
     <div style="font-size:13px">${T('الأرقام دي ممكن تتغير، فالإقفال عليها مش صح:','Their numbers can still change, so closing on them is wrong:')}</div>
     <table class="tbl" style="margin-top:8px"><thead><tr><th>${T('المستند','Document')}</th><th>${T('النوع','Type')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th></tr></thead>
     <tbody>${d.slice(0,50).map(x=>`<tr><td class="mono">${esc2(x.no||x.id)}</td><td>${esc2((DOCS[x.type]&&DOCS[x.type].name)||x.type)}</td><td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td></tr>`).join('')}</tbody></table>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`);
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`,{title:T('مسودات غير مرحّلة','Unposted drafts'),width:720});
 }

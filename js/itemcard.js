@@ -65,11 +65,11 @@ function igView(B){
   window.__rep={cols:[T('المجموعة','Group'),T('أصناف','Items'),T('الكمية','Qty'),T('القيمة','Value')],
     rows:rows.map(r=>[r.group,r.items,r.qty,r.value])};
 }
-function igOpen(g){ openModal(T('أصناف مجموعة ','Items in ')+g,`
+function igOpen(g){ openModal(`
   <div class="table-wrap"><table class="tbl"><thead><tr><th>${T('الصنف','Item')}</th><th style="text-align:end">${T('الرصيد','Qty')}</th><th style="text-align:end">${T('القيمة','Value')}</th></tr></thead>
   <tbody>${igItems(g).map(i=>`<tr><td>${esc2(i.name)}</td><td class="num" style="text-align:end">${fmtNum(i.qty,2)}</td>
     <td class="num" style="text-align:end">${money2((+i.qty||0)*(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0)))}</td></tr>`).join('')||`<tr><td colspan="3">${emptyState(T('مفيش','None'))}</td></tr>`}</tbody></table></div>
-  <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`);}
+  <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`,{title:T('أصناف مجموعة ','Items in ')+g,width:640});}
 
 /* ---------- كارت الصنف: حركة صنف واحد بالرصيد الجاري ---------- */
 function kartMoves(item,wh,from,to){

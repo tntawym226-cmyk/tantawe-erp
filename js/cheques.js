@@ -50,7 +50,7 @@ function chqFormOpen(){
   const cust=(db.customers||[]).map(x=>x.name), vnd=(db.vendors||[]).map(x=>x.name);
   const banks=(db.channels||[]).filter(c=>c.type==='بنك').map(c=>c.name);
   const opts=(arr,cur)=>`<option value="">—</option>`+arr.map(x=>`<option ${x===cur?'selected':''}>${esc2(x)}</option>`).join('');
-  openModal(T('شيك جديد','New cheque'),`
+  openModal(`
     <div class="grid2" style="gap:10px">
       <div class="field"><label>${T('النوع','Type')}</label>
         <select class="select" onchange="chqFormSet('dir',this.value)">
@@ -73,7 +73,7 @@ function chqFormOpen(){
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
       <button class="btn" onclick="chqSave()">${T('حفظ الشيك','Save the cheque')}</button>
-    </div>`);
+    </div>`,{title:T('شيك جديد','New cheque'),width:640});
   try{ if(typeof initDateMasks==='function')initDateMasks() }catch(e){}
 }
 function chqFormSet(k,v){

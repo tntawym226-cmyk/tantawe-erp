@@ -70,9 +70,11 @@ function scCancelLast(){
         a.voided=true;
         if(!it||a.before===undefined||a.before===null){missed++;return}
         const diff=Math.round(((+it.qty||0)-(+a.before||0))*100)/100;
+        /* الحركة العكسية عكس اتجاه حركة الجرد: العجز اللي اتخصم يرجع بالزيادة.
+           كان الاتجاه غلط فالمخزون بيرجع صح لكن سجل الحركة بيخصم العجز تاني */
         if(Math.abs(diff)>0.0001&&typeof stockPostMove==='function')
           stockPostMove({dt:today(),type:T('إلغاء جرد','Count voided'),item:a.item,wh:it.wh,
-            qty:Math.abs(diff),dir:diff>0?1:-1,ref:j.ref,unitCost:scCost(it),
+            qty:Math.abs(diff),dir:diff>0?-1:1,ref:j.ref,unitCost:scCost(it),
             note:T('إلغاء الجرد ','Voided count ')+j.ref});
         it.qty=+a.before||0;
         q++;
