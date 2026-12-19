@@ -219,7 +219,13 @@ function withReportActions(id,fn,opts){
 function channelAcc(name){
   const ch=(db.channels||[]).find(c=>c.name===name);
   if(!ch)return '';
-  if(ch.acc&&(db.coa||[]).some(a=>a.name===ch.acc))return ch.acc;
+  /* الحساب المختار ممكن يتخزن بالاسم أو بالكود — الاتنين بيوصلوا لنفس الحساب */
+  if(ch.acc){
+    const byName=(db.coa||[]).find(a=>a.name===ch.acc);
+    if(byName)return byName.name;
+    const byCode=(db.coa||[]).find(a=>String(a.code)===String(ch.acc));
+    if(byCode)return byCode.name;
+  }
   return ch.type==='بنك'?'البنوك':'الخزينة';
 }
 function accMap(n){return channelAcc(n)||n}

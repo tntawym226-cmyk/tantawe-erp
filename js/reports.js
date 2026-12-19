@@ -166,12 +166,13 @@ function pnlSet(k,v){window.__pnl[k]=v;render()}
    قرى الأستاذ تراكمي من الأول وضاف قيد الافتتاح تاني، كل رقم بيتضاعف والميزان
    بيقول «مطابق» لأن الضعف في الطرفين. فبعد وجود قيد افتتاحي بنقرا من أول السنة */
 function bsStartFor(to){
-  const y=String(to||today()).slice(0,4);
   const fys=db.fiscalYears||[];
-  const fy=fys.find(f=>String(f.name)===y)||fys.find(f=>f.st==='مفتوحة');
-  if(!fy)return '';
-  const open=(db.journals||[]).some(j=>String(j.ref||'')==='OPEN-'+String(fy.name));
-  return open?String(fy.from||'').slice(0,10):'';
+  /* من غير تاريخ (العرض الافتراضي «الكل»): السنة المفتوحة هي اللي بتهم */
+  const fy=to?fys.find(f=>String(f.name)===String(to).slice(0,4)):fys.find(f=>f.st==='مفتوحة');
+  const use=fy||fys.find(f=>f.st==='مفتوحة');
+  if(!use)return '';
+  const open=(db.journals||[]).some(j=>String(j.ref||'')==='OPEN-'+String(use.name));
+  return open?String(use.from||'').slice(0,10):'';
 }
 function bsView(B,tb){
   const st=window.__bsR||(window.__bsR={to:''});
