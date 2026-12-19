@@ -412,7 +412,7 @@ function repHomeExtra(tabs){
   const rec=repRecent();
   const last=(db&&(db.updatedAt||db.savedAt))||today();
   return `<div class="grid2" style="margin-top:14px">
-    <div class="card"><div class="card-h"><h3>${T('آخر التقارير اللي فتحتها','Recently opened reports')}</h3><span class="sp"></span><span class="badge">${rec.length}</span></div>
+    <div class="card"><div class="card-h"><h3>${rec.length?T('آخر التقارير اللي فتحتها','Recently opened reports'):T('ابدأ بتقرير','Start with a report')}</h3><span class="sp"></span>${rec.length?`<span class="badge">${rec.length}</span>`:''}</div>
       ${rec.length
         ? `<table class="tbl"><tbody>${rec.slice(0,5).map(r=>`<tr><td><b>${esc2(r.title)}</b></td><td style="text-align:end;color:var(--muted);white-space:nowrap">${esc2(r.when)}</td></tr>`).join('')}</tbody></table>`
         : `<div class="sub" style="font-size:12px;margin-bottom:8px">${T('أكتر تقارير بتتفتح — ابدأ بواحد منهم','Most used reports - start with one of these')}</div>
