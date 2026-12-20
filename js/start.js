@@ -43,6 +43,9 @@
   /* every module's demo seeder runs once, after the screens are installed and
      before the first paint, so the tour opens on final numbers */
   try{if(DEMO&&typeof runDemoSeeders==='function')runDemoSeeders()}catch(e){console.error('seed',e)}
+  /* إشارة جاهزية حقيقية: الديمو اتزرع والشاشات اتركبت. الفحوص بتستناها
+     بدل ما تفضل مستنية مدة ثابتة وتقيس صفحة لسه بتتبني. */
+  try{window.DEMO_READY=true;document.documentElement.dataset.demo='ready'}catch(e){}
   try{boot()}catch(e){
     console.error(e);
     var m=document.getElementById('main');

@@ -63,6 +63,39 @@ async function page(){
   };
   const open=async()=>{ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:URL_}); await sleep(2800);
+    /* استنى إشارة الجاهزية بدل مدة ثابتة: صفحة لسه بتتبني = قياس غلط */
+    let __ready=false;
+    for(let i=0;i<120;i++){
+      try{ __ready=await evalJs('return !!(typeof window!=="undefined"&&window.DEMO_READY===true)'); }catch(e){}
+      if(__ready)break; await sleep(250);
+    }
+    if(!__ready) throw new Error('الديمو ماجاش جاهز (DEMO_READY) خلال 30 ثانية');
+    /* الدخول للبرنامج: بروفايل جديد بيفتح صفحة الهبوط، و#main فاضي —
+       go() وقتها مابيعملش حاجة، فالفحص كان بيلف على صفحة فاضية ويقول نضيف.
+       نفس اللي invariants/ties/buttons بيعملوه: seed + session + boot. */
+    const __entered=await evalJs(`
+      try{
+        if(typeof db!=='undefined' && !db.session){
+          const b=(typeof seed==='function')?seed():null;
+          if(b){ Object.keys(db).forEach(k=>{try{delete db[k]}catch(e){}}); Object.assign(db,b); }
+          db.session='admin';
+          try{ if(typeof save==='function')save() }catch(e){}
+          if(typeof boot==='function')boot();
+        } else if(typeof boot==='function' && !(((document.getElementById('main')||{}).innerText||'').trim())){
+          boot();
+        }
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,400));
+      let len=((document.getElementById('main')||{}).innerText||'').trim().length;
+      if(!len){
+        const b=[...document.querySelectorAll('button,a')].find(x=>/جرّب من غير تسجيل|تجربة النظام|ابدأ التجربة/.test(x.textContent||''));
+        if(b){ b.click(); await new Promise(r=>setTimeout(r,900));
+          len=((document.getElementById('main')||{}).innerText||'').trim().length; }
+      }
+      return {session:(typeof db!=='undefined'?db.session:null), mainLen:len};
+    `);
+    if(!__entered.session || !(__entered.mainLen>0))
+      throw new Error('مادخلش البرنامج: db.session='+__entered.session+' · #main='+__entered.mainLen+' حرف');
     /* الـinstallers بتضيف/تخفي تابات بعد أول رسم. من غير الاستنى ده القياس
        بيشوف ٩٩ شاشة مرة و١٤٤ مرة تانية — رقم مش ثابت = رقم مش دليل. */
     let prev=-1, stable=0;
@@ -111,6 +144,8 @@ async function main(){
      نضيف وهو ماشافش ولا قايمة. دلوقتي بنعدّ في الصفحة كلها، وبنفتح المودالات
      اللي فيها القوايم فعلاً، و«صفر قايمة» = فشل. */
   const coverage = await p.evalJs(`
+    const probe0=document.querySelectorAll('select').length;
+    const build0=(typeof window!=='undefined'?window.BUILD:null);
     const opts=[]; let screensWithSelect=0, screens=0, modalSelects=0;
     const optBad=[];
     const count=()=>{
@@ -140,7 +175,8 @@ async function main(){
       if(typeof docNew==='function')docNew('invoice');
       await new Promise(r=>setTimeout(r,400)); modalSelects+=count();
       if(typeof docBack==='function')docBack(); else if(typeof closeModal==='function')closeModal(); }catch(e){}
-    return {screens, screensWithSelect, modalSelects, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0), optBad:optBad.slice(0,6)};`);
+    return {probe0, build0, inputs:document.querySelectorAll('input').length, screens, screensWithSelect, modalSelects, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0), optBad:optBad.slice(0,6)};`);
+  console.log('   تغطية مقاسة: '+JSON.stringify(coverage));
   line(coverage.selects>0,
     '٢أ) المسح فحص قوايم فعلًا (مش صفر): '+coverage.selects+' قايمة في '+coverage.screensWithSelect+' شاشة/مودال، '+coverage.optsSum+' اختيار');
   line(coverage.modalSelects>0,

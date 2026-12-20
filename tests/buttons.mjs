@@ -164,6 +164,13 @@ async function page(){
   const fresh=async(url)=>{
     await send('Page.navigate',{url:url||URL_});
     await sleep(2600);
+    /* استنى إشارة الجاهزية بدل مدة ثابتة: صفحة لسه بتتبني = قياس غلط */
+    let __ready=false;
+    for(let i=0;i<120;i++){
+      try{ __ready=await evalJs('return !!(typeof window!=="undefined"&&window.DEMO_READY===true)'); }catch(e){}
+      if(__ready)break; await sleep(250);
+    }
+    if(!__ready) throw new Error('الديمو ماجاش جاهز (DEMO_READY) خلال 30 ثانية');
     await evalJs(HELPERS+'\nreturn 1;');
   };
   const preload=async js=>{ await send('Page.addScriptToEvaluateOnNewDocument',{source:js}); };

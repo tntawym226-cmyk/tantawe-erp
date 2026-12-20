@@ -46,6 +46,39 @@ async function page(){
   };
   const open=async()=>{ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:URL_}); await sleep(2800);
+    /* استنى إشارة الجاهزية بدل مدة ثابتة: صفحة لسه بتتبني = قياس غلط */
+    let __ready=false;
+    for(let i=0;i<120;i++){
+      try{ __ready=await evalJs('return !!(typeof window!=="undefined"&&window.DEMO_READY===true)'); }catch(e){}
+      if(__ready)break; await sleep(250);
+    }
+    if(!__ready) throw new Error('الديمو ماجاش جاهز (DEMO_READY) خلال 30 ثانية');
+    /* الدخول للبرنامج: بروفايل جديد بيفتح صفحة الهبوط، و#main فاضي —
+       go() وقتها مابيعملش حاجة، فالفحص كان بيلف على صفحة فاضية ويقول نضيف.
+       نفس اللي invariants/ties/buttons بيعملوه: seed + session + boot. */
+    const __entered=await evalJs(`
+      try{
+        if(typeof db!=='undefined' && !db.session){
+          const b=(typeof seed==='function')?seed():null;
+          if(b){ Object.keys(db).forEach(k=>{try{delete db[k]}catch(e){}}); Object.assign(db,b); }
+          db.session='admin';
+          try{ if(typeof save==='function')save() }catch(e){}
+          if(typeof boot==='function')boot();
+        } else if(typeof boot==='function' && !(((document.getElementById('main')||{}).innerText||'').trim())){
+          boot();
+        }
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,400));
+      let len=((document.getElementById('main')||{}).innerText||'').trim().length;
+      if(!len){
+        const b=[...document.querySelectorAll('button,a')].find(x=>/جرّب من غير تسجيل|تجربة النظام|ابدأ التجربة/.test(x.textContent||''));
+        if(b){ b.click(); await new Promise(r=>setTimeout(r,900));
+          len=((document.getElementById('main')||{}).innerText||'').trim().length; }
+      }
+      return {session:(typeof db!=='undefined'?db.session:null), mainLen:len};
+    `);
+    if(!__entered.session || !(__entered.mainLen>0))
+      throw new Error('مادخلش البرنامج: db.session='+__entered.session+' · #main='+__entered.mainLen+' حرف');
     let prev=-1,stable=0;
     for(let i=0;i<20&&stable<2;i++){
       const n=await evalJs(`return (typeof MODS!=='undefined')?MODS.reduce((a,m)=>a+((m.tabs||[]).length),0):0`);
