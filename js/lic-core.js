@@ -28,7 +28,7 @@
     wa: '201028438896'
   };
   /* Public key only. The private key stays with the seller. */
-  var PUB_SPKI = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEie5xP63q546axcuCjr9F0y+z2vj378XIP08kBlM9e8RVjdibiVLFKe4X/7l71jTNnDpoc6kG75OxUtmpCsSi6w==';
+  var PUB_SPKI = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpsPVTU6eGagiDyhRvbehMbfYymQQE+HRIoHTRf7VvGeg30kFpyPwOV5Z4aLh8o09yMt21p61Ac+RL+HM8HvLMA==';
 
   var PREFIX = 'TW1', SEP = '.';
   var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
