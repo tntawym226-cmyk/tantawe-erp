@@ -1612,8 +1612,14 @@ function repairRun(todo,skip){
   todo.forEach(r=>{
     const m=(typeof chanMoveLines==='function')?chanMoveLines(r.name,r.target):0;
     moved+=m;
-    const acc=(db.coa||[]).find(a=>String(a.code)===String(r.code)&&a.name===r.name);
-    if(acc&&!acc.closed){ acc.closed=true; acc.closedAt=today(); closed++ }
+    /* بنقفل كل صف مطابق بالاسم (ممكن يكون فيه تكرار بنفس الكود) — وإلا
+       العدّاد يقول صفر والحساب يفضل في الشجرة */
+    (db.coa||[]).forEach(a=>{
+      if(String(a.name)!==String(r.name))return;
+      const c=String(a.code||'').trim();
+      const invented=(!c||/^9\d{3,}$/.test(c))||String(c)===String(r.code);
+      if(invented&&!a.closed){ a.closed=true; a.closedAt=today(); closed++ }
+    });
     try{audit('repair','coa',r.code+' '+r.name,[
       {k:'from',from:r.name,to:r.target},{k:'lines',from:'',to:String(m)},{k:'amount',from:'',to:String(r.dr||0)}])}catch(e){}
   });
@@ -1626,7 +1632,11 @@ function repairRun(todo,skip){
   closeModal(); render();
   const book=(db.tenantKey||db.company||(typeof S==='function'?((S()||{}).company||''):'')||'الكتاب المفتوح');
   openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
-    ${ok?badge(T('اتنفذ على الكتاب ده','Applied to this book'),'ok'):badge(T('فشل: لسه فيه حسابات','Failed: accounts still there'),'bad')}
+    <div style="font-weight:900;font-size:14px;margin-bottom:4px">
+      ${ok?`<span style="color:var(--ok,#0a8)">✅ ${T('النتيجة: نجح — مفيش حسابات مخترعة باقية','Result: success - no invented accounts left')}</span>`
+           :`<span style="color:var(--bad,#c33)">❌ ${T('النتيجة: فشل — لسه','Result: failure - still')} ${left.length} ${T('حساب محتاج تصليح','account(s) need repair')}</span>`}
+    </div>
+    ${ok?badge(T('اتنفذ على الكتاب ده','Applied to this book'),'ok'):badge(T('محتاج مراجعة','Needs review'),'bad')}
     <div style="margin-top:6px">${T('الكتاب','Book')}: <b>${esc2(String(book))}</b></div>
     ${T('اتقفل','Closed')}: <b>${closed}</b> ${T('حساب','account(s)')} · ${T('اتنقل','Moved')}: <b>${moved}</b> ${T('سطر','line(s)')}<br>
     ${T('نسخة احتياطية','Backup')}: <code>${esc2(key)}</code><br>
