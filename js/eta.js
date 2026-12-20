@@ -253,7 +253,12 @@ function etaDocView(B){
       <button class="btn" onclick="etaCopy()">${icon('file')} ${T('انسخ البيانات','Copy')}</button>
       <button class="btn sec" onclick="etaDownloadJson()">${icon('download')} ${T('نزّل JSON','Download JSON')}</button>
       <button class="btn sec" onclick="etaBackToList()">${T('رجوع للقائمة','Back to the list')}</button>
-      <span class="chip ${st.ok?'on':''}" style="margin-inline-start:auto;${st.ok?'':'color:#fca5a5'}">${st.ok?T('جاهزة ✅','Ready ✅'):(st.errors.length+' '+T('ناقص','missing'))}</span>
+      <span class="chip ${st.ok?'on':''}" style="margin-inline-start:auto;${st.ok?'':'color:#fca5a5'}">${st.ok?T('البيانات كاملة','Data complete'):(st.errors.length+' '+T('ناقص','missing'))}</span>
+    </div>
+    <div class="ai-warn" style="margin-bottom:12px;border-color:#f59e0b;background:rgba(245,158,11,.10)">
+      <b>⚠️ ${T('المستند بيطلع من غير توقيع إلكتروني — البوابة مش هتقبله كده.','The document leaves without an electronic signature - the portal will not accept it as it is.')}</b>
+      <div style="margin-top:4px;line-height:1.8">${T('التوقيع (CADES-BES) بيتعمل بشهادة الختم الإلكتروني بتاعتك على جهازك، ومش بيحصل هنا. اللي في الصفحة دي بيانات المستند جاهزة للتوقيع والرفع.',
+        'The CADES-BES signature is applied with your own e-seal certificate on your machine; it does not happen here. This page prepares the document data for signing and upload.')}</div>
     </div>
     ${st.all.length?`<div class="ai-warn" style="margin-bottom:12px"><b>${T('الناقص قبل ما تدخلها البوابة:','Missing before you enter it on the portal:')}</b><ul style="margin:8px 0 0;padding-inline-start:20px">${st.all.map(x=>`<li>${esc2(x.msg)}</li>`).join('')}</ul></div>`:''}
     <table class="tbl"><tbody>${rows.map(r=>r[1]===''?`<tr><th colspan="2" style="background:var(--bg-2)">${esc2(r[0])}</th></tr>`:`<tr><td style="width:42%;color:var(--ink-2)">${esc2(r[0])}</td><td><b>${esc2(r[1])}</b></td></tr>`).join('')}</tbody></table>
