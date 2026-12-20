@@ -23,6 +23,13 @@ function cellText(f,row){
     v=Math.round(net*(+row.vatRate))/100;
   }
   /* أعمدة محسوبة (مفتاحها بيبدأ بـ _) بتتحسب من الدفاتر، مش متخزنة في السجل */
+  /* الدفعة المقدمة: الفلوس اللي دفعها العميل زيادة عن المستحق — بتظهر في
+     القايمة نفسها عشان المحاسب يشوفها من غير ما يفتح الميزان */
+  if(f.k==='_adv'){
+    try{ const op=(typeof lfPartyOpen==='function')?(lfPartyOpen(row.name,'sales')||0):0; v=op<-0.005?Math.round((-op)*100)/100:0 }
+    catch(e){ v=0 }
+    return v?money2(v):'—';
+  }
   if(f.k==='_sales'||f.k==='_due'||f.k==='_custs'){
     try{
       const r=(typeof repRows==='function'?repRows():[]).find(x=>x.name===row.name);
@@ -618,7 +625,9 @@ function saveRecordForm(tbId,index){
   if(tb.num&&!row.id&&tb.coll!=='collections'&&tb.coll!=='payments')row.id=nextRecordNo(tb);
   /* كل سجل بياخد معرّف من لحظة الإنشاء — من غيره القيد اللي بيتولد منه
      مالوش حاجة يتربط بيها، فمش بيتعكس ولا بيتلاقى */
-  if(!row.id)row.id=nextId();
+  /* التحصيل/الدفع: مفيش معرّف مؤقت كمان — الرقم بيتحدد وقت الحفظ الفعلي،
+     وإلا كان بياخد معرّف عشوائي R-xxxx ويظهر في القايمة مكان RCPT-1004 */
+  if(!row.id&&tb.coll!=='collections'&&tb.coll!=='payments')row.id=nextId();
   if(typeof H!=='undefined'&&H[tb.coll]&&H[tb.coll](row,tb)===false)return;
   if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
   db[tb.coll].push(row);
