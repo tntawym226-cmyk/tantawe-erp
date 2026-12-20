@@ -155,7 +155,26 @@ function guardWrite(action,mid){
     ['pointerdown','keydown','change','submit'].forEach(ev=>document.addEventListener(ev,reset,true));
   }catch(e){}
 })();
+/* الرفض لازم يبان في المكان اللي المستخدم واقف فيه: التوست بيتحط تحت المودال
+   (المودال فوقه)، فالمستخدم بيضغط «حفظ» ومايشوفش حاجة. أي رسالة رفض أو تحذير
+   بقت بتتكتب كمان في شريط جوّه المودال المفتوح. */
+function modalErr(msg){
+  try{
+    const m=document.getElementById('modal');
+    if(!m||m.classList.contains('hidden'))return false;
+    let el=m.querySelector('#modal_err');
+    if(!el){
+      el=document.createElement('div'); el.id='modal_err';
+      el.style.cssText='margin:10px 16px 0;padding:8px 10px;border-radius:8px;background:rgba(220,38,38,.12);color:var(--bad,#f87171);font-size:12.6px;font-weight:800;line-height:1.7';
+      const h=m.querySelector('.m-h');
+      if(h&&h.parentElement)h.parentElement.insertBefore(el,h.nextSibling); else m.appendChild(el);
+    }
+    el.textContent=String(msg||'').replace(/<[^>]+>/g,''); el.style.display='';
+    return true;
+  }catch(e){return false}
+}
 function toast(msg,type,action){
+  try{ if(/^(bad|warn)$/.test(String(type||'')))modalErr(msg) }catch(e){}
   /* مفيش رسالة نجاح بعد حفظ اترفض: الرفض نفسه بيقول للمستخدم إيه اللي حصل،
      ورسالة «اتحفظ» بعدها بتكذّب عليه. كل رسائل النجاح في البرنامج بتعدي من
      هنا، فالقاعدة واحدة — مش إصلاح لكل زرار لوحده. */
@@ -352,16 +371,20 @@ function emptyListNotes(B){
       if(s.dataset.hintDone)return;
       const lab=String(((s.closest('.field,.ob-field,td,.row')||{}).innerText)||'')+' '+String(s.id||'');
       let what='',mod='',tab='';
-      if(/صنف|item/i.test(lab)){ what=T('أصناف','items'); mod='inv'; tab='items' }
-      else if(/عميل|cust/i.test(lab)){ what=T('عملاء','customers'); mod='sales'; tab='cu' }
-      else if(/مورد|vendor|supp/i.test(lab)){ what=T('موردين','vendors'); mod='pur'; tab='vn' }
+      /* الشرط الحقيقي إن القايمة نفسها فاضية — مش إن الـselect عنده اختيار واحد:
+         select مقفول أو مفلتر كان بيطلّع «مفيش عملاء لسه» جنب عميل مختار وفيه
+         حركات، وده نص غلط في وش العميل */
+      const have=n=>((db[n]||[]).length>0);
+      if(/صنف|item/i.test(lab)){ if(have('items'))return; what=T('أصناف','items'); mod='inv'; tab='items' }
+      else if(/عميل|cust/i.test(lab)){ if(have('customers'))return; what=T('عملاء','customers'); mod='sales'; tab='cu' }
+      else if(/مورد|vendor|supp/i.test(lab)){ if(have('vendors'))return; what=T('موردين','vendors'); mod='pur'; tab='vn' }
       else return;
       s.dataset.hintDone='1';
       const n=document.createElement('div');
       n.className='cmuted';
       n.style.cssText='font-size:12px;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
       n.innerHTML='<span>'+esc2(T('مفيش '+what+' لسه — أضف الأول','No '+what+' yet - add one first'))+'</span>'
-        +'<button class="btn sec sm" onclick="go(\''+mod+'\',\''+tab+'\')">'+esc2(T('روح للشاشة','Go there'))+'</button>';
+        +'<button class="btn sec sm" onclick="go(\''+mod+'\',\''+tab+'\')">'+esc2(T('افتح الشاشة','Open the screen'))+'</button>';
       try{ s.parentElement.appendChild(n) }catch(e){}
     });
   }catch(e){}

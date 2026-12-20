@@ -336,7 +336,8 @@ function stRecalc(){
     if(left)left.textContent=money2(Math.max(0,open-v));
   });
   const el=$1('#st_sum'); if(el)el.textContent=money2(s);
-  const amt=$1('#st_amt'); if(amt&&!amt.dataset.touched){amt.value=s.toFixed(2)}
+  /* خانة «المبلغ» هي مصدر الحقيقة: كانت بتتكتب من مجموع التوزيع، فلما المستخدم
+     صفّر «المسدد الآن» المبلغ اتلغى والتوزيع التلقائي بقى يقول «مفيش مبلغ» */
   const warn=$1('#st_over');
   if(warn)warn.style.display=over?'':'none';
 }
@@ -387,8 +388,10 @@ function saveSettlement(kind,partner){
     if(v>open+0.005)bad=true;
     if(v>0)alloc.push({doc:el.dataset.id,amt:v})});
   if(bad){return stErr(T('مينفعش تخصيص أكتر من المتبقي في الفاتورة','Cannot apply more than the invoice open amount'))}
-  const amt=Math.round(alloc.reduce((s,a)=>s+a.amt,0)*100)/100;
-  if(!amt){return stErr(T('وزّع المبلغ على فاتورة الأول — «تسجيل» من غير توزيع مش بيسجل حاجة','Allocate the amount to an invoice first - "Record" with nothing allocated records nothing'))}
+  const amt=Math.round((+($1('#st_amt')||{}).value||0)*100)/100;
+  const allocSum=Math.round(alloc.reduce((s,a)=>s+a.amt,0)*100)/100;
+  if(!(amt>0)){return stErr(T('اكتب المبلغ اللي اتحصّل','Enter the amount received'))}
+  if(allocSum>amt+0.005){return stErr(T('التوزيع أكبر من المبلغ — قلّل «المسدد الآن»','The allocation is more than the amount - reduce "Apply now"'))}
   const side=kind==='in'?'sales':'purchase';
   const coll=kind==='in'?'collections':'payments';
   const tb=(typeof findTab==='function')?findTab(kind==='in'?'col':'pay'):null;
@@ -406,8 +409,10 @@ function saveSettlement(kind,partner){
         .reduce((x,d)=>{let tot=+d.total||0;if(!tot){try{tot=+docTotals(d).total||0}catch(e){tot=0}}return x+Math.max(0,tot-(+d.paid||0))},0)*100)/100;
     }catch(e){}
   }
-  const applied=Math.max(0,Math.min(amt,open));
-  const extra=Math.round((amt-applied)*100)/100;
+  /* المستحق اللي بيتقفل = اللي اتوزّع فعلًا على فواتير، والباقي من المبلغ
+     (لو فيه) بيتحول دفعة مقدمة بعد تحذير */
+  const applied=allocSum;
+  const extra=Math.round((amt-allocSum)*100)/100;
   const commit=()=>{
     if(!Array.isArray(db[coll]))db[coll]=[];
     /* الرقم بيتخصّص هنا بس: لحظة الحفظ الفعلي، بعد ما كل حاجة ممكن تفشل عدّت.
