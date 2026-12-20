@@ -70,30 +70,35 @@ async function page(){
       if(__ready)break; await sleep(250);
     }
     if(!__ready) throw new Error('الديمو ماجاش جاهز (DEMO_READY) خلال 30 ثانية');
-    /* الدخول للبرنامج: بروفايل جديد بيفتح صفحة الهبوط، و#main فاضي —
-       go() وقتها مابيعملش حاجة، فالفحص كان بيلف على صفحة فاضية ويقول نضيف.
-       نفس اللي invariants/ties/buttons بيعملوه: seed + session + boot. */
-    const __entered=await evalJs(`
-      try{
-        if(typeof db!=='undefined' && !db.session){
-          const b=(typeof seed==='function')?seed():null;
-          if(b){ Object.keys(db).forEach(k=>{try{delete db[k]}catch(e){}}); Object.assign(db,b); }
-          db.session='admin';
-          try{ if(typeof save==='function')save() }catch(e){}
+    /* الدخول للبرنامج: بروفايل جديد بيفتح صفحة الهبوط و#main فاضي، وgo()
+       وقتها مابيعملش حاجة — فالفحص كان بيلف على صفحة فاضية ويقول نضيف.
+       الأولوية لدخول الديمو من الزرار (فيه بيانات جاهزة)، وبعده seed+boot
+       زي ما invariants/ties/buttons بيعملوا. الضغط على الزرار بيعمل تنقّل،
+       فبنقيس في نداء تاني بعد التنقّل. */
+    const __mainLen = () => evalJs(`return (((document.getElementById('main')||{}).innerText||'').trim().length)`);
+    let __len = await __mainLen();
+    if(!__len){
+      const __clicked = await evalJs(`
+        const b=[...document.querySelectorAll('button,a')].find(x=>/جرّب من غير تسجيل|تجربة النظام|ابدأ التجربة|جرّب الديمو/.test(x.textContent||''));
+        if(b){ b.click(); return true } return false;`);
+      if(__clicked){ await sleep(2500); __len = await __mainLen(); }
+    }
+    if(!__len){
+      await evalJs(`
+        try{
+          if(typeof db!=='undefined' && !db.session){
+            if(typeof seed==='function'){ const bl=seed();
+              Object.keys(db).forEach(k=>{try{delete db[k]}catch(e){}}); Object.assign(db,bl); db.session='admin'; }
+          }
           if(typeof boot==='function')boot();
-        } else if(typeof boot==='function' && !(((document.getElementById('main')||{}).innerText||'').trim())){
-          boot();
-        }
-      }catch(e){}
-      await new Promise(r=>setTimeout(r,400));
-      let len=((document.getElementById('main')||{}).innerText||'').trim().length;
-      if(!len){
-        const b=[...document.querySelectorAll('button,a')].find(x=>/جرّب من غير تسجيل|تجربة النظام|ابدأ التجربة/.test(x.textContent||''));
-        if(b){ b.click(); await new Promise(r=>setTimeout(r,900));
-          len=((document.getElementById('main')||{}).innerText||'').trim().length; }
-      }
-      return {session:(typeof db!=='undefined'?db.session:null), mainLen:len};
-    `);
+        }catch(e){}
+        return 1;`);
+      await sleep(1200); __len = await __mainLen();
+    }
+    const __entered = await evalJs(`
+      return {session:(typeof db!=='undefined'?db.session:null),
+              mainLen:(((document.getElementById('main')||{}).innerText||'').trim().length),
+              items:(typeof db!=='undefined'&&db.items?db.items.length:0)};`);
     if(!__entered.session || !(__entered.mainLen>0))
       throw new Error('مادخلش البرنامج: db.session='+__entered.session+' · #main='+__entered.mainLen+' حرف');
     /* الـinstallers بتضيف/تخفي تابات بعد أول رسم. من غير الاستنى ده القياس
