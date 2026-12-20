@@ -242,7 +242,12 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
             op.textContent=acc?(String(acc.code)+' · '+acc.name):want;
             sel.appendChild(op);
             /* وفي مكانه الصح بالكود، مش آخر القايمة */
-            const codeOf=o=>{const m=String(o.textContent||'').match(/^(\S+)\s*·/);return m?m[1]:''};
+            const codeOf=o=>{
+              const m=String(o.textContent||'').match(/^(\S+)\s*·/);
+              if(m)return m[1];
+              const a=(db.coa||[]).find(x=>x.name===o.value);   /* بلا كود في النص: نجيبه بالاسم */
+              return a?String(a.code):'';
+            };
             const first=[...sel.options].find(o=>!o.value)||null;
             const rest=[...sel.options].filter(o=>o.value).sort((a,b)=>String(codeOf(a)).localeCompare(String(codeOf(b)),'en',{numeric:true}));
             sel.innerHTML='';
@@ -251,6 +256,23 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
             sel.value=want;
           }
           if(!sel.value)sel.value=want;
+          /* ترتيب القايمة بالكود دايمًا — ترتيب الإنشاء بيحط 1105 في الآخر */
+          try{
+            const codeOf=o=>{
+              const m=String(o.textContent||'').match(/^(\S+)\s*·/);
+              if(m)return m[1];
+              const a=(db.coa||[]).find(x=>x.name===o.value);
+              return a?String(a.code):'';
+            };
+            const keep=sel.value;
+            const first=[...sel.options].find(o=>!o.value)||null;
+            const rest=[...sel.options].filter(o=>o.value)
+              .sort((a,b)=>String(codeOf(a)).localeCompare(String(codeOf(b)),'en',{numeric:true}));
+            sel.innerHTML='';
+            if(first)sel.appendChild(first);
+            rest.forEach(o=>sel.appendChild(o));
+            sel.value=keep;
+          }catch(e){}
         }
       }
     }catch(e){}

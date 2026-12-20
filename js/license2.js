@@ -15,37 +15,29 @@ function licHash(s){
   for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619) }
   return h>>>0;
 }
-/* المفتاح العام (JWK) — المفتاح الخاص بيتحفظ عندنا بره الريبو، ومابينزلش للعميل
-   أبدًا. ده المفتاح اللي بيتحقق بيه بس؛ مابيولّدش أكواد. */
-const LIC_PUB={kty:'EC',crv:'P-256',
-  x:'pOYOPo2I508dLbpAH18chX_D_M2fC6bAxmzFDK9L_ZQ',
-  y:'NpNbnrWmpwsH09aPS8-MRX8_o4JQiyjAt8yYuj0yPrk'};
-function licB64d(str){
-  const s=String(str||'').replace(/-/g,'+').replace(/_/g,'/');
-  const pad=s+'='.repeat((4-s.length%4)%4);
-  const bin=atob(pad); const out=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
-  return out;
-}
-/* كود التفعيل: TW1.<الحمولة>.<التوقيع> — الحمولة {t:العميل,p:الخطة,e:تاريخ الانتهاء} */
+/* التحقق من النواة الموحّدة js/lic-core.js — نفس المحقق اللي في السنتر
+   والدواجن، عشان نفس الكود يتصرف بنفس الشكل في التلات برامج. مفيش تحقق
+   تاني هنا، ولا مفتاح عام تاني. */
+function licCore(){ return (typeof window!=='undefined'&&window.TANTAWE_LIC)||null; }
 async function licVerify(code){
-  const raw=String(code||'').trim().replace(/\s+/g,'');
-  const m=raw.match(/^TW1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
-  if(!m)return {ok:false,why:'format'};
-  let payload=null;
-  try{ payload=JSON.parse(new TextDecoder().decode(licB64d(m[1]))) }catch(e){ return {ok:false,why:'payload'} }
-  if(!payload||!payload.e||!payload.p)return {ok:false,why:'payload'};
-  try{
-    if(!(window.crypto&&crypto.subtle))return {ok:false,why:'nocrypto'};
-    const key=await crypto.subtle.importKey('jwk',LIC_PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
-    const sig=licB64d(m[2]);
-    const data=new TextEncoder().encode(m[1]);
-    const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,data);
-    if(!ok)return {ok:false,why:'signature'};
-    if(new Date(payload.e+'T23:59:59').getTime()<Date.now())return {ok:false,why:'expired',payload};
-    return {ok:true,payload};
-  }catch(e){ return {ok:false,why:'error'} }
+  const core=licCore();
+  if(!core)return {ok:false,why:'nocore'};
+  const v=await core.verify(code);
+  if(!v.ok)return {ok:false,why:v.why,lic:v.lic||null,device:v.device||''};
+  return {ok:true,lic:v.lic,device:v.device||'',
+    payload:{t:v.lic.customer,p:v.lic.type,e:v.lic.expiry,d:v.lic.device}};
 }
+/* الحالة الحقيقية من النواة (IndexedDB + localStorage بأقدم تاريخ).
+   db.license يبقى للعرض بس، وممنوع يخالف النواة. */
+let LIC_ST=null;
+async function licSync(){
+  const core=licCore();
+  if(!core)return null;
+  try{ LIC_ST=await core.state() }catch(e){ LIC_ST=null }
+  return LIC_ST;
+}
+/* قبل ما النواة تحمّل الحالة بتبقى null، والشاشات بتقرا .mode على طول */
+function licState(){ return LIC_ST||{mode:'none',daysLeft:0}; }
 /* للعرض في الديمو بس: مفيش توليد كود في نسخة العميل */
 function licKeyFor(){ return ''; }
 function licAccount(){
@@ -65,7 +57,17 @@ function licAccount(){
 }
 function licDaysLeft(){
   const a=licAccount();
-  /* أي خطة غير «تجربة» معاها تاريخ انتهاء = مفعّل (pro، business، paid…) */
+  const st=LIC_ST;
+  if(st){
+    const lic=st.lic||{};
+    if(st.mode==='licensed'){
+      const until=lic.expiry?new Date(String(lic.expiry)+'T23:59:59').toISOString():null;
+      return {paid:true,days:st.daysLeft||0,until,plan:lic.type||'',customer:lic.customer||''};
+    }
+    const end=(st.trialStart&&typeof st.trialStart==='string')
+      ? new Date(new Date(st.trialStart+'T00:00:00').getTime()+((st.used||0)+(st.daysLeft||0))*86400000).toISOString() : null;
+    return {paid:false,days:st.daysLeft||0,until:end,startedAt:st.trialStart||null,why:st.why||'',mode:st.mode};
+  }
   if(a.plan&&a.plan!=='trial'&&a.paidUntil){
     const left=Math.ceil((new Date(a.paidUntil).getTime()-Date.now())/86400000);
     return {paid:true,days:Math.max(0,left),until:a.paidUntil};
@@ -78,24 +80,29 @@ function licDaysLeft(){
 async function licActivate(code){
   const a=licAccount();
   const got=String(code||'').trim().replace(/\s+/g,'');
-  const v=await licVerify(got);
-  if(!v.ok){
-    const why=v.why==='expired'?T('الكود ده انتهت صلاحيته — اطلب كود جديد','This key has expired - ask for a new one')
-      :v.why==='nocrypto'?T('التفعيل محتاج اتصال آمن (https). افتح البرنامج من رابطه الرسمي.','Activation needs a secure connection (https). Open the program from its official link.')
-      :T('الكود غلط أو اتعدّل — راجع الكود اللي وصلك','That key is not valid or was altered - check the one you were sent');
-    toast(why,'bad');
+  const core=licCore();
+  if(!core){ toast(T('التحقق مش محمّل — حدّث الصفحة','The verifier did not load - refresh the page'),'bad'); return false }
+  const r=await core.activate(got);
+  if(!r.ok){
+    toast((core.whyText&&core.whyText(r.why))||T('الكود مش صالح','Invalid key'),'bad');
     return false;
   }
-  a.plan=v.payload.p||'paid'; a.key=got; a.activatedAt=new Date().toISOString();
-  a.paidUntil=new Date(v.payload.e+'T23:59:59').toISOString();
-  a.licPlan=v.payload.p||'paid'; a.licId=v.payload.t||'';
+  LIC_ST=r.state||(await licSync());
+  const lic=(LIC_ST&&LIC_ST.lic)||{};
+  /* نسخة للعرض بس — النواة هي اللي بتحكم في الحفظ */
+  a.plan=lic.type||'paid'; a.key=got; a.activatedAt=new Date().toISOString();
+  a.paidUntil=lic.expiry?new Date(String(lic.expiry)+'T23:59:59').toISOString():null;
+  a.licPlan=lic.type||'paid'; a.licId=lic.customer||'';
+  a.device=(LIC_ST&&LIC_ST.device)||'';
   try{save()}catch(e){}
   try{if(typeof auditLog==='function')auditLog('license.activate',a.name,1)}catch(e){}
   toast(T('اتفعّل الحساب','Account activated'),'ok');
   render();
   return true;
 }
-function licDeactivateDemo(){
+async function licDeactivateDemo(){
+  const core=licCore();
+  if(core&&core.deactivate){ try{ LIC_ST=await core.deactivate() }catch(e){} }
   const a=licAccount();
   a.plan='trial'; a.key=''; a.paidUntil=null; a.activatedAt=null;
   try{save()}catch(e){}
@@ -107,12 +114,15 @@ function licDeactivateDemo(){
 function licBlocked(){
   const demoMode=(typeof DEMO!=='undefined'&&DEMO)&&!window.__licEnforceDemo;
   if(demoMode)return false;
+  if(LIC_ST){
+    if(LIC_ST.mode==='licensed')return false;
+    return LIC_ST.mode!=='trial';
+  }
   const a=licAccount();
   if(a.plan&&a.plan!=='trial'&&a.paidUntil&&new Date(a.paidUntil).getTime()>Date.now())return false;
   const s=licDaysLeft();
   return !s.paid&&s.days<=0;
 }
-
 function licPanel(){
   const a=licAccount(), s=licDaysLeft();
   const pct=s.paid?100:Math.max(0,Math.min(100,Math.round((TRIAL_LIC_DAYS-s.days)/TRIAL_LIC_DAYS*100)));
@@ -211,7 +221,7 @@ async function licGateActivate(){
   const __licBoot=boot;
   boot=function(){
     const r=__licBoot.apply(this,arguments);
-    try{ setTimeout(()=>{try{licGateCheck()}catch(e){}},900) }catch(e){}
+    try{ setTimeout(()=>{ Promise.resolve(licSync()).then(()=>{try{licGateCheck()}catch(e){}}) },900) }catch(e){}
     return r;
   };
 })();

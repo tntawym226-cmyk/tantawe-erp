@@ -1,3 +1,21 @@
+function ycBlockers(p){
+  const out=[];
+  if(!p)return [{k:'nofy',label:T('مفيش سنة مالية مفتوحة','No open fiscal year'),fix:null}];
+  /* الترتيب هو ترتيب الشغل: المسودات الأول، بعدها قفل الفترات، بعدها الإقفال */
+  const d=ycDrafts();
+  if(d.length)out.push({k:'drafts',
+    label:T('١) فيه '+d.length+' مستند لسه مسودة — اقفلهم أو امسحهم الأول','1) There are '+d.length+' draft document(s) - post or delete them first'),
+    fix:'showDrafts'});
+  const L=lockUntil();
+  if(!L||L<p.to)out.push({k:'periods',
+    label:T('٢) الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
+            '2) Periods are not closed through '+fmtDate(p.to)+' (closed until '+(L?fmtDate(L):'—')+')'),
+    fix:'closePeriods'});
+  if(!ycRetainedOptions().length)out.push({k:'retained',
+    label:T('مفيش أي حساب حقوق ملكية فرعي يتقفل عليه الصافي','There is no leaf equity account to close the net into'),
+    fix:'openAccMap'});
+  return out;
+}
 /* ============================================================
    إقفال السنة المالية وترحيل الأرباح
    ------------------------------------------------------------
@@ -205,6 +223,9 @@ function ycReopen(yr){
 
 /* ---------- الشاشة ---------- */
 function closingView(B){
+  /* في الديمو: المسودات اللي مستنية اعتماد أو حد ائتمان بتقفل الطريق،
+     فبتتشال أول ما الشاشة تتفتح — مش على الإنشاء بس */
+  try{ if(typeof DEMO!=='undefined'&&DEMO&&typeof demoDropBlockingDrafts==='function')demoDropBlockingDrafts() }catch(e){}
   const p=ycPlan();
   const blk=ycBlockers(p);
   const retained=ycRetained();
@@ -296,6 +317,17 @@ function ycConfirm(){
 function ycLockPeriods(){
   const p=ycPlan(); if(!p)return;
   if(typeof canDo==='function'&&!canDo('acc','edit')){toast(T('مش عندك صلاحية','Not allowed'),'bad');return}
+  /* ممنوع نقفل فترة فيها مسودة: بعد القفل مفيش ترحيل بتاريخ جوّه الفترة،
+     فالمسودة تبقى طريق مسدود — العميل يقفل الفترات ومايقدرش يحل المسودات */
+  const fromD=String(p.from||'').slice(0,10), toD=String(p.to||'').slice(0,10);
+  const inPer=ycDrafts().filter(d=>{const dt=String(d.date||'').slice(0,10);return dt>=fromD&&dt<=toD});
+  if(inPer.length){
+    toast(T('فيه '+inPer.length+' مستند مسودة بتاريخ الفترة — اقفلهم أو امسحهم الأول: ',
+            'There are '+inPer.length+' draft documents dated inside the period - post or delete them first: ')
+          +inPer.slice(0,6).map(d=>d.no||d.id).join('، '),'bad',
+          {label:T('اعرض المسودات','Show the drafts'),fn:()=>{try{ycShowDrafts()}catch(e){}}});
+    return;
+  }
   db.settings.lockUntil=String(p.to).slice(0,10);
   try{audit('setting','periods',T('قفل لحد ','closed through ')+p.to,[{k:'lockUntil',from:'',to:p.to}])}catch(e){}
   save();render();
