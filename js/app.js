@@ -258,6 +258,11 @@ function sysCaller(){
 function writeAuthority(){
   if(DEMO)return {ok:true,why:'demo'};
   if(sysCaller())return {ok:true,why:'sys'};
+  /* الترخيص: البوابة على نقطة الحفظ نفسها، مش على الزراير.
+     كتابة النظام (خروج، بوت، استرجاع نسخة، مزامنة) عدّت فوق خلاص —
+     العميل مايتقفلش عليه برنامجه ولا نسخته الاحتياطية. اللي بيقف هو
+     تسجيل جديد بعد ما التجربة تخلص أو الترخيص يتلغي. */
+  try{ if(typeof licBlocked==='function'&&licBlocked())return {ok:false,why:'license'} }catch(e){}
   const users=db.users||[];
   /* أول تشغيل: مفيش مستخدمين أصلًا ولسه مفيش إعداد خالص */
   if(!users.length)return db.setupDone?{ok:false,why:'no-users'}:{ok:true,why:'setup'};
@@ -282,14 +287,20 @@ function writeAuthority(){
 }
 let __lastRefusal='';
 function writeRefused(wa){
-  const msg = wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
+  /* مفيش رسالة «اتحفظ» كاذبة: أي رفض بيرجّع الذاكرة للمتخزن فعلًا
+     قبل أي رسم، فاللي على الشاشة هو اللي على الديسك. */
+  try{ if(wa.why==='license'&&typeof licRollback==='function')licRollback() }catch(e){}
+  const msg = wa.why==='license' ? T('التجربة خلصت — الحفظ الجديد واقف لحد التفعيل. القراءة والتصدير شغالين وبياناتك موجودة زي ما هي.','The trial has ended - new saving is paused until activation. Reading and exporting still work and your data is where it was.')
+    : wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
     : wa.why==='no-context' ? T('مش قادر أحدد الشاشة اللي بتكتب فيها، فالكتابة مرفوضة.','The screen writing this is unknown, so the write is refused.')
     : T('مفيش جلسة دخول صحيحة — الكتابة مرفوضة. سجّل دخول تاني.','No valid sign-in session - the write is refused. Sign in again.');
   /* مفيش جلسة أصلاً = المستخدم خارج (بعد الخروج أو قبل الدخول): ده مش كتابة منه،
      فمفيش توست أحمر. الرفض نفسه بيفضل. */
   const signedOut=(wa.why==='no-session'||wa.why==='not-signed-in')&&!db.session;
   /* رسالة تقول للمستخدم يعمل إيه، ومعاها زرار يوديه على شاشة الدخول على طول */
-  const act=(wa.why==='no-right')?null:{label:T('تسجيل الدخول','Sign in'),fn:()=>{try{AUTH.open=true;AUTH.view='local';authRender()}catch(e){}}};
+  const act=(wa.why==='no-right')?null
+    :(wa.why==='license')?{label:T('الترخيص','Licence'),fn:()=>{try{go('sys','lic')}catch(e){}}}
+    :{label:T('تسجيل الدخول','Sign in'),fn:()=>{try{AUTH.open=true;AUTH.view='local';authRender()}catch(e){}}};
   if(!signedOut&&__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad',act)}catch(e){} }
   try{console.warn('[write refused]',wa)}catch(e){}
   try{audit('blocked','write',wa.why||'',[{k:'why',from:'',to:String(wa.why||'')}])}catch(e){}
@@ -3323,10 +3334,13 @@ function accHashCheck(){
 }
 /* ---------- حالة التجربة (عرض فقط — مفيش بوابة دفع) ---------- */
 function licTrialState(){
-  const L=db.license||{},prof=L.profile,now=Date.now();
-  if(!prof)return {mode:'none',daysLeft:0};
-  const start=L.start||now,days=L.trialDays||TRIAL_DAYS,end=start+days*86400000,left=Math.ceil((end-now)/86400000);
-  return {mode:'trial',daysLeft:Math.max(0,left),exp:new Date(end).toISOString(),start};
+  /* مصدر واحد للحالة: النواة الموحّدة (js/lic-core.js) عن طريق license2.js.
+     الحساب القديم من db.license كان مصدر تاني بيخالف النواة (١٥ يوم من
+     تاريخ الملف الشخصي) — اتشال. db.license.profile فضل زي ما هو لأنه
+     بيحمل بريد صاحب الدفتر اللي save() بيتحقق بيه. */
+  const s=(typeof licState==='function')?licState():{mode:'none',daysLeft:0};
+  if(!s||s.mode==='none')return {mode:'none',daysLeft:0};
+  return {mode:s.mode,daysLeft:(s.daysLeft!=null?s.daysLeft:0),exp:s.lic&&s.lic.expiry?s.lic.expiry:null,start:s.trialStart||null};
 }
 function licPaint(){
   try{if(typeof BILL!=='undefined'&&!BILL._kicked){BILL._kicked=1;BILL.loadSub().then(()=>{try{BILL.banner()}catch(e){}})}}catch(e){}

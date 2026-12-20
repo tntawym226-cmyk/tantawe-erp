@@ -23,9 +23,8 @@
     productName: 'TANTAWE ERP',
     store: 'tantawe-license-erp',
     trialDays: 15,
-    /* مفيش سعر على الصفحة قبل ما محمد يأكده */
-    priceMonth: 0,
-    priceLife: 0,
+    priceMonth: 10,
+    priceLife: 350,
     wa: '201028438896'
   };
   /* Public key only. The private key stays with the seller. */
