@@ -214,9 +214,6 @@ function ycReopen(yr){
 
 /* ---------- الشاشة ---------- */
 function closingView(B){
-  /* في الديمو: المسودات اللي مستنية اعتماد أو حد ائتمان بتقفل الطريق،
-     فبتتشال أول ما الشاشة تتفتح — مش على الإنشاء بس */
-  try{ if(typeof DEMO!=='undefined'&&DEMO&&typeof demoDropBlockingDrafts==='function')demoDropBlockingDrafts() }catch(e){}
   try{ setTimeout(()=>{try{lockedDraftsWarn()}catch(e){}},400) }catch(e){}
   const p=ycPlan();
   const blk=ycBlockers(p);

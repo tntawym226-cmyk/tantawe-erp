@@ -316,20 +316,3 @@ function seedDemoMatchChain(){
 }
 demoRegister('purchase-match',seedDemoMatchChain);
 
-/* الديمو لازم يمشي من أول صنف لآخر إقفال سنة. المسودات اللي مستنية اعتماد أو
-   حد ائتمان بتوقف شاشة الإقفال في وش العميل («فيه 6 مستند لسه مسودة»)،
-   والمسودة مش مرحّلة مالهاش أي أثر في الدفاتر — فبتتشال من الديمو بس.
-   الحارس نفسه بيفضل شغال في دفاتر العميل الحقيقية. */
-function demoDropBlockingDrafts(){
-  try{
-    if(typeof DEMO==='undefined'||!DEMO)return 0;
-    const before=(db.docs||[]).length;
-    db.docs=(db.docs||[]).filter(d=>!d||d.status!=='draft');
-    const gone=before-(db.docs||[]).length;
-    if(gone){try{legacySync()}catch(e){} try{save()}catch(e){}}
-    return gone;
-  }catch(e){return 0}
-}
-if(typeof DEMO!=='undefined'&&DEMO){
-  [2600,6000].forEach(ms=>setTimeout(()=>{try{demoDropBlockingDrafts()}catch(e){}},ms));
-}

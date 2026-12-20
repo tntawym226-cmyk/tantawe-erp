@@ -23,6 +23,14 @@ function runDemoSeeders(){
       if(!produced)break;
     }
   }finally{ try{ window.render=rt; window.toast=tt; }catch(e){} }
+  /* العيّنة بتتبني كاملة: أي مستند فضل مسودة بعد كل الـseeders بيتشال من
+     العيّنة هنا مرة واحدة وقت البناء — مش وقت ما الزائر يفتح شاشة.
+     قبل كده كان في كود بيمسح مسودات الزائر لما يفتح شاشة الإقفال. */
+  try{
+    const before=(db.docs||[]).length;
+    db.docs=(db.docs||[]).filter(x=>x&&x.status!=='draft');
+    if((db.docs||[]).length!==before){ try{legacySync()}catch(e){} try{save()}catch(e){} }
+  }catch(e){}
   window.__demoSeedReport=report;
   return report;
 }
