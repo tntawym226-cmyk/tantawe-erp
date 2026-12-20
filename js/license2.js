@@ -104,6 +104,8 @@ async function licActivate(code){
   try{ render() }catch(e){}
   return true
 }
+/* للاختبار بس — مش في الواجهة. عميل دافع مايشوفش زرار بيرجّع ترخيصه تجربة:
+   دوسة بالغلط (أو حد على جهازه) تقعّده. من الكونسول: TANTAWE_LIC.deactivate() */
 async function licDeactivate(){
   const core=licCore();
   if(!core||!core.deactivate){ return false }
@@ -165,8 +167,7 @@ function licPanel(){
         ?T('البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر. بعد ما التجربة تخلص، الحفظ الجديد بس بيقف لحد التفعيل — بياناتك كلها تفضل مكانها.','The program opens and everything stays readable and exportable. When the trial ends only new saving pauses until activation - all your data stays where it is.')
         :T('التجربة خلصت. البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر، والحفظ الجديد واقف لحد التفعيل. بياناتك كلها موجودة زي ما هي.','The trial has ended. The program opens and everything stays readable and exportable; new saving is paused until activation. All your data is still there.') )}</div>
     ${paid
-      ?`<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn sec" type="button" onclick="licDeactivate()">${T('رجّعها تجربة (للعرض)','Back to trial (demo)')}</button></div>`
+      ?``
       :`<div style="margin-top:12px;display:flex;gap:8px;align-items:end;flex-wrap:wrap">
           <div class="field" style="min-width:240px"><label>${T('كود التفعيل','Activation key')}</label>
             <input id="lic_key" class="inp" dir="ltr" placeholder="TW1...." autocomplete="off" spellcheck="false"></div>
