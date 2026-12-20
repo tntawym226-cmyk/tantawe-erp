@@ -403,9 +403,33 @@ function render(){
   }catch(e){}
   try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
   try{emptyListNotes(B)}catch(e){}
+  try{blankGuardSoon()}catch(e){}
   try{licPaint()}catch(e){}
   try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}
 }
+
+/* شاشة فاضية = حاجة كسرت في الرسم. منسيبش المستخدم قدام صفحة سودا من غير
+   كلام ولا مخرج: رسالة واضحة وزرارين. الحارس بيتشغّل بعد كل رسم وبعد كل boot،
+   ومابيتدخلش في شاشة ليها أي محتوى أو أي عنصر جواها. */
+let __blankT=null;
+function blankGuard(){
+  try{
+    const app=$1('#app'), m=$1('#main');
+    if(!app||!m)return;
+    if(app.classList.contains('hidden'))return;
+    if(((m.innerText||'').trim().length>0)||m.childElementCount>0)return;
+    if(m.querySelector('canvas,svg,table,img'))return;
+    m.innerHTML='<div class="blank-guard" style="max-width:520px;margin:10vh auto;text-align:center;padding:24px">'
+      +'<div style="font-size:2rem">⚠️</div>'
+      +'<h2 style="margin:10px 0">'+T('الشاشة مفتحتش','This screen did not open')+'</h2>'
+      +'<p class="muted" style="line-height:1.9">'+T('حصلت مشكلة وأنا برسم الشاشة. بياناتك محفوظة زي ما هي.','Something went wrong while drawing this screen. Your data is saved as it is.')+'</p>'
+      +'<div style="display:flex;gap:8px;justify-content:center;margin-top:14px">'
+      +'<button class="btn" onclick="location.reload()">'+T('جرّب تاني','Try again')+'</button>'
+      +'<button class="btn ghost" onclick="go()">'+T('الرئيسية','Home')+'</button>'
+      +'</div></div>';
+  }catch(e){}
+}
+function blankGuardSoon(){ try{ clearTimeout(__blankT); __blankT=setTimeout(blankGuard,700) }catch(e){} }
 
 function home(){
   if(typeof dashHome==='function')return dashHome();

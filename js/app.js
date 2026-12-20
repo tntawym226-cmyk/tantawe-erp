@@ -981,6 +981,7 @@ function demoSeed(){
   return d;
 }
 function boot(){
+ try{blankGuardSoon()}catch(e){}
  try{enforceSingleSession()}catch(e){}
  /* ترحيل مرة واحدة: دفتر قديم مفتوح على صاحبه من غير سجل هوية مربوط بكلمة مروره.
    بندبّته مرة واحدة، وبعد كده السجل ثابت — تغيير db.session بعدها مش بيفتح كتابة. */
@@ -3113,9 +3114,13 @@ function doLogin(ev){
 }
 /* من شاشة الدخول للتسجيل: نفس شاشة «يلا نبدأ». قبل كده كان لينك صغير
    بينادي authShow('signup') اللي مالوش شاشة، فالضغطة كانت مابتوديش لحاجة. */
+/* «معندكش حساب؟ سجّل نشاطك»: كانت بتطفي شاشة الدخول وتنده boot() بس، فلو
+   على الجهاز نشاط قديم (وفيه جلسة) مفيش حاجة بتتغير — زرار بيوعد بحاجة
+   ومابيعملهاش. دلوقتي بتمشي على نفس المسار اللي بيفتح النموذج فعلاً (obStart). */
 function startOnboard(){
   try{ AUTH.open=false; AUTH.err=''; AUTH.msg=''; }catch(e){}
-  try{ if(typeof OB!=='undefined'){ OB.step=1; OB.err=''; OB.msg=''; } }catch(e){}
+  try{ OB.step=1; OB.err=''; OB.msg=''; }catch(e){}
+  try{ obStart(); return }catch(e){}
   boot();
 }
 function authShow(v){AUTH.view=v||'signin';AUTH.err='';AUTH.msg='';AUTH.open=true;authRender();boot()}
