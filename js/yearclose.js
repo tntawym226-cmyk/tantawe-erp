@@ -68,12 +68,12 @@ function ycBlockers(p){
      عرضهم بالعكس كان بيوجّه المستخدم يقفل الفترات الأول فيتزنق. */
   const d=ycDrafts();
   if(d.length)out.push({k:'drafts',
-    label:T('١) فيه '+d.length+' مستند لسه مسودة — اقفلهم أو امسحهم الأول','1) There are '+d.length+' draft document(s) - post or delete them first'),
+    label:T('فيه '+d.length+' مستند لسه مسودة — اقفلهم أو امسحهم الأول','There are '+d.length+' draft document(s) - post or delete them first'),
     fix:'showDrafts'});
   const L=lockUntil();
   if(!L||L<p.to)out.push({k:'periods',
-    label:T('٢) الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
-            '2) Periods are not closed through '+fmtDate(p.to)+' (closed through '+(L?fmtDate(L):'—')+')'),
+    label:T('الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
+            'Periods are not closed through '+fmtDate(p.to)+' (closed through '+(L?fmtDate(L):'—')+')'),
     fix:'closePeriods'});
   if(!ycRetainedOptions().length)out.push({k:'retained',
     label:T('مفيش أي حساب حقوق ملكية فرعي يتقفل عليه الصافي','There is no leaf equity account to close the net into'),
@@ -81,6 +81,13 @@ function ycBlockers(p){
   return out;
 }
 
+/* ترقيم الحواجز بيتحسب وقت العرض من الترتيب الحالي — لما يفضل حاجز واحد
+   الرقم يبقى ١، مش ٢ زي ما كان لما كان الرقم مكتوب في النص. */
+function ycNum(n){
+  const d='٠١٢٣٤٥٦٧٨٩';
+  return String(n).split('').map(c=>d[+c]!==undefined?d[+c]:c).join('');
+}
+function ycBlkLabels(blk){ return (blk||[]).map((b,i)=>ycNum(i+1)+') '+b.label); }
 /* ---------- التنفيذ ---------- */
 function ycRun(opt){
   opt=opt||{};
@@ -91,7 +98,7 @@ function ycRun(opt){
   if(!p){toast(T('مفيش سنة مالية مفتوحة','No open fiscal year'),'bad');return false}
   const blk=ycBlockers(p).filter(b=>b.k!=='periods'||true);
   if(blk.length){
-    toast(T('مش ممكن نقفل قبل ما نحل: ','Cannot close before fixing: ')+blk.map(b=>b.label).join(' · '),'bad');
+    toast(T('مش ممكن نقفل قبل ما نحل: ','Cannot close before fixing: ')+ycBlkLabels(blk).join(' · '),'bad');
     return false;
   }
   const retained=opt.retained||ycRetained()||((ycRetainedOptions()[0]||{}).name||'');
@@ -229,10 +236,9 @@ function closingView(B){
   </div>`:''}
   ${blk.length?`<div class="card" style="border-color:var(--bad);background:rgba(248,113,113,.08)">
     <b style="color:var(--bad)">${T('قبل الإقفال لازم نحل','Fix before closing')}:</b>
-    <ol style="margin:8px 0 0;padding-inline-start:20px">${blk.map(b=>`<li>${esc2(b.label)}</li>`).join('')}</ol>
+    <ol style="margin:8px 0 0;padding-inline-start:20px">${ycBlkLabels(blk).map(l=>`<li>${esc2(l)}</li>`).join('')}</ol>
     <div style="display:flex;gap:8px;margin-top:10px">
       ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="ycLockPeriods()">${T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end')}</button>`:''}
-      ${blk.some(b=>b.k==='drafts')?`<button class="btn sec" onclick="ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>`:''}
       ${blk.some(b=>b.k==='retained')?`<button class="btn sec" onclick="go('acc','periods')">${T('إعدادات الحسابات','Account settings')}</button>`:''}
     </div></div>`:''}
   <div style="display:flex;gap:8px;margin:10px 0">
@@ -287,7 +293,7 @@ function ycReview(){
       ${T('السنة مش هتتقفل قبل ما الحاجات دي تتحل:','The year cannot close until these are fixed:')}
     </div>
     <ol style="margin:10px 0 0;padding-inline-start:20px;font-size:13px;line-height:1.9">
-      ${blk.map(b=>`<li>${esc2(b.label)}</li>`).join('')}
+      ${ycBlkLabels(blk).map(l=>`<li>${esc2(l)}</li>`).join('')}
     </ol>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
       ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="closeModal();ycLockPeriods()">${T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end')}</button>`:''}
@@ -313,7 +319,7 @@ function ycConfirm(){
     </div>
     <div class="field" style="margin-top:12px"><label>${T('الصافي يتقفل على حساب','Close the net into')}</label>
       <select class="select" id="yc_ret">${opts.map(o=>`<option value="${esc2(o.name)}" ${o.name===cur?'selected':''}>${esc2(o.name)} — ${esc2(o.code)}</option>`).join('')}</select></div>
-    ${blk.length?`<div style="margin-top:10px;color:var(--bad);font-weight:700">${T('فيه حواجز لسه','Blockers remain')}: ${esc2(blk.map(b=>b.label).join(' · '))}</div>`:''}
+    ${blk.length?`<div style="margin-top:10px;color:var(--bad);font-weight:700">${T('فيه حواجز لسه','Blockers remain')}: ${esc2(ycBlkLabels(blk).join(' · '))}</div>`:''}
     <div style="color:var(--muted);font-size:12px;margin-top:10px">${T('بعد الإقفال مفيش ترحيل بتاريخ جوّه السنة، وأي إقفال غلط بيترجع بقيد عكسي من نفس الشاشة.','After closing, nothing can be posted inside that year. A wrong close is reversed from this same screen.')}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
@@ -399,11 +405,35 @@ function lockedDraftsWarn(){
   setTimeout(arm,0); setTimeout(arm,1200); setTimeout(arm,3000);
 })();
 
+function ycDraftOpen(id){ try{closeModal()}catch(e){} docOpen(id) }
+/* التأكيد من جوّه المودال: لو المستند اترفض (سطر فاضي/مخزون) الرسالة بتظهر،
+   وبنعرض القايمة تاني — مش بنقفل المودال ونسيب المستخدم يدوّر */
+function ycDraftPost(id){
+  try{ confirmDoc(id) }catch(e){ toast(String((e&&e.message)||e),'bad') }
+  const d=(db.docs||[]).find(x=>x.id===id);
+  /* المستند اللي محتاج اعتماد بيتحول لقايمة الاعتمادات — الرسالة طلعت خلاص،
+     فبنقفل المودال بدل ما نعيد نفس القايمة اللي فيها المستند لسه */
+  if(d&&d.status==='draft'&&d.approval==='pending'){
+    try{closeModal()}catch(e){}
+    try{render()}catch(e){}
+    return;
+  }
+  if(d&&d.status==='draft'){ ycShowDrafts(); return }
+  try{closeModal()}catch(e){}
+  try{render()}catch(e){}
+  toast(T('المستند اتأكد وخرج من المسودات','The document is posted and out of the drafts'),'ok');
+}
 function ycShowDrafts(){
   const d=ycDrafts();
+  const tot=x=>{try{return money2(docTotals(x).total||0)}catch(e){return '—'}};
   openModal(`
-    <div style="font-size:13px">${T('الأرقام دي ممكن تتغير، فالإقفال عليها مش صح:','Their numbers can still change, so closing on them is wrong:')}</div>
-    <table class="tbl" style="margin-top:8px"><thead><tr><th>${T('المستند','Document')}</th><th>${T('النوع','Type')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th></tr></thead>
-    <tbody>${d.slice(0,50).map(x=>`<tr><td class="mono">${esc2(x.no||x.id)}</td><td>${esc2((DOCS[x.type]&&DOCS[x.type].lab&&DOCS[x.type].lab[0])||x.type)}</td><td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td></tr>`).join('')}</tbody></table>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`,{title:T('مسودات غير مرحّلة','Unposted drafts'),width:720});
+    <div style="font-size:13px">${T('الأرقام دي ممكن تتغير، فالإقفال عليها مش صح — دوس على أي مستند تفتحه وتكمّله:','Their numbers can still change, so closing on them is wrong - tap a document to open and finish it:')}</div>
+    <table class="tbl" style="margin-top:8px"><thead><tr><th>${T('المستند','Document')}</th><th>${T('النوع','Type')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th><th></th></tr></thead>
+    <tbody>${d.slice(0,50).map(x=>`<tr>
+      <td class="mono"><button class="btn sec sm" onclick="ycDraftOpen('${esc2(x.id)}')">${esc2(x.no||x.id)}</button></td>
+      <td>${esc2((DOCS[x.type]&&DOCS[x.type].lab&&DOCS[x.type].lab[0])||x.type)}</td>
+      <td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td>
+      <td class="num" style="text-align:end">${tot(x)}</td>
+      <td><button class="btn sm" onclick="ycDraftPost('${esc2(x.id)}')">${T('تأكيد','Post')}</button></td></tr>`).join('')}</tbody></table>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sec" onclick="closeModal()">${T('قفل','Close')}</button></div>`,{title:T('مسودات غير مرحّلة','Unposted drafts'),width:780});
 }

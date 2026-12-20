@@ -8,7 +8,7 @@
    1. A real .xlsx file, written in the browser
    ------------------------------------------------------------ */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
-function crc32(buf){
+function crc32Bytes(buf){
   let c=0xFFFFFFFF;
   for(let i=0;i<buf.length;i++)c=CRC_T[(c^buf[i])&0xFF]^(c>>>8);
   return (c^0xFFFFFFFF)>>>0;
@@ -18,7 +18,7 @@ function zipStore(files){
   const parts=[],central=[];
   let offset=0;
   files.forEach(f=>{
-    const name=utf8(f.name),data=f.data,crc=crc32(data);
+    const name=utf8(f.name),data=f.data,crc=crc32Bytes(data);
     const lh=new Uint8Array(30+name.length),v=new DataView(lh.buffer);
     v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x0800,true);v.setUint16(8,0,true);
     v.setUint16(10,0,true);v.setUint16(12,0x21,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);
