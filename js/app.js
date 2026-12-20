@@ -866,7 +866,9 @@ function logout(){
  boot();
  /* بعد الخروج: لو فيه دفتر بمستخدمين، الدخول المحلي هو اللي بيتعرض
     (فيه لينك «رجوع» للدخول السحابي جواه) — قبل كده كان بيقفل الباب على الموظف */
- try{ if((db.users||[]).length) authShow('local') }catch(e){} }
+ /* بعد الخروج بنعرض شاشة الدخول العادية (إيميل + باسورد + «سجّل نشاطك»)،
+    مش دخول مستخدم داخلي — العميل اللي خرج عايز يرجع بحسابه */
+ try{ authShow('signin') }catch(e){} }
 /* ---------- نسخة تجريبية ببيانات وهمية ---------- */
 function demoEnter(){location.href=location.pathname+'?demo=1'}
 function demoExit(){location.href=location.pathname}
@@ -2584,13 +2586,11 @@ async function obSubmit(){
       if(j&&j.access_token){
         /* صاحب النشاط الجديد = المستخدم اللي لسه اتسجل. بنحفظه من الرد نفسه
            (مش من الجلسة، لأنها ممكن تكون بلا user) قبل أي سحب أو إحلال للكتاب. */
-        const nu=(j.user&&j.user.id)||(j.session&&j.session.user&&j.session.user.id)||'';
-        if(nu){ try{window.__newOwnerUid=nu}catch(e){}
-          /* الملكية بتتسجل من رد التسجيل نفسه (مش من الجلسة). تغيير
-             tenantKey اتجرّب واتشال: ماصلحش، وهو داخل في authKey (ملح كلمة
-             السر) فتبديله بعد ما يبقى فيه مستخدمين بيكسر كلمات السر. */
-          db.ownerUserId=nu; db.session='admin'; db.setupDone=true; save() }
-        sessSet(sessFrom(j));await accAfterSignIn(true)
+        sessSet(sessFrom(j));
+        /* نفس دالة الربط اللي الدخول بيستخدمها: الدفتر لصاحب الحساب،
+           والجلسة تتثبت في الكتاب المتخزن مش في الذاكرة بس */
+        try{ bindBookToAccount((j.user)||(j.session&&j.session.user)||{}) }catch(e){}
+        await accAfterSignIn(true)
       }
       else{OB.msg=T.checkmail}
     }catch(e){OB.err=(e.status==422?'البريد مسجّل بالفعل — جرّب تسجيل الدخول':'تعذر إنشاء الحساب: '+e.message);obRender();return}
@@ -2892,16 +2892,10 @@ function enforceSingleSession(){
 async function accSignIn(email,password){
   const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
   const sess=sessFrom(j);
-  /* the book follows the account, never the pointer left on this browser */
-  const uid=(sess.user&&sess.user.id)||'';
-  if(uid&&db.ownerUserId&&db.ownerUserId!==uid){
-    const found=bookForUser(uid,(sess.user||{}).email);
-    const mine=found?found.book:bookOf('u:'+uid);
-    db=mine||seed(); db.tenantKey=found?found.key:('u:'+uid); db.ownerUserId=uid;
-  }
-  db.ownerUserId=uid||db.ownerUserId||'';
   sessSet(sess);
-  try{localStorage.setItem(ACTIVE_KEY,db.tenantKey)}catch(e){}
+  /* الدفتر يتبع الحساب اللي دخل — نفس الدالة اللي التسجيل بيستخدمها */
+  const b=bindBookToAccount(sess.user||{});
+  if(!b.ok){ sessSet(null); throw new Error(b.reason||'مش قادر أفتح دفتر الحساب') }
   await accAfterSignIn(false);return true;
 }
 async function accSignOut(){
@@ -2989,6 +2983,38 @@ function accAfterSave(){
 /* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
    عام، ومستخدم بنفس الإيميل بيدخل باسمه، وأي حد تاني مفيش له جلسة.
    الدالة مسمّاة ومستقلة عشان تتقاس بتيست، مش سطر مدفون جوه السحب. */
+/* ---------- ربط الدفتر بالحساب: دالة واحدة لكل مسارات المصادقة ----------
+   التسجيل والدخول (وأي مسار بكرة) لازم يعدّوا من هنا.
+   القاعدة: الدفتر يتفتح بس لو صاحبه = الحساب، أو إيميله = إيميل الحساب ومالوش
+   صاحب. مفيش دفتر → دفتر جديد فاضي. ممنوع نفتح دفتر حد تاني، وممنوع نخمّن:
+   لو مفيش هوية مؤكدة بنرفض. */
+function bindBookToAccount(authUser){
+  const uid=String((authUser&&authUser.id)||'').trim();
+  const mail=String((authUser&&authUser.email)||'').trim().toLowerCase();
+  if(!uid||!mail) return {ok:false, reason:'مفيش هوية مؤكدة من الحساب'};
+  let found=null, foundKey='';
+  try{
+    for(const tk of allBookKeys()){
+      let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
+      if(!b)continue;
+      const owner=String(b.ownerUserId||'');
+      const bem=String((((b.license||{}).profile||{}).email)||'').trim().toLowerCase();
+      if(owner&&owner===uid){ found=b; foundKey=tk; break }
+      if(!owner&&bem&&bem===mail&&!found){ found=b; foundKey=tk }
+    }
+  }catch(e){}
+  /* دفتر جديد: مفتاح عشوائي — مش مشتق من الـuid. المفتاح بيدخل في authKey
+     كملح لكلمات السر، وملح معروف (u:<uid>) بيلغي فايدة الملح. البحث عن
+     الدفتر بيحصل بـownerUserId، فمش محتاجين مفتاح متوقّع. */
+  if(!found){ found=seed(); foundKey=newTenantKey() }
+  db=found; db.tenantKey=foundKey; db.ownerUserId=uid; db.setupDone=true;
+  const u=(db.users||[]).find(x=>x&&String(x.email||'').trim().toLowerCase()===mail)||(db.users||[])[0];
+  if(u){ db.session=u.username; if(!u.email)u.email=mail }
+  else { db.session=null }
+  try{ save() }catch(e){}
+  try{ localStorage.setItem(ACTIVE_KEY,foundKey) }catch(e){}
+  return {ok:!!db.session, key:foundKey, session:db.session};
+}
 function sessionForPulledBook(keepSession, sess){
   const s=sess||((typeof sessGet==='function')?sessGet():null);
   const uid=(s&&s.user&&s.user.id)||((typeof window!=='undefined'&&window.__newOwnerUid)||'');

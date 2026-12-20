@@ -200,7 +200,10 @@ async function main(){
   if(!CHUNKED) line(coverage.modalSelects>0,
     '٢ب) مودالات الإضافة اتفحصت: '+coverage.modalSelects+' قايمة جوه المودال');
   else console.log('   (دفعة مجزّأة: مودالات الإضافة بتتفحص في الجولة الكاملة)');
-  line(coverage.optBad.length===0,
+  /* الدفعة المجزّأة مابتفتحش القوايم، فـ optBad فاضية مش لأن مفيش عيب
+     لكن لأن محدش بصّ. لازم تتقال كده، مش تتطبع كأنها نجحت. */
+  if(CHUNKED) console.log('   ٢ج) متخطّى في الدفعة المجزّأة: الاختيارات جوه القوايم بتتفحص في الجولة الكاملة بس');
+  else line(coverage.optBad.length===0,
     '٢ج) مفيش قايمة فاضية ولا markup جوه <option> في اللي اتفحص'+(coverage.optBad.length?': '+coverage.optBad.join(' | '):''));
 
   if(PROVE){
