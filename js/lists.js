@@ -445,6 +445,18 @@ function saveRecordForm(tbId,index){
       return;
     }
   }
+  /* كود الصنف مكرر مرفوض كمان: الأكواد هي اللي التقارير والجرد بيتكلموا بيها،
+     وكودين بنفس القيمة بيفرّقوا الرصيد على صنفين ومحدش يعرف ليه (اتقاس:
+     كان بيحفظ صنفين بكود A-1 من غير أي رسالة). */
+  if(tb.coll==='items'){
+    const cd=String(row.code||'').trim().toLowerCase();
+    const dupC=cd&&(db.items||[]).some((r,i)=>i!==index&&String(r.code||'').trim().toLowerCase()===cd);
+    if(dupC){
+      toast(T('كود الصنف ده موجود بالفعل — ','That item code already exists - ')+T('اختار كود تاني','pick another code'),'bad');
+      fieldError(document.getElementById('rf_code'), T('مكرر: ','Duplicate: ')+String(row.code||'').trim());
+      return;
+    }
+  }
   /* سجل الأصول: أصل من غير كود أو بتكلفة صفر أو خردة أكبر من التكلفة بيفسد
      الإهلاك والتقارير — نفس قواعد «شراء أصل» بالظبط */
   if(tb.coll==='fixedAssets'){

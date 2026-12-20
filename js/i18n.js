@@ -3,6 +3,10 @@
    ============================================================ */
 let LANG=(()=>{try{return localStorage.getItem('tantawe_lang')||'ar'}catch(e){return 'ar'}})();
 const T=(ar,en)=>LANG==='en'?en:ar;
+/* T معرّفة بـconst فمش على window، وأي دالة بتحط متغير محلي اسمه T (زي
+   obRender اللي T جواها قاموس التسجيل) بتخفيها. tr نسخة على window للنداء
+   من الدوال دي. */
+window.tr=(ar,en)=>LANG==='en'?en:ar;
 
 /* dictionary for the legacy Arabic labels that live in MODS/fields */
 const EN_DICT={

@@ -178,8 +178,26 @@ const CHECKS = [
     /* a new book legitimately starts with a chart of accounts; the rows that
        must be zero are the ones that carry the previous tenant's work */
     const zeros=['docs','customers','vendors','items','journals'].every(k=>b[k]===0);
-    return {ok: zeros && storedExists && pointerAfterLogout===null && aKey!==bKey,
-            measured: 'ب: docs='+b.docs+' customers='+b.customers+' items='+b.items+' journals='+b.journals+' · مؤشر بعد الخروج='+(pointerAfterLogout||'محذوف')+' · مفتاحين مختلفين='+(aKey!==bKey)+' · كتاب ب متخزن='+storedExists}`],
+    /* سبب تغيير الفحص (قرار محمد، 20/12/2026): الفحص القديم كان بيتأكد إن
+       «مؤشر الدفتر» بيتمسح بعد الخروج. ده فحص للآلية مش للضمانة، وكان
+       بيصطدم بإصلاح عيب «شكل ضياع البيانات»: مسح المؤشر بيخلّي الجهاز يفتح
+       دفتر فاضي جديد بعد reload، والعميل يحسب إن شغله راح. المؤشر بقى يفضل،
+       واللي بيمنع فتح النظام هو الجلسة + شاشة الدخول. الفحص بقى يقيس
+       الضمانة نفسها: (أ) عدادات المستأجر الجديد صفر، (ب) مفيش أي اسم أو رقم
+       من بيانات المستأجر القديم ظاهر في الدفتر الجديد، (ج) الدخول بالمستخدم
+       القديم بيرجّع بياناته كاملة، (د) دفتر القديم متخزن زي ما هو ومحدش كتب
+       فوقه. */
+    const bRaw=String(raw||'');
+    const leak=['عميل أ','صنف أ','INV-A1'].filter(nm=>bRaw.indexOf(nm)>=0);
+    let aBack={};
+    try{ aBack=dbCounts(JSON.parse(localStorage.getItem('tantawe_erp_v2::'+aKey)||'{}')) }catch(e){ aBack={} }
+    const aIntact=['docs','customers','items'].every(k=>aBack[k]===aCounts[k])&&(aCounts.items>0);
+    return {ok: zeros && storedExists && aKey!==bKey && leak.length===0 && aIntact,
+            measured: 'ب: docs='+b.docs+' customers='+b.customers+' items='+b.items+' journals='+b.journals
+              +' · تسريب من أ='+(leak.length?leak.join(','):'مفيش')
+              +' · أ رجع زي ما هو='+aIntact+' (items '+aCounts.items+'→'+(aBack.items||0)+', docs '+aCounts.docs+'→'+(aBack.docs||0)+')'
+              +' · مفتاحين مختلفين='+(aKey!==bKey)+' · كتاب ب متخزن='+storedExists
+              +' · مؤشر بعد الخروج='+(pointerAfterLogout||'محذوف')+' (يفضل بالتصميم)'}`],
 
   ['١٣) بروفايل قديم + خروج + «سجّل نشاطك» = الفورم ظاهر', `
     db.license={profile:{company:'نشاط قديم',email:'old@x.test'},start:Date.now(),trialDays:15};

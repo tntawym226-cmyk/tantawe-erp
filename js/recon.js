@@ -5,12 +5,34 @@
 
 function recState(){ if(!window.__rec)window.__rec={chan:'',stmt:'',dt:''}; return window.__rec }
 function reconChannels(){ return (db.channels||[]).filter(c=>c.type==='بنك'||c.type==='خزينة') }
+/* الحركات اللي على الحساب = كل قيد لمس الحساب ده في الدفاتر (ده المصدر
+   الحقيقي: السند بيعمل قيد، والقيد هو اللي بيحرّك الرصيد). قبل كده كانت
+   الشاشة بتقرا سندات التحصيل والدفع بس، فأي حركة بنك متسجلة بقيد (زي سند
+   قبض على بنك) كانت بتغيّر رصيد الدفاتر وتفضل القايمة فاضية — «مفيش حركات
+   على الحساب» والرصيد متغيّر. السندات اللي من غير قيد (دفاتر قديمة) بتتحسب
+   كمان، مرة واحدة، بالمعرّف بتاعها. */
 function chanMoves(name){
-  const out=[];
-  (db.collections||[]).filter(s=>s.chan===name).forEach(s=>out.push({
-    id:s.id,dt:s.dt,desc:T('تحصيل من ','Receipt from ')+(s.cust||''),note:s.note||'',amt:+s.amt||0,dir:1}));
-  (db.payments||[]).filter(s=>s.chan===name).forEach(s=>out.push({
-    id:s.id,dt:s.dt,desc:T('دفعة إلى ','Payment to ')+(s.vnd||''),note:s.note||'',amt:+s.amt||0,dir:-1}));
+  const out=[],seen=new Set();
+  const nm=String(name||'');
+  (db.journals||[]).forEach(j=>{
+    const line=(j.lines||[]).find(l=>String(l.acc||'')===nm);
+    if(!line)return;
+    const dr=+line.dr||0,cr=+line.cr||0,amt=dr||cr;
+    if(!amt)return;
+    const ref=String(j.ref||'');
+    const id=ref||String(j.id||'');
+    if(seen.has(id))return;
+    seen.add(id);
+    out.push({id,dt:j.dt,desc:j.desc||'',note:(j.ref&&j.ref!==id)?String(j.ref):'',amt,dir:dr>0?1:-1});
+  });
+  (db.collections||[]).filter(s=>s.chan===name&&!seen.has(String(s.id))).forEach(s=>{
+    seen.add(String(s.id));
+    out.push({id:s.id,dt:s.dt,desc:T('تحصيل من ','Receipt from ')+(s.cust||''),note:s.note||'',amt:+s.amt||0,dir:1});
+  });
+  (db.payments||[]).filter(s=>s.chan===name&&!seen.has(String(s.id))).forEach(s=>{
+    seen.add(String(s.id));
+    out.push({id:s.id,dt:s.dt,desc:T('دفعة إلى ','Payment to ')+(s.vnd||''),note:s.note||'',amt:+s.amt||0,dir:-1});
+  });
   return out.sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
 }
 function recStore(name){

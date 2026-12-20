@@ -359,7 +359,11 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
       if(v){ try{ journalLockRefused(v) }catch(e){}; return saveMark(false) }
     }
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
-    if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
+    /* المؤشر بيفضل بعد الخروج كمان: هو اللي بيوصل الجهاز بدفتره لما الشخص
+       يرجع يدخل. زمان كان بيتمسح لما الجلسة تبقى فاضية، فبعد «خروج» + reload
+       الجهاز كان بيفتح دفتر فاضي جديد — العميل يشوف شغله راح. المؤشر لوحده
+       مش بيفتح النظام: اللي بيفتحه الجلسة، والدخول بيطلب بريد وكلمة سر. */
+    if(db.tenantKey&&db.tenantKey!=='pending')localStorage.setItem(ACTIVE_KEY,db.tenantKey)}catch(e){}
   if(typeof accAfterSave==='function')accAfterSave();return saveMark(true)},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>{const d=Math.min(4,Math.max(0,+(S().decimals===undefined?2:+S().decimals)));return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+' '+S().currency};
@@ -890,11 +894,19 @@ function logout(){
  const s=(typeof sessGet==='function')?sessGet():null;
  const keep=db.tenantKey;
  db.session=null; save();
- if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}sessSet(null)}
+ /* الجلسة المحلية تتشال مهما كان: لو cloudReady() بترجّع false (سيرفر واقف
+    أو إعداد ناقص) كان الشرط بيمنع المسح، والجلسة تفضل في التخزين — فاللي
+    بيدوس «خروج» ويعمل reload بيرجع جوّه الحساب بنفسه. الخروج بيمسح الجلسة
+    والمؤشر بس؛ الدفتر مايتلمسش. */
+ if(s&&cloudReady()){try{sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}}
+ try{sessSet(null)}catch(e){}
+ try{localStorage.removeItem('tantawe_session_token')}catch(e){}
  forgetTenant();   /* الحساب اللي بعده ليه مستأجره هو */
- /* leaving must not leave a pointer behind: the next person opening the browser
-    would land inside somebody else's book */
- try{localStorage.removeItem(ACTIVE_KEY)}catch(e){}
+ /* المؤشر بيفضل: هو اللي بيخلّي الجهاز يلاقي دفتره بعد الخروج. زمان كان
+    بيتمسح خوفًا من إن اللي بعده يفتح دفتر غيره — لكن بعد ما بقى الجهاز اللي
+    عليه سجلات/ترخيص بيفتح على شاشة دخول، المؤشر مش بيفتح حاجة لوحده، ومسحه
+    كان بيخلي الجهاز يفتح دفتر فاضي جديد بعد الـreload (شكل ضياع بيانات). */
+ /* الشاشة اللي بعد الخروج بتتحكم بالجلسة الفاضية، مش بالمؤشر */
  /* الخروج بيشيل الجلسة والمؤشر بس — الدفتر بيفضل زي ما هو في التخزين.
     كان هنا `db=seed()` وبعديه boot() بتحفظ، فكان الخروج بيمسح شغل العميل. */
  db=bookOf(keep)||seed(); db.tenantKey=keep; db.session=null;
@@ -1083,7 +1095,12 @@ function boot(){
     بيتحفظ كمان، والاتنين مش حساب حد — والزائر الجديد لازم يشوف صفحة البداية
     والزرار «سجّل نشاطك»، مش شاشة دخول على حساب مش موجود. */
  const licProfile=!!(db.license&&db.license.profile);
- const deviceHasAccount=licAny||licProfile||!!db.setupDone;
+ /* سجلات حقيقية في الدفتر (صنف/فاتورة/قيد/عميل/مورد/مستند/مطالبة/سند) = دليل
+    على حساب، حتى لو setupDone مش متسجل: عميل عنده دفتر ممنوع يشوف صفحة
+    بداية فاضية ويحسب إن شغله راح. */
+ const hasRecords=(function(){try{const keys=['items','salesInvoices','purchaseInvoices','journals','docs','customers','vendors','receipts','payments','expenseClaims','assetBuys'];
+   for(let i=0;i<keys.length;i++){const a=db&&db[keys[i]];if(Array.isArray(a)&&a.length)return true}return false}catch(e){return false}})();
+ const deviceHasAccount=licAny||licProfile||!!db.setupDone||hasRecords;
  const showOb=!!OB.force||(!reg&&!db.session&&!deviceHasAccount&&AUTH.view!='newpass'&&!AUTH.open),
        /* one screen only: if the landing is showing, the auth screen stays hidden
           (it used to be left visible and empty, so a click looked like it did nothing) */
@@ -2511,7 +2528,7 @@ const OB_TXT={
   f1:'حساب واحد لنشاطك — بياناتك مسجّلة مرة واحدة',f2:'15 يوم تجربة كاملة بكل المميزات',f3:'بياناتك محفوظة على جهازك، والتزامن لما السحابة تتفعّل',f4:'استعادة كلمة المرور لو نسيتها',
   s2t:'بيانات النشاط والحساب',s2p:'اكتب بياناتك مرة واحدة، وتظهر في الترويسة والمستندات المطبوعة.',
   company:'اسم الشركة / النشاط',person:'اسمك',phone:'رقم الموبايل',email:'البريد الإلكتروني',activity:'نشاط العمل',city:'المدينة',users:'عدد المستخدمين',pass:'كلمة المرور',pass2:'تأكيد كلمة المرور',
-  pick:'اختر...',req:'اكتب اسم الشركة واسمك ورقم الموبايل',badphone:'رقم الموبايل مش صحيح',bademail:'البريد الإلكتروني مش صحيح',badpass:'كلمة المرور 6 حروف على الأقل',badpass2:'كلمتا المرور مش متطابقتين',
+  pick:'اختر...',req:'اكتب اسم الشركة واسمك ورقم الموبايل',dupemail:'البريد ده متسجل قبل كده — سجّل دخول بدل ما تعمل حساب جديد',badphone:'رقم الموبايل مش صحيح',bademail:'البريد الإلكتروني مش صحيح',badpass:'كلمة المرور 6 حروف على الأقل',badpass2:'كلمتا المرور مش متطابقتين',
   trial:'التجربة 15 يوم بكل المميزات. بياناتك ملكك وتقدر تصدّرها في أي وقت.',
   s3t:'نظامك جاهز',s3p:'اتسجل نشاطك وبدأت التجربة.',enter:'ادخل النظام',left:'فاضل من التجربة',checkmail:'بعتنا لك رسالة تأكيد على بريدك. افتح اللينك وبعدها سجّل الدخول.',
   altq:'عندك حساب؟',altl:'سجّل الدخول',
@@ -2521,7 +2538,7 @@ const OB_TXT={
   f1:'One account for your business — details entered once',f2:'15-day trial with every feature',f3:'Your data is saved on this device; sync turns on with the cloud',f4:'Password reset if you forget it',
   s2t:'Business and account details',s2p:'Enter them once; they appear in the header and on printed documents.',
   company:'Company / business name',person:'Your name',phone:'Mobile number',email:'Email',activity:'Business activity',city:'City',users:'Number of users',pass:'Password',pass2:'Confirm password',
-  pick:'Select...',req:'Company name, your name and mobile are required',badphone:'That mobile number does not look right',bademail:'That email does not look right',badpass:'Password must be at least 6 characters',badpass2:'Passwords do not match',
+  pick:'Select...',req:'Company name, your name and mobile are required',dupemail:'That email is already registered - sign in instead of creating a new account',badphone:'That mobile number does not look right',bademail:'That email does not look right',badpass:'Password must be at least 6 characters',badpass2:'Passwords do not match',
   trial:'15 days with every feature. Your data is yours and can be exported any time.',
   s3t:'Your system is ready',s3p:'Your business is registered and the trial has started.',enter:'Enter the system',left:'Trial days left',checkmail:'We sent a confirmation link to your email. Open it, then sign in.',
   altq:'Already have an account?',altl:'Sign in',
@@ -2542,6 +2559,15 @@ function obLangBar(lang){return '<div class="ob-lang"><button class="'+(lang=='a
    العميل بيدوس ويشوف فراغ فيفتكر إن البرنامج وقع. بنحط سبينر بيتشال أول ما
    المحتوى يظهر (أو بعد ٦ ثواني كحد أقصى). */
 function obEnter(){
+  /* «ادخل النظام» من غير جلسة = باب بيتقفل في وش العميل. بنرجعه لشاشة
+     التسجيل برسالة بدل ما نفتح له نظام فاضي. */
+  if(!(typeof db!=='undefined'&&db&&db.session)){
+    OB.step=2;
+    OB.err=window.tr('مفيش جلسة بعد التسجيل — سجّل دخول.','No session after signup - please sign in.');
+    OB.dupmail=String(OB.email||'').trim().toLowerCase();
+    try{obRender()}catch(e){}
+    return
+  }
   try{
     if(!document.getElementById('obSpinStyle')){
       const st=document.createElement('style');st.id='obSpinStyle';
@@ -2582,6 +2608,16 @@ function obEnter(){
 
 function obBadCls(id){ return (typeof OB!=='undefined'&&OB&&Array.isArray(OB.bad)&&OB.bad.indexOf(id)>=0)?' ob-bad':'' }
 function obRender(){
+  /* الحارس في مكان الرسم نفسه، مش في المسار اللي بيحسب: أي طريق يوصل
+     لخطوة «نظامك جاهز» من غير جلسة بيتهدّ هنا. الشاشة دي معناها إن النظام
+     فتح — من غير جلسة معناها عميل واقف شايف «تمام» وهو مش داخل. */
+  try{
+    if(OB.step==3 && !(typeof db!=='undefined'&&db&&db.session)){
+      OB.step=2;
+      OB.err=window.tr('مفيش جلسة بعد التسجيل — سجّل دخول.','No session after signup - please sign in.');
+      OB.dupmail=String(OB.email||'').trim().toLowerCase();
+    }
+  }catch(e){}
   const lang=obLang(),T=OB_TXT[lang],el=document.querySelector('#onboard');if(!el)return;
   el.dir=lang=='ar'?'rtl':'ltr';
   const steps='<i class="'+(OB.step>=1?'on':'')+'"></i><i class="'+(OB.step>=2?'on':'')+'"></i><i class="'+(OB.step>=3?'on':'')+'"></i>';
@@ -2591,6 +2627,7 @@ function obRender(){
       [['building',T.f1],['box2',T.f2],['chart',T.f3],['shield',T.f4]].map(x=>'<div><span>'+icon(x[0])+'</span>'+esc(x[1])+'</div>').join('')+
       '</div><div class="ob-trial">'+esc(T.trial)+'</div><button class="btn" style="padding:12px" onclick="OB.step=2;obRender()">'+esc(T.next)+'</button>'+
       '<div class="ob-alt">'+esc(T.altq)+' <a onclick="authShow(\'signin\')">'+esc(T.altl)+'</a></div>'+
+      '<div class="ob-alt" style="margin-top:2px"><a onclick="authShow(\'forgot\')">'+esc(window.tr('نسيت كلمة المرور؟','Forgot your password?'))+'</a></div>'+
       '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">'+(lang=='ar'?'جرّب من غير تسجيل — نظام ببيانات جاهزة':'Try it without signing up — a system full of sample data')+'</a></div></div>';
   }else if(OB.step==2){
     panel='<div class="ob-form"><h2>'+T.s2t+'</h2><p class="sub">'+T.s2p+'</p>'+
@@ -2602,9 +2639,10 @@ function obRender(){
       '<div class="ob-2"><div class="ob-field"><label>'+T.activity+'</label><select id="ob_activity">'+OB_ACT[lang].map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join('')+'</select></div>'+
       '<div class="ob-field"><label>'+T.city+'</label><input id="ob_city" class="'+obBadCls('ob_city')+'" value="'+esc(OB.city||'')+'" placeholder="'+(lang=='ar'?'القاهرة':'Cairo')+'"></div></div>'+
       '<div class="ob-field"><label>'+T.users+'</label><select id="ob_users">'+(OB_USERS[lang]||OB_USERS.ar).map(u=>'<option>'+esc(u)+'</option>').join('')+'</select></div>'+
-      '<div class="ob-2"><div class="ob-field"><label>'+T.pass+' *</label><input id="ob_pass" type="password" autocomplete="new-password"></div>'+
-      '<div class="ob-field"><label>'+T.pass2+' *</label><input id="ob_pass2" type="password" autocomplete="new-password"></div></div>'+
+      '<div class="ob-2"><div class="ob-field"><label>'+T.pass+' *</label><input id="ob_pass" type="password" autocomplete="new-password" value="'+esc(OB.pass||'')+'"></div>'+
+      '<div class="ob-field"><label>'+T.pass2+' *</label><input id="ob_pass2" type="password" autocomplete="new-password" value="'+esc(OB.pass2||'')+'"></div></div>'+
       '<div class="ob-trial">'+esc(T.trial)+(cloudReady()?'':'<br>'+esc(T.localnote))+'</div>'+
+      (OB.dupmail?'<button class="btn" style="padding:12px;margin-bottom:8px" onclick="AUTH.email=OB.dupmail||\'\';authShow(\'signin\')">'+esc(window.tr('سجّل دخول بالإيميل ده','Sign in with this email'))+'</button>':'')+
       '<div class="ob-2"><button class="btn sec" style="padding:11px" onclick="OB.step=1;obRender()">'+esc(T.back)+'</button><button class="btn" style="padding:11px" id="ob_go" onclick="obSubmit()">'+esc(T.create)+'</button></div></div>';
   }else{
     const s=licTrialState();
@@ -2615,6 +2653,15 @@ function obRender(){
       '<button class="btn" style="padding:12px" onclick="obEnter()">'+esc(T.enter)+'</button></div>';
   }
   el.innerHTML=obBrand(lang,steps)+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+panel+'</div></div>';
+  /* كل حقل بيقول غلطه تحته، مش رسالة عامة بتعدّد الحقول */
+  try{
+    Object.keys(OB.fmsg||{}).forEach(id=>{
+      const inp=el.querySelector('#'+id); if(!inp)return;
+      const d=document.createElement('div'); d.className='ob-err';
+      d.style.marginTop='4px'; d.style.fontSize='11.5px'; d.textContent=OB.fmsg[id];
+      (inp.parentNode||inp).appendChild(d);
+    });
+  }catch(e){}
   const f=el.querySelector('#ob_company');if(f)f.focus();
 }
 async function obSubmit(){
@@ -2623,21 +2670,57 @@ async function obSubmit(){
   const company=v('ob_company'),person=v('ob_person'),phone=v('ob_phone'),email=v('ob_email'),pass=v('ob_pass'),pass2=v('ob_pass2');
   OB.company=company;OB.person=person;OB.phone=phone;OB.email=email;OB.city=v('ob_city');
   /* كل حقل ناقص بيتحمرّ وبيتقال اسمه — قبل كده الضغطة كانت مابتقولش حاجة خالص */
-  const bad=[];
-  const mark=(id)=>{ bad.push(id); const e=document.querySelector('#'+id); if(e){ e.classList.add('ob-bad'); e.style.borderColor='var(--bad)'; e.setAttribute('aria-invalid','true'); } };
-  if(!company)mark('ob_company');
-  if(!person)mark('ob_person');
-  if(!phone)mark('ob_phone');
-  if(!email)mark('ob_email');
-  if(!pass)mark('ob_pass');
-  if(!pass2)mark('ob_pass2');
+  /* كل الغلطات مرة واحدة، وكل واحدة تحت حقلها. قبل كده أول غلطة كانت
+     بتوقف الفحص، والرسالة العامة كانت بتعدّد حقول من غير ما تقول إيه
+     الغلط فيها — والعميل يفضل يدوس ويشوف نفس الرسالة. */
+  OB.pass=pass; OB.pass2=pass2;
+  const bad=[], fmsg={};
+  const mark=(id,msg)=>{ bad.push(id); if(msg)fmsg[id]=msg; };
+  const allEmpty=!company&&!person&&!phone&&!email&&!pass&&!pass2;
   const LBL={ob_company:T.company,ob_person:T.person,ob_phone:T.phone,ob_email:T.email,ob_pass:T.pass,ob_pass2:T.pass2};
-  if(bad.length){ OB.bad=bad.slice(); OB.err=(T.req||'')+' ' + bad.map(x=>LBL[x]||x).join(' · '); obRender(); return }
-  OB.bad=[];
-  if(!/^[0-9+\-\s]{8,16}$/.test(phone)){OB.err=T.badphone;mark('ob_phone');obRender();return}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){OB.err=T.bademail;mark('ob_email');obRender();return}
-  if(pass.length<6){OB.err=T.badpass;mark('ob_pass');obRender();return}
-  if(pass!==pass2){OB.err=T.badpass2;mark('ob_pass2');obRender();return}
+  if(!company)mark('ob_company',(lang==='ar'?'اكتب ':'Enter ')+T.company);
+  if(!person)mark('ob_person',(lang==='ar'?'اكتب ':'Enter ')+T.person);
+  if(!phone)mark('ob_phone',(lang==='ar'?'اكتب ':'Enter ')+T.phone);
+  if(!email)mark('ob_email',(lang==='ar'?'اكتب ':'Enter ')+T.email);
+  if(!pass)mark('ob_pass',(lang==='ar'?'اكتب ':'Enter ')+T.pass);
+  if(!pass2)mark('ob_pass2',(lang==='ar'?'اكتب ':'Enter ')+T.pass2);
+  if(phone&&!/^[0-9+\-\s]{8,16}$/.test(phone))mark('ob_phone',T.badphone);
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))mark('ob_email',T.bademail);
+  if(pass&&pass.length<6)mark('ob_pass',T.badpass);
+  if(pass&&pass2&&pass!==pass2)mark('ob_pass2',T.badpass2);
+  if(bad.length){
+    OB.bad=bad.slice(); OB.fmsg=fmsg;
+    /* الرسالة العامة للحالة اللي كلها فاضية بس — وبقت سطر واحد من غير ما
+       تكرر أسماء الحقول، لأن كل حقل بقى يقول غلطه تحته */
+    OB.err=allEmpty?(T.req||''):'';
+    obRender(); return
+  }
+  OB.bad=[]; OB.fmsg={};
+  /* نفس البريد على الجهاز = نشاط موجود بالفعل. قبل كده التسجيل التاني كان
+     بيكمّل لشاشة «نظامك جاهز» والجلسة فاضية — العميل واقف شايف إن كل حاجة
+     تمام وهو مش داخل. دلوقتي بنوقفه ونديله طريق الدخول بنفس الإيميل. */
+  const emNorm=String(email||'').trim().toLowerCase();
+  /* جهاز واحد = نشاط واحد. الإيميل مش متخزن في الدفتر، فالفحص مش على الإيميل
+     أصلاً: لو الجهاز عليه نشاط متسجل (setupDone) أو ملف شركة، التسجيل التاني
+     بيوقف هنا وبيوجّه للدخول. قبل كده كان بيكمّل لشاشة «نظامك جاهز» والجلسة
+     فاضية — العميل واقف شايف إن كل حاجة تمام وهو مش داخل. */
+  const deviceBook=(function(){try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=String(localStorage.key(i)); if(k.indexOf(TKEY)!==0)continue;
+      let b=null; try{b=JSON.parse(localStorage.getItem(k)||'null')}catch(e){continue}
+      if(b&&(b.setupDone||(b.license&&b.license.profile)))return b;
+      const pe=String((b&&b.license&&b.license.profile&&b.license.profile.email)||'').trim().toLowerCase();
+      if(pe&&pe===emNorm)return b;
+      const ue=((b&&b.users)||[]).map(u=>String((u&&u.email)||'').trim().toLowerCase());
+      if(ue.indexOf(emNorm)>=0)return b;
+    }
+  }catch(e){} return null})();
+  if(deviceBook){
+    OB.err=window.tr('فيه نشاط مسجّل على الجهاز ده — سجّل دخول بدل ما تعمل نشاط جديد',
+                    'There is already a business on this device - sign in instead of creating a new one');
+    OB.dupmail=emNorm; OB.step=2; obRender(); return
+  }
+  OB.dupmail='';
   const prof={company,person,phone,email,activity:v('ob_activity'),city:v('ob_city'),users:v('ob_users'),createdAt:new Date().toISOString(),lang};
   const btn=document.querySelector('#ob_go');if(btn){btn.disabled=true;btn.textContent='…'}
   /* a new activity is a new book: nothing from the previous one may follow it */
@@ -2672,14 +2755,41 @@ async function obSubmit(){
         try{ bindBookToAccount((j.user)||(j.session&&j.session.user)||{}) }catch(e){}
         await accAfterSignIn(true)
       }
-      else{OB.msg=T.checkmail}
-    }catch(e){OB.err=(e.status==422?'البريد مسجّل بالفعل — جرّب تسجيل الدخول':'تعذر إنشاء الحساب: '+e.message);obRender();return}
+      else{
+        /* اتسجل عند السيرفر بس الجلسة مش راجعة (تأكيد بريد مطلوب مثلًا):
+           من غير جلسة مفيش «نظامك جاهز» — بنقول له يسجّل دخول */
+        OB.err=T.dupemail; OB.dupmail=emNorm; OB.step=2; obRender(); return
+      }
+    }catch(e){
+      const st=+e.status||0, m=String(e.message||'');
+      OB.err=(st===422||st===409||/already|exist/i.test(m))?T.dupemail
+        :(st===429?'محاولات كثيرة في وقت قصير — استنى شوية وجرب تاني'
+        :(/fetch|network|Failed/i.test(m)?'مش قادر أوصل للسيرفر — اتأكد من الإنترنت وجرب تاني'
+        :('تعذر إنشاء الحساب: '+m)));
+      if(st===422||st===409||/already|exist/i.test(m))OB.dupmail=emNorm;
+      OB.step=2; obRender(); return
+    }
   }else{OB.msg=T.localnote}
   /* النشاط اتسجل خلاص: مفيش سبب إن boot() يرجّع شاشة التسجيل تاني. من غير
      السطر ده، أي حد بدأ التسجيل من شاشة الدخول (جهاز فيه نشاط قديم) كان
      بيفضل واقف على «نظامك جاهز» وزرار «ادخل النظام» مابيعملش حاجة. */
+  /* ممنوع «نظامك جاهز» من غير جلسة: الشاشة دي معناها إن النظام فتح */
+  if(!db.session){
+    OB.err=window.tr('مفيش جلسة بعد التسجيل — سجّل دخول.','No session after signup - please sign in.');
+    OB.dupmail=emNorm; OB.step=2; obRender(); return
+  }
   OB.force=false;
   OB.step=3;obRender();
+  /* الشاشة ممكن ترسم والجلسة تقع بعدها بلحظة (ربط الكتاب بالسحابة بيرجّع
+     كتاب تاني بجلسة فاضية). بنعيد الفحص بعد الرسم: أي مسار بياخد الجلسة،
+     العميل مش هيفضل شايل «نظامك جاهز» وهو مش داخل. */
+  setTimeout(()=>{try{
+    if(OB.step==3 && !(typeof db!=='undefined'&&db&&db.session)){
+      OB.step=2;
+      OB.err=window.tr('مفيش جلسة بعد التسجيل — سجّل دخول.','No session after signup - please sign in.');
+      OB.dupmail=emNorm; obRender();
+    }
+  }catch(e){}},700);
 }
 /* ---------- الجلسة ---------- */
 const SESS_KEY='tantawe_session';
@@ -3284,6 +3394,7 @@ function authRender(){
       '<div class="ob-field"><label>'+T('اسم المستخدم','Username')+'</label><input id="lu_name" value=""></div>'+
       '<div class="ob-field"><label>'+T('كلمة المرور','Password')+'</label><input id="lu_pass" type="password" autocomplete="current-password"></div>'+
       '<button class="btn" style="padding:12px" onclick="localSignIn()">'+T('دخول','Sign in')+'</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">'+T('نسيت كلمة المرور؟','Forgot your password?')+'</a></div>'+
       '<div class="ob-alt"><a onclick="authShow(\'signin\')">'+T('رجوع','Back')+'</a></div>'+env+'</div>';
   }else if(AUTH.view=='invite'){
     body='<div class="ob-form"><h2>كود الدعوة</h2><p class="sub">اكتب الكود اللي وصلك من الشركة، ونربط حسابك ببياناتها.</p>'+
@@ -3297,6 +3408,7 @@ function authRender(){
       (AUTH.msg?'<div class="ob-ok">'+esc(AUTH.msg)+'</div>':'')+
       '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
       '<button class="btn" style="padding:12px" onclick="authForgot()">ابعت اللينك</button>'+
+      (AUTH.err?'<button class="btn sec" style="padding:11px;margin-top:8px" onclick="authForgot()">جرّب تاني</button>':'')+
       '<div class="ob-alt"><a onclick="authShow(\'signin\')">رجوع لتسجيل الدخول</a></div>'+env+'</div>';
   }else if(AUTH.view=='newpass'){
     body='<div class="ob-form"><h2>كلمة مرور جديدة</h2><p class="sub">اختر كلمة مرور جديدة لحسابك.</p>'+
@@ -3307,11 +3419,15 @@ function authRender(){
   }else{
     body='<div class="ob-form"><h2>أهلاً بيك</h2><p class="sub">سجّل نشاطك في خطوتين، والتجربة 15 يوم بكل المميزات.</p>'+
       '<button class="btn" style="padding:12px" onclick="obStart()">سجّل نشاطك</button>'+
-      '<div class="ob-alt"><a onclick="authShow(\'signin\')">عندك حساب؟ سجّل الدخول</a></div>'+env+'</div>';
+      '<div class="ob-alt"><a onclick="authShow(\'signin\')">عندك حساب؟ سجّل الدخول</a></div>'+
+      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a></div>'+env+'</div>';
   }
   el.innerHTML=obBrand(lang,'')+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+body+'</div></div>';
 }
-function obStart(){OB.step=2;OB.err='';OB.force=true;obRender();boot()}
+/* رسالة خطأ دخول قديمة كانت بتفضل عالقة فوق فورم التسجيل الجديد
+   («اسم المستخدم أو كلمة المرور غير صحيحة») — العميل يبدأ حساب جديد
+   ويلاقي رسالة فشل مش بتاعته. بنفضّيها مع أول خطوة في التسجيل. */
+function obStart(){OB.step=2;OB.err='';OB.bad=[];OB.fmsg={};OB.force=true;try{AUTH.err='';AUTH.msg=''}catch(e){}obRender();boot()}
 async function authSignIn(){
   const e=(document.querySelector('#au_email')||{}).value||'',p=(document.querySelector('#au_pass')||{}).value||'';
   AUTH.email=e.trim();
