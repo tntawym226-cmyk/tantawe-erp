@@ -2551,7 +2551,11 @@ async function obSubmit(){
         /* صاحب النشاط الجديد = المستخدم اللي لسه اتسجل. بنحفظه من الرد نفسه
            (مش من الجلسة، لأنها ممكن تكون بلا user) قبل أي سحب أو إحلال للكتاب. */
         const nu=(j.user&&j.user.id)||(j.session&&j.session.user&&j.session.user.id)||'';
-        if(nu){ try{window.__newOwnerUid=nu}catch(e){}; db.ownerUserId=nu; db.session='admin'; db.setupDone=true; save() }
+        if(nu){ try{window.__newOwnerUid=nu}catch(e){}
+          /* الدفتر بيتحفظ بمفتاح المستخدم نفسه (u:<id>) — ده المفتاح اللي
+             boot() بيدوّر بيه. بمفتاح عشوائي كان boot() مابيلاقيهوش فيمسح
+             الجلسة ويروح لشاشة الدخول تحت «بنجهّز نظامك…». */
+          db.tenantKey='u:'+nu; db.ownerUserId=nu; db.session='admin'; db.setupDone=true; save() }
         sessSet(sessFrom(j));await accAfterSignIn(true)
       }
       else{OB.msg=T.checkmail}
