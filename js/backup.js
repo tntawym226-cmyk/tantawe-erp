@@ -110,14 +110,18 @@ async function snapRestore(key){
     if(!d||typeof d!=='object')throw new Error('bad');
     /* keep the account and session we are in: only the books come back */
     const keepLic=db&&db.license, keepSess=db&&db.session;
+    const prev=db;
     const base=seed();
     db=Object.assign({},base,d,{settings:Object.assign({},base.settings,d.settings||{}),session:keepSess||'admin'});
+    /* القفل ياخد الأشد، وأي سنة مقفولة على الجهاز تفضل مقفولة */
+    let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
     if(keepLic&&db.license){db.license=Object.assign({},db.license,{account:keepLic.account,start:keepLic.start,trialDays:keepLic.trialDays,syncAt:keepLic.syncAt})}
     try{save()}catch(e){}
     if(typeof log==='function')log(T('استعادة نسخة احتياطية ','Restored a backup ')+rec.day);
     try{save()}catch(e){}
     if(typeof cloudReady==='function'&&cloudReady()&&typeof cloudPush==='function'){cloudPush().catch(()=>{})}
     toast(T('رجعت بيانات ','Restored the books of ')+rec.day,'ok');
+    try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
     render();
     return true;
   }catch(e){toast(T('النسخة تالفة','That snapshot cannot be read'),'bad');return false}

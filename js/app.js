@@ -1489,6 +1489,8 @@ function doImport(data){
   const prev=db;
   const wanted=(data.docs||[]).length;
   db={...seed(),...data};
+  /* الإقفال مش جزء من النسخة اللي بترجع: الأشد بيفضل، والفتح فعل متعمد */
+  let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
   try{save()}catch(e){}
   /* التأكيد من التخزين نفسه: لو save() رفضت (دفتر حساب تاني) مفيش حاجة اتكتبت */
   let stored=null; try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
@@ -1500,6 +1502,10 @@ function doImport(data){
     const fileMail=String((((data.license||{}).profile||{}).email)||'').toLowerCase();
     if(sessMail&&fileMail&&sessMail!==fileMail){
       toast(T('الملف ده بتاع حساب تاني — سجّل دخول بالحساب صاحبه الأول.','This file belongs to another account - sign in with the account that owns it first.'),'bad');
+    }else if(typeof DEMO!=='undefined'&&DEMO){
+      /* في التجربة مفيش حفظ، فالاستيراد ما بيلزقش — نقول السبب بدل «ماتمّش» */
+      toast(T('الاستيراد بيشتغل على نشاطك الحقيقي، مش في التجربة. اعمل حساب وابدأ نشاطك، وبعدها استورد الملف.',
+              'Importing works on your real business, not in the demo. Create an account, then import the file.'),'warn');
     }else{
       toast(T('الاستيراد ماتمّش — البيانات زي ما هي','The import did not happen - your data is unchanged'),'bad');
     }
@@ -1507,6 +1513,7 @@ function doImport(data){
   }
   boot();
   toast(T('تم الاستيراد: ','Imported: ')+wanted+' '+T('مستند','documents'),'ok');
+  try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
   /* النسخة المصدرة مفيهاش كلمات سر (عن قصد)، فاللي بيستورد لازم يعيّنها */
   const noPw=(db.users||[]).filter(u=>!u.passHash).length;
   if(noPw){
@@ -1519,7 +1526,10 @@ function doImport(data){
   }
   return true;
 }
-function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){db=seed();db.session='admin';db.__allowWipe=true;save();delete db.__allowWipe;boot()}}
+function resetAll(){if(confirm('سيتم حذف كل البيانات. متابعة؟')){const prev=db;db=seed();db.session='admin';
+  /* حتى التصفير مابيفتحش فترة مقفولة: الإقفال قرار محاسبي، مش بيانات */
+  try{ if(typeof periodCarryOver==='function')periodCarryOver(prev) }catch(e){}
+  db.__allowWipe=true;save();delete db.__allowWipe;boot()}}
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
 function plainDocHtml(title,body){
@@ -2949,10 +2959,13 @@ async function cloudRestoreNow(){
       T('هيتم استبدال بيانات الجهاز بالنسخة اللي على حسابك. نسخة الجهاز هتتحفظ قبل الاستبدال.','The device data will be replaced by the copy on your account. The device copy is saved first.'),
       ()=>{
         try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
+        const prev=db;
         const base=seed();
         db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
         db.schema=Math.max(+db.schema||0,3);
+        let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
         save();boot();
+        try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
         toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
       },T('استعادة','Restore'),'danger');
   }catch(e){toast(T('تعذر الاستعادة: ','Restore failed: ')+e.message,'bad')}

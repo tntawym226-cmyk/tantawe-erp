@@ -4,6 +4,40 @@
    confirming, cancelling, deleting, saving a draft, and settlements.
    Everything that is blocked is written to the audit trail as an attempt. */
 
+/* ---------- حماية الإقفال عند أي استبدال للدفتر ----------
+   الفترة المقفولة هي اللي بتخلّي الدفاتر قابلة للاعتماد، فمفيش مسار (استيراد
+   ملف، استعادة نسخة يومية، سحب من السحابة، تصفير) يفتحها كأثر جانبي.
+   القاعدة: القفل = الأشد من (الجهاز، الجاي)، وأي سنة مالية مقفولة على الجهاز
+   تفضل مقفولة. الفتح فعل متعمد من شاشة الفترات أو شاشة إقفال السنة. */
+function periodCarryOver(prev){
+  const out={lock:'',years:[],kept:false};
+  try{
+    if(!prev||!db)return out;
+    const a=String(((prev.settings||{}).lockUntil)||'').slice(0,10);
+    const b=String(((db.settings||{}).lockUntil)||'').slice(0,10);
+    const keep=(a&&(!b||a>b))?a:b;
+    if(keep&&keep!==b){ db.settings=db.settings||{}; db.settings.lockUntil=keep; out.kept=true }
+    out.lock=keep;
+    const prevClosed=(prev.fiscalYears||[]).filter(f=>f&&String(f.st||'')===YC_ST_CLOSED);
+    if(prevClosed.length){
+      if(!Array.isArray(db.fiscalYears))db.fiscalYears=[];
+      prevClosed.forEach(pc=>{
+        const same=db.fiscalYears.find(f=>f&&String(f.name||'')===String(pc.name||'')&&String(f.from||'').slice(0,10)===String(pc.from||'').slice(0,10));
+        if(same){ if(String(same.st||'')!==YC_ST_CLOSED){ same.st=YC_ST_CLOSED; out.kept=true; out.years.push(String(pc.name||'')) } }
+        else { db.fiscalYears.push(JSON.parse(JSON.stringify(pc))); out.kept=true; out.years.push(String(pc.name||'')) }
+      });
+    }
+  }catch(e){}
+  return out;
+}
+function periodCarryNote(r){
+  if(!r||!r.kept)return;
+  const bits=[];
+  if(r.lock)bits.push(T('الفترة مقفولة لحد ','The period stays closed through ')+fmtDate(r.lock));
+  if(r.years&&r.years.length)bits.push(T('السنة المالية مقفولة: ','Fiscal year stays closed: ')+r.years.join('، '));
+  const msg=bits.join(' · ')+T(' — فضلت زي ما كانت. فتحها فعل متعمد من شاشة الفترات.',' - kept exactly as it was. Reopening is a deliberate action from the periods screen.');
+  try{ toast(msg,'warn',{label:T('الفترات المالية','Fiscal periods'),fn:()=>{try{go('acc','periods')}catch(e){}}}) }catch(e){}
+}
 function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
 function periodLocked(dt){const L=lockUntil();return !!(L&&dt&&String(dt).slice(0,10)<=L)}
 function periodGuard(dt,what){
@@ -116,11 +150,17 @@ function periodReopen(){
           'bad',{label:T('إقفال السنة','Year close'),fn:()=>{try{go('acc','cl')}catch(e){}}});
     return;
   }
-  db.settings.lockUntil='';
-  audit('setting','periods',T('فتح الفترة','Reopened the period'),[{k:'lockUntil',from:L,to:''}]);
-  save();
-  toast(T('تم فتح الفترة، أي تاريخ بقى مسموح','Period reopened, any date is allowed again'),'warn');
-  render();
+  /* فتح فترة مقفولة مش زرار عادي: لازم تحذير مكتوب وقرار */
+  confirmDialog(T('فتح فترة مقفولة','Reopen a closed period'),
+    T('فتح فترة مقفولة بيسمح بترحيل قيود في تاريخ اتقفل. ده بيمسح أثر الإقفال — تكمّل؟',
+      'Reopening a closed period allows posting entries dated inside it. This erases the effect of the close - continue?'),
+    ()=>{
+      db.settings.lockUntil='';
+      audit('setting','periods',T('فتح الفترة','Reopened the period'),[{k:'lockUntil',from:L,to:''}]);
+      save();
+      toast(T('تم فتح الفترة، أي تاريخ بقى مسموح','Period reopened, any date is allowed again'),'warn');
+      render();
+    }, T('افتح الفترة','Reopen'), 'danger');
 }
 function periodsView(B,tb){
   const L=lockUntil();

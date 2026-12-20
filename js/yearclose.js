@@ -198,6 +198,18 @@ function ycReopen(yr){
   if(!fy||fy.st!==YC_ST_CLOSED){toast(T('السنة مش مقفولة','The year is not closed'),'warn');return false}
   const je=(db.journals||[]).find(j=>j.ref===ycRef(yr));
   if(!je){toast(T('مفيش قيد إقفال للسنة دي — مفيش حاجة تتعكس','No closing entry found for this year'),'bad');return false}
+  /* فتح سنة مقفولة بيمسح أثر الإقفال وبيعمل قيد عكسي: لازم تحذير مكتوب */
+  confirmDialog(T('فتح سنة مالية مقفولة','Reopen a closed fiscal year'),
+    T('فتح سنة مقفولة بيعمل قيد عكسي للإقفال ويسمح بترحيل قيود في تاريخ اتقفل. ده بيمسح أثر الإقفال — تكمّل؟',
+      'Reopening a closed year posts a reversing entry and allows entries dated inside it. This erases the effect of the close - continue?'),
+    ()=>ycReopenDo(yr), T('افتح السنة','Reopen'), 'danger');
+  return true;
+}
+function ycReopenDo(yr){
+  const fy=ycFyByName(yr);
+  if(!fy||fy.st!==YC_ST_CLOSED)return false;
+  const je=(db.journals||[]).find(j=>j.ref===ycRef(yr));
+  if(!je){toast(T('مفيش قيد إقفال للسنة دي — مفيش حاجة تتعكس','No closing entry found for this year'),'bad');return false}
   const L=lockUntil();
   if(L&&L>=String(fy.to).slice(0,10)){db.settings.lockUntil='';}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
   const rev=je.lines.map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
