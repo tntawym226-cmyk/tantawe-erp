@@ -47,7 +47,9 @@ function etaSeller(){
     name:String(s.name||prof.company||'').trim(),
     activityCode:String(e.activityCode||'').trim(),
     branchId:String(e.branchId||'0').trim(),
-    address:{country:'EG', governate:String(e.governate||'').trim(),
+    /* branchId جوه address — الحقل ده إجباري للبائع من نوع B في invoice v1.0،
+       وكان بيتحسب في الكائن وبعدين يضيع وقت بناء المستند */
+    address:{branchId:String(e.branchId||'0').trim(),country:'EG', governate:String(e.governate||'').trim(),
       regionCity:String(e.regionCity||'').trim(),
       street:String(e.street||s.addr||'').trim(),
       buildingNumber:String(e.buildingNumber||'').trim()}
@@ -207,7 +209,9 @@ function etaJson(doc){
         unitType:etaUnitCode(it.etaUnit)||'',
         quantity:qty,
         unitValue:{currencySold:'EGP',amountEGP:price},
-        salesTotal:+gross.toFixed(5), discount:{amount:+discAmt.toFixed(5)},
+        salesTotal:+gross.toFixed(5),
+        /* الخصم اختياري: سطر بخصم صفر مايتكتبش */
+        ...(discAmt>0?{discount:{rate:disc,amount:+discAmt.toFixed(5)}}:{}),
         netTotal:+net.toFixed(5), itemsDiscount:0, totalTaxableFees:0, valueDifference:0,
         taxableItems:l.tax?[{taxType:'T1',amount:+taxAmt.toFixed(5),rate:vat}]:[],
         total:+(net+taxAmt).toFixed(5)
