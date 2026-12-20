@@ -134,6 +134,9 @@ function licPanel(){
       <div class="lic-kv"><small>${T('معرّف الحساب','Account ID')}</small><b class="mono" dir="ltr">${esc(a.id||'—')}</b>
         <button class="btn sec sm" onclick="licCopyId()">${T('انسخ','Copy')}</button></div>
       <div class="lic-kv"><small>${T('صاحب الحساب','Account owner')}</small><b>${esc(a.owner||'—')}</b></div>
+      <div class="lic-kv"><small>${T('كود الجهاز (ابعته لصاحب النظام)','Device code (send this to the owner)')}</small>
+        <b class="mono" dir="ltr">${esc((licState()||{}).device||'—')}</b>
+        <button class="btn sec sm" onclick="licCopyDevice()">${T('انسخ','Copy')}</button></div>
       <div class="lic-kv"><small>${T('الحالة','Status')}</small><b>${s.paid?badge(T('مفعّل','Active'),'ok'):(s.days>0?badge(T('تجربة — ','Trial — ')+s.days+' '+T('يوم','days'),'warn'):badge(T('التجربة خلصت','Trial ended'),'bad'))}</b></div>
       <div class="lic-kv"><small>${s.paid?T('الاشتراك لحد','Paid until'):T('التجربة لحد','Trial ends')}</small><b>${esc(exp)}</b></div>
       ${s.paid?'':`<div class="lic-kv"><small>${T('بداية التجربة','Trial started')}</small><b>${esc((typeof fmtDate==='function')?fmtDate(String(s.startedAt).slice(0,10)):s.startedAt)} · ${TRIAL_LIC_DAYS} ${T('يوم','days')}</b></div>`}
@@ -153,8 +156,8 @@ function licPanel(){
            <button class="btn" onclick="licActivate(document.getElementById('lic_key').value)">${T('تفعيل','Activate')}</button>
          </div>
          <div class="mtbl-hint" style="margin-top:6px;line-height:1.8">
-           ${T('محتاج كود؟ كلّم صاحب النظام وابعت إثبات التحويل من شاشة «الاشتراك والدفع»، وهيوصلك كود التفعيل. الكود بيحدد الخطة وتاريخ الانتهاء، ومربوط بحسابك.',
-               'Need a key? Contact the system owner and send your transfer proof from the subscription screen; you will get an activation key. The key carries the plan and the end date and is tied to your account.')}
+           ${T('محتاج كود؟ ابعت لصاحب النظام كود الجهاز اللي فوق مع إثبات التحويل، وهيوصلك كود التفعيل. الكود بيحدد الخطة وتاريخ الانتهاء، ومربوط بالجهاز ده.',
+               'Need a key? Send the owner the device code above with your transfer proof and you will get an activation key. The key carries the plan and the end date and is tied to this device.')}
          </div>`}
   </div>`;
 }
@@ -225,6 +228,18 @@ async function licGateActivate(){
     return r;
   };
 })();
+
+/* كود الجهاز: الكود بيتولد مربوط بالجهاز، فلو العميل غيّر جهازه ده اللي بيبعته
+   عشان ياخد كود إعادة تفعيل — من غيره يفضل واقف ومش عارف يبعت إيه */
+function licCopyDevice(){
+  try{
+    const dev=((typeof licState==='function'&&licState())||{}).device||'';
+    if(!dev){toast(T('كود الجهاز لسه مبيتحسبش — استنى لحظة','The device code is not ready yet - one moment'),'bad');return}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(dev)}
+    else{const t=document.createElement('textarea');t.value=dev;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+    toast(T('اتنسخ كود الجهاز','Device code copied'),'ok');
+  }catch(e){toast(T('مش قادر أنسخ — اكتبه بإيدك','Could not copy - type it manually'),'bad')}
+}
 
 /* نسخ معرّف الحساب — ده اللي العميل بيبعته لصاحب النظام عشان يستلم الكود */
 function licCopyId(){

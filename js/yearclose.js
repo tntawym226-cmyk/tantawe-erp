@@ -1,21 +1,3 @@
-function ycBlockers(p){
-  const out=[];
-  if(!p)return [{k:'nofy',label:T('مفيش سنة مالية مفتوحة','No open fiscal year'),fix:null}];
-  /* الترتيب هو ترتيب الشغل: المسودات الأول، بعدها قفل الفترات، بعدها الإقفال */
-  const d=ycDrafts();
-  if(d.length)out.push({k:'drafts',
-    label:T('١) فيه '+d.length+' مستند لسه مسودة — اقفلهم أو امسحهم الأول','1) There are '+d.length+' draft document(s) - post or delete them first'),
-    fix:'showDrafts'});
-  const L=lockUntil();
-  if(!L||L<p.to)out.push({k:'periods',
-    label:T('٢) الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
-            '2) Periods are not closed through '+fmtDate(p.to)+' (closed until '+(L?fmtDate(L):'—')+')'),
-    fix:'closePeriods'});
-  if(!ycRetainedOptions().length)out.push({k:'retained',
-    label:T('مفيش أي حساب حقوق ملكية فرعي يتقفل عليه الصافي','There is no leaf equity account to close the net into'),
-    fix:'openAccMap'});
-  return out;
-}
 /* ============================================================
    إقفال السنة المالية وترحيل الأرباح
    ------------------------------------------------------------
@@ -82,15 +64,17 @@ function ycRetainedOptions(){
 function ycBlockers(p){
   const out=[];
   if(!p)return [{k:'nofy',label:T('مفيش سنة مالية مفتوحة','No open fiscal year'),fix:null}];
-  const L=lockUntil();
-  if(!L||L<p.to)out.push({k:'periods',
-    label:T('الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
-            'Periods are not closed through '+fmtDate(p.to)+' (closed through '+(L?fmtDate(L):'—')+')'),
-    fix:'closePeriods'});
+  /* الترتيب هو ترتيب الشغل: المسودات الأول، بعدها قفل الفترات، بعدها الإقفال.
+     عرضهم بالعكس كان بيوجّه المستخدم يقفل الفترات الأول فيتزنق. */
   const d=ycDrafts();
   if(d.length)out.push({k:'drafts',
-    label:T('فيه '+d.length+' مستند لسه مسودة، أرقامه ممكن تتغير بعد الإقفال','There are '+d.length+' draft document(s) whose numbers can still change after the close'),
+    label:T('١) فيه '+d.length+' مستند لسه مسودة — اقفلهم أو امسحهم الأول','1) There are '+d.length+' draft document(s) - post or delete them first'),
     fix:'showDrafts'});
+  const L=lockUntil();
+  if(!L||L<p.to)out.push({k:'periods',
+    label:T('٢) الفترات المالية مش مقفولة لحد '+fmtDate(p.to)+' (مقفولة لحد '+(L?fmtDate(L):'—')+')',
+            '2) Periods are not closed through '+fmtDate(p.to)+' (closed through '+(L?fmtDate(L):'—')+')'),
+    fix:'closePeriods'});
   if(!ycRetainedOptions().length)out.push({k:'retained',
     label:T('مفيش أي حساب حقوق ملكية فرعي يتقفل عليه الصافي','There is no leaf equity account to close the net into'),
     fix:'openAccMap'});
@@ -226,6 +210,7 @@ function closingView(B){
   /* في الديمو: المسودات اللي مستنية اعتماد أو حد ائتمان بتقفل الطريق،
      فبتتشال أول ما الشاشة تتفتح — مش على الإنشاء بس */
   try{ if(typeof DEMO!=='undefined'&&DEMO&&typeof demoDropBlockingDrafts==='function')demoDropBlockingDrafts() }catch(e){}
+  try{ setTimeout(()=>{try{lockedDraftsWarn()}catch(e){}},400) }catch(e){}
   const p=ycPlan();
   const blk=ycBlockers(p);
   const retained=ycRetained();
@@ -333,6 +318,65 @@ function ycLockPeriods(){
   save();render();
   toast(T('الفترات اتقفلت لحد '+fmtDate(p.to),'Periods locked through '+fmtDate(p.to)),'ok');
 }
+/* مسودات جوّه فترة مقفولة = طريق مسدود: مش هتقدر تتأكد (الفترة مقفولة) ومش
+   هتقدر تتحل. الشاشات بتمنع الوصول للحالة دي، لكن نسخة احتياطية قديمة ممكن
+   ترجّعها — فنقولها بصراحة، وندي طريق للخروج. */
+function draftsInLockedPeriod(){
+  try{
+    const L=(typeof lockUntil==='function')?lockUntil():'';
+    if(!L)return [];
+    return (db.docs||[]).filter(d=>d&&d.status==='draft'&&String(d.date||'').slice(0,10)<=String(L).slice(0,10));
+  }catch(e){return []}
+}
+function openPeriodForDrafts(){
+  const d=draftsInLockedPeriod();
+  if(!d.length)return;
+  const earliest=d.map(x=>String(x.date||'').slice(0,10)).sort()[0];
+  const back=new Date(new Date(earliest+'T00:00:00').getTime()-86400000).toISOString().slice(0,10);
+  db.settings=db.settings||{};
+  db.settings.lockUntil=back;
+  try{audit('setting','periods',T('فتح الفترة لمسودات قديمة','Period opened for old drafts'),[{k:'lockUntil',from:'',to:back}])}catch(e){}
+  try{save()}catch(e){}
+  try{closeModal()}catch(e){}
+  render();
+  toast(T('الفترة اتفتحت لحد '+fmtDate(back)+' — اقفل أو امسح المسودات وبعدين اقفلها تاني','Period opened through '+fmtDate(back)+' - post or delete the drafts, then lock it again'),'ok');
+}
+function lockedDraftsWarn(){
+  const d=draftsInLockedPeriod();
+  if(!d.length)return false;
+  if(document.getElementById('lockedDraftsWarn'))return true;
+  if(typeof openModal!=='function')return false;
+  const L=(typeof lockUntil==='function')?lockUntil():'';
+  openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      <div id="lockedDraftsWarn">
+      ${T('فيه ','There are ')}<b>${d.length}</b> ${T('مستند مسودة بتاريخ جوّه فترة مقفولة (لحد ','draft document(s) dated inside a closed period (through ')}<b>${esc2(fmtDate(L))}</b>).<br>
+      ${T('المسودات دي مش هتقدر تتأكدها لأن الفترة مقفولة. اقفلهم أو امسحهم، أو افتح الفترة مؤقتًا لحد ما تحلّهم.','These drafts cannot be posted because the period is closed. Post or delete them, or open the period temporarily until they are settled.')}
+      <div style="margin-top:8px;color:var(--muted);font-size:12px">${d.slice(0,6).map(x=>esc2(x.no||x.id)).join('، ')}</div>
+      </div></div>`,{title:T('مسودات في فترة مقفولة','Drafts in a closed period'),width:600,
+      footer:`<button class="btn sec" onclick="closeModal();ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>
+              <button class="btn" onclick="openPeriodForDrafts()">${T('افتح الفترة لحد ما أحلّهم','Open the period until they are settled')}</button>`});
+  return true;
+}
+/* الاستيراد والاستعادة ممكن يرجّعوا الحالة دي — بنفحص بعدهم.
+   الملف ده بيحمّل قبل backup.js، فبنلفّ الدالة بعد ما كل الملفات تحمّل. */
+(function(){
+  const arm=()=>{
+    try{
+      if(typeof snapRestore!=='function')return;
+      if(snapRestore.__draftsGuard)return;
+      const __sr=snapRestore;
+      const w=async function(){
+        const r=await __sr.apply(this,arguments);
+        try{ setTimeout(()=>{try{lockedDraftsWarn()}catch(e){}},700) }catch(e){}
+        return r;
+      };
+      w.__draftsGuard=1;
+      snapRestore=w;
+    }catch(e){}
+  };
+  setTimeout(arm,0); setTimeout(arm,1200); setTimeout(arm,3000);
+})();
+
 function ycShowDrafts(){
   const d=ycDrafts();
   openModal(`
