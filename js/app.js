@@ -1494,6 +1494,18 @@ function doImport(data){
   db={...seed(),...data};
   /* الإقفال مش جزء من النسخة اللي بترجع: الأشد بيفضل، والفتح فعل متعمد */
   let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
+  /* الدفتر المستورد بيخص الحساب اللي استورده: importBk رفض أي ملف لحساب تاني،
+     فهنا بنختمه بالحساب الحالي. من غير السطور دي save() بترفض بصمت
+     (ownerUserId قديم أو إيميل مختلف) والاستيراد يقول «ماتمّش» من غير سبب. */
+  try{
+    const su=(typeof sessGet==='function')?sessGet():null;
+    const suid=(su&&su.user&&su.user.id)||'';
+    const semail=String((su&&su.user&&su.user.email)||'').trim();
+    if(suid){ db.ownerUserId=suid;
+      db.license=db.license||{}; db.license.profile=db.license.profile||{};
+      if(semail)db.license.profile.email=semail;
+    }
+  }catch(e){}
   try{save()}catch(e){}
   /* التأكيد من التخزين نفسه: لو save() رفضت (دفتر حساب تاني) مفيش حاجة اتكتبت */
   let stored=null; try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
