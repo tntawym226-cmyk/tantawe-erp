@@ -383,7 +383,7 @@ const MODS=[
  {id:'coa',title:'شجرة الحسابات',icon:'🌳',custom:coaView},
  X('je','القيود اليومية','📒','journals',[d('dt','التاريخ'),r('dr','الحساب المدين',CO),r('cr','الحساب الدائن',CO),r('cc','مركز التكلفة','costCenters.name'),n('amt','المبلغ'),t('desc','البيان')],{pf:'docPrefix'}),
  X('ev','سندات الصرف (المصروفات)','💸','expVouchers',[d('dt','التاريخ'),r('expType','نوع المصروف',EXT),{k:'acc',l:'الحساب (من شجرة الحسابات)',t:'r',o:'coa.name',types:['مصروفات'],not:/تكلفة|فروق جرد/,req:1},r('chan','الخزينة / البنك المصروف منه',CH),{k:'amt',l:'المبلغ المصروف',t:'n',money:1},t('desc','البيان / السبب')],{num:1,pf:'docPrefix'}),
- X('rv','سندات القبض (الإيرادات)','💰','revVouchers',[d('dt','التاريخ'),r('revType','نوع الإيراد',RVT),{k:'acc',l:'الحساب (من شجرة الحسابات)',t:'r',o:'coa.name',types:['إيرادات'],req:1},r('chan','الخزينة / البنك المودع فيه',CH),{k:'amt',l:'المبلغ المحصل',t:'n',money:1},t('desc','البيان / المصدر')],{num:1,pf:'docPrefix'}),
+ X('rv','سندات القبض (الإيرادات)','💰','revVouchers',[d('dt','التاريخ'),r('revType','نوع الإيراد',RVT),{k:'acc',l:'الحساب (من شجرة الحسابات)',t:'r',o:'coa.name',types:['إيرادات'],req:1},r('chan','الخزينة / البنك المودع فيه',CH),{k:'amt',l:'المبلغ المحصل',t:'n',money:1},n('vatRate','نسبة الضريبة %',0),n('vat','قيمة الضريبة',0),t('desc','البيان / المصدر')],{num:1,pf:'docPrefix'}),
  /* الرصيد مش خانة كتابة: كتابة رقم في الخانة كانت بتحرّك الخزينة من غير قيد، فالدفاتر مابقتش كاملة. الرصيد بيتحسب من القيود، والرصيد الافتتاحي ليه زرار بيرحّل قيد */
  X('ch','الخزائن والبنوك','🏦','channels',[t('name','الاسم'),s('type','النوع',['خزينة','بنك']),{k:'acc',l:'الحساب في الدليل',t:'r',o:'coa.name',types:['أصول']},t('accNo','رقم الحساب / IBAN')]),
  X('tr','التحويلات المالية','🔁','transfers',[r('from','من',CH),r('to','إلى',CH),d('dt','التاريخ'),n('amt','المبلغ')]),
@@ -788,14 +788,35 @@ const H={
    jr('سند صرف مصروف: '+(r.expType||''),acc,r.chan||accNeed('cash'),r.amt,r.id||r.no,r.dt);
  },
  revVouchers:r=>{
-   chan(r.chan,r.amt);
    const rt=(db.revenueTypes||[]).find(x=>x.name==r.revType);
    /* الحساب المربوط بنوع الإيراد هو المرجع الأول. قبل كده كان r.acc (اللي
       بيتحط افتراضيًا «إيرادات المبيعات») بيسبق الحساب المربوط، فكل سندات
       الإيراد كانت بتترحّل على 4101 وأي تقرير بالحساب يطلع غلط. */
    const acc=(rt&&rt.acc)||r.acc||'';
    if(!acc)throw new Error('نوع الإيراد «'+(r.revType||'')+'» مش مربوط بحساب — اربطه من الإعدادات › أنواع الإيرادات والإيراد');
-   jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt,r.id||r.no,r.dt);
+   /* ضريبة القيمة المضافة على الإيراد الخدمي: الشركة المسجلة لازم تسجّلها.
+      الصفر مسموح (شركة غير مسجلة)، والنسبة افتراضيًا 14% لو الكاتب كتب
+      نسبة وساب المبلغ. الخزينة بتتقيد بالإجمالي، والإيراد بالصافي،
+      والضريبة على 2102. */
+   const net=Math.round((+r.amt||0)*100)/100;
+   let vat=Math.round((+r.vat||0)*100)/100;
+   const rate=+r.vatRate||0;
+   if(!vat&&rate>0)vat=Math.round(net*rate)/100;
+   const total=Math.round((net+vat)*100)/100;
+   const vatAcc=(db.coa||[]).find(a=>String(a.code||'')==='2102');
+   const vatName=vatAcc?vatAcc.name:'ضريبة القيمة المضافة';
+   /* الخزينة بتتحرك بالإجمالي (صافي + ضريبة)، زي القيد بالظبط */
+   chan(r.chan,total);
+   if(vat>0&&typeof postJE==='function'){
+     const ok=postJE(String(r.dt||'').slice(0,10)||today(),r.id||r.no||'',T('سند قبض إيراد: ','Revenue receipt: ')+(r.revType||''),[
+       {acc:r.chan||accNeed('cash'),dr:total,cr:0,desc:''},
+       {acc:acc,dr:0,cr:net,desc:''},
+       {acc:vatName,dr:0,cr:vat,desc:T('ضريبة القيمة المضافة','VAT')}]);
+     /* القيد اترفض (فترة مقفولة) → السند مايتحفظش: مستند بلا قيد أسوأ من رفض */
+     if(!ok)return false;
+   }else{
+     jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,total,r.id||r.no,r.dt);
+   }
  },
  salesInvoices:(r,tb)=>{
    if(S().creditCheck&&r.pay=='آجل'){

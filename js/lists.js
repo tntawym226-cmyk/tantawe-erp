@@ -506,7 +506,14 @@ function saveRecordForm(tbId,index){
     const ch=(db.channels||[]).find(c=>c.name===chName);
     if(ch&&amt>0&&amt>(+ch.balance||0)+0.005){
       const msg=T('الخزينة «','Cash account "')+chName+T('» فيها ','" has ')+money2(+ch.balance||0)+T(' والمبلغ المطلوب ',' and the amount is ')+money2(amt);
-      if(!S().allowNeg){toast(msg+T(' — الرصيد مش كفاية. الإعداد «السماح بالرصيد السالب» مقفول.',' - not enough balance. "Allow negative balance" is off.'),'bad');return}
+      if(!S().allowNeg){
+        /* الرسالة جنب خانة المبلغ كمان، مش توست بس: العميل بيدوس «حفظ»
+           عشر مرات والرسالة في آخر الشاشة تحت عينه — فيحسب البرنامج معلّق. */
+        const why=T('الرصيد المتاح في الخزينة ','Available in the cash account ')+money2(+ch.balance||0)+T(' — المبلغ أكبر من المتاح',' - the amount is more than what is available');
+        fieldError(document.getElementById('rf_amt'),why);
+        toast(msg+T(' — الرصيد مش كفاية. الإعداد «السماح بالرصيد السالب» مقفول.',' - not enough balance. "Allow negative balance" is off.'),'bad');
+        return
+      }
       if(!confirm(msg+T('\nالرصيد هيبقى سالب. تكمل؟','\nThe balance will go negative. Continue?')))return;
     }
   }
