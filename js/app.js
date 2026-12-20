@@ -9,9 +9,12 @@ function booksForUser(uid,email){
        ownerUserId غلط بيقول إنه بتاعنا. ودفتر مالوش إيميل بيتعرف بالمالك. */
     /* الفلترة بالإيميل بتستبعد بس الدفتر اللي إيميله **موجود ومختلف**.
        دفتر مالوش إيميل (نسخة قديمة) يفضل مؤهّل — وإلا الفاضي الجديد يكسب. */
+    /* قاعدة العزل: دفتر بيتفتح لحساب بس لو مختوم بصاحبه (ownerUserId) أو
+       مالوش صاحب وإيميله هو إيميل الحساب. ممنوع أي دفتر تاني — «مفيش بيانات»
+       أحسن من «بيانات حد تاني» على جهاز مشترك. */
     let mine=false;
-    if(bem) mine = !!mail && (bem===mail);
-    else mine = (!owner || !uid || owner===uid);   /* مالوش إيميل: مؤهّل إلا لو مختوم لحساب تاني */
+    if(owner) mine = !!uid && owner===String(uid);
+    else mine = !!mail && !!bem && bem===mail;
     if(!mine)continue;
     const cnt=dbCounts(b);
     out.push({key:tk,book:b,
