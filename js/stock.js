@@ -39,8 +39,14 @@ function postJE(dt,ref,desc,lines,doc,opts){
     /* الخزينة ليها حساب في الدليل: القيد عليه، مش على حساب جديد باسم الخزينة
        (كان بيعمل حساب موازي 9024 لكل خزينة ويفرّق الأرصدة) */
     try{ if(typeof channelAcc==='function'){const m=channelAcc(l.acc); if(m)l.acc=m} }catch(e){}
+    /* ممنوع اختراع حساب: كان أي اسم مش في الدليل بيتعمل له حساب بكود 9xxx،
+       فالقيد على خزينة اتحذفت (أو اسم غلط) بيخلق صف «شبح» في الدليل يظهر في
+       الميزان بكود مخترع. القيد بيترفض ويقول اسم الحساب الناقص. */
     if(!(db.coa||[]).some(x=>x.name===l.acc)){
-      if(typeof ensureAcc==='function'&&typeof inferAccType==='function')ensureAcc(l.acc,inferAccType(l.acc),inferAccParent(l.acc),'');
+      const why=T('الحساب «','Account «')+l.acc+T('» مش في دليل الحسابات — القيد اترفض. اعمل الحساب أو صلّح الاسم.','» is not in the chart of accounts — the entry was refused. Create the account or fix the name.');
+      if(typeof fieldError==='function')fieldError(null,why);
+      if(typeof toast==='function')toast(why,'bad');
+      throw new Error(why);
     }
   });
   const entry={id:'JE-'+((db.journals||[]).length+1),dt,ref,desc,lines:kept};
