@@ -22,6 +22,27 @@ function licCore(){ return (typeof window!=='undefined'&&window.TANTAWE_LIC)||nu
    تجربة حد. */
 function licDemo(){ return (typeof DEMO!=='undefined')&&!!DEMO }
 
+/* ---------- حارس البناء ----------
+   المفتاح العام جوّه lic-core.js. لو المتصفح رجّع نسخة قديمة من الملف ده
+   (كاش) والمفتاح اتغيّر، البرنامج هيشتغل بالمدقّق القديم ويقبل أكواد
+   المفتاح القديم. عشان كده بنقارن رقم البناء اللي على سكربتات الترخيص
+   برقم البناء اللي على الصفحة (window.BUILD). مختلفين = مفيش ترخيص،
+   ورسالة «حدّث الصفحة» — مش شغل بالمدقّق القديم. */
+function licStaleInfo(){
+  try{
+    const b=String((typeof window!=='undefined'&&window.BUILD)||'');
+    if(!b)return null;
+    const tags=[...document.querySelectorAll('script[src]')].filter(t=>/lic-core\.js|license2\.js/.test(t.getAttribute('src')||''));
+    for(const t of tags){
+      const src=t.getAttribute('src')||'';
+      const m=src.match(/[?&]v=(\d+)/);
+      if(!m)return {file:src.split('?')[0],have:'',want:b};
+      if(m[1]!==b)return {file:src.split('?')[0],have:m[1],want:b};
+    }
+  }catch(e){}
+  return null
+}
+
 let LIC_ST=null;        /* آخر حالة من النواة (متزامنة للعرض) */
 let LIC_ERR='';         /* ليه الحالة مش موجودة — للتشخيص مش للمنع */
 
@@ -44,6 +65,7 @@ function licState(){
    لسه ما اتقراش/اتكسر → مسموح (قاعدة عدم قفل البرنامج). */
 function licCanWrite(){
   if(licDemo())return true;
+  if(licStaleInfo())return false;      /* مدقّق قديم من الكاش = مفيش كتابة */
   const s=LIC_ST;
   if(!s)return true;
   if(s.mode==='licensed')return true;
@@ -149,6 +171,7 @@ function licRollback(){
 /* ---------- شاشة الترخيص ---------- */
 function licPanel(){
   if(licDemo())return '';
+  const stale=licStaleInfo();
   const s=licState(),d=licDaysLeft(),core=licCore();
   const days=(s.daysLeft!=null)?s.daysLeft:0;
   const total=(core&&core.CFG&&core.CFG.trialDays)||15;
@@ -161,8 +184,11 @@ function licPanel(){
   const waDev=dev?('https://wa.me/'+((core&&core.CFG&&core.CFG.wa)||'201028438896')+'?text='+encodeURIComponent('كود الجهاز بتاع TANTAWE ERP: '+dev+' — عايز كود تفعيل')):'';
   const statusTxt=paid?T('مفعّل','Active'):(days>0?T('تجربة','Trial'):T('التجربة خلصت','Trial ended'));
   const statusCls=paid?'ok':(days>0?'warn':'bad');
+  const staleRow=stale?`<div class="lic-kv" style="grid-column:1/-1;border:1px solid rgba(248,113,113,.5);background:rgba(248,113,113,.12);border-radius:12px;padding:10px 12px">
+      <small>${T('نسخة قديمة','Old copy')}</small><b>${T('الصفحة اللي فتحتها بتحمّل نسخة قديمة من ملف الترخيص — حدّث الصفحة (Ctrl+F5). لحد ما تعمل كده، الحفظ واقف.','This page loaded an old copy of the licence file - refresh it (Ctrl+F5). Saving stays paused until you do.')}</b></div>`:'';
   return `<div class="card" id="licCard">
     <h3>🔑 ${T('الترخيص','Licence')}</h3>
+    ${staleRow}
     <div class="lic-grid">
       <div class="lic-kv"><small>${T('الحالة','Status')}</small><b>${badge(statusTxt,statusCls)}${
         paid&&d.customer?' · '+esc(d.customer):''}${
@@ -203,8 +229,11 @@ function licStrip(){
   const host=document.getElementById('main'); if(!host)return;
   const old=document.getElementById('licStrip');
   if(!licBlocked()){ if(old)old.remove(); return }
+  const stale=licStaleInfo();
   const s=licState();
-  const why=s.mode==='device'
+  const why=stale
+    ? T('النسخة اللي فتحت قديمة — حدّث الصفحة (Ctrl+F5) عشان الترخيص يشتغل صح.','This page is running an old copy - refresh it (Ctrl+F5) so the licence works correctly.')
+    : s.mode==='device'
     ? T('الكود ده متسجل لجهاز تاني — ابعتلنا كود الجهاز وهنبعتلك كود إعادة تفعيل.','This code is registered to another device - send us the device code and we will send a re-activation code.')
     : (s.mode==='expired'
       ? T('الترخيص انتهى — جدد وهنبعتلك كود جديد. البرنامج شغال والقراءة والتصدير مفتوحين.','The licence has ended - renew and we will send a new code. The program works and reading and exporting stay open.')
