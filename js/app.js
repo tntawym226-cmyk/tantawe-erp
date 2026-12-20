@@ -2498,6 +2498,8 @@ function obEnter(){
       }
     },150);
   }catch(e){}
+  /* الزرار ده معناه «افتح النظام»: لازم يطفي وضع التسجيل قبل boot() */
+  try{OB.force=false}catch(e){}
   setTimeout(()=>{try{boot()}catch(e){}},30);
 }
 
@@ -2596,6 +2598,10 @@ async function obSubmit(){
       else{OB.msg=T.checkmail}
     }catch(e){OB.err=(e.status==422?'البريد مسجّل بالفعل — جرّب تسجيل الدخول':'تعذر إنشاء الحساب: '+e.message);obRender();return}
   }else{OB.msg=T.localnote}
+  /* النشاط اتسجل خلاص: مفيش سبب إن boot() يرجّع شاشة التسجيل تاني. من غير
+     السطر ده، أي حد بدأ التسجيل من شاشة الدخول (جهاز فيه نشاط قديم) كان
+     بيفضل واقف على «نظامك جاهز» وزرار «ادخل النظام» مابيعملش حاجة. */
+  OB.force=false;
   OB.step=3;obRender();
 }
 /* ---------- الجلسة ---------- */
@@ -3007,7 +3013,24 @@ function bindBookToAccount(authUser){
   /* دفتر جديد: مفتاح عشوائي — مش مشتق من الـuid. المفتاح بيدخل في authKey
      كملح لكلمات السر، وملح معروف (u:<uid>) بيلغي فايدة الملح. البحث عن
      الدفتر بيحصل بـownerUserId، فمش محتاجين مفتاح متوقّع. */
-  if(!found){ found=seed(); foundKey=newTenantKey() }
+  if(!found){
+    found=seed(); foundKey=newTenantKey();
+    /* دفتر جديد = هوية جديدة. من غير الكتلة دي كان الدفتر اللي بيتعمل هنا
+       بياخد أسماء مستخدمي العيّنة («سالم»، «منى») — فنشاط اسمه «برافو»
+       بيدخل باسم سالم. نفس اللي بيتعمل في مسار التسجيل، هنا كمان. */
+    try{
+      const meta=(authUser&&authUser.user_metadata)||{};
+      found.users=(found.users||[]).filter(u=>u&&u.username==='admin');
+      const au=(found.users||[])[0];
+      if(au){
+        const nm=String(meta.person||meta.company||'').trim();
+        if(nm)au.name=nm;
+        if(mail)au.email=mail;
+      }
+      if(!found.license)found.license={};
+      if(!found.license.profile)found.license.profile={company:meta.company||'',person:meta.person||'',phone:meta.phone||'',email:mail,city:meta.city||'',createdAt:new Date().toISOString()};
+    }catch(e){}
+  }
   db=found; db.tenantKey=foundKey; db.ownerUserId=uid; db.setupDone=true;
   const u=(db.users||[]).find(x=>x&&String(x.email||'').trim().toLowerCase()===mail)||(db.users||[])[0];
   if(u){ db.session=u.username; if(!u.email)u.email=mail }
