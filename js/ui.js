@@ -147,11 +147,19 @@ function guardWrite(action,mid){
   }catch(e){ return false }   /* خطأ في الفحص مش دليل سماح */
   return true;
 }
+/* البوابة بتتصفّر مع كل محاولة جديدة من المستخدم — مش بعد وقت.
+   capture عشان تشتغل قبل أي handler في البرنامج. */
+(function(){
+  try{
+    const reset=()=>{ window.__write=null };
+    ['pointerdown','keydown','change','submit'].forEach(ev=>document.addEventListener(ev,reset,true));
+  }catch(e){}
+})();
 function toast(msg,type,action){
   /* مفيش رسالة نجاح بعد حفظ اترفض: الرفض نفسه بيقول للمستخدم إيه اللي حصل،
      ورسالة «اتحفظ» بعدها بتكذّب عليه. كل رسائل النجاح في البرنامج بتعدي من
      هنا، فالقاعدة واحدة — مش إصلاح لكل زرار لوحده. */
-  try{ if(String(type||'')==='ok'&&window.__saveOk===false&&(Date.now()-(window.__saveAt||0))<3000)return }catch(e){}
+  try{ const w=window.__write; if(String(type||'')==='ok'&&w&&w.ok===false)return }catch(e){}
   const host=$1('#toasts'); if(!host)return;
   // the same message twice is one message: bump a counter instead of stacking
   /* نفس الرسالة بزرار: واحدة بس (الأحدث) — التكرار مايزحمش الشاشة */

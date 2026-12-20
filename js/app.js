@@ -312,9 +312,11 @@ function writeRefused(wa){
    فالفاضي بس هو اللي بياخد الافتراضي — مش أي رقم falsy */
 function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); return Number.isFinite(n)?n:def }
 /* نتيجة الحفظ بتتسجل عالميًا: رسالة النجاح بتتطلع من toast() بس لو آخر
-   حفظ نزل فعلًا. قاعدة واحدة بدل ما كل زرار يتصلح لوحده. */
-function saveMark(ok){ try{ window.__saveOk=!!ok; window.__saveAt=Date.now() }catch(e){} return !!ok }
-const save=()=>{if(DEMO)return saveMark(false);
+   حفظ في «الفعلة» الحالية نزل فعلًا. مفيش نافذة زمنية خالص — البوابة
+   بتتصفّر مع أول محاولة جديدة من المستخدم (ضغطة/كتابة/تغيير)، وبعدها
+   بتحمل نتيجة آخر حفظ. كده موبايل بطيء أو دفتر كبير مش بيغيّر الحكم. */
+function saveMark(ok){ try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){} return !!ok }
+const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
   {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
