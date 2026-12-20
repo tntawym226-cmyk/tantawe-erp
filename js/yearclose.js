@@ -357,6 +357,12 @@ function ycLockPeriods(){
           {label:T('اعرض المسودات','Show the drafts'),fn:()=>{try{ycShowDrafts()}catch(e){}}});
     return;
   }
+  /* القفل الأصلي بيتسجل هنا — قبل أي حركة للقفل، مش وقت الإقفال نفسه.
+     زمان كان بيتسجل في ycRun بعد ما القفل اتحرّك لآخر السنة، فالسنة اللي
+     بتتقفل كانت بتسجّل 31/12 بدل القفل اللي كان قبلها (30/11)، وفتحها كان
+     بيرجّع القفل لـ31/12: السنة تبقى مفتوحة وكل تواريخها جوّه القفل،
+     فالعميل يفتح السنة عشان يصحّح قيد قديم ومايقدرش يكتب فيه حاجة. */
+  try{ const fy=p.fy; if(fy&&fy.lockBefore===undefined)fy.lockBefore=String(lockUntil()||'') }catch(e){}
   db.settings.lockUntil=String(p.to).slice(0,10);
   try{audit('setting','periods',T('قفل لحد ','closed through ')+p.to,[{k:'lockUntil',from:'',to:p.to}])}catch(e){}
   save();render();
