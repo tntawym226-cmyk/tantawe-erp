@@ -25,7 +25,14 @@ function ensureAcc(name,type,parent,code){
 }
 /* doc = معرّف المستند اللي القيد بتاعه. الربط بالـref كان بيتكسر أول ما رقم
    العرض يختلف عن معرّف السجل، فالقيد يفضل في الدفاتر ومحدش يقدر يعكسه. */
-function postJE(dt,ref,desc,lines,doc){
+function postJE(dt,ref,desc,lines,doc,opts){
+  /* الحارس في دالة الكتابة نفسها: أي قيد جديد بتاريخ جوّه فترة مقفولة بيترفض،
+     مهما كان الباب اللي نادى. قيود إقفال السنة وعكسها بتيجي بـsystem:true
+     لأنها قرار صريح من شاشة إقفال السنة (وبتحتاج تاريخ السنة نفسها). */
+  const sys=!!(opts&&opts.system);
+  if(!sys&&typeof periodGuard==='function'){
+    if(periodGuard(dt,T('ترحيل قيد','post an entry')))return null;
+  }
   const kept=lines.filter(l=>l.dr||l.cr);
   kept.forEach(l=>{
     if(!l.acc)throw new Error('قيد بدون حساب: '+(desc||''));

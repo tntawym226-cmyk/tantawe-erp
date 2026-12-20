@@ -271,6 +271,9 @@ function jeReverse(id){
   const L=jeLinesOf(j);
   if(!L.length){toast(T('قيد من غير سطور','The entry has no lines'),'bad');return}
   const tot=jeTotals(L);
+  /* العكس بيتسجل بتاريخ النهارده (حقيقة حصلت دلوقتي). لو النهارده نفسه جوّه
+     قفل، مفيش عكس: الرسالة تقول السبب وطريق الفتح. */
+  if(typeof periodGuard==='function'&&periodGuard(today(),T('عكس قيد','reverse an entry')))return;
   confirmDialog(T('اعكس القيد','Reverse entry'),
     `${T('هيتعمل قيد عكسي لـ','A reversing entry will be posted for')} <b>${esc2(j.id)}</b> ${T('بقيمة','for')} ${money2(tot.dr)}. ${T('القيد الأصلي بيفضل في السجل.','The original stays in the register.')}`,
     ()=>{

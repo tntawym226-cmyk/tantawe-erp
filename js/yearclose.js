@@ -122,7 +122,7 @@ function ycRun(opt){
 
   const fy=p.fy;
   const je=postJE(p.to,ycRef(fy.name),
-    T('قيد إقفال السنة المالية ','Closing entry for fiscal year ')+fy.name,lines);
+    T('قيد إقفال السنة المالية ','Closing entry for fiscal year ')+fy.name,lines,null,{system:true});
   fy.st=YC_ST_CLOSED; fy.closedAt=today(); fy.closingRef=je.ref; fy.closedNet=p.net;
 
   /* السنة الجديدة */
@@ -185,7 +185,7 @@ function ycOpeningEntry(fy,nextName){
     cr=Math.round(lines.reduce((s,l)=>s+(+l.cr||0),0)*100)/100;
   }
   if(Math.abs(dr-cr)>0.05)return 0;                     /* مش متوازن: مانرحّلش قيد غلط */
-  postJE(nextName+'-01-01',ref,T('قيد افتتاحي ','Opening entry ')+nextName,lines,ref);
+  postJE(nextName+'-01-01',ref,T('قيد افتتاحي ','Opening entry ')+nextName,lines,ref,{system:true});
   return lines.length;
 }
 
@@ -214,7 +214,7 @@ function ycReopenDo(yr){
   if(L&&L>=String(fy.to).slice(0,10)){db.settings.lockUntil='';}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
   const rev=je.lines.map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
   postJE(String(fy.to).slice(0,10),'REV-'+ycRef(yr),
-    T('قيد عكسي لإقفال السنة ','Reversal of the closing entry for ')+yr,rev);
+    T('قيد عكسي لإقفال السنة ','Reversal of the closing entry for ')+yr,rev,null,{system:true});
   fy.st=YC_ST_OPEN; fy.reopenedAt=today();
   const cl=(db.closings||[]).find(c=>c.yr===yr&&!c.reverted);
   if(cl){cl.reverted=true;cl.revertedAt=today()}

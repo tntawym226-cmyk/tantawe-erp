@@ -320,14 +320,22 @@ const save=()=>{if(DEMO)return;
     if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
     /* حارس أخير: دفتر فاضي في الذاكرة مينفعش يكتب فوق دفتر فيه شغل.
        أي مسار (خروج، بوت، مزامنة) بيحاول يعمل كده بيترفض إلا لو طلب صريح. */
+    let cur=null; try{cur=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
     if(!db.__allowWipe){
-      let cur=null; try{cur=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
       if(cur){
         const before=dbCounts(cur), now=dbCounts(db);
         const hadWork=(before.docs+before.customers+before.vendors+before.items+before.journals)>0;
         const hasWork=(now.docs+now.customers+now.vendors+now.items+now.journals)>0;
         if(hadWork&&!hasWork)return;
       }
+    }
+    /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
+       بيترفض من نقطة الحفظ نفسها — مش من الشاشات. الباب اللي محدش افتكره
+       (اعكس، تعديل، ترحيل جماعي، سكربت) بيعدّي من هنا غصب عنه.
+       استبدال الدفتر بالكامل (استيراد/استعادة) مش كتابة قيد جديد: بيتخطّى. */
+    if(!db.__bookReplace&&typeof journalLockCheck==='function'){
+      const v=journalLockCheck(db,cur);
+      if(v){ try{ journalLockRefused(v) }catch(e){}; return }
     }
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
     if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
@@ -1494,6 +1502,7 @@ function doImport(data){
   db={...seed(),...data};
   /* الإقفال مش جزء من النسخة اللي بترجع: الأشد بيفضل، والفتح فعل متعمد */
   let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
+  db.__bookReplace=true;   /* استبدال دفتر، مش قيد جديد */
   /* الدفتر المستورد بيخص الحساب اللي استورده: importBk رفض أي ملف لحساب تاني،
      فهنا بنختمه بالحساب الحالي. من غير السطور دي save() بترفض بصمت
      (ownerUserId قديم أو إيميل مختلف) والاستيراد يقول «ماتمّش» من غير سبب. */
@@ -1507,6 +1516,7 @@ function doImport(data){
     }
   }catch(e){}
   try{save()}catch(e){}
+  try{ delete db.__bookReplace }catch(e){}
   /* التأكيد من التخزين نفسه: لو save() رفضت (دفتر حساب تاني) مفيش حاجة اتكتبت */
   let stored=null; try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
   const landed=stored?((stored.docs||[]).length===wanted):false;
@@ -2979,7 +2989,8 @@ async function cloudRestoreNow(){
         db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
         db.schema=Math.max(+db.schema||0,3);
         let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
-        save();boot();
+        db.__bookReplace=true;
+        save();boot(); try{ delete db.__bookReplace }catch(e){}
         try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
         toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
       },T('استعادة','Restore'),'danger');
@@ -3118,7 +3129,8 @@ async function accAfterSignIn(isNew){
          ويمسح الجلسة — فالعميل بيسجّل ومابيدخلش. بعد السحب بنثبّت صاحب
          الدفتر الجديد والجلسة، وإلا «ادخل النظام» بيفضل على «بنجهّز نظامك…». */
       if(isNew&&uid){ db.ownerUserId=uid; db.session=db.session||'admin'; db.setupDone=true; }
-      save();log('تم تحميل بيانات الحساب من السحابة');
+      db.__bookReplace=true; save(); try{ delete db.__bookReplace }catch(e){}
+      log('تم تحميل بيانات الحساب من السحابة');
     }else if(dbHasData(db)){
       await cloudPush();log('تم رفع بيانات الجهاز لحسابك (ترحيل أول مرة)');
     }
@@ -3145,7 +3157,9 @@ async function cloudSyncOnBoot(){
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
     if(!db.license)db.license={};db.license.syncAt=remote;
+    db.__bookReplace=true;
     try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
+    try{ delete db.__bookReplace }catch(e){}
     log('تم تحديث بياناتك من السحابة');
     const ap=document.querySelector('#app');
     if(ap&&!ap.classList.contains('hidden')){render();licPaint()}

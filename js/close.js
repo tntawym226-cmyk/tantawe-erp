@@ -9,6 +9,41 @@
    ملف، استعادة نسخة يومية، سحب من السحابة، تصفير) يفتحها كأثر جانبي.
    القاعدة: القفل = الأشد من (الجهاز، الجاي)، وأي سنة مالية مقفولة على الجهاز
    تفضل مقفولة. الفتح فعل متعمد من شاشة الفترات أو شاشة إقفال السنة. */
+/* ---------- الحارس الواحد للقيود ----------
+   بيتنادى من نقطة الحفظ (save) على كل قيد جديد. أي قيد بتاريخ جوّه فترة
+   مقفولة أو سنة مالية مقفولة بيترفض، إلا قيود إقفال السنة وعكسها (بتتعمل
+   بقرار صريح من شاشة إقفال السنة). استبدال الدفتر بالكامل مش قيد جديد. */
+function journalLockCheck(next,prev){
+  try{
+    if(!next||!prev)return null;
+    const L=String(((next.settings||{}).lockUntil)||'').slice(0,10);
+    const closed=(next.fiscalYears||[]).filter(f=>f&&String(f.st||'')==='مغلقة');
+    if(!L&&!closed.length)return null;
+    const key=j=>String(j.id||'')+'|'+String(j.ref||'')+'|'+String(j.dt||'');
+    const before=new Set(((prev.journals)||[]).map(key));
+    for(const j of (next.journals||[])){
+      if(before.has(key(j)))continue;
+      const ref=String(j.ref||'');
+      if(/^(CLOSE-|REV-CLOSE-)/.test(ref))continue;
+      const d=String(j.dt||'').slice(0,10);
+      if(!d)continue;
+      if(L&&d<=L)return {dt:d,lock:L,id:String(j.id||''),ref};
+      const fy=closed.find(f=>d>=String(f.from||'').slice(0,10)&&d<=String(f.to||'').slice(0,10));
+      if(fy)return {dt:d,lock:L,id:String(j.id||''),ref,year:String(fy.name||'')};
+    }
+  }catch(e){}
+  return null;
+}
+function journalLockRefused(v){
+  const msg=v.year
+    ? T('السنة المالية '+v.year+' مقفولة، مفيش ترحيل قيد بتاريخ '+fmtDate(v.dt)+'. افتح السنة من شاشة إقفال السنة الأول.',
+        'Fiscal year '+v.year+' is closed. Cannot post an entry dated '+fmtDate(v.dt)+'. Reopen the year from the year-close screen first.')
+    : T('الفترة مقفولة حتى '+fmtDate(v.lock)+'، مفيش ترحيل قيد بتاريخ '+fmtDate(v.dt)+'. افتح الفترة من «الفترات المالية» أو غيّر تاريخ القيد.',
+        'Period closed through '+fmtDate(v.lock)+'. Cannot post an entry dated '+fmtDate(v.dt)+'. Open the period from Fiscal periods, or change the entry date.');
+  try{ toast(msg,'bad',{label:T('الفترات المالية','Fiscal periods'),fn:()=>{try{go('acc','periods')}catch(e){}}}) }catch(e){}
+  try{ audit('blocked','journals',String(v.dt||''),[{k:'attempt',from:'',to:'post '+String(v.id||'')}]) }catch(e){}
+}
+
 function periodCarryOver(prev){
   const out={lock:'',years:[],kept:false};
   try{
