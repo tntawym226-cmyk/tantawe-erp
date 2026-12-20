@@ -41,11 +41,35 @@ function accTotalsRange(accName,from,to,opts){
   if(open){if(sign>0)dr+=+open;else cr+=+open}
   return {dr,cr,net:dr-cr};
 }
+/* صفوف الميزان بتتبني من القيود نفسها، مش من الدليل: أي قيد مرحّل لازم يظهر
+   في الميزان، حتى لو اسم حسابه مش في الدليل. قبل كده الصفوف كانت من الدليل
+   بس — فأي قيد على اسم مش مطابق كان بيسقط من التقرير في صمت، والميزان يقول
+   رقم مختلف عن المركز المالي وشجرة الحسابات. الاسم للعرض، مش للتصفية. */
 function tbRows(from,to){
-  return (db.coa||[]).filter(a=>a.parent).map(a=>{
-    const {dr,cr}=accTotalsRange(a.name,from,to);
-    return {a,dr,cr,net:dr-cr};
-  }).filter(r=>Math.abs(r.dr)>0.001||Math.abs(r.cr)>0.001);
+  const chart=(db.coa||[]);
+  const byName={};
+  ledgerFlat().forEach(l=>{
+    if(from&&String(l.dt||'')<from)return;
+    if(to&&String(l.dt||'')>to)return;
+    const nm=String(l.acc||'—');
+    const b=byName[nm]||(byName[nm]={dr:0,cr:0});
+    b.dr+=+l.dr||0; b.cr+=+l.cr||0;
+  });
+  const rows=Object.keys(byName).map(nm=>{
+    const a=chart.find(x=>String(x.name)===nm)||{code:'—',name:nm,type:'—',unmapped:1};
+    const b=byName[nm];
+    return {a,dr:b.dr,cr:b.cr,net:b.dr-b.cr};
+  });
+  /* أرصدة افتتاحية على حسابات الدليل من غير حركة: بتظهر برصيدها */
+  const carried=(db.journals||[]).some(j=>/^OPEN-/.test(String(j.ref||'')));
+  if(!carried)chart.forEach(a=>{
+    if(!a.parent||!(+a.openBal))return;
+    if(byName[a.name])return;
+    const sign=['أصول','مصروفات'].includes(a.type)?1:-1;
+    const v=+a.openBal||0;
+    rows.push({a,dr:sign>0?v:0,cr:sign>0?0:v,net:sign*v});
+  });
+  return rows.filter(r=>Math.abs(r.dr)>0.001||Math.abs(r.cr)>0.001);
 }
 function rangeBar(id,from,to,onChange){
   return `<div class="toolbar" style="margin-bottom:12px">

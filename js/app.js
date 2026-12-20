@@ -318,6 +318,15 @@ function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); 
    حفظ في «الفعلة» الحالية نزل فعلًا. مفيش نافذة زمنية خالص — البوابة
    بتتصفّر مع أول محاولة جديدة من المستخدم (ضغطة/كتابة/تغيير)، وبعدها
    بتحمل نتيجة آخر حفظ. كده موبايل بطيء أو دفتر كبير مش بيغيّر الحكم. */
+/* رفض حفظ من غير رسالة = زرار بيضيع شغل المستخدم في صمت. الرسالة مرة واحدة
+   لكل سبب لحد ما يحصل فعل جديد. */
+let __lastSaveRefuse='';
+function saveRefuse(why,msg){
+  try{ if(__lastSaveRefuse!==why+'|'+msg){ __lastSaveRefuse=why+'|'+msg; toast(msg,'bad') } }catch(e){}
+  try{ console.warn('[save refused]',why) }catch(e){}
+  try{ audit('blocked','write',why,[{k:'why',from:'',to:String(why)}]) }catch(e){}
+  return false;
+}
 function saveMark(ok){ try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){} return !!ok }
 const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
@@ -334,8 +343,10 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
     const bem=String((((db.license||{}).profile||{}).email)||'').trim().toLowerCase();
     /* never write into a book that belongs to another account, and never claim a
        book that names a different account, even if it has no owner field yet */
-    if(suid&&db.ownerUserId&&db.ownerUserId!==suid)return saveMark(false);
-    if(suid&&bem&&semail&&bem!==semail)return saveMark(false);
+    /* رفض الحفظ لازم يتقال: كان بيرجع false في صمت، والشاشة بتقفل والزرار
+       بيبان كأنه نجح والمستخدم مش عارف إن مفيش حاجة اتخزنت */
+    if(suid&&db.ownerUserId&&db.ownerUserId!==suid){saveRefuse('owner',T('الدفتر ده تابع لحساب تاني — مفيش حاجة اتخزنت. سجّل دخول بالحساب اللي الدفتر بتاعه.','This book belongs to another account - nothing was saved. Sign in with the account that owns it.'));return saveMark(false)}
+    if(suid&&bem&&semail&&bem!==semail){saveRefuse('email',T('إيميل الترخيص مختلف عن إيميل الجلسة — مفيش حاجة اتخزنت.','The licence email differs from the session email - nothing was saved.'));return saveMark(false)}
     /* الختم بالـuid بس لو الدفتر مالوش إيميل مختلف — ده اللي كان بيختم دفتر
        حساب تاني بجلسة كانت شغالة ساعتها */
     if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
@@ -347,7 +358,7 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
         const before=dbCounts(cur), now=dbCounts(db);
         const hadWork=(before.docs+before.customers+before.vendors+before.items+before.journals)>0;
         const hasWork=(now.docs+now.customers+now.vendors+now.items+now.journals)>0;
-        if(hadWork&&!hasWork)return saveMark(false);
+        if(hadWork&&!hasWork){saveRefuse('wipe',T('الدفتر اللي في الشاشة فاضي والدفتر المتخزن فيه شغل — الحفظ اتوقف عشان الشغل مايتمسحش. اعمل reload.','The book on screen is empty but the stored book has work - the save stopped so nothing is wiped. Reload.'));return saveMark(false)}
       }
     }
     /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
