@@ -207,6 +207,10 @@ function jeRepaintTotals(){
   if(foot){ const cells=foot.querySelectorAll('td'); if(cells[3])cells[3].innerHTML=ok?badge(T('متوازن','Balanced'),'ok'):badge(T('فرق: ','Diff: ')+money2(Math.abs(t.diff)),'bad') }
 }
 function jeWrite(status){
+  /* الإقفال بيمنع القيود اليدوية كمان، مش المستندات بس: قيد يومية جوّه فترة
+     مقفولة بيخلي الإقفال بلا معنى. قيود إقفال السنة وعكسها بتتعمل بـpostJE
+     من شاشة إقفال السنة، مش من هنا — فمفيش باب بيتقفل على نفسه. */
+  if(typeof periodGuard==='function'&&periodGuard(JE.dt,status==='draft'?T('حفظ قيد','save an entry'):T('ترحيل قيد','post an entry')))return null;
   const L=JE.lines.filter(l=>l.acc&&((+l.dr||0)!==0||(+l.cr||0)!==0));
   const t=jeTotals(JE.lines);
   const entry={id:JE.id,dt:JE.dt,ref:JE.ref||'',desc:JE.desc||'',status,
@@ -220,7 +224,7 @@ function jeWrite(status){
 /* مسودة: أي حالة، ومش بتلمس الدفاتر. ترحيل: لازم متوازن. */
 function jeSaveDraft(){
   if(!JE.lines.some(l=>l.acc)){ JE_ERR=T('اكتب سطر واحد على الأقل قبل الحفظ.','Add at least one line first.'); jePaint(); return }
-  const t=jeWrite('draft');
+  const t=jeWrite('draft'); if(!t)return;
   toast(T('اتحفظت مسودة ','Draft saved ')+JE.id+' — '+money2(t.dr),'ok');
   JE=null; go('acc','je');
 }
@@ -228,12 +232,13 @@ function jeSave(){
   const L=JE.lines.filter(l=>l.acc&&((+l.dr||0)!==0||(+l.cr||0)!==0));
   if(L.length<2){ JE_ERR=T('القيد محتاج سطرين على الأقل بحساب ومبلغ.','At least two lines with an account and an amount.'); jePaint(); return }
   if(!jeBalanced(JE.lines)){ JE_ERR=T('المجموع مش متساوي — احفظه كمسودة لحد ما يوزن.','Totals do not balance — save it as a draft until they do.'); jePaint(); return }
-  const t=jeWrite('posted');
+  const t=jeWrite('posted'); if(!t)return;
   toast(T('اترحّل القيد ','Posted ')+JE.id+' — '+money2(t.dr),'ok');
   JE=null; go('acc','je');
 }
 function jePost(id){
   const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
+  if(typeof periodGuard==='function'&&periodGuard(j.dt,T('ترحيل قيد','post an entry')))return;
   const L=jeLinesOf(j), t=jeTotals(L);
   if(Math.abs(t.diff)>=0.005){ toast(T('مش متوازن — الفرق ','Not balanced — difference ')+money2(Math.abs(t.diff)),'bad'); return }
   j.status='posted'; j.lines=L;
