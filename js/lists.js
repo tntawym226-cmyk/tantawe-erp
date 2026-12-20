@@ -907,7 +907,7 @@ function deleteRecord(tbId,index){
     return;
   }
   confirmDialog(T('حذف سجل','Delete record'),
-    `${T('هل تحذف','Delete')} <b>${esc2(rec.name||rec.title||rec.no||rec.code||rec.id||'#'+(index+1))}</b>${rec.name&&rec.id?' <span style="color:var(--muted);font-size:11px">'+esc2(rec.id)+'</span>':''}؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
+    `${T('هل تحذف','Delete')} <b>${esc2(rec.name||rec.title||rec.no||rec.code||rec.id||'#'+(index+1))}</b>؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
     ()=>{
       db[tb.coll].splice(index,1);
       audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''}]);
