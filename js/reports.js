@@ -59,11 +59,24 @@ function trialBalanceView(B,tb){
   const st=window.__tbRange||(window.__tbRange={from:'',to:''});
   const rows=tbRows(st.from,st.to);
   const totDr=rows.reduce((s,r)=>s+r.dr,0), totCr=rows.reduce((s,r)=>s+r.cr,0);
+  /* الميزان بيتحقق من نفسه: لو مدين ≠ دائن يبقى فيه قيد مش داخل التقرير،
+     وده لازم يتقال بالعربي فوق الشاشة بالأرقام — مش يسيب فرق مستخبي */
+  const allDr=Math.round((typeof ledgerFlat==='function'?ledgerFlat():[]).filter(l=>(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to)).reduce((x,l)=>x+l.dr,0)*100)/100;
+  const allCr=Math.round((typeof ledgerFlat==='function'?ledgerFlat():[]).filter(l=>(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to)).reduce((x,l)=>x+l.cr,0)*100)/100;
+  const tbDr=Math.round(totDr*100)/100, tbCr=Math.round(totCr*100)/100;
+  const gap=Math.round((tbDr-tbCr)*100)/100;
+  const selfCheck=Math.abs(gap)>0.5?`<div class="card" style="border-inline-start:4px solid var(--bad,#c33);margin-bottom:10px">
+      <div style="font-size:13.2px;line-height:1.9;color:var(--bad,#f87171);font-weight:800">
+        ⚠️ ${T('الميزان مش متوازن — فيه قيود مش داخلة التقرير','The trial balance does not balance - entries are missing from it')}<br>
+        <span style="color:var(--ink-2);font-weight:700">${T('القيود المرحّلة','Posted entries')}: ${money2(allDr)} / ${money2(allCr)} ·
+        ${T('الميزان','Trial balance')}: ${money2(tbDr)} / ${money2(tbCr)} · ${T('الفرق','Difference')}: <b>${money2(gap)}</b></span>
+      </div></div>`:'';
   B.innerHTML=`${pageHead(L(tb.title),T('كل حساب برصيده المدين والدائن من القيود المرحّلة.','Every account with its debit and credit from posted entries.'),
     (typeof reportActions==='function'?reportActions('tb')
       :`<button class="btn sec" onclick="exportReport('tb')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
         <button class="btn sec" onclick="printReport('tb')">${icon('print')} ${T('طباعة','Print')}</button>`),'book')}
   ${rangeBar('tbSum',st.from,st.to,'tbSet')}
+  ${selfCheck}
   ${(()=>{const u=window.__tbUnmapped; if(!u)return '';
     return `<div class="card" style="border-inline-start:4px solid var(--warn,#d08a00);margin-bottom:10px">
       <div style="font-size:13px;line-height:1.9;color:var(--ink-2)">
