@@ -825,9 +825,12 @@ const H={
    }
  },
  salesReturns:r=>{stock(r.item,r.qty)},purReturns:r=>stock(r.item,-r.qty),
- collections:r=>{chan(r.chan,r.amt);const cu=db.customers.find(x=>x.name==r.cust);jr('تحصيل من '+(r.cust||''),r.chan||'الخزينة',cu?.acc||'العملاء',r.amt,r.id||r.no)},
- payments:r=>{chan(r.chan,-r.amt);const vn=db.vendors.find(x=>x.name==r.vnd);jr('سداد إلى '+(r.vnd||''),vn?.acc||'الموردون',r.chan||'الخزينة',r.amt,r.id||r.no)},
- transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt,r.id||r.no)},
+ /* تاريخ القيد = تاريخ السند. كان السند بياخد تاريخه من الفورم والقيد
+    بياخد تاريخ النهاردة، فسند بتاريخ 2027 كان بيترحّل على 2026 — يعني
+    سنة مقفولة تتعدّل من غير ما الحارس يشم حاجة. */
+ collections:r=>{chan(r.chan,r.amt);const cu=db.customers.find(x=>x.name==r.cust);jr('تحصيل من '+(r.cust||''),r.chan||'الخزينة',cu?.acc||'العملاء',r.amt,r.id||r.no,r.dt)},
+ payments:r=>{chan(r.chan,-r.amt);const vn=db.vendors.find(x=>x.name==r.vnd);jr('سداد إلى '+(r.vnd||''),vn?.acc||'الموردون',r.chan||'الخزينة',r.amt,r.id||r.no,r.dt)},
+ transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt,r.id||r.no,r.dt)},
  invMoves:r=>stock(r.item,r.type=='إذن صرف'?-r.qty:r.qty),
  adjustments:r=>{const i=db.items.find(x=>x.name==r.item);if(i)i.qty=r.qty},
  fixedAssets:r=>{

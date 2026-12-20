@@ -387,7 +387,10 @@ function validateRecordRow(tb,fs,row){
    DOC-2 ولو مسحت سند بيرجّع نفس الرقم */
 function nextRecordNo(tb){
   const coll=tb.coll, list=db[coll]||[];
-  const def={rv:'RV-',ev:'EV-'}[tb.id]||'';
+  /* كل نوع سند بادئته: التحصيل والدفع كانوا بياخدوا نفس بادئة الإعدادات
+     (DOC-) وكل واحد بعدّاد لوحده، فطلع سند تحصيل وسند دفع بنفس الرقم
+     DOC-1002. رقم مستند مكرر بيلخبط التدقيق والمطابقة. */
+  const def={rv:'RV-',ev:'EV-',col:'RCPT-',pay:'PAY-'}[tb.id]||'';
   const pfx=(function(){ try{ const v=S()['pfx_'+tb.id]; if(v!=null&&String(v).length)return String(v) }catch(e){} return def||(S()[tb.pf]||'') })();
   const last=list.reduce((m,r)=>{const x=String(r.id||'').match(/(\d+)\s*$/);return x?Math.max(m,+x[1]):m},0);
   db.seq=db.seq||{};
