@@ -318,7 +318,8 @@ function openSettlement(kind,partner,docId){
         <td class="num" style="text-align:end" data-left="${esc2(r.d.id)}">${money2(0)}</td></tr>`).join('')}</tbody></table>
     </div>
     <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px">
-      <span>${T('الإجمالي الموزع','Applied')}</span><b class="mono" id="st_sum">${money2(total)}</b></div>`,
+      <span>${T('الإجمالي الموزع','Applied')}</span><b class="mono" id="st_sum">${money2(total)}</b></div>
+    <div id="st_err" style="display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(220,38,38,.12);color:var(--bad,#f87171);font-size:12.6px;font-weight:800"></div>`,
    {title:(kind==='in'?T('تحصيل من ','Receipt from '):T('دفعة إلى ','Payment to '))+esc2(partner),width:720,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
             <button class="btn green" onclick="saveSettlement('${kind}','${esc2(partner)}')">${icon('check')} ${T('تسجيل','Record')}</button>`,
@@ -346,14 +347,26 @@ function stMethod(){
   if(w1)w1.style.display=chq?'':'none';
   if(w2)w2.style.display=chq?'':'none';
 }
+/* أي رفض في المودال بيتكتب جوه المودال نفسه: التوست تحت المودال مش بيتشاف،
+   فالمستخدم كان بيضغط «تسجيل» ومايشوفش حاجة ويفتكر إنه سجّل */
+function stErr(msg){
+  const el=$1('#st_err');
+  if(el){ el.style.display=''; el.textContent=msg }
+  try{ toast(msg,'bad') }catch(e){}
+  return false;
+}
 function stAuto(){
   const amt=+($1('#st_amt')||{}).value||0;
+  if(!(amt>0)){ return stErr(T('اكتب المبلغ الأول — مفيش مبلغ يتوزّع','Enter the amount first - there is nothing to allocate')) }
   let left=amt;
   /* الأقدم أولاً: الصفوف مرتبة بتاريخ الفاتورة */
   const rows=[...document.querySelectorAll('.st-alloc')].map(el=>({el,open:+el.dataset.open||0,date:(el.closest('tr').children[1]||{}).textContent||''}))
     .sort((a,b)=>String(a.date).split('/').reverse().join('').localeCompare(String(b.date).split('/').reverse().join('')));
-  rows.forEach(r=>{ const v=Math.min(left,r.open); r.el.value=v>0?v.toFixed(2):'0'; left=Math.round((left-v)*100)/100 });
+  let filled=0, put=0;
+  rows.forEach(r=>{ const v=Math.min(left,r.open); r.el.value=v>0?v.toFixed(2):'0'; if(v>0){filled++;put+=v} left=Math.round((left-v)*100)/100 });
   stRecalc();
+  const el=$1('#st_err'); if(el){el.style.display='none'}
+  try{ toast(T('اتوزّع ','Allocated ')+money2(put)+T(' على ','over ')+filled+T(' فاتورة','invoice(s)')+(left>0.004?T(' — فاضل ',' - ')+money2(left)+T(' مش موزّع (زيادة هتتحول دفعة مقدمة)',' unallocated (the excess goes to advance payments)'):''),'ok') }catch(e){}
 }
 function stClear(){ document.querySelectorAll('.st-alloc').forEach(el=>el.value='0'); stRecalc() }
 /* سند التحصيل من كشف الحساب: بيمر على نفس مسار فورم سند القبض
@@ -366,16 +379,16 @@ function saveSettlement(kind,partner){
   if(method==='شيك'){
     const no=(($1('#st_chq')||{}).value||'').trim();
     const d=(($1('#st_chqd')||{}).value||'').trim();
-    if(!no||!d){toast(T('الشيك لازم رقم شيك وتاريخ استحقاق','A cheque needs its number and due date'),'bad');return}
+    if(!no||!d){return stErr(T('الشيك لازم رقم شيك وتاريخ استحقاق','A cheque needs its number and due date'))}
   }
   const alloc=[];
   let bad=false;
   $$('.st-alloc').forEach(el=>{const v=+el.value||0,open=+el.dataset.open||0;
     if(v>open+0.005)bad=true;
     if(v>0)alloc.push({doc:el.dataset.id,amt:v})});
-  if(bad){toast(T('مينفعش تخصيص أكتر من المتبقي في الفاتورة','Cannot apply more than the invoice open amount'),'bad');return}
+  if(bad){return stErr(T('مينفعش تخصيص أكتر من المتبقي في الفاتورة','Cannot apply more than the invoice open amount'))}
   const amt=Math.round(alloc.reduce((s,a)=>s+a.amt,0)*100)/100;
-  if(!amt){toast(T('أدخل مبلغاً','Enter an amount'),'bad');return}
+  if(!amt){return stErr(T('وزّع المبلغ على فاتورة الأول — «تسجيل» من غير توزيع مش بيسجل حاجة','Allocate the amount to an invoice first - "Record" with nothing allocated records nothing'))}
   const side=kind==='in'?'sales':'purchase';
   const coll=kind==='in'?'collections':'payments';
   const tb=(typeof findTab==='function')?findTab(kind==='in'?'col':'pay'):null;
@@ -383,7 +396,7 @@ function saveSettlement(kind,partner){
     chan,amt,note:ref,method,
     chqNo:method==='شيك'?(($1('#st_chq')||{}).value||'').trim():'',
     chqDate:method==='شيك'?(($1('#st_chqd')||{}).value||'').trim():'',
-    alloc,id:(tb?nextRecordNo(tb):(kind==='in'?'RCPT-':'PAY-')+Date.now())};
+    alloc};
   let open=0;
   try{ open=Math.round(((typeof lfPartyOpen==='function')?lfPartyOpen(partner,side):0)*100)/100 }catch(e){ open=0 }
   if(!(open>0)){
@@ -397,8 +410,18 @@ function saveSettlement(kind,partner){
   const extra=Math.round((amt-applied)*100)/100;
   const commit=()=>{
     if(!Array.isArray(db[coll]))db[coll]=[];
+    /* الرقم بيتخصّص هنا بس: لحظة الحفظ الفعلي، بعد ما كل حاجة ممكن تفشل عدّت.
+       ولو الترحيل رفض، الرقم بيرجع للسلسلة — مفيش أرقام بتحترق على محاولة فاشلة */
+    const seqKey='rec_'+coll, before=(db.seq&&+db.seq[seqKey])||0;
+    rec.id=tb?nextRecordNo(tb):((kind==='in'?'RCPT-':'PAY-')+Date.now());
     db[coll].push(rec);
-    settlePost(side,rec,applied,extra);
+    const posted=settlePost(side,rec,applied,extra);
+    if(posted===false){
+      const i=db[coll].indexOf(rec); if(i>=0)db[coll].splice(i,1);
+      if(db.seq){ if(before)db.seq[seqKey]=before; else delete db.seq[seqKey] }
+      try{ save() }catch(e){}
+      return stErr(T('السند ماتسجلش — القيد اترفض (شوف رسالة القفل فوق). مفيش حاجة اتسجلت ومفيش رقم اتحرق.','The voucher was not recorded - the entry was refused (see the lock message). Nothing was saved and no number was used.'))
+    }
     try{ if(typeof reconcileSettlements==='function')reconcileSettlements() }catch(e){}
     audit('settle',coll,rec.id,alloc.map(a=>({k:a.doc,from:'',to:a.amt})));
     save();closeModal();legacySync();render();

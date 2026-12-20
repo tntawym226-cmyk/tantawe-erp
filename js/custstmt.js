@@ -87,7 +87,7 @@ function csView(B,tb){
         <td class="num" style="text-align:end;color:${r.cn?'var(--bad)':'var(--muted)'}">${money0(-r.cn)}</td>
         <td class="num" style="text-align:end">${money0(r.col)}</td>
         <td class="num" style="text-align:end">${money0(r.adv)}</td>
-        <td class="num" style="text-align:end;font-weight:800;color:${r.bal>0.5?'var(--warn,#f0b429)':'var(--muted)'}">${money2(r.bal)}</td></tr>`).join('')
+        <td class="num" style="text-align:end;font-weight:800;color:${r.bal>0.5?'var(--warn,#f0b429)':'var(--muted)'}">${money2(r.bal)}${r.bal<-0.5?` <span class="badge" title="${T('العميل مدين لنا بالسالب — يعني إحنا مدينين له','A negative balance means we owe the customer')}">${T('دائن — مستحق للعميل','Credit - owed to the customer')}</span>`:''}</td></tr>`).join('')
         ||`<tr><td colspan="7">${emptyState(T('مفيش عملاء برصيد','No customers with a balance'))}</td></tr>`}
       </tbody>
       <tfoot><tr style="font-weight:800">

@@ -216,7 +216,11 @@ function periodGuard(dt,what){
       const id=arguments[0];
       if(name==='saveSettlement'){
         const el=$1('#st_date');
-        if(el&&periodGuard(el.value,T('تسجيل دفعة','record a payment')))return;
+        if(el&&periodGuard(el.value,T('تسجيل دفعة','record a payment'))){
+          /* الرفض بيتكتب جوّه المودال كمان: التوست تحت المودال مش بيتشاف */
+          try{ if(typeof stErr==='function')stErr(T('التاريخ ده جوّه فترة مقفولة — مفيش تسجيل دفعة. غيّر التاريخ أو افتح الفترة.','That date is inside a closed period - no payment can be recorded. Change the date or open the period.')) }catch(e){}
+          return;
+        }
         return orig.apply(this,arguments);
       }
       if(name==='docSaveDraft'||name==='docConfirmSave'){
