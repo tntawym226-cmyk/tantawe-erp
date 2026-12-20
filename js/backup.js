@@ -190,9 +190,13 @@ async function snapDownload(key){
     a.download='tantawe-backup-'+rec.day+'.json';
     document.body.appendChild(a);a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
-    try{localStorage.setItem('tantawe_last_export',new Date().toISOString())}catch(e){}
+    try{localStorage.setItem(bkExportKey(),new Date().toISOString())}catch(e){}
     return true;
   }catch(e){return false}
+}
+/* مفتاح «آخر تصدير» لكل دفتر على حدة */
+function bkExportKey(){
+  try{ return 'tantawe_last_export_'+String((db&&db.tenantKey)||'local') }catch(e){ return 'tantawe_last_export_local' }
 }
 async function snapDelete(key){
   if(!confirm(T('تحذف النسخة دي؟','Delete this snapshot?')))return false;
@@ -290,13 +294,27 @@ function snapExportNudge(){
        زرار «أنشئ نظامي» ويغطيه — أول حاجة بيشوفها العميل. */
     const ap=document.getElementById('app');
     if(!ap||ap.classList.contains('hidden'))return;
-    const last=localStorage.getItem('tantawe_last_export');
-    const days=last?Math.floor((Date.now()-new Date(last).getTime())/86400000):99;
-    if(days<7)return;
-    toast(T('بقالك '+days+' يوم ماخدتش نسخة على جهازك. النسخ التلقائية على المتصفح بتروح لو المتصفح اتمسح.',
-            'It has been '+days+' days since you saved a copy to your device. The automatic copies live in this browser and go with it.'),
-      'warn',{label:T('نزّل نسخة','Download a copy'),fn:()=>{
-        if(typeof exportBk==='function'){exportBk();try{localStorage.setItem('tantawe_last_export',new Date().toISOString())}catch(e){}}
-      }});
+    /* دفتر جديد: مفيش رقم أيام يتقال. الرقم كان ثابت 99 (عنصر نائب) فكان
+       بيقول «بقى لك 99 يوم» على دفتر اتعمل النهاردة — رقم كاذب في وش العميل */
+    /* المفتاح لكل دفتر لوحده: مفتاح واحد على المتصفح كان بيخلي دفتر جديد
+       يقرا تاريخ تصدير دفتر تاني — فالرقم يطلع من دفتر مش بتاعه */
+    const ek=bkExportKey();
+    const last=localStorage.getItem(ek)||null;
+    const days=last?Math.floor((Date.now()-new Date(last).getTime())/86400000):null;
+    if(days!==null&&days<7)return;
+    /* ومفيش تنبيه على دفتر لسه مافيهوش شغل: مفيش حاجة تتنسخ أصلًا */
+    try{
+      const work=((db&&db.journals)||[]).length+((db&&db.docs)||[]).length;
+      if(work<=0)return;
+    }catch(e){}
+    try{ if(sessionStorage.getItem('tantawe_bk_nudge')==='1')return; sessionStorage.setItem('tantawe_bk_nudge','1') }catch(e){}
+    const msg=days===null
+      ? T('نسخة احتياطية: لسه ماعملتش نسخة كاملة على جهازك. النسخ التلقائية على المتصفح بتروح لو المتصفح اتمسح.',
+          'Backup: you have not saved a full copy to your device yet. The automatic copies live in this browser and go with it.')
+      : T('نسخة احتياطية: بقالك '+days+' يوم ماخدتش نسخة على جهازك. النسخ التلقائية على المتصفح بتروح لو المتصفح اتمسح.',
+          'Backup: it has been '+days+' days since you saved a copy to your device. The automatic copies live in this browser and go with it.');
+    toast(msg,'warn',{label:T('نزّل نسخة','Download a copy'),fn:()=>{
+      if(typeof exportBk==='function'){exportBk();try{localStorage.setItem(ek,new Date().toISOString())}catch(e){}}
+    }});
   }catch(e){}
 }

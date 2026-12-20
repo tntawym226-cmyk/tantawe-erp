@@ -364,7 +364,9 @@ function stAuto(){
   const rows=[...document.querySelectorAll('.st-alloc')].map(el=>({el,open:+el.dataset.open||0,date:(el.closest('tr').children[1]||{}).textContent||''}))
     .sort((a,b)=>String(a.date).split('/').reverse().join('').localeCompare(String(b.date).split('/').reverse().join('')));
   let filled=0, put=0;
-  rows.forEach(r=>{ const v=Math.min(left,r.open); r.el.value=v>0?v.toFixed(2):'0'; if(v>0){filled++;put+=v} left=Math.round((left-v)*100)/100 });
+  rows.forEach(r=>{ const v=Math.min(left,r.open); r.el.value=v>0?v.toFixed(2):'0';
+    try{ r.el.dispatchEvent(new Event('input',{bubbles:true})) }catch(e){}
+    if(v>0){filled++;put+=v} left=Math.round((left-v)*100)/100 });
   stRecalc();
   const el=$1('#st_err'); if(el){el.style.display='none'}
   try{ toast(T('اتوزّع ','Allocated ')+money2(put)+T(' على ','over ')+filled+T(' فاتورة','invoice(s)')+(left>0.004?T(' — فاضل ',' - ')+money2(left)+T(' مش موزّع (زيادة هتتحول دفعة مقدمة)',' unallocated (the excess goes to advance payments)'):''),'ok') }catch(e){}
