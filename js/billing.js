@@ -121,6 +121,7 @@ const BILL={
   },
   /* the banner that stays on every screen while saving is off */
   banner(){
+    if(typeof window!=='undefined'&&window.TANTAWE_LIC)return;
     let el=document.getElementById('subBanner');
     const soon=this.state()==='active'&&this.daysLeft()!=null&&this.daysLeft()<=7;
     if(soon&&!this.blocked()){
@@ -247,6 +248,11 @@ const BILL={
   },
   /* drop the card into a screen and fill it from the server */
   mount(B){
+    /* الترخيص بقى له مصدر واحد: النواة الموحّدة (js/lic-core.js) وشاشة
+       الترخيص في license2.js. كارت الاشتراك القديم كان بيقرا من مستأجر
+       السحابة الفاضي، فكان بيقول «الباقة لسه ما اتحددش · السعر لسه ما
+       اتحددش» جنب الشاشة اللي فيها السعر والانتهاء — مصدرين بيتخالفوا. */
+    if(typeof window!=='undefined'&&window.TANTAWE_LIC)return;
     const host=document.createElement('div');
     host.id='billCard';
     host.innerHTML=this.customerCard();
