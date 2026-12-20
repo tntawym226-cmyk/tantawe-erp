@@ -613,11 +613,14 @@ function saveRecordForm(tbId,index){
   const isEdit=index!==undefined&&index!==null;
   if(isEdit){
     const rec=db[tb.coll][index];
+    /* كارت الصنف مش مستند مخزون: تعديل التكلفة أو الاسم مايغيّرش الكمية اللي
+       في اليد، ومايعملش قيد افتتاحي جديد. الكمية بتتغيّر بالمستندات أو
+       بتسوية مخزون — مش بفورم تعديل بيعرض رقم قديم */
+    if(tb.coll==='items'&&rec)row.qty=rec.qty;
     const changes=[];
     Object.keys(row).forEach(k=>{if(String(rec[k]??'')!==String(row[k]??''))changes.push({k,from:rec[k],to:row[k]})});
     Object.assign(rec,row);
     audit('edit',tb.coll,rec.id||('#'+(index+1)),changes);
-    if(tb.coll==='items'&&typeof ioAfterSave==='function'){try{ioAfterSave(rec)}catch(e){}}
     log(T('تعديل في ','Edit in ')+L(tb.title)+(rec.id?' '+rec.id:''));
     save();closeModal();render();
     toast(T('تم حفظ التعديلات','Changes saved'),'ok');

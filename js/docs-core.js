@@ -220,11 +220,15 @@ function confirmDoc(id){
     const src=(db.docs||[]).find(x=>String(x.id)===String(d.source));
     if(!src){toast(T('المستند المصدر مش موجود — اعمل المستند من جديد','The source document no longer exists - start the document again'),'bad');return}
     if(src.status==='cancelled'){toast(T('المستند المصدر '+src.no+' ملغي — مفيش تحويل منه','Source document '+src.no+' is void - nothing to convert from it'),'bad');return}
+    /* المتبقي بيتحسب من كل المستندات المرحّلة على نفس المصدر. الحارس القديم
+       كان بيسيب السطر من غير فحص لو الصنف خلص خلاص (المتبقي صفر مش موجود في
+       القايمة) — فأربع إشعارات وحدة على فاتورة 3 وحدات عدّوا كلهم */
     const left={};
-    docRemaining(src,d.id).forEach(l=>{left[l.item]=l.qty});
+    docRemaining(src,d.id).forEach(l=>{left[l.item]=(left[l.item]||0)+(+l.qty||0)});
+    const srcItems=new Set((src.lines||[]).map(l=>String(l.item||'')).filter(Boolean));
     for(const l of (d.lines||[])){
       if(!l.item)continue;
-      const avail=left[l.item];
+      const avail=srcItems.has(String(l.item))?(left[String(l.item)]||0):undefined;
       if(avail===undefined)continue;
       if((+l.qty||0)>avail+0.0001){
         toast(T('الكمية في السطر «'+l.item+'» أكبر من المتبقي في '+src.no+': المتبقي '+avail+'. صحّح الكمية أو اعمل مستند جديد.',

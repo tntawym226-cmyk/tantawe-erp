@@ -729,7 +729,18 @@ const jr=(desc,dr,cr,amt,ref,dt)=>{
   /* تاريخ القيد = تاريخ السند نفسه، مش تاريخ النهارده: سند بتاريخ قديم كان
      بيتسجل بتاريخ النهارده، فبيدخل فترة غلط. */
   const day=String(dt||'').slice(0,10)||today();
-  [dr,cr].forEach(a=>{ if(!(db.coa||[]).some(x=>x.name==a)) ensureAcc(a,inferAccType(a),inferAccParent(a),'') });
+  /* الخزينة/البنك بيترحّلوا على حسابهم في الدليل، مش باسم الخزينة نفسها */
+  try{ if(typeof channelAcc==='function'){ const m1=channelAcc(dr); if(m1)dr=m1; const m2=channelAcc(cr); if(m2)cr=m2 } }catch(e){}
+  /* ممنوع اختراع حساب: كان ensureAcc بيعمل حساب 9xxx بأي اسم مش في الدليل،
+     فتحصيل على «الخزينة النقدية» كان بيتسجل على حساب مخترع ومش بيوصل للميزان
+     أصلًا — القيد والفاتورة يقولوا مدفوع والميزان لسه مدين. دلوقتي القيد بيترفض
+     ويقول اسم الحساب الناقص */
+  const missing=[dr,cr].find(a=>!(db.coa||[]).some(x=>x.name===a));
+  if(missing){
+    const why=T('الحساب «','Account «')+missing+T('» مش في دليل الحسابات — القيد مااترحّلش. اربط الخزينة/الطرف بحساب حقيقي.','» is not in the chart of accounts - the entry was not posted. Link the cash box or the party to a real account.');
+    if(typeof toast==='function')toast(why,'bad');
+    throw new Error(why);
+  }
   if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:day,dr,cr,cc:'عام',amt,desc,ref:ref||'',doc:ref||''});
 };
 /* one-time relink: an entry that names a document number in its own text gets
