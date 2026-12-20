@@ -137,6 +137,7 @@ function licPanel(){
       <div class="lic-kv"><small>${T('كود الجهاز (ابعته لصاحب النظام)','Device code (send this to the owner)')}</small>
         <b class="mono" dir="ltr">${esc((licState()||{}).device||'—')}</b>
         <button class="btn sec sm" onclick="licCopyDevice()">${T('انسخ','Copy')}</button></div>
+      ${(typeof window!=='undefined'&&window.BUILD)?`<div class="lic-kv"><small>${T('البناء','Build')}</small><b class="mono" dir="ltr">${esc(window.BUILD)}</b></div>`:''}
       <div class="lic-kv"><small>${T('الحالة','Status')}</small><b>${s.paid?badge(T('مفعّل','Active'),'ok'):(s.days>0?badge(T('تجربة — ','Trial — ')+s.days+' '+T('يوم','days'),'warn'):badge(T('التجربة خلصت','Trial ended'),'bad'))}</b></div>
       <div class="lic-kv"><small>${s.paid?T('الاشتراك لحد','Paid until'):T('التجربة لحد','Trial ends')}</small><b>${esc(exp)}</b></div>
       ${s.paid?'':`<div class="lic-kv"><small>${T('بداية التجربة','Trial started')}</small><b>${esc((typeof fmtDate==='function')?fmtDate(String(s.startedAt).slice(0,10)):s.startedAt)} · ${TRIAL_LIC_DAYS} ${T('يوم','days')}</b></div>`}

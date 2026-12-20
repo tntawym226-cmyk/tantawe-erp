@@ -871,13 +871,10 @@ function demoBar(){
   /* التواصل من غير أي سيرفر: لينكات واتساب جاهزة، ومفيش أي سعر مكتوب في الصفحة */
   const waSay='https://wa.me/201028438896?text=%D8%B4%D9%81%D8%AA+%D8%A7%D9%84%D8%AF%D9%8A%D9%85%D9%88+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A7%D9%84%D8%B3%D8%B9%D8%B1';
   const waMine='https://wa.me/201028438896?text=%D8%B9%D8%A7%D9%8A%D8%B2+%D9%86%D8%B3%D8%AE%D8%A9+%D8%AE%D8%A7%D8%B5%D8%A9+%D8%A8%D8%B4%D8%B1%D9%83%D8%AA%D9%8A+%D8%B9%D9%84%D9%89+TANTAWE+ERP';
-  /* رقم البناء اللي اتقرأ فعلاً من ملفات الصفحة — أي سكرين شوت بيشيله معاه */
-  const ver=(([...document.querySelectorAll('script[src],link[href]')].map(x=>x.getAttribute('src')||x.getAttribute('href')).join(' ')).match(/[?&]v=(\d{12,14})/)||[])[1]||'';
   d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '
     +'<span class="demo-long">'+tt('دي نسخة تجريبية ببيانات وهمية. لو عايزها ببيانات شركتك، كلمني.','This is a demo with sample data. Want it with your own data? Message me.')+'</span>'
     +'<span class="demo-short">'+tt('بيانات وهمية — عايزها ببياناتك؟','Sample data. Want it with yours?')+'</span>'
     +'</span>'
-    +(ver?'<span class="demo-ver" title="build">v='+ver+'</span>':'')
     +'<a class="demo-wa" href="'+waSay+'" target="_blank" rel="noopener" data-wa="price">'
     +'<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.5-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.1-.2 0-.4.1-.5l.6-.7c.1-.2.1-.3 0-.5l-.7-1.7c-.1-.3-.3-.3-.5-.3h-.5c-.2 0-.5.1-.7.4-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.7 2.7 4.2 3.7 2 .8 2.4.7 2.9.6.5-.1 1.4-.6 1.6-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3z"/></svg> '
     +tt('اسأل عن السعر','Ask about the price')+'</a>'
