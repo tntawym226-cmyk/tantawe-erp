@@ -301,6 +301,29 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
 })();
 
 /* and once the app is up, repair whatever is already broken */
-[1500,4000].forEach(ms=>setTimeout(()=>{chanMergeParallel();chanRepair()},ms));
+/* ممنوع تعديل دفاتر من غير موافقة: الدمج التلقائي لحسابات ٩xxx اتشال من
+   التحميل. بقى «فحص» بيسجّل اللي محتاج تصليح في window.__chanJunk، والتنفيذ
+   من شاشة التصليح بعد معاينة وموافقة صريحة. */
+[1500,4000].forEach(ms=>setTimeout(()=>{chanMergeDetect();chanRepair()},ms));
+function chanMergeDetect(){
+  try{
+    const names=new Set((db.channels||[]).map(c=>String(c.name||'').trim()).filter(Boolean));
+    const junk=(db.coa||[]).filter(a=>/^9\d{3,}$/.test(String(a.code||'')));
+    const out=junk.map(a=>{
+      let n=0,dr=0,cr=0;
+      (db.journals||[]).forEach(j=>{
+        if(j.void||j.reversed)return;
+        const ls=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
+        ls.forEach(l=>{ if(String(l.acc)===String(a.name)){n++;dr+=+l.dr||0;cr+=+l.cr||0} });
+      });
+      const ch=(db.channels||[]).find(c=>c.name===a.name);
+      const target=ch?((ch.type==='بنك')?'البنوك':'الخزينة'):((db.coa||[]).some(x=>x.name===a.name&&!/^9\d{3,}$/.test(String(x.code||'')))?a.name:'');
+      return {code:a.code,name:a.name,lines:n,dr:Math.round(dr*100)/100,cr:Math.round(cr*100)/100,
+        channel:ch?ch.name:'',target,known:!!target};
+    });
+    window.__chanJunk=out;
+    return out;
+  }catch(e){return []}
+}
 try{Object.assign(EN_DICT,{'اكتب اسم الخزينة أو البنك':'Give the cash box or bank a name',
   'اختار اسم تاني':'Pick another name'})}catch(e){}

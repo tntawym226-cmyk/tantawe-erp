@@ -1511,6 +1511,7 @@ function coaView(B){
   B.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
     <h3 style="margin:0">🌳 ${T('شجرة الحسابات','Chart of accounts')}</h3>
     <span class="sp" style="flex:1"></span>
+    <button class="btn sec" onclick="repairPreview()">🔍 ${T('فحص الحسابات المخترعة','Check invented accounts')}</button>
     <button class="btn" onclick="coaAdd()">＋ ${T('إضافة حساب','Add an account')}</button>
   </div><div class="card tree"><h3>${T('الحسابات (مربوطة بالقيود وميزان المراجعة)','Accounts (linked to entries and the trial balance)')}</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
 }
@@ -1534,7 +1535,28 @@ function coaAdd(){
   const par=document.getElementById('ca_par');
   if(par)par.onchange=()=>{const p=(db.coa||[]).find(x=>String(x.code)===String(par.value));const ty=document.getElementById('ca_type');if(p&&ty)ty.value=p.type};
 }
-function coaAddSave(){
+/* معاينة تصليح الحسابات المخترعة (٩xxx): تقرير قراءة بس — مفيش أي كتابة.
+   التنفيذ بيحصل بعد موافقة صريحة على التقرير. */
+function repairPreview(){
+  const rows=(typeof chanMergeDetect==='function')?chanMergeDetect():[];
+  const totalLines=rows.reduce((s,r)=>s+r.lines,0);
+  const unknown=rows.filter(r=>!r.known);
+  openModal(`<div style="font-size:13px;line-height:1.9;color:var(--ink-2)">
+    ${T('الحسابات المخترعة اللي اتلقّت','Invented accounts found')}: <b>${rows.length}</b> ·
+    ${T('القيود اللي هتتأثر','entry lines affected')}: <b>${totalLines}</b> ·
+    ${T('محتاجة قرار','need a decision')}: <b>${unknown.length}</b>
+    ${rows.length?`<div class="table-wrap" style="margin-top:10px"><table class="tbl">
+      <thead><tr><th>${T('الكود','Code')}</th><th>${T('الاسم','Name')}</th><th>${T('سطور','Lines')}</th>
+        <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th>${T('هيتنقل لـ','Move to')}</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td class="mono">${esc2(r.code)}</td><td>${esc2(r.name)}</td><td>${r.lines}</td>
+        <td class="num" style="text-align:end">${money2(r.dr)}</td><td class="num" style="text-align:end">${money2(r.cr)}</td>
+        <td>${r.known?esc2(r.target):`<span style="color:var(--bad,#c33)">${T('محتاج قرار','Needs a decision')}</span>`}</td></tr>`).join('')}</tbody></table></div>`:
+      `<div style="margin-top:10px">${T('مفيش حسابات مخترعة في الدليل — مفيش حاجة تتصحح.','No invented accounts in the chart - nothing to repair.')}</div>`}
+    <div style="margin-top:10px;font-weight:700">${T('دي معاينة بس: مفيش أي حاجة اتغيرت ولا هتتغير غير بموافقتك.','This is a preview only: nothing has been or will be changed without your approval.')}</div>
+  </div>`,{title:T('تصليح الحسابات المخترعة','Repair invented accounts'),width:760,
+  footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>`});
+  return {rows:rows.length,lines:totalLines,unknown:unknown.length};
+}function coaAddSave(){
   const v=id=>((document.getElementById(id)||{}).value||'').trim();
   const code=v('ca_code'), name=v('ca_name');
   const codeEl=document.getElementById('ca_code'), nameEl=document.getElementById('ca_name');
