@@ -48,7 +48,7 @@ function chanMergeParallel(){
     const map={};
     junk.forEach(a=>{map[a.name]=toOf(a.name)});
     let moved=0;
-    (db.journals||[]).forEach(j=>(j.lines||[]).forEach(l=>{
+    (db.journals||[]).forEach(j=>jeLinesOf(j).forEach(l=>{
       if(map[l.acc]&&map[l.acc]!==l.acc){l.acc=map[l.acc];moved++}
     }));
     db.coa=db.coa.filter(a=>junk.indexOf(a)<0);

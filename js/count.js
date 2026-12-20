@@ -58,7 +58,7 @@ function scCancelLast(){
   if(!j){toast(T('مفيش جرد مرحّل يتلغي','No posted count to void'),'warn');return}
   if(typeof guardWrite==='function'&&!guardWrite('delete'))return;
   confirmDialog(T('إلغاء جرد مرحّل','Void a posted count'),
-    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بقيمة','for')} ${money2((j.lines||[]).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
+    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بقيمة','for')} ${money2(jeLinesOf(j).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
     ()=>{
       const n=reverseDocEntries(null,j.ref,j.ref);
       /* الكمية كمان: عكس الدفاتر لوحده كان بيسيب رصيد المخزون في الدفاتر صفر
@@ -163,7 +163,7 @@ function scPostedNet(){
   }
   (db.journals||[]).forEach(j=>{
     if(!/^SC-/.test(String(j.ref||'')))return;
-    (j.lines||[]).forEach(l=>{if(l.acc===SC_ACC)n+=(+l.dr||0)-(+l.cr||0)});
+    jeLinesOf(j).forEach(l=>{if(l.acc===SC_ACC)n+=(+l.dr||0)-(+l.cr||0)});
   });
   return Math.round(n*100)/100;
 }

@@ -116,15 +116,15 @@ function seedDemoCC(){
       .forEach(d=>{
         if(!d.cc){ d.cc=names[i%names.length]; i++; }
         const j=(db.journals||[]).find(x=>x.id===d.entry);
-        if(j)(j.lines||[]).forEach(l=>{ if(!l.cc)l.cc=d.cc });
+        if(j)jeLinesOf(j).forEach(l=>{ if(!l.cc)l.cc=d.cc });
       });
     /* expense postings get a centre too, so the budget bars mean something */
     let k=0;
     (db.journals||[]).forEach(j=>{
-      const hit=(j.lines||[]).some(l=>/^5/.test(String((db.coa.find(a=>a.name===l.acc)||{}).code||'')));
+      const hit=jeLinesOf(j).some(l=>/^5/.test(String((db.coa.find(a=>a.name===l.acc)||{}).code||'')));
       if(!hit)return;
-      if((j.lines||[]).some(l=>l.cc))return;
-      (j.lines||[]).forEach(l=>{ if(!l.cc)l.cc=names[k%names.length] });
+      if(jeLinesOf(j).some(l=>l.cc))return;
+      jeLinesOf(j).forEach(l=>{ if(!l.cc)l.cc=names[k%names.length] });
       k++;
     });
     try{save()}catch(e){}

@@ -1529,7 +1529,7 @@ function accHasMoves(a){
   const nm=a&&a.name; if(!nm)return false;
   const hit=l=>(+l.dr||0)!==0||(+l.cr||0)!==0;
   try{ if((ledgerFlat()||[]).some(r=>r.acc===nm&&hit(r)))return true }catch(e){}
-  try{ if((db.journals||[]).some(j=>(j.lines||[]).some(l=>l.acc===nm&&hit(l))))return true }catch(e){}
+  try{ if((db.journals||[]).some(j=>jeLinesOf(j).some(l=>l.acc===nm&&hit(l))))return true }catch(e){}
   try{ if(+a.openBal)return true }catch(e){}
   return false;
 }

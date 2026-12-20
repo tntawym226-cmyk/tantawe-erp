@@ -306,6 +306,22 @@ function openRecordForm(tbId,index){
       const f=m.querySelector('#recForm');
       if(f)f.addEventListener('input',()=>recalcForm(tb));
       recalcForm(tb);
+      /* ضريبة سند الإيراد على الشاشة: النسبة بتحسب القيمة فورًا، والقيمة
+         بتتقفل لما تكون فيه نسبة (عشان مايبقاش فيه نسبة 14 وقيمة 500
+         متناقضين). من غير نسبة القيمة تفضل قابلة للكتابة بالإيد. */
+      try{
+        const rate=document.getElementById('rf_vatRate'), amtEl=document.getElementById('rf_amt'), vatEl=document.getElementById('rf_vat');
+        if(rate&&amtEl&&vatEl){
+          const calc=()=>{
+            const r=+rate.value||0, a=+amtEl.value||0;
+            if(r>0){ vatEl.value=Math.round(a*r)/100; vatEl.readOnly=true; vatEl.style.opacity=.8 }
+            else { vatEl.readOnly=false; vatEl.style.opacity=1 }
+          };
+          rate.addEventListener('input',calc); amtEl.addEventListener('input',calc);
+          if(!(+rate.value>0))vatEl.readOnly=false;
+          calc();
+        }
+      }catch(e){}
     }});
 }
 function recalcForm(tb){
@@ -515,6 +531,43 @@ function saveRecordForm(tbId,index){
         return
       }
       if(!confirm(msg+T('\nالرصيد هيبقى سالب. تكمل؟','\nThe balance will go negative. Continue?')))return;
+    }
+  }
+  /* الأصل الثابت: تسجيله من شاشة السجل كان بيعمل صف من غير قيد شراء، فحساب
+     الأصول يبقى أقل من الواقع، ولما تبيع الأصل يطلع رصيده سالب. القيد هنا
+     مرة واحدة: مدين أصول ثابتة / دائن خزينة (أو مستحق مورد الأصل). */
+  if(tb.coll==='fixedAssets'&&index==null&&!row.buyEntry&&typeof postJE==='function'){
+    const cost=Math.round((+row.val||0)*100)/100;
+    const chName=(typeof defaultChannel==='function'?defaultChannel():((db.channels||[])[0]||{}).name||'');
+    const depAcc=(typeof DEP_PARENT!=='undefined'&&DEP_PARENT)?DEP_PARENT:'أصول ثابتة';
+    const je=postJE(String(row.dt||today()).slice(0,10),String(row.code||''),
+      T('شراء أصل ثابت','Fixed-asset purchase')+' - '+String(row.name||''),[
+        {acc:depAcc,dr:cost,cr:0,desc:T('أصل ثابت','Fixed asset')},
+        {acc:chName,dr:0,cr:cost,desc:T('دفع من الخزينة','Paid from cash')}]);
+    if(!je){
+      toast(T('مفيش قيد شراء للأصل — مش هيتسجل','No purchase entry for the asset - it will not be saved'),'bad');
+      return;
+    }
+    row.buyEntry=je.id;
+    if(typeof fabCash==='function')fabCash(chName,-cost);
+  }
+  /* التحويل المالي: نفس حارس الخزينة. كان بيقبل تحويل ٥٠٠٠ من خزينة
+     رصيدها صفر، والخزينة تبقى سالبة — والفلوس اللي مش موجودة مش بتتحول.
+     ونفس الحساب لنفسه ممنوع: قيد مدين ودائن على نفس الحساب = حركة بلا معنى. */
+  if(tb.coll==='transfers'){
+    const from=String(row.from||''), to=String(row.to||''), amt=+row.amt||0;
+    if(from&&to&&from===to){
+      fieldError(document.getElementById('rf_to'),T('مش ممكن تحوّل لحساب هو نفسه','You cannot transfer an account to itself'));
+      toast(T('مرفوض: التحويل من الحساب لنفسه','Rejected: transferring an account to itself'),'bad');
+      return;
+    }
+    const ch=(db.channels||[]).find(c=>c.name===from);
+    const avail=ch?((typeof channelLedgerBal==='function')?channelLedgerBal(from):(+ch.balance||0)):0;
+    if(ch&&amt>0&&amt>avail+0.005&&!S().allowNeg){
+      const why=T('الرصيد المتاح في ','Available in ')+from+' : '+money2(avail)+T(' — المبلغ أكبر من المتاح',' - the amount is more than what is available');
+      fieldError(document.getElementById('rf_amt'),why);
+      toast(why,'bad');
+      return;
     }
   }
   const isEdit=index!==undefined&&index!==null;

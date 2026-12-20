@@ -90,7 +90,7 @@ function xpLedger(){
     if(j.reversalOf||done.has(j.id))return;
     const isClaim=xpList().some(c=>c.id===j.ref);
     if(!isClaim)return;
-    (j.lines||[]).forEach(l=>{
+    jeLinesOf(j).forEach(l=>{
       if(l.acc===XP_PAYABLE){payable+=(+l.cr||0)-(+l.dr||0)}
       else if((+l.dr||0)>0&&l.acc!==(typeof defaultChannel==='function'?defaultChannel():''))expense+=(+l.dr||0);
     });
