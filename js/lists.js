@@ -16,6 +16,12 @@ function audit(action,coll,id,changes){
 function fLabel(f){return L(f.l)}
 function cellText(f,row){
   let v=row[f.k];
+  /* ضريبة السند: لو متخزنة صفر وفيه نسبة، الرقم الحقيقي هو المحسوب — نفس
+     الرقم اللي القيد بيرحّله. السند مايقولش صفر والدفاتر فيها ٥٦٠. */
+  if(f.k==='vat'&&!(+v)&&(+row.vatRate>0)){
+    const net=Math.round((+row.amt||0)*100)/100;
+    v=Math.round(net*(+row.vatRate))/100;
+  }
   /* أعمدة محسوبة (مفتاحها بيبدأ بـ _) بتتحسب من الدفاتر، مش متخزنة في السجل */
   if(f.k==='_sales'||f.k==='_due'||f.k==='_custs'){
     try{
@@ -241,7 +247,14 @@ function drawList(tb){
         const money=/total|amt|price|cost|balance|val|sal|bud|limit|wage|net|stmt|accDep|_due/i.test(f.k);
         return `<td class="c-${f.k} ${money?'num':''}">${esc2(txt)}</td>`;
       }).join('')}
-      ${tb.coll==='customers'?`<td class="c-bal num" style="text-align:end">${money2(typeof lfPartyOpen==='function'?(lfPartyOpen(r.name,'sales')||0):0)}</td>`:''}
+      ${tb.coll==='customers'?(()=>{
+        const op=(typeof lfPartyOpen==='function')?(lfPartyOpen(r.name,'sales')||0):0;
+        /* المستحق = اللي عليه بس. اللي دفعه زيادة دفعة مقدمة، وبتتعرض في
+           سطرها — العميل مايشوفش «−٤٦٠» في قايمة العملاء */
+        const owed=op<-0.005?0:op;
+        const adv=op<-0.005?Math.round((-op)*100)/100:0;
+        return `<td class="c-bal num" style="text-align:end">${money2(owed)}${adv?`<div style="font-size:10.5px;color:var(--muted)">${T('دفعة مقدمة ','Advance ')}${money2(adv)}</div>`:''}</td>`;
+      })():''}
       ${tb.coll=='fixedAssets'?`<td class="num">${money2((+r.val||0)-(+r.accDep||0))}</td>`:''}
       ${tb.coll==='channels'?`<td class="c-bal num" style="text-align:end">${money2(channelLedgerBal(r.name))}${(()=>{try{
         /* اللافتة بس لما الخزينة مربوطة بحساب فعلاً — خزينة بدون حساب مش «مشتركة» */
@@ -600,7 +613,9 @@ function saveRecordForm(tbId,index){
   }
   /* الرقم بيتحدد قبل القيد: قيد السند بيربط نفسه بمعرّف السند، ولو الرقم
      اتحدد بعده كان القيد بيتخزن بـref فاضي ومحدش يقدر يعكسه بعدين */
-  if(tb.num&&!row.id)row.id=nextRecordNo(tb);
+  /* السندات اللي بتمر على تأكيد (تحصيل/دفع) بتاخد رقمها وقت الحفظ الفعلي،
+     مش قبل التأكيد — كان الرقم بيتحرق والعميل يشوف فجوة في الترقيم */
+  if(tb.num&&!row.id&&tb.coll!=='collections'&&tb.coll!=='payments')row.id=nextRecordNo(tb);
   /* كل سجل بياخد معرّف من لحظة الإنشاء — من غيره القيد اللي بيتولد منه
      مالوش حاجة يتربط بيها، فمش بيتعكس ولا بيتلاقى */
   if(!row.id)row.id=nextId();

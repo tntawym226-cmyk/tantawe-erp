@@ -796,6 +796,11 @@ function settleAdvAcc(side){
   return 'دفعات مقدمة للموردين';
 }
 function settleDoc(side,r){
+  /* الرقم بيتخصص هنا وقت الحفظ الفعلي (بعد أي تأكيد) */
+  if(!r.id&&!r.no){
+    try{ const tb=(typeof findTab==='function')?findTab(side==='sales'?'col':'pay'):null;
+      if(tb&&tb.num)r.id=nextRecordNo(tb) }catch(e){}
+  }
   const amt=Math.round((+r.amt||0)*100)/100;
   const party=side==='sales'?r.cust:r.vnd;
   const chanName=r.chan||accNeed('cash');
@@ -885,6 +890,10 @@ const H={
    let vat=Math.round((+r.vat||0)*100)/100;
    const rate=+r.vatRate||0;
    if(!vat&&rate>0)vat=Math.round(net*rate)/100;
+   /* الضريبة المحسوبة بتتكتب على السند نفسه: كانت بتتحسب للقيد بس، فالسند
+      يعرض «قيمة الضريبة 0.00» والدفاتر فيها ٥٦٠ — شاشة بتخالف القيود */
+   r.vat=vat;
+   if(rate>0)r.vatRate=rate;
    const total=Math.round((net+vat)*100)/100;
    const vatAcc=(db.coa||[]).find(a=>String(a.code||'')==='2102');
    const vatName=vatAcc?vatAcc.name:'ضريبة القيمة المضافة';
@@ -932,6 +941,19 @@ const H={
  /* تاريخ القيد = تاريخ السند. كان السند بياخد تاريخه من الفورم والقيد
     بياخد تاريخ النهاردة، فسند بتاريخ 2027 كان بيترحّل على 2026 — يعني
     سنة مقفولة تتعدّل من غير ما الحارس يشم حاجة. */
+ /* إقفال فترة من شاشة «الفترات المحاسبية» كان شكلي: الحالة بتتحفظ في الصف
+    ومفيش حاجة بتمنع الترحيل. دلوقتي إقفال الفترة بيقفل القيود لحد تاريخها. */
+ periods:r=>{
+   if(String(r.st||'')==='مغلقة'&&r.to){
+     const to=String(r.to).slice(0,10);
+     const L=String((db.settings||{}).lockUntil||'').slice(0,10);
+     if(!L||to>L){
+       db.settings=db.settings||{}; db.settings.lockUntil=to;
+       try{audit('edit','periods',r.name||to,[{k:'lockUntil',from:L,to}])}catch(e){}
+       if(typeof toast==='function')toast(T('اتقفلت الفترة لحد ','Closed the period up to ')+fmtDate(to)+T(' — مفيش قيد قبل التاريخ ده',' - no entries dated before that'),'ok');
+     }
+   }
+ },
  collections:r=>settleDoc('sales',r),
  payments:r=>settleDoc('purchase',r),
  transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt,r.id||r.no,r.dt)},
