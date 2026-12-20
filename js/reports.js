@@ -64,6 +64,13 @@ function trialBalanceView(B,tb){
       :`<button class="btn sec" onclick="exportReport('tb')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
         <button class="btn sec" onclick="printReport('tb')">${icon('print')} ${T('طباعة','Print')}</button>`),'book')}
   ${rangeBar('tbSum',st.from,st.to,'tbSet')}
+  ${(()=>{const u=window.__tbUnmapped; if(!u)return '';
+    return `<div class="card" style="border-inline-start:4px solid var(--warn,#d08a00);margin-bottom:10px">
+      <div style="font-size:13px;line-height:1.9;color:var(--ink-2)">
+        ⚠️ ${T('فيه','There are')} <b>${u.n}</b> ${T('حساب في القيود مش موجود في دليل الحسابات','account(s) used in entries but missing from the chart of accounts')}
+        (${esc2(u.names.slice(0,5).join(' · '))}${u.n>5?' …':''}) — ${T('اتلمّوا في صف واحد تحت بدل ما يعملوا صفوف بكود فاضي. صلّح الربط من «تصليح البيانات».',
+          'they are grouped in one row below instead of showing as rows with no code. Fix the link from "Data repair".')}
+      </div></div>`})()}
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl"><thead><tr><th>${T('الكود','Code')}</th><th>${T('الحساب','Account')}</th><th>${T('النوع','Type')}</th>
       <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>

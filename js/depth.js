@@ -243,11 +243,25 @@ tbRows=function(from,to){
     extra[l.acc]=extra[l.acc]||{dr:0,cr:0};
     extra[l.acc].dr+=l.dr;extra[l.acc].cr+=l.cr;
   });
+  /* صفوف الميزان من الدليل بس. أي قيد على حساب مش في الدليل (مثلاً خزينة
+     اتحذفت) كان بيعمل صف «شبح» بكود فاضي لكل اسم — الميزان يطلع متوازن وهو
+     مش بيمثل أصول حقيقية. بقى يتلم في صف واحد واضح + تحذير فوق التقرير،
+     لحد ما تمريرة التصليح تربطه بحسابه. */
+  const unmapped={};
   Object.keys(extra).forEach(n=>{
     const e=extra[n];
     if(Math.abs(e.dr)<0.001&&Math.abs(e.cr)<0.001)return;
-    rows.push({a:{code:'—',name:n,type:'—',unmapped:1},dr:e.dr,cr:e.cr,net:e.dr-e.cr});
+    unmapped[n]={dr:e.dr,cr:e.cr};
   });
+  const names=Object.keys(unmapped);
+  window.__tbUnmapped=null;
+  if(names.length){
+    let dr=0,cr=0;
+    names.forEach(n=>{dr+=unmapped[n].dr;cr+=unmapped[n].cr});
+    window.__tbUnmapped={n:names.length,names,dr:Math.round(dr*100)/100,cr:Math.round(cr*100)/100};
+    rows.push({a:{code:'—',name:T('قيود على حسابات مش في الدليل','Entries on accounts not in the chart'),
+      type:'—',unmapped:1},dr,cr,net:dr-cr});
+  }
   return rows;
 };
 
