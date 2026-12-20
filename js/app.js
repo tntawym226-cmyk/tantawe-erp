@@ -21,8 +21,11 @@ function booksForUser(uid,email){
       rows:(cnt.docs||0)+(cnt.customers||0)+(cnt.vendors||0)+(cnt.items||0)+(cnt.journals||0),
       updated:String(b.updatedAt||b.savedAt||''), owner:owner, mail:bem});
   }
-  /* الأغنى بيانات الأول، وبعده الأحدث — مش أول مفتاح في التخزين */
-  out.sort((a,b)=> (b.rows-a.rows) || (String(b.updated).localeCompare(String(a.updated))) );
+  /* الترتيب: الدفتر المكتوب عليه صاحب الحساب الأول (حتى لو فاضي — دفتر
+     لسه متسجل مالوش صفوف)، وبعده الأغنى بيانات، وبعده الأحدث. من غير كده
+     كان الدفتر المحلي الفاضي بيسبق دفتر العميل الجديد، فيفتح فاضي بجلسة null. */
+  const owned=x=> ((uid && String(x.owner)===String(uid)) || (mail && String(x.mail)===String(mail))) ? 1 : 0;
+  out.sort((a,b)=> (owned(b)-owned(a)) || (b.rows-a.rows) || (String(b.updated).localeCompare(String(a.updated))) );
   return out;
 }
 const K='tantawe_erp_v2',$=s=>document.querySelector(s);
@@ -2471,8 +2474,22 @@ function obEnter(){
     const t0=Date.now();
     const iv=setInterval(()=>{
       const m=document.querySelector('#main');
-      const ready=(m&&(m.innerHTML||'').length>200)||(Date.now()-t0>6000);
-      if(ready){clearInterval(iv);try{ov.remove()}catch(e){}}
+      const ready=(m&&(m.innerHTML||'').length>200);
+      if(ready){clearInterval(iv);try{ov.remove()}catch(e){}return}
+      /* شاشة بتلف للأبد أسوأ من رسالة خطأ: بعد ١٠ ثواني بنقول إيه اللي حصل
+         ونديله طريقين — يحاول تاني أو يكلّم صاحب النظام */
+      if(Date.now()-t0>10000){
+        clearInterval(iv);
+        try{
+          ov.innerHTML='<div style="text-align:center;color:#cbd5e1;font:700 14px system-ui;max-width:420px;padding:0 16px">'
+            +'<div style="font-size:34px;margin-bottom:10px">⏳</div>'
+            +'<div style="margin-bottom:14px">'+esc(T('النظام أخد وقت أطول من المتوقع في التجهيز. بياناتك محفوظة على الجهاز — جرّب تاني.','The system is taking longer than expected. Your data is saved on this device - try again.'))+'</div>'
+            +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'
+            +'<button class="btn" onclick="location.reload()">'+esc(T('حاول تاني','Try again'))+'</button>'
+            +'<a class="btn sec" href="https://wa.me/201028438896" target="_blank" rel="noopener">'+esc(T('كلّم صاحب النظام','Contact support'))+'</a>'
+            +'</div></div>';
+        }catch(e){}
+      }
     },150);
   }catch(e){}
   setTimeout(()=>{try{boot()}catch(e){}},30);
@@ -2519,11 +2536,21 @@ async function obSubmit(){
   const lang=obLang(),T=OB_TXT[lang];
   const company=v('ob_company'),person=v('ob_person'),phone=v('ob_phone'),email=v('ob_email'),pass=v('ob_pass'),pass2=v('ob_pass2');
   OB.company=company;OB.person=person;OB.phone=phone;OB.email=email;OB.city=v('ob_city');
-  if(!company||!person||!phone){OB.err=T.req;obRender();return}
-  if(!/^[0-9+\-\s]{8,16}$/.test(phone)){OB.err=T.badphone;obRender();return}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){OB.err=T.bademail;obRender();return}
-  if(pass.length<6){OB.err=T.badpass;obRender();return}
-  if(pass!==pass2){OB.err=T.badpass2;obRender();return}
+  /* كل حقل ناقص بيتحمرّ وبيتقال اسمه — قبل كده الضغطة كانت مابتقولش حاجة خالص */
+  const bad=[];
+  const mark=(id)=>{ bad.push(id); const e=document.querySelector('#'+id); if(e){ e.classList.add('ob-bad'); e.style.borderColor='var(--bad)'; e.setAttribute('aria-invalid','true'); } };
+  if(!company)mark('ob_company');
+  if(!person)mark('ob_person');
+  if(!phone)mark('ob_phone');
+  if(!email)mark('ob_email');
+  if(!pass)mark('ob_pass');
+  if(!pass2)mark('ob_pass2');
+  const LBL={ob_company:T.company,ob_person:T.person,ob_phone:T.phone,ob_email:T.email,ob_pass:T.pass,ob_pass2:T.pass2};
+  if(bad.length){ OB.err=(T.req||'')+' ' + bad.map(x=>LBL[x]||x).join(' · '); obRender(); return }
+  if(!/^[0-9+\-\s]{8,16}$/.test(phone)){OB.err=T.badphone;mark('ob_phone');obRender();return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){OB.err=T.bademail;mark('ob_email');obRender();return}
+  if(pass.length<6){OB.err=T.badpass;mark('ob_pass');obRender();return}
+  if(pass!==pass2){OB.err=T.badpass2;mark('ob_pass2');obRender();return}
   const prof={company,person,phone,email,activity:v('ob_activity'),city:v('ob_city'),users:v('ob_users'),createdAt:new Date().toISOString(),lang};
   const btn=document.querySelector('#ob_go');if(btn){btn.disabled=true;btn.textContent='…'}
   /* a new activity is a new book: nothing from the previous one may follow it */
