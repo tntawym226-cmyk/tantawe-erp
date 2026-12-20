@@ -101,8 +101,21 @@ function chqSave(){
       ? [{acc:CHQ.in,dr:amt,cr:0},{acc,dr:0,cr:amt}]
       : [{acc,dr:amt,cr:0},{acc:CHQ.out,dr:0,cr:amt}],c.id);
   c.hist.push({at:dt,what:'created'});
+  /* لو ده استبدال: اقفل القديم واعكس قيوده واربط الاتنين */
+  if(f.replaces){
+    const old=chqFind(f.replaces);
+    if(old){
+      (db.journals||[]).filter(j=>String(j.ref||'')===String(old.no||'')).forEach(j=>{
+        const lines=(typeof reverseLinesOf==='function')?reverseLinesOf(j):null;
+        if(lines)postJE(dt,'REV-'+String(j.id||old.no),T('عكس شيك مستبدل ','Reversal of replaced cheque ')+(old.no||''),lines);
+      });
+      old.status='replaced'; old.replacedBy=c.id; old.hist=old.hist||[]; old.hist.push({at:dt,what:'replaced'});
+      c.replaces=old.id;
+      try{audit('edit','cheques',old.no,[{k:'replaced',from:'',to:c.no}])}catch(e){}
+    }
+  }
   save(); closeModal();
-  toast(T('اتسجل الشيك ','Cheque recorded ')+c.no,'ok');
+  toast(f.replaces?(T('اتسجل الشيك البديل ','Replacement cheque recorded ')+c.no):(T('اتسجل الشيك ','Cheque recorded ')+c.no),'ok');
   render();
 }
 function chqFind(id){return chqAll().find(x=>x.id===id)}
@@ -193,12 +206,15 @@ function chqReturnGo(id){
   closeModal();
   chqSet(id,'return',{fee:fee});
 }
+/* استبدال الشيك: كان بيقفل القديم «مستبدل» ويطلع شيك جديد فاضي بلا رقم ولا
+   قيد ولا ربط — يعني العميل يفقد الشيك القديم ومش لاقي بديل. بقى بيفتح نفس
+   فورم الشيك الجديد ومليان ببيانات القديم، ولما يتحفظ: القديم يتقفل «مستبدل»،
+   قيوده تتعكس، والجديد يتسجل بقيوده ويتربط بالقديم. */
 function chqReplace(id){
   const c=chqFind(id); if(!c)return;
-  chqAll().push({id:'CHQ'+Date.now().toString(36)+'n',no:chqNextNo(),dir:c.dir,party:c.party,bank:c.bank,
-    chequeNo:'',due:today(),amt:c.amt,status:'pending',createdAt:today(),note:'',hist:[],replaces:c.id});
-  const fresh=chqAll()[chqAll().length-1];
-  chqSet(id,'replace',{newId:fresh.id});
+  window.__chqForm={dir:c.dir,party:c.party||'',bank:c.bank||'',no:'',due:c.due||today(),
+    amt:c.amt||'',note:'',doc:'',replaces:c.id};
+  chqFormOpen();
 }
 function chqOverdue(){
   const t=today();

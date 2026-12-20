@@ -672,7 +672,56 @@ function channelOpeningSave(name){
     toast(T('اترحّل الرصيد الافتتاحي ','Opening balance posted ')+money2(amt),'ok');
   }catch(e){toast(String(e&&e.message||e),'bad')}
 }
+/* حركة حساب في الدفاتر: عدد السطور والمبلغ الصافي — بيُستخدم قبل أي حذف
+   لسجل اسمه مستخدم كحساب، عشان الحذف مايشيلش حساب من التقارير وقيوده تفضل
+   معلّقة في الهوا (الرصيد بيختفي من الميزان والدفاتر لسه فيها القيود). */
+function accMovements(name){
+  if(!name)return {n:0,net:0};
+  let n=0,net=0;
+  (db.journals||[]).forEach(j=>{
+    if(j.void||j.reversed)return;
+    const ls=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
+    ls.forEach(l=>{ if(String(l.acc)===String(name)){ n++; net+=(+l.dr||0)-(+l.cr||0) } });
+  });
+  return {n,net:Math.round(net*100)/100};
+}
 function deleteBlocked(tb,rec){
+  /* خزينة/بنك أو نوع مصروف/إيراد اسمه مستخدم كحساب وله حركة: ممنوع الحذف.
+     الحذف كان بيشيل الحساب من التقارير وقيوده تفضل في الدفاتر — يعني رصيد
+     البنك يختفي من الميزان من غير أي رسالة. */
+  const ACCNAME=new Set(['channels','expenseTypes','revenueTypes','banks']);
+  if(ACCNAME.has(tb.coll)&&rec&&rec.name){
+    /* الخزينة/البنك قيوده مش باسمها — باسم حسابها في الدليل (الخزينة/البنوك)
+       أو الحساب المربوط بيها، فبنجمع الاتنين */
+    const names=[rec.name];
+    if(rec.acc)names.push(rec.acc);          /* حساب الدليل المربوط بيه صراحة */
+    let mv={n:0,net:0};
+    [...new Set(names.filter(Boolean))].forEach(nm=>{const x=accMovements(nm);mv.n+=x.n;mv.net=Math.round((mv.net+x.net)*100)/100});
+    /* الخزائن بتشترك في حساب واحد (الخزينة/البنوك)، فقيودها مش باسمها.
+       فبنقيس الحركة الحقيقية للخزينة دي: رصيدها + المستندات اللي بتشاور عليها */
+    if(tb.coll==='channels'){
+      let docs=0;
+      try{
+        const KEYS=['channel','ch','chan','fromChannel','toChannel','from','to','cash','bank'];
+        const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.reconciles||[]];
+        lists.forEach(arr=>arr.forEach(d=>{
+          if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
+          if(KEYS.some(k=>String(d[k]||'')===String(rec.name)))docs++;
+        }));
+      }catch(e){}
+      if(docs){ mv.n=Math.max(mv.n,docs); if(!mv.net)mv.net=0 }
+    }
+    if(mv.n>0){
+      const bal=Math.abs(mv.net)>0.004?(T('ورصيده ','and a balance of ')+'<b>'+money2(mv.net)+'</b>'):'';
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${T('الحساب','The account')} <b>${esc2(rec.name)}</b> ${T('عليه','has')} <b>${mv.n}</b> ${T('حركة','movement(s)')} ${bal}.<br>
+        ${T('مش ممكن يتحذف. لو اتحذف، قيوده تفضل في الدفاتر من غير حساب يظهر بيه في الميزان — الأرصدة تتلخبط. اقفله بدل ما تحذفه، أو رحّل التسويات الأول.',
+            'It cannot be deleted. If it is, its entries stay in the register with no account to show them in the balance sheet and the balances stop adding up. Close it instead of deleting it, or settle it first.')}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:580,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      return true;
+    }
+  }
   /* السلفة اللي اتخصمت في مسير رواتب مينفعش تتلغي: الخصم مرحّل في المسير،
      وإلغاؤها بيسيب المسير خصم سلفة مش موجودة */
   if(tb.coll==='advances'&&rec.paidIn){
@@ -682,6 +731,38 @@ function deleteBlocked(tb,rec){
       </div>`,{title:T('مينفعش تتلغي','Cannot be voided'),width:560,
       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
     return true;
+  }
+  /* مورد/عميل/مركز تكلفة اسمه مستخدم في مستند أو قيد: الحذف بيسيب مستندات
+     وقيد يومية بيشاوروا على اسم مش موجود — نفس مشكلة الصفوف الشبح */
+  if(tb.coll==='customers'||tb.coll==='vendors'||tb.coll==='costCenters'){
+    const nm=String(rec.name||'');
+    let used=0;
+    if(nm){
+      if(tb.coll==='costCenters'){
+        (db.journals||[]).forEach(j=>{
+          if(j.void||j.reversed)return;
+          const ls=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
+          ls.forEach(l=>{ if(String(l.cc||'')===nm)used++ });
+        });
+      }else{
+        const KEYS=['party','partner','customer','vendor','supplier','name'];
+        const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.advances||[],db.expenseClaims||[]];
+        lists.forEach(arr=>arr.forEach(d=>{
+          if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
+          if(KEYS.some(k=>String(d[k]||'')===nm))used++;
+        }));
+      }
+    }
+    if(used>0){
+      const what=tb.coll==='costCenters'?T('مركز التكلفة','The cost centre'):(tb.coll==='vendors'?T('المورد','The supplier'):T('العميل','The customer'));
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${what} <b>${esc2(nm)}</b> ${T('مستخدم في','is used in')} <b>${used}</b> ${T('مستند/قيد','document(s)/entry line(s)')}.<br>
+        ${T('لو اتحذف، المستندات والقيود تفضل بتشاور على اسم مش موجود. اقفله (أرشفة) بدل ما تحذفه.',
+            'Deleting it leaves those documents and entry lines pointing at a name that no longer exists. Archive it instead of deleting it.')}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:580,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      return true;
+    }
   }
   if(tb.coll==='customers'||tb.coll==='vendors'){
     const side=tb.coll==='customers'?'sales':'purchases';
@@ -820,7 +901,7 @@ function deleteRecord(tbId,index){
     return;
   }
   confirmDialog(T('حذف سجل','Delete record'),
-    `${T('هل تحذف','Delete')} <b>${esc2(rec.id||rec.name||rec.title||'#'+(index+1))}</b>؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
+    `${T('هل تحذف','Delete')} <b>${esc2(rec.name||rec.title||rec.no||rec.code||rec.id||'#'+(index+1))}</b>${rec.name&&rec.id?' <span style="color:var(--muted);font-size:11px">'+esc2(rec.id)+'</span>':''}؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
     ()=>{
       db[tb.coll].splice(index,1);
       audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''}]);
