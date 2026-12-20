@@ -241,7 +241,10 @@ function ownerName(){
    عليها، لكنها مش كتابة بيانات. الحماية بتتعرف من **مين بينادي** — من الـstack
    — مش من بارامتر يقدر أي حد يبعته. نداء من الـconsole بيدخل باسم دالة مش من
    ملفات البرنامج، فبيترفض. اللستة دي أقصر ما يمكن، وكل اسم فيها ليه سبب. */
-const SYS_WRITERS=['localSignIn','logout','boot','resetAll','snapRestore','cloudApply','cloudPush',
+/* doImport: استرجاع نسخة على دفتره هو، بعد مودال معاينة وتأكيد صريح — زي snapRestore
+   بالظبط. النسخة المصدّرة مفيهاش passHash (بالتصميم)، فبدون السطر ده كل استيراد
+   على دفتر حقيقي بيترفض والعميل مش قادر يرجّع نسخته. */
+const SYS_WRITERS=['localSignIn','logout','boot','resetAll','snapRestore','doImport','cloudApply','cloudPush',
   'enforceSingleSession','migrateDocs','migratePasswords','reconcileSettlements','relinkJournalRefs',
   'ensureDefaultChannel','linkOrphanAccounts','accAfterSave','applyRemoteBook','loadBook'];
 function sysCaller(){

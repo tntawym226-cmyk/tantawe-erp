@@ -294,6 +294,21 @@ function etaDownloadJson(){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
 
+/* نزّل الجاهز كله مرة واحدة: البوابة بتقبل documents[]، ومش معقول صاحب المحل
+   ينزّل فاتورة فاتورة. الناقصة مابتتنزّلش — بتتبعت للقايمة اللي تحتها بسببها */
+function etaDownloadAll(){
+  const ready=etaInvoices().map(d=>({d,st:etaStatus(d)})).filter(x=>x.st.ok).map(x=>x.d);
+  if(!ready.length){toast(T('مفيش فواتير جاهزة للبوابة لسه','No invoices are ready for the portal yet'),'warn');return}
+  const body={documents:ready.map(etaJson)};
+  const blob=new Blob([JSON.stringify(body,null,1)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='eta-ready-'+today()+'-'+ready.length+'.json';
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+  toast(T('نزّل ','Downloaded ')+ready.length+' '+T('فاتورة جاهزة','ready invoice(s)'),'ok');
+}
+
 /* ---------- تقرير الفواتير الناقصة + بيانات البائع ---------- */
 function etaInvoices(){
   return (db.docs||[]).filter(d=>d.type==='invoice'&&d.status!=='canceled');
@@ -334,7 +349,8 @@ function etaReportView(B){
   <div class="card">
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
       <h3 style="margin:0">${T('الفواتير الناقصة','Invoices missing data')}</h3>
-      <button class="btn sec" style="margin-inline-start:auto" onclick="etaExportCsv()">${icon('download')} ${T('نزّل CSV','Download CSV')}</button>
+      <button class="btn" style="margin-inline-start:auto" onclick="etaDownloadAll()">${icon('download')} ${T('نزّل الجاهز كله (JSON)','Download all ready (JSON)')}</button>
+      <button class="btn sec" onclick="etaExportCsv()">${icon('download')} ${T('نزّل CSV','Download CSV')}</button>
     </div>
     ${missing.length?`<table class="tbl"><thead><tr>
       <th>${T('الفاتورة','Invoice')}</th><th>${T('التاريخ','Date')}</th><th>${T('العميل','Customer')}</th>
@@ -343,7 +359,10 @@ function etaReportView(B){
         <td><b>${esc2(String(d.no||''))}</b></td><td>${esc2(String(d.date||''))}</td><td>${esc2(String(d.partner||''))}</td>
         <td>${money(d.total||0)}</td>
         <td style="font-size:12.5px">${st.errors.slice(0,3).map(x=>esc2(x.msg)).join('<br>')}${st.errors.length>3?'<br>+'+(st.errors.length-3)+' '+T('أخرى','more'):''}${st.warns.length?'<div style="color:var(--ink-2)">⚠ '+st.warns.slice(0,2).map(x=>esc2(x.msg)).join(' · ')+'</div>':''}</td>
-        <td><button class="btn sec" onclick="etaDocScreen('${esc2(String(d.id||''))}')">${T('تفاصيل','Details')}</button></td></tr>`).join('')}
+        <td style="white-space:nowrap">
+          ${/BUYER|CUSTOMER/.test(st.errors.map(x=>x.code).join(','))?`<button class="btn sec" onclick="go('sales','cu')">${T('العميل','Customer')}</button> `:''}
+          ${/ITEM/.test(st.errors.map(x=>x.code).join(','))?`<button class="btn sec" onclick="go('inv','it')">${T('الصنف','Item')}</button> `:''}
+          <button class="btn sec" onclick="etaDocScreen('${esc2(String(d.id||''))}')">${T('تفاصيل','Details')}</button></td></tr>`).join('')}
       </tbody></table>`:`<div class="empty">${T('كل الفواتير جاهزة للبوابة ✅','Every invoice is ready for the portal ✅')}</div>`}
   </div>
 

@@ -112,7 +112,15 @@ async function main(){
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
   await send('Page.navigate',{url:URL_});
-  await sleep(3000);
+  /* استنى البرنامج يفتح فعلًا بدل مدة ثابتة: 3 ثواني مكانتش كفاية على البناء
+     الحي، فكل الفحوصات طلعت «db is not defined» — فحص بيقول فشل وهو ماشافش حاجة */
+  for(let i=0;i<40;i++){
+    let ready=false;
+    try{ ready=await evalJs('return (typeof db!=="undefined")&&!!document.getElementById("main")&&!!document.getElementById("main").innerText.trim().length;') }catch(e){}
+    if(ready)break;
+    await sleep(500);
+  }
+  await sleep(1200);
 
   const results=[];
   for(const [name,js] of CHECKS){
