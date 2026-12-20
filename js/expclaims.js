@@ -116,7 +116,7 @@ function xpView(B){
   B.innerHTML=`${pageHead(T('مطالبات المصروفات','Expense claims'),
     T('المطالبة بتمر بخطوتين: الاعتماد بيسجل المصروف ويبقى مستحق للموظف، والصرف بيسدد المستحق ويطلع الفلوس من الخزينة. الفرق بين الخطوتين هو اللي بيبان على الشاشة كـ«معتمد ولسه ما اتصرفش».',
       'A claim goes through two steps: approval recognises the expense and owes the employee the money; payment settles what is owed and takes the money out. The gap between the two is what shows here as approved but unpaid.'),
-    '', 'coins')}
+    `<button class="btn" onclick="expNew()">${icon('plus')} ${T('مطالبة جديدة','New claim')}</button>`, 'coins')}
   <div class="kpis k4">
     <div class="kpi"><small>${T('بانتظار الاعتماد','Waiting for approval')}</small><b>${money2(pendV)}</b><small>${fmtNum(pend.length,0)}</small></div>
     <div class="kpi"><small>${T('معتمد ولسه ما اتصرفش','Approved, unpaid')}</small><b style="color:${apprV>0.5?'var(--warn,#f0b429)':'var(--brand)'}">${money2(apprV)}</b><small>${fmtNum(appr.length,0)}</small></div>

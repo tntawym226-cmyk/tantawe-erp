@@ -124,12 +124,21 @@ function expNew(){
   showSheet(T('مطالبة مصروف جديدة','New expense claim'),html);
 }
 function expSave(){
+  /* الحفظ ممكن يترفض (ترخيص منتهي/فترة مقفولة/صلاحية): مفيش مطالبة ومفيش
+     رسالة «تم الحفظ». قبل كده كان بيطلّع نجاح على طول — رسالة كاذبة. */
+  if(typeof guardWrite==='function'&&!guardWrite('create','acc'))return false;
   const v=id=>{const e=document.getElementById(id);return e?e.value:''};
+  const amt=+v('xc_amt')||0;
+  if(!(amt>0)){ toast(T('اكتب مبلغ المطالبة','Enter the claim amount'),'bad'); return false }
   const id='EXP-'+((db.expenseClaims||[]).length+1);
-  expClaims().push({id,dt:v('xc_dt')||today(),emp:v('xc_emp'),type:v('xc_type'),amt:+v('xc_amt')||0,
+  expClaims().push({id,dt:v('xc_dt')||today(),emp:v('xc_emp'),type:v('xc_type'),amt:amt,
     note:v('xc_note'),state:'بانتظار الاعتماد'});
   log(T('مطالبة مصروف جديدة','New expense claim')+' '+id);
-  save();closeSheet();render();toast(T('تم حفظ المطالبة','Claim saved'),'ok');
+  let saved=false; try{ saved=save()===true }catch(e){}
+  if(!saved)return false;              /* مفيش نجاح لو الحفظ ما نزلش */
+  closeSheet();render();
+  toast(T('تم حفظ المطالبة ','Claim saved ')+id,'ok');
+  return true
 }
 
 /* ---------- small modal helpers ---------- */

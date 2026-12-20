@@ -1069,16 +1069,26 @@ function boot(){
     sign-in screen, not re-render the page it came from */
  /* فيه جلسة = النظام يفتح، حتى لو الدفتر لسه من غير ملف شركة.
     من غير كده الدخول المحلي كان بينجح ويسب المستخدم واقف على شاشة البداية */
- const showOb=!!OB.force||(!reg&&!db.session&&AUTH.view!='newpass'&&!AUTH.open),
+ /* جهاز عليه دفتر أو ترخيص مش أول مرة: لو الجلسة وقعت (مهلة، أو الجلسة
+    اتلغت من جهاز تاني) لازم تظهر شاشة الدخول — مش صفحة الترحيب ولا دفتر
+    الديمو بأسماء جاهزة. العميل مايشوفش «دفتر فاضي بأسماء غريبة» ويحسب
+    إن شغله راح. */
+ const anyLocalBook=(function(){try{for(let i=0;i<localStorage.length;i++){if(String(localStorage.key(i)).indexOf('::')>=0)return true}}catch(e){}return false})();
+ const licAny=(function(){try{const x=(typeof licState==='function')?licState():null;return !!(x&&x.mode&&x.mode!=='none')}catch(e){return false}})();
+ const deviceHasAccount=anyLocalBook||licAny;
+ const showOb=!!OB.force||(!reg&&!db.session&&!deviceHasAccount&&AUTH.view!='newpass'&&!AUTH.open),
        /* one screen only: if the landing is showing, the auth screen stays hidden
           (it used to be left visible and empty, so a click looked like it did nothing) */
        /* جلسة محلية شغالة = مفيش شاشة دخول، حتى لو مفيش جلسة سحابية */
        showAuth=!showOb&&!db.session&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
+ let needAuth=showAuth;
+ if(!showOb&&!db.session&&deviceHasAccount)needAuth=true;
+ AUTH.needsSignIn=!db.session&&deviceHasAccount;
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
  if(ob)ob.classList.toggle('hidden',!showOb);
- if(au)au.classList.toggle('hidden',!(showAuth||AUTH.view=='newpass'));
+ if(au)au.classList.toggle('hidden',!(needAuth||AUTH.view=='newpass'));
  if(showOb){login.classList.add('hidden');app.classList.add('hidden');obRender();return}
- if(showAuth||AUTH.view=='newpass'){login.classList.add('hidden');app.classList.add('hidden');authRender();return}
+ if(needAuth||AUTH.view=='newpass'){login.classList.add('hidden');app.classList.add('hidden');authRender();return}
  const sess=(typeof sessGet==='function')?sessGet():null;
  const sessUid=(sess&&sess.user&&sess.user.id)||'';
  const sessMail=String((sess&&sess.user&&sess.user.email)||'').trim().toLowerCase();
@@ -3236,6 +3246,7 @@ function authRender(){
   if(AUTH.view=='signin'){
     body='<div class="ob-form"><h2>تسجيل الدخول</h2><p class="sub">'+(OWN.brandName?'حساب '+esc(OWN.brandName):'ادخل بحساب نشاطك.')+'</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
+      (AUTH.needsSignIn?'<div class="ob-ok" style="margin-bottom:8px">فيه حساب على الجهاز ده — سجّل دخول وبياناتك موجودة.</div>':'')+
       '<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" value="'+esc(AUTH.email||'')+'"></div>'+
       '<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'+
       '<button class="btn" style="padding:12px" onclick="authSignIn()">دخول</button>'+
