@@ -487,7 +487,12 @@ function docFrom(id,toType){
       return;
     }
     docNew(toType,d);
-    DOC.lines=left; DOC.source=d.id; docPaint();
+    /* إشعار دائن/مدين: الكمية تبدأ صفر والمستخدم يكتب المرتجع بنفسه — كانت
+       بتتنقل كاملة من الفاتورة فالإشعار بيرجّع كل الكمية بضغطة واحدة */
+    DOC.lines=(toType==='credit'||toType==='debit')
+      ? left.map(l=>Object.assign({},l,{qty:0,maxQty:l.qty}))
+      : left;
+    DOC.source=d.id; docPaint();
     return;
   }
   docNew(toType,d);

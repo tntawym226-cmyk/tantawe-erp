@@ -202,6 +202,16 @@ function confirmDoc(id){
   /* the cost each line leaves the shelf at, fixed at this moment: a later
      purchase moves the item's average but never rewrites a posted sale */
   if(typeof itemCost==='function')(d.lines||[]).forEach(l=>{ if(l.item)l.cost=itemCost(l.item) });
+  /* المرتجع بيرجع المخزون بالتكلفة اللي خرج بيها في الفاتورة الأصلية — مش
+     بتكلفة النهارده. من غير كده المرتجع بيغيّر تكلفة المبيع ويعمل ربح وهمي */
+  if(d.source&&(d.type==='credit'||d.type==='debit')){
+    const src=(db.docs||[]).find(x=>String(x.id)===String(d.source));
+    if(src)(d.lines||[]).forEach(l=>{
+      const sl=(src.lines||[]).find(x=>String(x.item)===String(l.item));
+      const c=sl?(+sl.cost||0):0;
+      if(c>0)l.cost=c;
+    });
+  }
   const cfg=DOCS[d.type];
   /* المستند المسحوب من مستند تاني: الكمية بتتراجع تاني وقت الترحيل مقابل
      المتبقي الحقيقي — تعديل الكمية بعد الاستدعاء كان بيطلّع إيراد وهمي
