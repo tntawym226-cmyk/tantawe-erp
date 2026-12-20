@@ -286,7 +286,7 @@ function demoPostAll(){
   legacySync();
 }
 
-function seedDemoMatch(){
+function seedDemoMatchChain(){
   /* the match chain goes through the real confirm path, in order: order, receipt, bill */
   const __g0=(typeof BILL!=='undefined')?BILL.guard:null;
   const __s0=db.session; if(!db.session)db.session='admin';
@@ -314,7 +314,7 @@ function seedDemoMatch(){
   db.session=__s0;
   delete window.__demoChain;
 }
-demoRegister('purchase-match',seedDemoMatch);
+demoRegister('purchase-match',seedDemoMatchChain);
 
 /* الديمو لازم يمشي من أول صنف لآخر إقفال سنة. المسودات اللي مستنية اعتماد أو
    حد ائتمان بتوقف شاشة الإقفال في وش العميل («فيه 6 مستند لسه مسودة»)،

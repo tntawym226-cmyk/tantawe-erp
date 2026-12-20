@@ -2504,7 +2504,7 @@ function obRender(){
       '<div class="ob-trial">'+esc(T.trial)+(cloudReady()?'':'<br>'+esc(T.localnote))+'</div>'+
       '<div class="ob-2"><button class="btn sec" style="padding:11px" onclick="OB.step=1;obRender()">'+esc(T.back)+'</button><button class="btn" style="padding:11px" id="ob_go" onclick="obSubmit()">'+esc(T.create)+'</button></div></div>';
   }else{
-    const s=licState();
+    const s=licTrialState();
     panel='<div class="ob-form" style="text-align:center"><div style="font-size:52px">🎉</div><h2>'+T.s3t+'</h2><p class="sub">'+T.s3p+'</p>'+
       (OB.msg?'<div class="ob-ok">'+esc(OB.msg)+'</div>':'')+
       '<div class="ob-trial">'+esc(T.left)+': <b>'+s.daysLeft+'</b> / '+TRIAL_DAYS+'</div>'+
@@ -3157,7 +3157,7 @@ function accHashCheck(){
   }
 }
 /* ---------- حالة التجربة (عرض فقط — مفيش بوابة دفع) ---------- */
-function licState(){
+function licTrialState(){
   const L=db.license||{},prof=L.profile,now=Date.now();
   if(!prof)return {mode:'none',daysLeft:0};
   const start=L.start||now,days=L.trialDays||TRIAL_DAYS,end=start+days*86400000,left=Math.ceil((end-now)/86400000);
@@ -3165,7 +3165,7 @@ function licState(){
 }
 function licPaint(){
   try{if(typeof BILL!=='undefined'&&!BILL._kicked){BILL._kicked=1;BILL.loadSub().then(()=>{try{BILL.banner()}catch(e){}})}}catch(e){}
-  const s=licState(),b=document.querySelector('#licBadge');
+  const s=licTrialState(),b=document.querySelector('#licBadge');
   if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 '+T('نسخة تجريبية','Demo');b.title=T('دي بيانات وهمية للعرض بس','Sample data for the tour');b.onclick=()=>go('sys','lic');return}
   if(b&&s.mode!='none'){
     b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
@@ -3194,7 +3194,7 @@ function accSettingsView(B){
       +kv(T('عدد المستخدمين','Users'),(db.users||[]).length+'')
       +'</div><div class="ai-lim" style="margin-top:10px">'+T('لما تعمل حساب: نفس الدفتر يفتح من أي جهاز، والتقارير والإعدادات تفضل معاك.','With an account the same book opens on any device, and your settings and reports come with it.')+'</div></div>';
     return}
-  const s=licState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
+  const s=licTrialState(),L=db.license||{},p=L.profile||{},acc=L.account||{},sess=sessGet();
   const syncTxt=!cloudReady()?'غير مفعّلة (تحتاج إعداد المشروع)':(sess?'مفعّلة':'مفعّلة — غير مسجّل الدخول');
   B.innerHTML='<div class="card"><h3>☁️ الحساب والمزامنة</h3><div class="lic-grid">'+
    '<div class="lic-kv"><small>البريد</small><b>'+esc(acc.email||p.email||'—')+'</b></div>'+

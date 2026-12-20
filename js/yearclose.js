@@ -252,7 +252,7 @@ function closingView(B){
       </div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
-      <button class="btn" onclick="ycConfirm()" ${blk.length?'disabled aria-disabled="true"':''}>${T('راجع وأقفل السنة','Review and close')}</button>
+      <button class="btn" onclick="ycReview()">${T('راجع وأقفل السنة','Review and close')}</button>
     </div>`):''}
   ${card(T('السجل','The log'),`
     <div class="table-wrap"><table class="tbl"><thead><tr>
@@ -274,6 +274,28 @@ function closingView(B){
 }
 
 /* شاشة التأكيد: الأرقام قبل الدوس */
+/* الزرار لازم يرد على كل ضغطة. قبل كده كان معطّل (disabled) لما فيه حاجز،
+   فالضغط ميفتحش حاجة والمستخدم مش عارف ليه. دلوقتي بيفتح قايمة الحواجز
+   وكل واحد جنبه الزرار اللي بيحله. */
+function ycReview(){
+  const p=ycPlan();
+  if(!p)return toast(T('مفيش سنة مفتوحة','No open year'),'bad');
+  const blk=ycBlockers(p);
+  if(!blk.length)return ycConfirm();
+  openModal(`
+    <div style="font-size:13px;line-height:1.9">
+      ${T('السنة مش هتتقفل قبل ما الحاجات دي تتحل:','The year cannot close until these are fixed:')}
+    </div>
+    <ol style="margin:10px 0 0;padding-inline-start:20px;font-size:13px;line-height:1.9">
+      ${blk.map(b=>`<li>${esc2(b.label)}</li>`).join('')}
+    </ol>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
+      ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="closeModal();ycLockPeriods()">${T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end')}</button>`:''}
+      ${blk.some(b=>b.k==='drafts')?`<button class="btn sec" onclick="closeModal();ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>`:''}
+      ${blk.some(b=>b.k==='retained')?`<button class="btn sec" onclick="closeModal();go('acc','periods')">${T('إعدادات الحسابات','Account settings')}</button>`:''}
+      <button class="btn" onclick="closeModal()">${T('تمام','OK')}</button>
+    </div>`,{title:T('لسه فيه ','Still open: ')+blk.length+' '+T('حاجز','blocker(s)'),width:620});
+}
 function ycConfirm(){
   const p=ycPlan();
   if(!p)return toast(T('مفيش سنة مفتوحة','No open year'),'bad');

@@ -33,7 +33,7 @@ function accLabel(a){
   if(typeof LANG!=='undefined'&&LANG==='en')return String(a.en||ACC_EN[ar]||ar);
   return ar;
 }
-function accLabelOf(name){
+function accLabelOfPlain(name){
   const a=(db.coa||[]).find(x=>x.name===name);
   return a?accLabel(a):String(name||'');
 }
