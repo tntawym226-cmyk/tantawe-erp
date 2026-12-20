@@ -311,14 +311,17 @@ function writeRefused(wa){
 /* رقم من الإعدادات: الصفر قيمة مقصودة (هامش ٠ على ورق حر أو إيصال حراري)،
    فالفاضي بس هو اللي بياخد الافتراضي — مش أي رقم falsy */
 function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); return Number.isFinite(n)?n:def }
-const save=()=>{if(DEMO)return;
+/* نتيجة الحفظ بتتسجل عالميًا: رسالة النجاح بتتطلع من toast() بس لو آخر
+   حفظ نزل فعلًا. قاعدة واحدة بدل ما كل زرار يتصلح لوحده. */
+function saveMark(ok){ try{ window.__saveOk=!!ok; window.__saveAt=Date.now() }catch(e){} return !!ok }
+const save=()=>{if(DEMO)return saveMark(false);
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
-  {const __wa=writeAuthority(); if(!__wa.ok)return writeRefused(__wa);}
+  {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
      اتحفظ من غير واحد (مسار زي شراء أصل مش بيمر على المرقّم) الإلغاء بيدوّر
      بالرقم المعروض ويلاقي أول قيد مطابق — وده اللي عكس قيد أصل تاني */
   try{ if(typeof ensureRecordIds==='function')ensureRecordIds(false) }catch(e){}
-  if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return}
+  if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return saveMark(true)}
   try{if(SLUG_TK)db.tenantKey=SLUG_TK;else if(!db.tenantKey)db.tenantKey='local';
     const su=(typeof sessGet==='function')?sessGet():null;
     const suid=(su&&su.user&&su.user.id)||'';
@@ -326,8 +329,8 @@ const save=()=>{if(DEMO)return;
     const bem=String((((db.license||{}).profile||{}).email)||'').trim().toLowerCase();
     /* never write into a book that belongs to another account, and never claim a
        book that names a different account, even if it has no owner field yet */
-    if(suid&&db.ownerUserId&&db.ownerUserId!==suid)return;
-    if(suid&&bem&&semail&&bem!==semail)return;
+    if(suid&&db.ownerUserId&&db.ownerUserId!==suid)return saveMark(false);
+    if(suid&&bem&&semail&&bem!==semail)return saveMark(false);
     /* الختم بالـuid بس لو الدفتر مالوش إيميل مختلف — ده اللي كان بيختم دفتر
        حساب تاني بجلسة كانت شغالة ساعتها */
     if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
@@ -339,7 +342,7 @@ const save=()=>{if(DEMO)return;
         const before=dbCounts(cur), now=dbCounts(db);
         const hadWork=(before.docs+before.customers+before.vendors+before.items+before.journals)>0;
         const hasWork=(now.docs+now.customers+now.vendors+now.items+now.journals)>0;
-        if(hadWork&&!hasWork)return;
+        if(hadWork&&!hasWork)return saveMark(false);
       }
     }
     /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
@@ -348,11 +351,11 @@ const save=()=>{if(DEMO)return;
        استبدال الدفتر بالكامل (استيراد/استعادة) مش كتابة قيد جديد: بيتخطّى. */
     if(!db.__bookReplace&&typeof journalLockCheck==='function'){
       const v=journalLockCheck(db,cur);
-      if(v){ try{ journalLockRefused(v) }catch(e){}; return }
+      if(v){ try{ journalLockRefused(v) }catch(e){}; return saveMark(false) }
     }
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
     if(db.session)localStorage.setItem(ACTIVE_KEY,db.tenantKey);else localStorage.removeItem(ACTIVE_KEY)}catch(e){}
-  if(typeof accAfterSave==='function')accAfterSave()},S=()=>db.settings;
+  if(typeof accAfterSave==='function')accAfterSave();return saveMark(true)},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>{const d=Math.min(4,Math.max(0,+(S().decimals===undefined?2:+S().decimals)));return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+' '+S().currency};
 /* عمود رقمي فاضي أو صفر بيتعرض 0.00 مش «—»: الشرطة في ميزان المراجعة أو كشف

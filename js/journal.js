@@ -217,7 +217,10 @@ function jeWrite(status){
     lines:L.map(l=>({acc:l.acc,dr:Math.round((+l.dr||0)*100)/100,cr:Math.round((+l.cr||0)*100)/100,cc:l.cc||'',desc:l.desc||''}))};
   const at=(db.journals||[]).findIndex(x=>String(x.id)===String(JE.id));
   if(at>=0)db.journals[at]=entry; else db.journals.push(entry);
-  try{save()}catch(e){}
+  /* الحفظ ممكن يترفض (ترخيص منتهي، فترة مقفولة، مفيش جلسة). لو اترفض،
+     القيد مش موجود على الديسك — فمفيش ترحيل ومفيش رسالة نجاح. */
+  let saved=false; try{ saved=save()===true }catch(e){}
+  if(!saved)return null;
   try{if(typeof auditLog==='function')auditLog('journal.'+status,JE.id,t.dr)}catch(e){}
   return t;
 }
@@ -242,7 +245,8 @@ function jePost(id){
   const L=jeLinesOf(j), t=jeTotals(L);
   if(Math.abs(t.diff)>=0.005){ toast(T('مش متوازن — الفرق ','Not balanced — difference ')+money2(Math.abs(t.diff)),'bad'); return }
   j.status='posted'; j.lines=L;
-  try{save()}catch(e){}
+  let saved=false; try{ saved=save()===true }catch(e){}
+  if(!saved)return;
   toast(T('اترحّل ','Posted ')+j.id,'ok');
   go('acc','je');
 }

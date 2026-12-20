@@ -148,6 +148,10 @@ function guardWrite(action,mid){
   return true;
 }
 function toast(msg,type,action){
+  /* مفيش رسالة نجاح بعد حفظ اترفض: الرفض نفسه بيقول للمستخدم إيه اللي حصل،
+     ورسالة «اتحفظ» بعدها بتكذّب عليه. كل رسائل النجاح في البرنامج بتعدي من
+     هنا، فالقاعدة واحدة — مش إصلاح لكل زرار لوحده. */
+  try{ if(String(type||'')==='ok'&&window.__saveOk===false&&(Date.now()-(window.__saveAt||0))<3000)return }catch(e){}
   const host=$1('#toasts'); if(!host)return;
   // the same message twice is one message: bump a counter instead of stacking
   const same=[...host.querySelectorAll('.toast')].find(t=>t.getAttribute('data-msg')===String(msg)&&!t.querySelector('button'));
