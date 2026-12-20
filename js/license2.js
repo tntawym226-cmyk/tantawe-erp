@@ -120,15 +120,30 @@ async function licDeactivate(){
    الكائن (الشاشات ماسكة نفس المرجع) وبعدين نرسم. */
 function licRollback(){
   if(licDemo())return false;
+  /* منع إعادة الدخول: الرفض ممكن يحصل والبرنامج بيرسم (شاشات بتنادي إجراءات
+     محمية وهي بترسم صف لكل مستند). الرجوع كان بينادي render جوه render،
+     والـrender بيرجع ينادي حفظ مرفوض تاني — لوب مالوش آخر علّق الشاشة. */
+  if(typeof window!=='undefined'&&window.__licRolling)return false;
+  /* سقف أمان: مهما حصل، الرجوع مايتكررش أكتر من ٥ مرات في الثانية */
+  try{
+    const now=Date.now(); window.__licRollN=window.__licRollN||{};
+    if(!window.__licRollN.at||now-window.__licRollN.at>1000){ window.__licRollN={at:now,n:0} }
+    if(++window.__licRollN.n>5)return false
+  }catch(e){}
+  try{ window.__licRolling=true }catch(e){}
   try{
     const raw=localStorage.getItem(storeKey(db.tenantKey));
     if(!raw)return false;
     const disk=JSON.parse(raw);
     Object.keys(db).forEach(k=>{ if(!(k in disk))delete db[k] });
     Object.keys(disk).forEach(k=>{ db[k]=disk[k] });
-    try{ if(typeof render==='function')render() }catch(e){}
+    /* مفيش render من هنا خالص. الرجوع بيرجّع الذاكرة للمتخزن بس.
+       السبب: بعض الشاشات بتحفظ بعد الرسم (مؤقت/تحقق مؤجل)، فالرفض كان
+       بيرجّع الذاكرة ويستدعي render، والـrender بيرجّع يستدعي حفظ مرفوض
+       تاني — لوب مالوش آخر علّق شاشة إقفال السنة في وضع القراءة. */
     return true
   }catch(e){ return false }
+  finally{ try{ window.__licRolling=false }catch(e){} }
 }
 
 /* ---------- شاشة الترخيص ---------- */
@@ -207,9 +222,13 @@ function licStrip(){
   if(typeof render!=='function')return;
   const __licRender=render;
   render=function(){
-    const r=__licRender.apply(this,arguments);
-    try{ licStrip() }catch(e){}
-    return r
+    const prev=(typeof window!=='undefined')?window.__rendering:false;
+    try{ window.__rendering=true }catch(e){}
+    try{ return __licRender.apply(this,arguments) }
+    finally{
+      try{ window.__rendering=prev }catch(e){}
+      try{ licStrip() }catch(e){}
+    }
   };
 })();
 
