@@ -541,12 +541,15 @@ function saveRecordForm(tbId,index){
   if(tb.coll==='payments'||tb.coll==='expVouchers'){
     const chName=row.chan||row.ch, amt=+row.amt||0;
     const ch=(db.channels||[]).find(c=>c.name===chName);
-    if(ch&&amt>0&&amt>(+ch.balance||0)+0.005){
-      const msg=T('الخزينة «','Cash account "')+chName+T('» فيها ','" has ')+money2(+ch.balance||0)+T(' والمبلغ المطلوب ',' and the amount is ')+money2(amt);
+    /* الرصيد من الدفاتر مش من الخانة المتخزنة: الخانة كانت بتتزحلق عن القيود
+       فالحارس كان بيسمح بصرف أكبر من الفلوس اللي في الدرج */
+    const avail=ch?((typeof channelLedgerBal==='function')?channelLedgerBal(chName):(+ch.balance||0)):0;
+    if(ch&&amt>0&&amt>avail+0.005){
+      const msg=T('الخزينة «','Cash account "')+chName+T('» فيها ','" has ')+money2(avail)+T(' والمبلغ المطلوب ',' and the amount is ')+money2(amt);
       if(!S().allowNeg){
         /* الرسالة جنب خانة المبلغ كمان، مش توست بس: العميل بيدوس «حفظ»
            عشر مرات والرسالة في آخر الشاشة تحت عينه — فيحسب البرنامج معلّق. */
-        const why=T('الرصيد المتاح في الخزينة ','Available in the cash account ')+money2(+ch.balance||0)+T(' — المبلغ أكبر من المتاح',' - the amount is more than what is available');
+        const why=T('الرصيد المتاح في الخزينة ','Available in the cash account ')+money2(avail)+T(' — المبلغ أكبر من المتاح',' - the amount is more than what is available');
         fieldError(document.getElementById('rf_amt'),why);
         toast(msg+T(' — الرصيد مش كفاية. الإعداد «السماح بالرصيد السالب» مقفول.',' - not enough balance. "Allow negative balance" is off.'),'bad');
         return

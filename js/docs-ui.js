@@ -147,9 +147,10 @@ function docCancelKeepCredit(id){
   const paid=Math.round((+docPaid(d)||0)*100)/100;
   cancelDoc(id);
   docDropAllocs(id);
-  db.docs=db.docs.filter(x=>x.id!==id);
+  /* المستند بيفضل في السجل ملغي — مش بيتمسح: قيوده (وقيد العكس) بتشاور عليه،
+     ومسح الصف بيسيب قيود في الدفاتر من غير مستند */
   legacySync();save();render();
-  toast(T('اتلغى المستند، والتحصيل فضل رصيد للطرف: ','Cancelled. The money stays as a credit for the partner: ')+money(paid),'ok');
+  toast(T('اتلغى المستند وفضل في السجل برقمه، والتحصيل فضل رصيد للطرف: ','Cancelled and kept in the register with its number. The money stays as a credit for the partner: ')+money(paid),'ok');
 }
 function docCancelWithRefund(id){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
@@ -159,7 +160,7 @@ function docCancelWithRefund(id){
   const box=(db.channels||[])[0];
   cancelDoc(id);
   docDropAllocs(id);
-  db.docs=db.docs.filter(x=>x.id!==id);
+  /* المستند بيفضل في السجل ملغي — مسح الصف بيسيب قيود من غير مستند */
   if(paid>0.01&&box){
     box.balance=(+box.balance||0)+(isSale?-paid:paid);
     db.journals=db.journals||[];

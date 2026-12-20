@@ -356,6 +356,10 @@ function stAuto(){
   stRecalc();
 }
 function stClear(){ document.querySelectorAll('.st-alloc').forEach(el=>el.value='0'); stRecalc() }
+/* سند التحصيل من كشف الحساب: بيمر على نفس مسار فورم سند القبض
+   (تحذير + دفعات مقدمة + ترقيم من السلسلة). كان بيترحّل قيد سطرين على طول
+   وبياخد رقم من عدد الصفوف — فسند لعميل رصيده صفر كان بيدين حساب العميل
+   بدل ما يتحول كله دفعة مقدمة، والترقيم يتكرر. */
 function saveSettlement(kind,partner){
   const date=$1('#st_date').value,chan=$1('#st_chan').value,ref=$1('#st_ref').value;
   const method=($1('#st_method')||{}).value||'نقدي';
@@ -370,23 +374,38 @@ function saveSettlement(kind,partner){
     if(v>open+0.005)bad=true;
     if(v>0)alloc.push({doc:el.dataset.id,amt:v})});
   if(bad){toast(T('مينفعش تخصيص أكتر من المتبقي في الفاتورة','Cannot apply more than the invoice open amount'),'bad');return}
-  const amt=alloc.reduce((s,a)=>s+a.amt,0);
+  const amt=Math.round(alloc.reduce((s,a)=>s+a.amt,0)*100)/100;
   if(!amt){toast(T('أدخل مبلغاً','Enter an amount'),'bad');return}
-  const ch=(db.channels||[]).find(c=>c.name===chan);
-  if(ch)ch.balance=(+ch.balance||0)+(kind==='in'?amt:-amt);
+  const side=kind==='in'?'sales':'purchase';
+  const coll=kind==='in'?'collections':'payments';
+  const tb=(typeof findTab==='function')?findTab(kind==='in'?'col':'pay'):null;
   const rec={dt:date,cust:kind==='in'?partner:undefined,vnd:kind==='out'?partner:undefined,
     chan,amt,note:ref,method,
     chqNo:method==='شيك'?(($1('#st_chq')||{}).value||'').trim():'',
     chqDate:method==='شيك'?(($1('#st_chqd')||{}).value||'').trim():'',
-    alloc,id:(kind==='in'?'RCPT-':'PAY-')+(((kind==='in'?db.collections:db.payments).length)+1)};
-  if(kind==='in')db.collections.push(rec); else db.payments.push(rec);
-  const entry={id:'JE-'+((db.journals||[]).length+1),dt:date,ref:rec.id,desc:(kind==='in'?'تحصيل من ':'دفعة إلى ')+partner,
-    lines:kind==='in'?[{acc:chan,dr:amt,cr:0,desc:''},{acc:ACC.ar,dr:0,cr:amt,desc:''}]:[{acc:ACC.ap,dr:amt,cr:0,desc:''},{acc:chan,dr:0,cr:amt,desc:''}]};
-  db.journals.push(entry);
-  audit('settle',kind==='in'?'collections':'payments',rec.id,alloc.map(a=>({k:a.doc,from:'',to:a.amt})));
-  if(typeof reconcileSettlements==='function'){try{reconcileSettlements()}catch(e){}}
-  save();closeModal();legacySync();render();
-  toast(T('تم تسجيل الدفعة وتوزيعها','Payment recorded and allocated'),'ok');
+    alloc,id:(tb?nextRecordNo(tb):(kind==='in'?'RCPT-':'PAY-')+Date.now())};
+  let open=0;
+  try{ open=Math.round(((typeof lfPartyOpen==='function')?lfPartyOpen(partner,side):0)*100)/100 }catch(e){ open=0 }
+  if(!(open>0)){
+    try{
+      const want=side==='sales'?'invoice':'bill';
+      open=Math.round((db.docs||[]).filter(d=>d.type===want&&String(d.partner||'')===partner&&d.status!=='draft'&&d.status!=='cancelled')
+        .reduce((x,d)=>{let tot=+d.total||0;if(!tot){try{tot=+docTotals(d).total||0}catch(e){tot=0}}return x+Math.max(0,tot-(+d.paid||0))},0)*100)/100;
+    }catch(e){}
+  }
+  const applied=Math.max(0,Math.min(amt,open));
+  const extra=Math.round((amt-applied)*100)/100;
+  const commit=()=>{
+    if(!Array.isArray(db[coll]))db[coll]=[];
+    db[coll].push(rec);
+    settlePost(side,rec,applied,extra);
+    try{ if(typeof reconcileSettlements==='function')reconcileSettlements() }catch(e){}
+    audit('settle',coll,rec.id,alloc.map(a=>({k:a.doc,from:'',to:a.amt})));
+    save();closeModal();legacySync();render();
+    toast(T('تم تسجيل الدفعة وتوزيعها','Payment recorded and allocated')+(extra>0.004?' — '+money2(extra)+T(' دفعة مقدمة',' as an advance'):''),'ok');
+  };
+  if(extra>0.004){ settleAdvWarn(partner,open,amt,extra,commit); return }
+  commit();
 }
 function docPay(id){
   const d=db.docs.find(x=>x.id===id); if(!d)return;

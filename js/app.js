@@ -511,7 +511,7 @@ const MODS=[
  X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),s('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
  X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('code','الكود'),t('name','المندوب'),t('region','المنطقة'),n('comm','العمولة %'),{k:'_custs',l:'العملاء',t:'n'},{k:'_sales',l:'إجمالي المبيعات',t:'n'},{k:'_due',l:'العمولة المستحقة',t:'n'},s('status','الحالة',['نشط','موقوف']),t('phone','الهاتف')]),
- {id:'cs',title:'كشف حسابات العملاء',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
+ {id:'cs',title:'كشف حساب عميل',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
    rows:db.customers.map(x=>{const d=lfPartyDocs(x.name,'sales');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.advanced),money(d.balance)]})})}]},
 {id:'pur',name:'المشتريات',icon:'📦',color:'#7c3aed',sub:'الموردون، أوامر الشراء والمدفوعات',tabs:[
  X('vn','الموردون','🏭','vendors',[t('name','اسم المورد'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),t('terms','شروط السداد'),r('acc','حساب المورد',CO)]),
@@ -521,7 +521,7 @@ const MODS=[
  X('pr','مرتجعات المشتريات','↩️','purReturns',[d('dt','التاريخ'),r('vnd','المورد',VN),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'purInvoices',importLabel:'📥 استدعاء فاتورة مشتريات'}),
  X('pan','إشعارات الإضافة','➕','purAddNotes',[d('dt','التاريخ'),r('vnd','المورد',VN),n('amt','القيمة'),t('note','البيان')],{num:1,pf:'docPrefix'}),
  X('pay','سندات الدفع','💳','payments',[d('dt','التاريخ'),r('vnd','المورد',VN),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / التحويل')],{num:1,pf:'docPrefix'}),
- {id:'vs',title:'كشف حسابات الموردين',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','إشعارات مدينة','الرصيد'],
+ {id:'vs',title:'كشف حساب مورد',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','إشعارات مدينة','الرصيد'],
    rows:db.vendors.map(x=>{const d=lfPartyDocs(x.name,'purchase');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.balance)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
  X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
@@ -572,8 +572,8 @@ const MODS=[
  X('ug','مجموعات المستخدمين','🛡️','groups',[t('name','اسم المجموعة'),t('perms','الصلاحيات (all أو acc,sales,pur,inv,hr,cmp,rep,sys)','all')]),
  X('us','المستخدمون','👤','users',[t('username','اسم المستخدم'),t('password','كلمة المرور'),r('group','المجموعة','groups.name')])]},
 {id:'rep',name:'التقارير',icon:'📑',color:'#475569',sub:'كشوف الحسابات وتقارير الأداء',tabs:[
- {id:'r1',title:'كشف حسابات العملاء',icon:'👥',rep:()=>findTab('cs').rep()},
- {id:'r2',title:'كشف حسابات الموردين',icon:'🏭',rep:()=>findTab('vs').rep()},
+ {id:'r1',title:'كشف حساب عميل',icon:'👥',rep:()=>findTab('cs').rep()},
+ {id:'r2',title:'كشف حساب مورد',icon:'🏭',rep:()=>findTab('vs').rep()},
  {id:'r3',title:'أرصدة الخزائن والبنوك',icon:'🏦',rep:()=>({cols:['الاسم','النوع','الرصيد'],rows:db.channels.map(x=>[x.name,x.type,money(x.balance)])})},
  {id:'r4',title:'تقييم المخزون',icon:'📦',rep:()=>findTab('bal').rep()},
  {id:'r5',title:'المبيعات والمشتريات',icon:'📊',rep:()=>{const p=lfPnl('','');return{cols:['البند','المبلغ'],rows:[['إجمالي المبيعات',money(p.totalRevenue)],['إجمالي المشتريات',money(lfPurchasesPosted('',''))],['تكلفة المبيعات',money(p.totalCost)],['إجمالي الربح',money(p.gross)]]}}},
@@ -795,6 +795,53 @@ function settleAdvAcc(side){
   try{ if(typeof ensureAcc==='function')return ensureAcc('دفعات مقدمة للموردين','أصول','11','1107') }catch(e){}
   return 'دفعات مقدمة للموردين';
 }
+/* ---------- التحصيل/الدفع: مسار واحد لكل الشاشات ----------
+   كان فيه مسارين: فورم سند القبض (بيوزّع وبيحذّر) وشاشة كشف الحساب
+   (saveSettlement) اللي كانت بترحّل قيد سطرين على طول من غير تحذير ولا
+   دفعات مقدمة — فسند 500 لعميل رصيده صفر كان بيدين حساب العميل بدل ما
+   يتحوّل كله دفعة مقدمة. الاتنين بقوا بينادوا نفس الدالتين دول. */
+function settleAdvWarn(party,open,amt,extra,onOk){
+  const advName=settleAdvAcc('sales');
+  confirmDialog(T('المبلغ أكبر من الرصيد','More than the balance'),
+    `<b>${esc2(party||'')}</b>: ${T('رصيده','balance')} <b>${money2(open)}</b> · ${T('المبلغ','amount')} <b>${money2(amt)}</b>
+     <br>${T('الزيادة','The excess')} <b>${money2(extra)}</b> ${T('هتتسجل على «','will post to «')}${esc2(advName)}${T('» مش على حساب العميل. متأكد؟','» and not on the party account. Sure?')}`,
+    onOk, T('سجّلها دفعة مقدمة','Record it as an advance'),'danger',T('رجوع','Back'));
+}
+function settlePost(side,r,applied,extra){
+  const amt=Math.round((+r.amt||0)*100)/100;
+  const party=side==='sales'?r.cust:r.vnd;
+  const chanName=r.chan||accNeed('cash');
+  const partyAcc=side==='sales'?((db.customers.find(x=>x.name===party)||{}).acc||'العملاء')
+                              :((db.vendors.find(x=>x.name===party)||{}).acc||'الموردون');
+  const dt=String(r.dt||'').slice(0,10)||today();
+  const ref=r.id||r.no||'';
+  /* سند واحد = قيد واحد: لو فيه قيد بنفس المرجع خلاص، مفيش ترحيل تاني.
+     الحارس ده بيمنع كلاس العيب اللي كان في النداء التاني (حساب على حالة
+     اتغيرت في النص) من إنه يزوّد قيد أو حركة خزينة تانية */
+  try{
+    const dup=(db.journals||[]).some(j=>!j.void&&!j.reversed&&String(j.ref||'')&&String(j.ref)===String(ref));
+    if(dup&&ref)return true;
+  }catch(e){}
+  if(extra>0.004){
+    /* قيد واحد: الخزينة بالإجمالي، والعميل بالمستحق، والزيادة على الدفعات المقدمة */
+    const lines=[ side==='sales'
+      ? {acc:chanName,dr:amt,cr:0}
+      : {acc:chanName,dr:0,cr:amt} ];
+    if(applied>0.004)lines.push(side==='sales'?{acc:partyAcc,dr:0,cr:applied}:{acc:partyAcc,dr:applied,cr:0});
+    lines.push(side==='sales'?{acc:settleAdvAcc('sales'),dr:0,cr:extra}:{acc:settleAdvAcc('purchase'),dr:extra,cr:0});
+    const ok=postJE(dt,ref,T(side==='sales'?'تحصيل من ':'سداد إلى ')+(party||''),lines);
+    if(!ok)return false;
+    /* حركة الخزينة بتتسجل مرة واحدة، وبعد ما القيد ينزل */
+    if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
+    if(typeof toast==='function')toast(T('الزيادة ','The excess ')+money2(extra)+T(' اتسجلت في «دفعات مقدمة» لأنها أكبر من رصيد الطرف',' went to advance payments because it is more than the party owes'),'warn');
+    return true;
+  }
+  /* الاتجاه: تحصيل = خزينة مدين / عميل دائن · سداد = مورد مدين / خزينة دائن */
+  if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
+  else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
+  return true;
+}
 function settleDoc(side,r){
   /* الرقم بيتخصص هنا وقت الحفظ الفعلي (بعد أي تأكيد) */
   if(!r.id&&!r.no){
@@ -803,9 +850,6 @@ function settleDoc(side,r){
   }
   const amt=Math.round((+r.amt||0)*100)/100;
   const party=side==='sales'?r.cust:r.vnd;
-  const chanName=r.chan||accNeed('cash');
-  const partyAcc=side==='sales'?((db.customers.find(x=>x.name===party)||{}).acc||'العملاء')
-                              :((db.vendors.find(x=>x.name===party)||{}).acc||'الموردون');
   let open=0;
   try{ open=Math.round(((typeof lfPartyOpen==='function')?lfPartyOpen(party,side):0)*100)/100 }catch(e){ open=0 }
   if(!(open>0)){
@@ -825,60 +869,34 @@ function settleDoc(side,r){
     applied=Math.round((+window.__advSplit.applied||0)*100)/100;
     extra=Math.round((+window.__advSplit.extra||0)*100)/100;
   }
-  const dt=String(r.dt||'').slice(0,10)||today();
-  const ref=r.id||r.no||'';
   /* تحذير قبل الحفظ: العميل لازم يعرف إن الزيادة هتتحول دفعة مقدمة قبل ما
      السند يتسجل — مش بعدها */
   if(extra>0.004&&!window.__advOk){
-    const advName=settleAdvAcc(side);
-    confirmDialog(T('المبلغ أكبر من الرصيد','More than the balance'),
-      `<b>${esc2(party||'')}</b>: ${T('رصيده','balance')} <b>${money2(open)}</b> · ${T('المبلغ','amount')} <b>${money2(amt)}</b>
-       <br>${T('الزيادة','The excess')} <b>${money2(extra)}</b> ${T('هتتسجل على «','will post to «')}${esc2(advName)}${T('» مش على حساب العميل. متأكد؟','» and not on the party account. Sure?')}`,
-      ()=>{
-        /* الحفظ نفسه: بنسجّل السند ونرحّل التقسيم بعد الموافقة (نافذة الفورم
-           بتتقفل مع الحوار، فإعادة نداء الفورم مش بتنفع) */
-        try{
-          const tb=(typeof findTab==='function')?findTab(side==='sales'?'col':'pay'):null;
-          if(tb){
-            if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
-            const row=r;
-            if(tb.num&&!row.id)row.id=nextRecordNo(tb);
-            if(!row.id)row.id=nextId();
-            db[tb.coll].push(row);
-            window.__advOk=true;
-            window.__advSplit={amt:amt,applied:applied,extra:extra};
-            settleDoc(side,row);
-            window.__advOk=false; window.__advSplit=null;
-            try{ if(typeof reconcileSettlements==='function')reconcileSettlements() }catch(e){}
-            try{audit('create',tb.coll,row.id||'',[{k:'*',from:'',to:'created'},{k:'advance',from:'',to:String(extra)}])}catch(e){}
-            save(); render();
-            toast(T('اتسجل السند ','Voucher recorded ')+(row.id||'')+' — '+money2(extra)+T(' دفعة مقدمة',' as an advance'),'ok');
-          }
-        }catch(e){ toast(String(e&&e.message||e),'bad') }
-      },
-      T('سجّلها دفعة مقدمة','Record it as an advance'),'danger',T('رجوع','Back'));
+    settleAdvWarn(party,open,amt,extra,()=>{
+      /* الحفظ نفسه: بنسجّل السند ونرحّل التقسيم بعد الموافقة (نافذة الفورم
+         بتتقفل مع الحوار، فإعادة نداء الفورم مش بتنفع) */
+      try{
+        const tb=(typeof findTab==='function')?findTab(side==='sales'?'col':'pay'):null;
+        if(tb){
+          if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
+          const row=r;
+          if(tb.num&&!row.id)row.id=nextRecordNo(tb);
+          if(!row.id)row.id=nextId();
+          if(!db[tb.coll].some(x=>x===row||(x&&row.id&&String(x.id)===String(row.id))))db[tb.coll].push(row);
+          window.__advOk=true;
+          window.__advSplit={amt:amt,applied:applied,extra:extra};
+          settlePost(side,row,applied,extra);
+          window.__advOk=false; window.__advSplit=null;
+          try{ if(typeof reconcileSettlements==='function')reconcileSettlements() }catch(e){}
+          try{audit('create',tb.coll,row.id||'',[{k:'*',from:'',to:'created'},{k:'advance',from:'',to:String(extra)}])}catch(e){}
+          save(); render();
+          toast(T('اتسجل السند ','Voucher recorded ')+(row.id||'')+' — '+money2(extra)+T(' دفعة مقدمة',' as an advance'),'ok');
+        }
+      }catch(e){ toast(String(e&&e.message||e),'bad') }
+    });
     return false;
   }
-  if(extra>0.004){
-    /* قيد واحد: الخزينة بالإجمالي، والعميل بالمستحق، والزيادة على الدفعات المقدمة */
-    const lines=[ side==='sales'
-      ? {acc:chanName,dr:amt,cr:0}
-      : {acc:chanName,dr:0,cr:amt} ];
-    if(applied>0.004)lines.push(side==='sales'?{acc:partyAcc,dr:0,cr:applied}:{acc:partyAcc,dr:applied,cr:0});
-    lines.push(side==='sales'?{acc:settleAdvAcc('sales'),dr:0,cr:extra}:{acc:settleAdvAcc('purchase'),dr:extra,cr:0});
-    const ok=postJE(dt,ref,T(side==='sales'?'تحصيل من ':'سداد إلى ')+(party||''),lines);
-    if(!ok)return false;
-    /* حركة الخزينة بتتسجل مرة واحدة، وبعد ما القيد ينزل — كانت بتتسجل قبل
-       التحذير وقبله في النداء التاني، فالخزينة تتحرك مرتين وسند واحد */
-    if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
-    if(typeof toast==='function')toast(T('الزيادة ','The excess ')+money2(extra)+T(' اتسجلت في «دفعات مقدمة» لأنها أكبر من رصيد الطرف',' went to advance payments because it is more than the party owes'),'warn');
-    return true;
-  }
-  /* الاتجاه: تحصيل = خزينة مدين / عميل دائن · سداد = مورد مدين / خزينة دائن */
-  if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
-  else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
-  if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
-  return true;
+  return settlePost(side,r,applied,extra);
 }
 const H={
  expVouchers:r=>{
@@ -1688,9 +1706,95 @@ function repairPreview(){
     <div style="margin-top:10px;font-weight:700">${T('دي معاينة بس: مفيش أي حاجة اتغيرت ولا هتتغير غير بموافقتك.','This is a preview only: nothing has been or will be changed without your approval.')}</div>
   </div>`,{title:T('تصليح الحسابات المخترعة','Repair invented accounts'),width:760,
   footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
+    <button class="btn sec" onclick="closeModal();chanBalRepair()">${T('أرصدة الخزائن من الدفاتر','Cash balances from the books')}</button>
     ${rows.filter(r=>r.known).length?`<button class="btn" onclick="repairExecute()">${T('نفّذ التصليح','Run the repair')}</button>`:''}`});
   return {rows:rows.length,lines:totalLines,unknown:unknown.length};
-}/* إجماليات اليومية: بتتقارن قبل وبعد التصليح — النقل بين حسابات مايغيرش الإجمالي */
+}/* ---------- أرصدة الخزائن من الدفاتر ----------
+   الخانة المتخزنة في الخزينة (ch.balance) كانت بتتحرك مرتين على السند اللي
+   فيه زيادة، والقيد مرة واحدة — فالشاشة تقرا رقم والدفاتر رقم تاني. الأداة
+   دي بتقارن المتخزن بالمشتق من القيود، بتعرض الفرق لكل خزينة، وبتحوّل
+   المتخزن للمشتق بعد موافقة ونسخة احتياطية وسجل. مش بتعمل حاجة لوحدها. */
+function chanLedgerOnly(name){
+  try{
+    const target=(typeof accMap==='function')?accMap(name):name;
+    const fyFrom=(typeof bsStartFor==='function')?bsStartFor(''):'';
+    const r=accTotalsRange(target,fyFrom,'').net;
+    return Math.round((r||0)*100)/100;
+  }catch(e){return null}
+}
+function chanBalRows(){
+  const out=[];
+  (db.channels||[]).forEach(c=>{
+    const nm=String((c&&c.name)||'');
+    if(!nm)return;
+    const led=chanLedgerOnly(nm);
+    if(led===null)return;
+    const stored=Math.round((+c.balance||0)*100)/100;
+    const diff=Math.round((led-stored)*100)/100;
+    out.push({name:nm,stored,ledger:led,diff});
+  });
+  return out;
+}
+/* سندات تحصيل اتسجلت بالخزينة في الجهة الغلط: دي اللي بتعمل رصيد خزينة سالب */
+function cashDirectionIssues(){
+  const out=[];
+  (db.collections||[]).forEach(c=>{
+    const je=(db.journals||[]).find(j=>!j.void&&!j.reversed&&String(j.ref||'')&&String(j.ref)===String(c.id||''));
+    if(!je)return;
+    const ls=(typeof jeLinesOf==='function')?jeLinesOf(je):(je.lines||[]);
+    const chName=String(c.chan||'');
+    const line=ls.find(l=>String(l.acc)===chName)||ls.find(l=>/خزينة|بنك/.test(String(l.acc||'')));
+    if(line&&(+line.cr||0)>0.004&&!(+line.dr||0))out.push({id:String(c.id||''),amt:+c.amt||0,chan:chName});
+  });
+  return out;
+}
+function chanBalRepair(){
+  const rows=chanBalRows();
+  const bad=rows.filter(r=>Math.abs(r.diff)>0.004);
+  const dir=cashDirectionIssues();
+  openModal(`<div style="font-size:13px;line-height:1.9;color:var(--ink-2)">
+    ${T('الخزائن اللي رصيدها المتخزن مختلف عن الدفاتر','Cash boxes whose stored balance differs from the books')}: <b>${bad.length}</b>
+    ${rows.length?`<div class="table-wrap" style="margin-top:10px"><table class="tbl">
+      <thead><tr><th>${T('الخزينة','Cash box')}</th><th style="text-align:end">${T('المتخزن','Stored')}</th>
+        <th style="text-align:end">${T('من القيود','From the entries')}</th><th style="text-align:end">${T('الفرق','Difference')}</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${esc2(r.name)}</td>
+        <td class="num" style="text-align:end">${money2(r.stored)}</td>
+        <td class="num" style="text-align:end">${money2(r.ledger)}</td>
+        <td class="num" style="text-align:end;font-weight:800;color:${Math.abs(r.diff)>0.004?'var(--bad,#c33)':'inherit'}">${money2(r.diff)}</td></tr>`).join('')}</tbody></table></div>`:'<div style="margin-top:10px">'+T('مفيش خزائن.','No cash boxes.')+'</div>'}
+    ${dir.length?`<div style="margin-top:12px;color:var(--bad,#c33)"><b>${dir.length}</b> ${T('سند تحصيل قيده بيدين الخزينة في الجهة الغلط (دائن بدل مدين) — ده بيعمل رصيد خزينة سالب ومحتاج قرار، مش تصليح تلقائي.','collection voucher(s) whose entry credits the cash box instead of debiting it - that is what makes a cash balance negative, and it needs a decision, not an automatic fix.')}</div>`:''}
+    <div style="margin-top:10px;font-weight:700">${T('دي معاينة: مفيش أي رصيد اتغير. التصليح بياخد نسخة احتياطية ويسجّل كل خزينة في سجل التغييرات.','This is a preview: nothing has changed. The repair takes a backup and logs every cash box in the audit trail.')}</div>
+  </div>`,{title:T('أرصدة الخزائن من الدفاتر','Cash balances from the books'),width:700,
+  footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
+    ${bad.length?`<button class="btn" onclick="chanBalRun()">${T('صلّح أرصدة الخزائن','Fix the cash balances')}</button>`:''}`});
+  return {rows:rows.length,bad:bad.length,dir:dir.length};
+}
+function chanBalRun(){
+  const before=chanBalRows().filter(r=>Math.abs(r.diff)>0.004);
+  if(!before.length){toast(T('مفيش فرق — مفيش حاجة تتصحح','No difference - nothing to fix'),'ok');return}
+  const key='tantawe-chanbal-backup-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  try{ localStorage.setItem(key,JSON.stringify(db)) }catch(e){ toast(T('مش قادر آخد نسخة احتياطية — مفيش تصليح','Could not take a backup - no repair'),'bad'); return }
+  let n=0;
+  before.forEach(r=>{
+    const ch=(db.channels||[]).find(c=>String(c.name)===r.name);
+    if(!ch)return;
+    ch.balance=r.ledger; n++;
+    try{audit('repair','channels',r.name,[{k:'balance',from:String(r.stored),to:String(r.ledger)}])}catch(e){}
+  });
+  save();
+  /* التحقق جوه نفس الدالة: إعادة فحص بعد الحفظ — التقرير مايقولش نجاح لو الفرق لسه */
+  const after=chanBalRows().filter(r=>Math.abs(r.diff)>0.004);
+  const ok=after.length===0;
+  closeModal(); render();
+  openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+    <div style="font-weight:900;font-size:14px;margin-bottom:4px">${ok?`<span style="color:var(--ok,#0a8)">✅ ${T('النتيجة: نجح — كل خزينة رصيدها بقى مطابق للقيود','Result: success - every cash box now matches the entries')}</span>`:`<span style="color:var(--bad,#c33)">❌ ${T('النتيجة: فشل — لسه','Result: failure - still')} ${after.length}</span>`}</div>
+    ${T('اتصلحت','Fixed')}: <b>${n}</b> ${T('خزينة','cash box(es)')}<br>
+    ${before.map(r=>`${esc2(r.name)}: ${money2(r.stored)} → <b>${money2(r.ledger)}</b>`).join('<br>')}
+    <br>${T('نسخة احتياطية','Backup')}: <code>${esc2(key)}</code>
+  </div>`,{title:T('تقرير تصليح أرصدة الخزائن','Cash balance repair report'),width:640,
+  footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>`});
+  return {fixed:n,ok};
+}
+/* إجماليات اليومية: بتتقارن قبل وبعد التصليح — النقل بين حسابات مايغيرش الإجمالي */
 function jeTotalsAll(){
   let dr=0,cr=0;
   (db.journals||[]).forEach(j=>{

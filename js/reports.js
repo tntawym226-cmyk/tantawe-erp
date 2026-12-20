@@ -431,7 +431,7 @@ function installReportTabs(){
     rep.tabs.unshift(
       {id:'stmtC',title:'كشف حساب عميل',icon:'users',custom:B=>statementView(B,{title:'كشف حساب عميل'},'sales')},
       {id:'stmtV',title:'كشف حساب مورد',icon:'truck',custom:B=>statementView(B,{title:'كشف حساب مورد'},'purchase')},
-      {id:'age',title:'أعمار الديون',icon:'clock',custom:agingView},
+      {id:'age',title:'أعمار المدينين (أعمار الديون)',icon:'clock',custom:agingView},
       {id:'vat',title:'تقرير الضريبة',icon:'shield',custom:vatView}
     );
   }
