@@ -2955,10 +2955,10 @@ function sessionForPulledBook(keepSession, sess){
   const s=sess||((typeof sessGet==='function')?sessGet():null);
   const uid=(s&&s.user&&s.user.id)||((typeof window!=='undefined'&&window.__newOwnerUid)||'');
   const mail=String((s&&s.user&&s.user.email)||'').trim().toLowerCase();
-  /* أول تسجيل لنشاط جديد: الدفتر لسه ماملكوش صاحب على السحابة، فالمستخدم
-     الجديد هو صاحبه. من غير السطر ده كان db.session بيترجع null بعد التسجيل،
-     و«ادخل النظام» بيفضل على «بنجهّز نظامك…» ومابيوصلش للداشبورد. */
-  if(isNew&&uid&&!db.ownerUserId) db.ownerUserId=uid;
+  /* دفتر لسه ماملكوش صاحب على السحابة: المستخدم المسجّل هو صاحبه. من غير
+     السطر ده كانت الدالة بترجّع null بعد التسجيل، و«ادخل النظام» بيفضل على
+     «بنجهّز نظامك…» ومابيوصلش للداشبورد. */
+  if(uid&&!db.ownerUserId) db.ownerUserId=uid;
   const owns=!!uid&&String(db.ownerUserId||'')===String(uid);
   const u=(db.users||[]).find(x=>String(x.email||'').trim().toLowerCase()&&String(x.email||'').trim().toLowerCase()===mail);
   if(owns)return keepSession||((db.users&&db.users.length)?null:'admin');
@@ -2968,8 +2968,9 @@ async function accAfterSignIn(isNew){
   const s=sessGet();
   /* الجلسة بتيجي من الدور الفعلي: صاحب الدفتر بس هو اللي بيبقى مدير عام.
      أي حساب تاني على نفس الجهاز لازم يدخل بمستخدم محلي من شاشة الدخول. */
-  const uid=(s&&s.user&&s.user.id)||'';
+  const uid=(s&&s.user&&s.user.id)||((typeof window!=='undefined'&&window.__newOwnerUid)||'');
   const mail=String((s&&s.user&&s.user.email)||'').trim().toLowerCase();
+  if(uid&&!db.ownerUserId) db.ownerUserId=uid;
   const owns=!!uid&&String(db.ownerUserId||'')===String(uid);
   const byMail=(db.users||[]).find(u=>String(u.email||'').trim().toLowerCase()&&String(u.email||'').trim().toLowerCase()===mail);
   /* مفيش جلسة سحابية خالص (نشاط محلي): منطفيش جلسة موجودة — ده كان بيطفي
