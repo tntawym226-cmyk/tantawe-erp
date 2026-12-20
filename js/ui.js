@@ -323,6 +323,31 @@ function screenPrint(el){
   printHtml(title,`<div style="font-family:Cairo,sans-serif;font-size:12px">${t.outerHTML}</div>`);
 }
 
+/* قايمة منسدلة فاضية من غير تفسير = العميل الجديد واقف. بنحط جنبها سطر
+   بيقول ناقص إيه وزرار يوديه الشاشة اللي يضيف منها. قاعدة empty-select في
+   المسح مابتتغيّرش — السطر ده بيفسّر مش بيخفي. */
+function emptyListNotes(B){
+  try{
+    if(!B)return;
+    [...B.querySelectorAll('select')].forEach(s=>{
+      if(s.options.length>1)return;
+      if(s.dataset.hintDone)return;
+      const lab=String(((s.closest('.field,.ob-field,td,.row')||{}).innerText)||'')+' '+String(s.id||'');
+      let what='',mod='',tab='';
+      if(/صنف|item/i.test(lab)){ what=T('أصناف','items'); mod='inv'; tab='items' }
+      else if(/عميل|cust/i.test(lab)){ what=T('عملاء','customers'); mod='sales'; tab='cu' }
+      else if(/مورد|vendor|supp/i.test(lab)){ what=T('موردين','vendors'); mod='pur'; tab='vn' }
+      else return;
+      s.dataset.hintDone='1';
+      const n=document.createElement('div');
+      n.className='cmuted';
+      n.style.cssText='font-size:12px;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      n.innerHTML='<span>'+esc2(T('مفيش '+what+' لسه — أضف الأول','No '+what+' yet - add one first'))+'</span>'
+        +'<button class="btn sec sm" onclick="go(\''+mod+'\',\''+tab+'\')">'+esc2(T('روح للشاشة','Go there'))+'</button>';
+      try{ s.parentElement.appendChild(n) }catch(e){}
+    });
+  }catch(e){}
+}
 function render(){
   try{document.body.classList.toggle('dense',!!(S()&&S().denseRows))}catch(e){}
   const m=MODS.find(x=>x.id==view.m), tb=m&&m.tabs.find(x=>x.id==view.t);
@@ -377,6 +402,7 @@ function render(){
     });
   }catch(e){}
   try{if(typeof dfScan==='function')dfScan(document)}catch(e){}
+  try{emptyListNotes(B)}catch(e){}
   try{licPaint()}catch(e){}
   try{if(typeof BILL!=='undefined')BILL.banner()}catch(e){}
 }

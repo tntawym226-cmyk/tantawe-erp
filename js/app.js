@@ -3085,6 +3085,13 @@ function doLogin(ev){
   const lg=document.querySelector('#login'); if(lg)lg.classList.add('hidden');
   authShow('local');
 }
+/* من شاشة الدخول للتسجيل: نفس شاشة «يلا نبدأ». قبل كده كان لينك صغير
+   بينادي authShow('signup') اللي مالوش شاشة، فالضغطة كانت مابتوديش لحاجة. */
+function startOnboard(){
+  try{ AUTH.open=false; AUTH.err=''; AUTH.msg=''; }catch(e){}
+  try{ if(typeof OB!=='undefined'){ OB.step=1; OB.err=''; OB.msg=''; } }catch(e){}
+  boot();
+}
 function authShow(v){AUTH.view=v||'signin';AUTH.err='';AUTH.msg='';AUTH.open=true;authRender();boot()}
 function authBack(){AUTH.open=false;AUTH.err='';AUTH.msg='';boot()}
 /* كان باب خلفي: أي حد يفتح البرنامج على جهاز المكتب يدخل مدير عام بضغطة.
@@ -3110,7 +3117,8 @@ function authRender(){
       ((db.license&&db.license.profile)?'<div class="ob-alt"><a onclick="accLocalOnly()">متابعة ببيانات هذا الجهاز من غير تسجيل دخول</a></div>':'')+
       '<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">'+(lang=='ar'?'جرّب من غير تسجيل — نظام ببيانات جاهزة':'Try it without signing up — a system full of sample data')+'</a></div>'+
       (AUTH.open?'<div class="ob-alt"><a onclick="authBack()">رجوع للنظام</a></div>':'')+
-      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a> · <a onclick="authShow(\'signup\')">تسجيل نشاط جديد</a></div>'+
+      '<button class="btn sec" style="padding:11px;margin-top:10px" onclick="startOnboard()">'+T('معندكش حساب؟ سجّل نشاطك','No account? Register your business')+'</button>'+
+      '<div class="ob-alt"><a onclick="authShow(\'forgot\')">نسيت كلمة المرور؟</a></div>'+
       /* NB: inside authRender the name T is the OB_TXT dictionary, so the shared
          translator must be reached as window.T here */
       (AUTH.pickBook&&AUTH.pickBook.length?`<div class="ai-warn" style="margin-top:8px">
