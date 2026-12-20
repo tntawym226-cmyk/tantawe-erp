@@ -88,10 +88,23 @@ function scCancelLast(){
     },T('الغِ الجرد','Void the count'),'danger',T('رجوع','Back'));
 }
 function scClear(){window.__scSheet={dt:today(),note:'',counted:{}};render()}
+/* «املا الكل» مالوش حق يمسح شغل: بيملا السطور اللي لسه فاضية بس.
+   قبل كده كان بيكتب الرصيد المسجّل على كل سطر، فضغطة واحدة كانت بتمسح
+   فروق جرد اتسجلت فعلًا (6 من 8 اتجردوا وفرق -3.00 → 8 من 8 وفرق 0). */
 function scFillAll(){
   const s=scSheet();
-  (db.items||[]).forEach(it=>{s.counted[it.name]=String(+it.qty||0)});
+  const has=v=>v!==undefined&&v!==null&&String(v).trim()!=='';
+  const all=(db.items||[]);
+  const filled=all.filter(it=>has(s.counted[it.name]));
+  const empty=all.filter(it=>!has(s.counted[it.name]));
+  if(!empty.length){
+    toast(T('كل السطور متسجلة بالفعل — مفيش حاجة تتغيّر. عدّل السطر اللي عايزه بإيدك.','Every line already has a count - nothing to fill. Edit the line you need by hand.'),'warn');
+    return 0
+  }
+  empty.forEach(it=>{s.counted[it.name]=String(+it.qty||0)});
   render();
+  toast(T('امتلا ','Filled ')+empty.length+T(' سطر فاضي. ',' empty line(s). ')+filled.length+T(' سطر كان متسجل وفضل زي ما هو.',' recorded line(s) left untouched.'),'ok');
+  return empty.length
 }
 /* post the whole sheet: stock, movement trail, one variance entry */
 function scPost(){

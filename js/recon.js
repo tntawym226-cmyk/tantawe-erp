@@ -33,16 +33,24 @@ function reconStmt(v){
   try{save()}catch(e){}
   render();
 }
+/* القناة النشطة: نفس الحساب اللي الشاشة بترسمه بالظبط. قبل كده الحفظ
+   والعلّم الكل كانوا بياخدوا قناة تانية لما st.chan لسه فاضي، فالرقم
+   اللي في الرسالة يخالف اللي على الشاشة، وأول دوسة «علّم الكل» تضيع. */
+function recActiveChannel(){
+  const chans=reconChannels(); const st=recState();
+  if(!st.chan||!chans.some(c=>c.name===st.chan))st.chan=((chans.find(c=>c.type==='بنك')||chans[0]||{}).name)||'';
+  return chans.find(c=>c.name===st.chan)||{};
+}
 function reconClearAll(){
-  const name=recState().chan||(reconChannels()[0]||{}).name;
+  const name=recActiveChannel().name;
   const s=recStore(name);
   s.cleared=chanMoves(name).map(m=>m.id);
   try{save()}catch(e){}
   render();
 }
 function reconSave(){
-  const name=recState().chan||(reconChannels()[0]||{}).name;
-  const ch=(db.channels||[]).find(c=>c.name===name); if(!ch)return;
+  const ch=recActiveChannel();
+  const name=ch.name; if(!name)return;
   const s=recStore(name);
   const book=+ch.balance||0;
   const moves=chanMoves(name);

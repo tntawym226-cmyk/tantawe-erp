@@ -29,20 +29,22 @@ function roRows(){
       value:suggest*cost,state:suggest>0.0001?'order':(onOrder>0?'ordered':'covered')};
   }).sort((a,b)=>b.value-a.value);
 }
-function roToggle(i){
+function roToggle(name){
   window.__roSel=window.__roSel||{};
-  window.__roSel[i]=!window.__roSel[i];
+  window.__roSel[name]=!window.__roSel[name];
   render();
 }
 function roAll(on){
   window.__roSel={};
-  if(on)roRows().forEach((r,i)=>{if(r.suggest>0.0001)window.__roSel[i]=true});
+  if(on)roRows().forEach(r=>{if(r.suggest>0.0001)window.__roSel[r.it.name]=true});
   render();
 }
+/* الاختيار مفتاحه اسم الصنف مش رقم الصف: الصفوف مرتّبة بالقيمة، وأي
+   تغيير في الأرقام (أو إنشاء أمر شراء) بيعيد الترتيب — فالاختيار برقم
+   الصف كان بيتحرك لصنف تاني، والزرار يقول «اختار صنف» وفيه مختار. */
 function roSelected(){
-  const rows=roRows();
-  return rows.map((r,i)=>({r:r,i:i,on:!!(window.__roSel||{})[i]&&r.suggest>0.0001}))
-    .filter(x=>x.on);
+  const sel=window.__roSel||{};
+  return roRows().map(r=>({r:r,on:!!sel[r.it.name]&&r.suggest>0.0001})).filter(x=>x.on);
 }
 function roCreate(){
   const sel=roSelected();
@@ -101,7 +103,7 @@ function roView(B){
         <th style="text-align:end">${T('التكلفة','Unit cost')}</th>
         <th style="text-align:end">${T('القيمة','Value')}</th></tr></thead>
       <tbody>${rows.map((r,i)=>`<tr>
-        <td style="text-align:center">${r.suggest>0.0001?`<input type="checkbox" ${(window.__roSel||{})[i]?'checked':''} onclick="roToggle(${i})">`:''}</td>
+        <td style="text-align:center">${r.suggest>0.0001?`<input type="checkbox" ${(window.__roSel||{})[r.it.name]?'checked':''} onclick="roToggle('${esc2(r.it.name).replace(/'/g,"\\'")}')">`:''}</td>
         <td><b>${esc2(r.it.name)}</b>${r.it.wh?`<div style="font-size:11px;color:var(--muted)">${esc2(r.it.wh)}</div>`:''}</td>
         <td class="num" style="text-align:center;color:var(--bad)">${fmtNum(r.qty)}</td>
         <td class="num" style="text-align:center;color:var(--muted)">${fmtNum(r.min)}</td>

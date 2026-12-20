@@ -263,6 +263,9 @@ function writeAuthority(){
      العميل مايتقفلش عليه برنامجه ولا نسخته الاحتياطية. اللي بيقف هو
      تسجيل جديد بعد ما التجربة تخلص أو الترخيص يتلغي. */
   try{ if(typeof licBlocked==='function'&&licBlocked())return {ok:false,why:'license'} }catch(e){}
+  /* حارس البناء عند كل حفظ كمان، مش عند التحميل بس: لو الصفحة بتحمّل
+     مدقّق أقدم من رقم البناء، الحفظ بيقف — مش بنسمح بالكتابة بمدقّق قديم */
+  try{ if(typeof licStaleInfo==='function'&&licStaleInfo())return {ok:false,why:'license'} }catch(e){}
   const users=db.users||[];
   /* أول تشغيل: مفيش مستخدمين أصلًا ولسه مفيش إعداد خالص */
   if(!users.length)return db.setupDone?{ok:false,why:'no-users'}:{ok:true,why:'setup'};
@@ -3354,13 +3357,25 @@ function licPaint(){
   const s=licTrialState(),b=document.querySelector('#licBadge');
   if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 '+T('نسخة تجريبية','Demo');b.title=T('دي بيانات وهمية للعرض بس','Sample data for the tour');b.onclick=()=>go('sys','lic');return}
   if(b&&s.mode!='none'){
-    b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
-    b.textContent=s.daysLeft>0?('⏳ '+T('تجربة','Trial')+' — '+s.daysLeft+' '+T('يوم','days')):('⏳ '+T('التجربة خلصت','Trial ended'));
-    b.onclick=()=>go('sys','lic');b.title='حالة الحساب والتجربة';
+    /* الحالة الحقيقية: عميل دفع مايشوفش «التجربة خلصت» أبدًا */
+    if(s.mode==='licensed'){
+      b.className='lic-badge';
+      b.textContent='✅ '+T('مفعّل','Active');
+      b.title=T('الترخيص مفعّل','Licence active');
+    }else if(s.mode==='trial'){
+      b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
+      b.textContent='⏳ '+T('تجربة','Trial')+' — '+s.daysLeft+' '+T('يوم','days');
+      b.title='حالة الحساب والتجربة';
+    }else{
+      b.className='lic-badge warn';
+      b.textContent='⏳ '+T('الحفظ واقف','Saving paused');
+      b.title=T('التجربة خلصت — فعّل عشان تحفظ','Trial ended - activate to save');
+    }
+    b.onclick=()=>go('sys','lic');
   }
   const main=document.querySelector('#main');
   /* لما شريط الترخيص ظاهر فوق، مش محتاجين تنبيه تاني تحته بنفس الكلام */
-  if(main&&s.mode!='none'&&s.daysLeft<=3&&!document.getElementById('licStrip')){
+  if(main&&s.mode==='trial'&&s.daysLeft<=3&&!document.getElementById('licStrip')){
     const msg=s.daysLeft>0?('<b>فاضل '+s.daysLeft+' يوم</b> في تجربة نشاطك. بياناتك محفوظة على جهازك، والاشتراك هيتحدد في التحديث الجاي.'):'<b>تجربة نشاطك خلصت.</b> بياناتك كلها موجودة وشغالة زي ما هي — الاشتراك هيتحدد في التحديث الجاي.';
     main.innerHTML='<div class="lic-note">⏳ '+msg+'<button class="btn sec" style="padding:7px 14px" onclick="go(\'sys\',\'lic\')">حالة الحساب</button></div>'+main.innerHTML;
   }
@@ -3386,7 +3401,7 @@ function accSettingsView(B){
   B.innerHTML='<div class="card"><h3>☁️ الحساب والمزامنة</h3><div class="lic-grid">'+
    '<div class="lic-kv"><small>البريد</small><b>'+esc(acc.email||p.email||'—')+'</b></div>'+
    '<div class="lic-kv"><small>المزامنة السحابية</small><b><span class="sync-dot '+(cloudReady()&&sess?'on':'off')+'"></span>'+esc(syncTxt)+'</b></div>'+
-   '<div class="lic-kv"><small>التجربة</small><b>'+s.daysLeft+' يوم متبقي</b></div>'+
+   '<div class="lic-kv"><small>'+((s.mode==='licensed')?'الترخيص':'التجربة')+'</small><b>'+(s.mode==='licensed'?'مفعّل':(s.daysLeft+' يوم متبقي'))+'</b></div>'+
    '<div class="lic-kv"><small>المستخدمون</small><b'+dirAttr(p.users)+'>'+esc(p.users||'—')+'</b></div></div>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
    (sess?'<button class="btn sec" onclick="accSignOut()">تسجيل الخروج</button>':(cloudReady()?'<button class="btn" onclick="authShow(\'signin\')">تسجيل الدخول</button>':''))+
