@@ -519,7 +519,7 @@ const MODS=[
  X('si','فواتير المبيعات','🧮','salesInvoices',[...docF('cust',CU),s('pay','طريقة الدفع',['آجل','نقدي','تحويل بنكي'])],{num:1,pf:'sinvPrefix',calc:1,tax:1,sale:1,feat:1,importFrom:'salesOrders',importLabel:'📥 استدعاء أمر بيع'}),
  X('sr','مرتجعات المبيعات','↩️','salesReturns',[d('dt','التاريخ'),r('cust','العميل',CU),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'salesInvoices',importLabel:'📥 استدعاء فاتورة مبيعات'}),
  X('cn','إشعارات الخصم','🏷️','creditNotes',[d('dt','التاريخ'),r('cust','العميل',CU),n('amt','القيمة'),t('reason','السبب')],{num:1,pf:'docPrefix'}),
- X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),s('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
+ X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),s('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال'),r('cc','مركز التكلفة','costCenters.name')],{num:1,pf:'docPrefix'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
  X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('code','الكود'),t('name','المندوب'),t('region','المنطقة'),n('comm','العمولة %'),{k:'_custs',l:'العملاء',t:'n'},{k:'_sales',l:'إجمالي المبيعات',t:'n'},{k:'_due',l:'العمولة المستحقة',t:'n'},s('status','الحالة',['نشط','موقوف']),t('phone','الهاتف')]),
  {id:'cs',title:'كشف حساب عميل',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
@@ -531,7 +531,7 @@ const MODS=[
  X('pi','فواتير المشتريات','🧾','purInvoices',[...docF('vnd',VN,1),r('wh','المخزن المضاف إليه',WH)],{num:1,pf:'pinvPrefix',calc:1,tax:1,pcost:1,feat:1,importFrom:'purOrders',importLabel:'📥 استدعاء أمر شراء'}),
  X('pr','مرتجعات المشتريات','↩️','purReturns',[d('dt','التاريخ'),r('vnd','المورد',VN),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'purInvoices',importLabel:'📥 استدعاء فاتورة مشتريات'}),
  X('pan','إشعارات الإضافة','➕','purAddNotes',[d('dt','التاريخ'),r('vnd','المورد',VN),n('amt','القيمة'),t('note','البيان')],{num:1,pf:'docPrefix'}),
- X('pay','سندات الدفع','💳','payments',[d('dt','التاريخ'),r('vnd','المورد',VN),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / التحويل')],{num:1,pf:'docPrefix'}),
+ X('pay','سندات الدفع','💳','payments',[d('dt','التاريخ'),r('vnd','المورد',VN),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('note','رقم الشيك / التحويل'),r('cc','مركز التكلفة','costCenters.name')],{num:1,pf:'docPrefix'}),
  {id:'vs',title:'كشف حساب مورد',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','إشعارات مدينة','الرصيد'],
    rows:db.vendors.map(x=>{const d=lfPartyDocs(x.name,'purchase');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.balance)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
@@ -858,11 +858,12 @@ function settlePost(side,r,applied,extra){
   }catch(e){}
   if(extra>0.004){
     /* قيد واحد: الخزينة بالإجمالي، والعميل بالمستحق، والزيادة على الدفعات المقدمة */
+    const cc=String(r.cc||'');
     const lines=[ side==='sales'
-      ? {acc:chanName,dr:amt,cr:0}
-      : {acc:chanName,dr:0,cr:amt} ];
-    if(applied>0.004)lines.push(side==='sales'?{acc:partyAcc,dr:0,cr:applied}:{acc:partyAcc,dr:applied,cr:0});
-    lines.push(side==='sales'?{acc:settleAdvAcc('sales'),dr:0,cr:extra}:{acc:settleAdvAcc('purchase'),dr:extra,cr:0});
+      ? {acc:chanName,dr:amt,cr:0,cc}
+      : {acc:chanName,dr:0,cr:amt,cc} ];
+    if(applied>0.004)lines.push(side==='sales'?{acc:partyAcc,dr:0,cr:applied,cc}:{acc:partyAcc,dr:applied,cr:0,cc});
+    lines.push(side==='sales'?{acc:settleAdvAcc('sales'),dr:0,cr:extra,cc}:{acc:settleAdvAcc('purchase'),dr:extra,cr:0,cc});
     const ok=postJE(dt,ref,T(side==='sales'?'تحصيل من ':'سداد إلى ')+(party||''),lines);
     if(!ok)return false;
     /* حركة الخزينة بتتسجل مرة واحدة، وبعد ما القيد ينزل */
@@ -871,17 +872,24 @@ function settlePost(side,r,applied,extra){
     return true;
   }
   /* الاتجاه: تحصيل = خزينة مدين / عميل دائن · سداد = مورد مدين / خزينة دائن */
-  if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
-  else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  /* مركز التكلفة على القيد كمان، مش على السند بس */
+  try{
+    const cc=String(r.cc||'');
+    const lines=side==='sales'
+      ? [{acc:chanName,dr:amt,cr:0,cc},{acc:partyAcc,dr:0,cr:amt,cc}]
+      : [{acc:partyAcc,dr:amt,cr:0,cc},{acc:chanName,dr:0,cr:amt,cc}];
+    if(cc&&typeof postJE==='function'){
+      if(!postJE(dt,ref,T(side==='sales'?'تحصيل من ':'سداد إلى ')+(party||''),lines))return false;
+    }else if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
+    else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  }catch(e){
+    if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
+    else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  }
   if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
   return true;
 }
 function settleDoc(side,r){
-  /* الرقم بيتخصص هنا وقت الحفظ الفعلي (بعد أي تأكيد) */
-  if(!r.id&&!r.no){
-    try{ const tb=(typeof findTab==='function')?findTab(side==='sales'?'col':'pay'):null;
-      if(tb&&tb.num)r.id=nextRecordNo(tb) }catch(e){}
-  }
   const amt=Math.round((+r.amt||0)*100)/100;
   const party=side==='sales'?r.cust:r.vnd;
   let open=0;
@@ -929,6 +937,21 @@ function settleDoc(side,r){
       }catch(e){ toast(String(e&&e.message||e),'bad') }
     });
     return false;
+  }
+  /* الرقم بيتخصّص هنا بس: قبل الترحيل مباشرة، وبيرجع للسلسلة لو الترحيل رفض.
+     قبل كده كان بيتخصّص في أول الدالة — فأي محاولة ملغية أو مرفوضة كانت بتحرق
+     رقم من سلسلة السندات (RCPT-1001 و1002 اتحرقوا على محاولتين فاشلتين) */
+  if(!r.id){
+    try{
+      const tb=(typeof findTab==='function')?findTab(side==='sales'?'col':'pay'):null;
+      if(tb&&tb.num){
+        const seqKey='rec_'+tb.coll, before=(db.seq&&+db.seq[seqKey])||0;
+        r.id=nextRecordNo(tb);
+        const ok=settlePost(side,r,applied,extra);
+        if(ok===false&&db.seq){ if(before)db.seq[seqKey]=before; else delete db.seq[seqKey] }
+        return ok;
+      }
+    }catch(e){}
   }
   return settlePost(side,r,applied,extra);
 }
