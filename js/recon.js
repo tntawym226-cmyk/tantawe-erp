@@ -14,16 +14,28 @@ function reconChannels(){ return (db.channels||[]).filter(c=>c.type==='بنك'||
 function chanMoves(name){
   const out=[],seen=new Set();
   const nm=String(name||'');
+  /* شكل القيد في البرنامج: dr/cr/amt على القيد نفسه (سطر مدين واحد وسطر
+     دائن واحد) — مش مصفوفة lines. أول نسخة من الإصلاح كانت بتقرا lines،
+     فكانت بترجع فاضي دايمًا على قيود حقيقية. بنقرا الشكلين. */
   (db.journals||[]).forEach(j=>{
-    const line=(j.lines||[]).find(l=>String(l.acc||'')===nm);
-    if(!line)return;
-    const dr=+line.dr||0,cr=+line.cr||0,amt=dr||cr;
-    if(!amt)return;
+    let drAcc='',crAcc='',amt=0,desc=j.desc||'';
+    if(Array.isArray(j.lines)&&j.lines.length){
+      const l=(j.lines||[]).find(x=>String(x.acc||'')===nm);
+      if(!l)return;
+      const d=+l.dr||0,c=+l.cr||0;
+      amt=d||c; drAcc=d>0?nm:''; crAcc=d>0?'':nm;
+      if(!amt)return;
+    }else{
+      drAcc=String(j.dr||''); crAcc=String(j.cr||''); amt=+j.amt||0;
+      if(!amt)return;
+      if(drAcc!==nm&&crAcc!==nm)return;
+      if(drAcc===nm&&crAcc===nm)return;   /* تحويل بين نفس الحساب = مفيش حركة */
+    }
     const ref=String(j.ref||'');
     const id=ref||String(j.id||'');
     if(seen.has(id))return;
     seen.add(id);
-    out.push({id,dt:j.dt,desc:j.desc||'',note:(j.ref&&j.ref!==id)?String(j.ref):'',amt,dir:dr>0?1:-1});
+    out.push({id,dt:j.dt,desc,note:'',amt,dir:drAcc===nm?1:-1});
   });
   (db.collections||[]).filter(s=>s.chan===name&&!seen.has(String(s.id))).forEach(s=>{
     seen.add(String(s.id));

@@ -503,7 +503,7 @@ const MODS=[
  X('si','فواتير المبيعات','🧮','salesInvoices',[...docF('cust',CU),s('pay','طريقة الدفع',['آجل','نقدي','تحويل بنكي'])],{num:1,pf:'sinvPrefix',calc:1,tax:1,sale:1,feat:1,importFrom:'salesOrders',importLabel:'📥 استدعاء أمر بيع'}),
  X('sr','مرتجعات المبيعات','↩️','salesReturns',[d('dt','التاريخ'),r('cust','العميل',CU),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'salesInvoices',importLabel:'📥 استدعاء فاتورة مبيعات'}),
  X('cn','إشعارات الخصم','🏷️','creditNotes',[d('dt','التاريخ'),r('cust','العميل',CU),n('amt','القيمة'),t('reason','السبب')],{num:1,pf:'docPrefix'}),
- X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),r('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
+ X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),s('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال')],{num:1,pf:'docPrefix'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
  X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('code','الكود'),t('name','المندوب'),t('region','المنطقة'),n('comm','العمولة %'),{k:'_custs',l:'العملاء',t:'n'},{k:'_sales',l:'إجمالي المبيعات',t:'n'},{k:'_due',l:'العمولة المستحقة',t:'n'},s('status','الحالة',['نشط','موقوف']),t('phone','الهاتف')]),
  {id:'cs',title:'كشف حسابات العملاء',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
@@ -789,9 +789,12 @@ const H={
  },
  revVouchers:r=>{
    chan(r.chan,r.amt);
-   const rt=db.revenueTypes.find(x=>x.name==r.revType);
-   const acc=r.acc||rt?.acc||accFor('revenue');
-   if(!acc)throw new Error('حدد حساب الإيراد في الإعدادات › إعدادات الحسابات');
+   const rt=(db.revenueTypes||[]).find(x=>x.name==r.revType);
+   /* الحساب المربوط بنوع الإيراد هو المرجع الأول. قبل كده كان r.acc (اللي
+      بيتحط افتراضيًا «إيرادات المبيعات») بيسبق الحساب المربوط، فكل سندات
+      الإيراد كانت بتترحّل على 4101 وأي تقرير بالحساب يطلع غلط. */
+   const acc=(rt&&rt.acc)||r.acc||'';
+   if(!acc)throw new Error('نوع الإيراد «'+(r.revType||'')+'» مش مربوط بحساب — اربطه من الإعدادات › أنواع الإيرادات والإيراد');
    jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt,r.id||r.no,r.dt);
  },
  salesInvoices:(r,tb)=>{
@@ -1047,6 +1050,12 @@ function boot(){
  try{if(typeof migratePasswords==='function')migratePasswords()}catch(e){}
  /* كل سجل ياخد معرّف — القيود بتتربط بالسجل بالمعرّف مش برقم العرض */
  try{if(typeof ensureRecordIds==='function')ensureRecordIds()}catch(e){}
+ /* أصناف اتسجلت بمخزن فاضي (قبل ما الفورم يحطّ المخزن الافتراضي) بتاخد
+    المخزن الافتراضي عند الفتح، وإلا تفضل غايبة عن أرصدة المخزون. */
+ try{
+   const defWh=(S().defWh||((db.warehouses||[])[0]||{}).name||'');
+   if(defWh)(db.items||[]).forEach(i=>{ if(i&&!String(i.wh||'').trim())i.wh=defWh });
+ }catch(e){}
  /* وكل قيد قديم معرّفه في ref بس: بياخد doc عشان يتعكس صح */
  try{if(typeof linkJournalDocs==='function')linkJournalDocs()}catch(e){}
  /* أي تحصيل/دفعة اتسجلت قبل كده من غير توزيع بتتوزّع على الفواتير المفتوحة */
@@ -3453,8 +3462,24 @@ async function authForgot(){
   AUTH.email=e.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim())){AUTH.err='اكتب بريد صحيح';authRender();return}
   if(!cloudReady()){AUTH.err='استعادة كلمة المرور تحتاج الخدمة السحابية، ولسه مش مفعّلة على النسخة دي.';authRender();return}
-  try{await accRecover(e.trim());AUTH.msg='لو البريد مسجّل عندنا، هتوصلك رسالة فيها لينك تعيين كلمة مرور جديدة.';AUTH.err='';authRender()}
-  catch(err){AUTH.err='تعذر إرسال الرسالة: '+err.message;authRender()}
+  try{await accRecover(e.trim());AUTH.msg=T('لو البريد مسجّل عندنا، هتوصلك رسالة فيها لينك تعيين كلمة مرور جديدة.','If that address is registered, you will get a message with a reset link.');AUTH.err='';authRender()}
+  catch(err){
+    /* نص المزوّد مبيوصلش للشاشة أبدًا: بيطلع عربي وإنجليزي مخلوطين وفيه
+       الإيميل نفسه. التفاصيل في الكونسول، والعميل يشوف رسالة واحدة.
+       وكمان: إيميل مش مسجّل بيرجع رفض من السيرفر — لو عرضنا «مش موجود»
+       يبقى بنقول للناس مين عنده حساب ومين لأ. عشان كده أي رفض من نوع
+       الطلب (400/404/422) بيتعرض كنجاح محايد. */
+    const st=+((err&&err.status)||0);
+    console.warn('[forgot]',st,String((err&&err.message)||err));
+    if(st&&st>=400&&st<500){
+      AUTH.msg=T('لو البريد مسجّل عندنا، هتوصلك رسالة فيها لينك تعيين كلمة مرور جديدة.','If that address is registered, you will get a message with a reset link.');
+      AUTH.err='';
+    }else{
+      AUTH.msg='';
+      AUTH.err=T('تعذر إرسال اللينك دلوقتي. جرّب تاني بعد شوية.','Could not send the link right now. Try again in a bit.');
+    }
+    authRender();
+  }
 }
 async function authNewPass(){
   const p=(document.querySelector('#au_pass')||{}).value||'',p2=(document.querySelector('#au_pass2')||{}).value||'';

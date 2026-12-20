@@ -242,6 +242,10 @@ function bkView(B){
 function snapExportNudge(){
   try{
     if(typeof DEMO!=='undefined'&&DEMO)return;
+    /* على شاشة التسجيل/الدخول مفيش دفتر بيتنسخ أصلًا، والتوست بيطلع فوق
+       زرار «أنشئ نظامي» ويغطيه — أول حاجة بيشوفها العميل. */
+    const ap=document.getElementById('app');
+    if(!ap||ap.classList.contains('hidden'))return;
     const last=localStorage.getItem('tantawe_last_export');
     const days=last?Math.floor((Date.now()-new Date(last).getTime())/86400000):99;
     if(days<7)return;
