@@ -279,6 +279,15 @@ function tbOpenLedger(name){
 }
 const __trialBalanceView=trialBalanceView;
 trialBalanceView=function(B,tb){
+  /* الافتراضي = السنة المالية الحالية: الميزان كان بيفتح على «كل الفترات»،
+     فالعميل يشوف أرقام سنين مخلوطة ويحسبها على إنها السنة دي. */
+  try{
+    const st=window.__tbRange||(window.__tbRange={from:'',to:''});
+    if(!st.from&&!st.to&&typeof lfFiscalYear==='function'){
+      const fy=lfFiscalYear();
+      if(fy&&(fy.from||fy.to)){st.from=fy.from||'';st.to=fy.to||''}
+    }
+  }catch(e){}
   __trialBalanceView(B,tb);
   try{
     const st=window.__tbRange||{};

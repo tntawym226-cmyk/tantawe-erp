@@ -307,23 +307,54 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
 [1500,4000].forEach(ms=>setTimeout(()=>{chanMergeDetect();chanRepair()},ms));
 function chanMergeDetect(){
   try{
-    const names=new Set((db.channels||[]).map(c=>String(c.name||'').trim()).filter(Boolean));
-    const junk=(db.coa||[]).filter(a=>/^9\d{3,}$/.test(String(a.code||'')));
-    const out=junk.map(a=>{
+    /* حسابات مخترعة: كود ٩xxx، أو كود فاضي (الصف اللي بيظهر في الميزان بلا كود) */
+    const coaNames=new Set((db.coa||[]).map(a=>String(a.name||'').trim()));
+    const invented=a=>{const c=String(a.code||'').trim();return !c||/^9\d{3,}$/.test(c)};
+    const junk=(db.coa||[]).filter(invented).map(a=>({code:String(a.code||'').trim(),name:a.name}));
+    /* قيود على حسابات مش في الدليل خالص: مالهاش سجل، فمش بتظهر في فحص ٩xxx
+       وهي أكبر مبلغ في المشكلة (الصف بكود فاضي في الميزان) */
+    const orphans=new Set();
+    (db.journals||[]).forEach(j=>{
+      if(j.void||j.reversed)return;
+      (typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{
+        const a=String(l.acc||'').trim();
+        if(a&&!coaNames.has(a))orphans.add(a);
+      });
+    });
+    const rows=junk.slice();
+    orphans.forEach(nm=>{ if(!rows.some(r=>r.name===nm))rows.push({code:'—',name:nm,orphan:true}) });
+    const out=rows.map(a=>{
       let n=0,dr=0,cr=0;
       (db.journals||[]).forEach(j=>{
         if(j.void||j.reversed)return;
-        const ls=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
-        ls.forEach(l=>{ if(String(l.acc)===String(a.name)){n++;dr+=+l.dr||0;cr+=+l.cr||0} });
+        (typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{
+          if(String(l.acc)===String(a.name)){n++;dr+=+l.dr||0;cr+=+l.cr||0}
+        });
       });
       const ch=(db.channels||[]).find(c=>c.name===a.name);
-      const target=ch?((ch.type==='بنك')?'البنوك':'الخزينة'):((db.coa||[]).some(x=>x.name===a.name&&!/^9\d{3,}$/.test(String(x.code||'')))?a.name:'');
+      let target='';
+      if(ch)target=(ch.type==='بنك')?'البنوك':'الخزينة';
+      else if(coaNames.has(a.name)&&!/^9\d{3,}$/.test(String(a.code||'')))target=a.name;
       return {code:a.code,name:a.name,lines:n,dr:Math.round(dr*100)/100,cr:Math.round(cr*100)/100,
-        channel:ch?ch.name:'',target,known:!!target};
-    });
+        channel:ch?ch.name:'',target,known:!!target,orphan:!!a.orphan};
+    }).filter(r=>r.lines>0||r.orphan);
     window.__chanJunk=out;
     return out;
   }catch(e){return []}
+}
+/* نقل سطور اليومية من اسم حساب لاسم تاني — الكتابة بترجع للقيد نفسه:
+   jeLinesOf ممكن ترجّع نسخة، فتعديل السطور في الهوا كان بيخلي التقرير يقول
+   «تم» والدفاتر ما اتغيرتش. */
+function chanMoveLines(from,to){
+  let moved=0;
+  (db.journals||[]).forEach(j=>{
+    if(j.void||j.reversed)return;
+    const ls=(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).map(l=>Object.assign({},l));
+    let hit=false;
+    ls.forEach(l=>{ if(String(l.acc)===String(from)){ l.acc=to; hit=true; moved++ } });
+    if(hit){ j.lines=ls; delete j.dr; delete j.cr; delete j.amt; }
+  });
+  return moved;
 }
 try{Object.assign(EN_DICT,{'اكتب اسم الخزينة أو البنك':'Give the cash box or bank a name',
   'اختار اسم تاني':'Pick another name'})}catch(e){}
