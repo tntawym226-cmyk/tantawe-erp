@@ -1074,8 +1074,16 @@ function boot(){
     الديمو بأسماء جاهزة. العميل مايشوفش «دفتر فاضي بأسماء غريبة» ويحسب
     إن شغله راح. */
  const anyLocalBook=(function(){try{for(let i=0;i<localStorage.length;i++){if(String(localStorage.key(i)).indexOf('::')>=0)return true}}catch(e){}return false})();
- const licAny=(function(){try{const x=(typeof licState==='function')?licState():null;return !!(x&&x.mode&&x.mode!=='none')}catch(e){return false}})();
- const deviceHasAccount=anyLocalBook||licAny;
+ /* الترخيص بيتقري من مخزنه هو (نفس مخزن lic-core) قبل أي رندر: licState()
+    بتبدأ تجربة وبتكتب الحالة، فمينفعش تتسأل في boot. الكود (lic) هو اللي
+    بيفرق: جهاز اتسجّل فيه كود = جهاز عميل. */
+ const licAny=(function(){try{const raw=localStorage.getItem('tantawe-license-erp.state');if(!raw)return false;const o=JSON.parse(raw);return !!(o&&(o.lic||o.key))}catch(e){return false}})();
+ /* «عليه بيانات» = اتسجّل نشاطه فعلًا (setupDone) أو عليه ترخيص/ملف شركة.
+    مجرد وجود دفتر مش كفاية: أول زيارة بتعمل دفتر فاضي (seed) ودفتر الديمو
+    بيتحفظ كمان، والاتنين مش حساب حد — والزائر الجديد لازم يشوف صفحة البداية
+    والزرار «سجّل نشاطك»، مش شاشة دخول على حساب مش موجود. */
+ const licProfile=!!(db.license&&db.license.profile);
+ const deviceHasAccount=licAny||licProfile||!!db.setupDone;
  const showOb=!!OB.force||(!reg&&!db.session&&!deviceHasAccount&&AUTH.view!='newpass'&&!AUTH.open),
        /* one screen only: if the landing is showing, the auth screen stays hidden
           (it used to be left visible and empty, so a click looked like it did nothing) */
