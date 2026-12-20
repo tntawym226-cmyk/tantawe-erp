@@ -751,7 +751,10 @@ function deleteBlocked(tb,rec){
     let own=0;
     try{
       const KEYS=['channel','ch','chan','fromChannel','toChannel','from','to','cash','bank'];
-      const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.reconciles||[]];
+      /* سندات التحصيل والدفع كمان: كانت برة الفحص، فخزينة عليها سندات
+         اتحذفت من غير رفض وفلوسها فضلت معلّقة على حساب ملهاش خزينة */
+      const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.reconciles||[],
+                   db.collections||[],db.payments||[],db.custAdvances||[],db.revVouchers||[],db.expVouchers||[]];
       lists.forEach(arr=>arr.forEach(d=>{
         if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
         if(KEYS.some(k=>String(d[k]||'')===nm))own++;
