@@ -1554,9 +1554,67 @@ function repairPreview(){
       `<div style="margin-top:10px">${T('مفيش حسابات مخترعة في الدليل — مفيش حاجة تتصحح.','No invented accounts in the chart - nothing to repair.')}</div>`}
     <div style="margin-top:10px;font-weight:700">${T('دي معاينة بس: مفيش أي حاجة اتغيرت ولا هتتغير غير بموافقتك.','This is a preview only: nothing has been or will be changed without your approval.')}</div>
   </div>`,{title:T('تصليح الحسابات المخترعة','Repair invented accounts'),width:760,
-  footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>`});
+  footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
+    ${rows.filter(r=>r.known).length?`<button class="btn" onclick="repairExecute()">${T('نفّذ التصليح','Run the repair')}</button>`:''}`});
   return {rows:rows.length,lines:totalLines,unknown:unknown.length};
-}function coaAddSave(){
+}/* إجماليات اليومية: بتتقارن قبل وبعد التصليح — النقل بين حسابات مايغيرش الإجمالي */
+function jeTotalsAll(){
+  let dr=0,cr=0;
+  (db.journals||[]).forEach(j=>{
+    if(j.void||j.reversed)return;
+    (typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{dr+=+l.dr||0;cr+=+l.cr||0});
+  });
+  return {dr:Math.round(dr*100)/100,cr:Math.round(cr*100)/100};
+}
+/* تنفيذ التصليح: بعد معاينة وموافقة. نسخة احتياطية → نقل السطور → إقفال
+   الحساب المخترع (مش مسحه) → صف audit لكل حساب → تقرير بالأرقام قبل/بعد. */
+function repairExecute(){
+  const rows=(typeof chanMergeDetect==='function')?chanMergeDetect():[];
+  const todo=rows.filter(r=>r.known&&r.lines>0);
+  const skip=rows.filter(r=>!r.known);
+  if(!todo.length){
+    toast(T('مفيش حاجة محتاجة تصليح — التصليح اتعمل قبل كده','Nothing needs repairing - the repair was already run'),'ok');
+    return;
+  }
+  const lines=todo.reduce((s,r)=>s+r.lines,0);
+  confirmDialog(T('تنفيذ التصليح','Run the repair'),
+    `${T('هتتنقل','Moving')} <b>${lines}</b> ${T('سطر من','line(s) from')} <b>${todo.length}</b> ${T('حساب مخترع','invented account(s)')} ${T('لحساباتهم الحقيقية، ويتقفلوا (مش يتمسحوا). بناخد نسخة احتياطية الأول.','to their real accounts, and they get closed (not deleted). A backup is taken first.')}`,
+    ()=>repairRun(todo,skip),T('نفّذ التصليح','Run the repair'),'danger',T('رجوع','Back'));
+}
+function repairRun(todo,skip){
+  const before=jeTotalsAll();
+  const key='tantawe-repair-backup-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  let backupOk=false;
+  try{ localStorage.setItem(key,JSON.stringify(db)); backupOk=true }catch(e){}
+  if(!backupOk){ toast(T('مش قادر آخد نسخة احتياطية — التصليح ما اتنفذش','Could not take a backup - the repair did not run'),'bad'); return }
+  let moved=0,closed=0;
+  todo.forEach(r=>{
+    (db.journals||[]).forEach(j=>{
+      if(j.void||j.reversed)return;
+      (typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{
+        if(String(l.acc)===String(r.name)){ l.acc=r.target; moved++ }
+      });
+    });
+    const acc=(db.coa||[]).find(a=>String(a.code)===String(r.code)&&a.name===r.name);
+    if(acc){ acc.closed=true; acc.closedAt=today(); closed++ }
+    try{audit('repair','coa',r.code+' '+r.name,[
+      {k:'from',from:r.name,to:r.target},{k:'lines',from:'',to:String(r.lines)},{k:'amount',from:'',to:String(r.dr||0)}])}catch(e){}
+  });
+  try{ log(T('تصليح حسابات مخترعة: ','Repair of invented accounts: ')+moved+T(' سطر · ',' lines · ')+closed+T(' حساب',' accounts')) }catch(e){}
+  save(); closeModal(); render();
+  const after=jeTotalsAll();
+  const bal=x=>Math.abs(x.dr-x.cr)<0.01;
+  openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+    ${T('اتقفل','Closed')}: <b>${closed}</b> ${T('حساب','account(s)')} · ${T('اتنقل','Moved')}: <b>${moved}</b> ${T('سطر','line(s)')}<br>
+    ${T('نسخة احتياطية','Backup')}: <code>${esc2(key)}</code><br>
+    ${T('إجمالي اليومية قبل','Journal total before')}: ${money2(before.dr)} / ${money2(before.cr)} ·
+    ${T('بعد','after')}: ${money2(after.dr)} / ${money2(after.cr)}
+    ${(bal(before)&&bal(after)&&Math.abs(before.dr-after.dr)<0.01)?badge(T('متوازن وبنفس الإجمالي','Balanced, same total'),'ok'):badge(T('الإجمالي اتغير — راجع','Total changed - check'),'bad')}
+    ${skip.length?`<div style="margin-top:8px;color:var(--bad,#c33)">${T('محتاجة قرار (ماتلمستش)','Need a decision (untouched)')}: ${skip.map(x=>esc2(x.code+' '+x.name)).join(' · ')}</div>`:''}
+  </div>`,{title:T('تقرير التصليح','Repair report'),width:640,
+  footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>`});
+}
+function coaAddSave(){
   const v=id=>((document.getElementById(id)||{}).value||'').trim();
   const code=v('ca_code'), name=v('ca_name');
   const codeEl=document.getElementById('ca_code'), nameEl=document.getElementById('ca_name');
