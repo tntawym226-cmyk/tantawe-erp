@@ -347,6 +347,18 @@ function printStatement(side){
 }
 
 /* ---------------- VAT ---------------- */
+/* رقم «المستندات» لازم يطلع واحد في كل شاشات الضريبة: مصدر واحد للحساب.
+   الشاشتين كانوا بيحسبوه بطريقتين فالعميل يشوف ٣٥ في واحدة و٦٣ في التانية. */
+function vatDocTax(d){ try{ const t=docTotals(d); return Math.round(((+d.taxTotal||t.tax||0))*100)/100 }catch(e){ return Math.round((+d.taxTotal||0)*100)/100 } }
+function vatDocsNet(from,to){
+  const inR=d=>{const x=String(d.date||'').slice(0,10); if(from&&x<from)return false; if(to&&x>to)return false; return true};
+  const live=d=>d.status!=='draft'&&d.status!=='cancelled';
+  const sum=(t)=>docsOf(t).filter(d=>live(d)&&inR(d)).reduce((x,d)=>x+vatDocTax(d),0);
+  const out=Math.round((sum('invoice')-sum('credit'))*100)/100;
+  const inp=Math.round((sum('bill')-sum('debit'))*100)/100;
+  return {out,in:inp,due:Math.round((out-inp)*100)/100};
+}
+
 function vatView(B,tb){
   const st=window.__vat||(window.__vat={from:'',to:''});
   const inv=docsOf('invoice').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
@@ -358,10 +370,8 @@ function vatView(B,tb){
   /* أرقام الإقرار من الدفاتر: حساب الضريبة نفسه (٢١٠٢). كل مصدر بيولّد ضريبة
      بيرحّل عليه — فاتورة · سند قبض · سند صرف · مرتجع · إشعار. الاعتماد على
      المستندات كان بيسيب ضريبة السندات برة التقرير، فيطلع رقم أقل من الحقيقي. */
-  const docOutV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
-            -notes.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
-  const docInV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
-            -debits.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
+  const docsNet=(typeof vatDocsNet==='function')?vatDocsNet(st.from,st.to):{out:0,in:0,due:0};
+  const docOutV=docsNet.out, docInV=docsNet.in;
   const vatAccR=(db.coa||[]).find(a=>/ضريبة القيمة المضافة/.test(a.name));
   const vatLed=vatAccR?accTotalsRange(vatAccR.name,st.from,st.to):{dr:0,cr:0};
   const outV=Math.round((+vatLed.cr||0)*100)/100;
@@ -369,11 +379,21 @@ function vatView(B,tb){
   const docDue=Math.round((docOutV-docInV)*100)/100;
   const due=Math.round((outV-inV)*100)/100;
   const vatDiff=Math.round((due-docDue)*100)/100;
+  /* التفصيل الشهري من القيود كمان (حركة ٢١٠٢): الجدول كان بأرقام المستندات
+     تحت أرقام من الدفاتر — رقمين متناقضين في نفس الشاشة */
   const byMonth={};
-  inv.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out+=(+d.taxTotal||0)});
-  bills.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in+=(+d.taxTotal||0)});
-  notes.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out-=(+d.taxTotal||0)});
-  debits.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in-=(+d.taxTotal||0)});
+  (db.journals||[]).forEach(j=>{
+    if(j.void||j.reversed)return;
+    const dt=String(j.dt||'').slice(0,7); if(!dt)return;
+    if(st.from&&String(j.dt).slice(0,10)<st.from)return;
+    if(st.to&&String(j.dt).slice(0,10)>st.to)return;
+    (typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{
+      if(vatAccR&&String(l.acc)!==String(vatAccR.name))return;
+      if(!vatAccR)return;
+      byMonth[dt]=byMonth[dt]||{out:0,in:0};
+      byMonth[dt].out+=(+l.cr||0); byMonth[dt].in+=(+l.dr||0);
+    });
+  });
   B.innerHTML=`${pageHead(L(tb.title),T('ضريبة المخرجات ناقص ضريبة المدخلات عن الفترة.','Output VAT minus input VAT for the period.'),'','shield')}
   ${rangeBar('vatSum',st.from,st.to,'vatSet')}
   <div class="kpis">

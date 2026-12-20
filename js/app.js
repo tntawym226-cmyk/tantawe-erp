@@ -453,9 +453,9 @@ const MODS=[
    const ledgerIn=Math.round((+led.dr||0)*100)/100;    /* مدين = مدخلات */
    const due=Math.round((ledgerOut-ledgerIn)*100)/100;
    /* أرقام المستندات للمراجعة فقط — لو اختلفت عن القيود يبقى فيه مستند مش مرحّل */
-   const docOut=Math.round((outTax-crnTax)*100)/100;
-   const docIn=Math.round((inTax-dbtTax)*100)/100;
-   const docDue=Math.round((docOut-docIn)*100)/100;
+   /* نفس دالة الشاشة التانية — رقم واحد للمستندات في كل مكان */
+   const docsNet=(typeof vatDocsNet==='function')?vatDocsNet(from,to):{out:outTax-crnTax,in:inTax-dbtTax,due:(outTax-crnTax)-(inTax-dbtTax)};
+   const docDue=Math.round((docsNet.due)*100)/100;
    const diffDocs=Math.round((due-docDue)*100)/100;
    const tied=Math.abs(diffDocs)<1;
    const rows=[
@@ -808,7 +808,7 @@ function settleDoc(side,r){
     try{
       const want=side==='sales'?'invoice':'bill';
       open=Math.round((db.docs||[]).filter(d=>d.type===want&&String(d.partner||'')===party&&d.status!=='draft'&&d.status!=='cancelled')
-        .reduce((x,d)=>x+Math.max(0,(+d.total||0)-(+d.paid||0)),0)*100)/100;
+        .reduce((x,d)=>{let tot=+d.total||0; if(!tot){try{tot=+docTotals(d).total||0}catch(e){tot=0}} return x+Math.max(0,tot-(+d.paid||0))},0)*100)/100;
     }catch(e){}
   }
   const applied=Math.max(0,Math.min(amt,open));
@@ -816,6 +816,37 @@ function settleDoc(side,r){
   if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
   const dt=String(r.dt||'').slice(0,10)||today();
   const ref=r.id||r.no||'';
+  /* تحذير قبل الحفظ: العميل لازم يعرف إن الزيادة هتتحول دفعة مقدمة قبل ما
+     السند يتسجل — مش بعدها */
+  if(extra>0.004&&!window.__advOk){
+    const advName=settleAdvAcc(side);
+    confirmDialog(T('المبلغ أكبر من الرصيد','More than the balance'),
+      `<b>${esc2(party||'')}</b>: ${T('رصيده','balance')} <b>${money2(open)}</b> · ${T('المبلغ','amount')} <b>${money2(amt)}</b>
+       <br>${T('الزيادة','The excess')} <b>${money2(extra)}</b> ${T('هتتسجل على «','will post to «')}${esc2(advName)}${T('» مش على حساب العميل. متأكد؟','» and not on the party account. Sure?')}`,
+      ()=>{
+        /* الحفظ نفسه: بنسجّل السند ونرحّل التقسيم بعد الموافقة (نافذة الفورم
+           بتتقفل مع الحوار، فإعادة نداء الفورم مش بتنفع) */
+        try{
+          const tb=(typeof findTab==='function')?findTab(side==='sales'?'col':'pay'):null;
+          if(tb){
+            if(!Array.isArray(db[tb.coll]))db[tb.coll]=[];
+            const row=r;
+            if(tb.num&&!row.id)row.id=nextRecordNo(tb);
+            if(!row.id)row.id=nextId();
+            db[tb.coll].push(row);
+            window.__advOk=true;
+            settleDoc(side,row);
+            window.__advOk=false;
+            try{ if(typeof reconcileSettlements==='function')reconcileSettlements() }catch(e){}
+            try{audit('create',tb.coll,row.id||'',[{k:'*',from:'',to:'created'},{k:'advance',from:'',to:String(extra)}])}catch(e){}
+            save(); render();
+            toast(T('اتسجل السند ','Voucher recorded ')+(row.id||'')+' — '+money2(extra)+T(' دفعة مقدمة',' as an advance'),'ok');
+          }
+        }catch(e){ toast(String(e&&e.message||e),'bad') }
+      },
+      T('سجّلها دفعة مقدمة','Record it as an advance'),'danger',T('رجوع','Back'));
+    return false;
+  }
   if(extra>0.004){
     /* قيد واحد: الخزينة بالإجمالي، والعميل بالمستحق، والزيادة على الدفعات المقدمة */
     const lines=[ side==='sales'

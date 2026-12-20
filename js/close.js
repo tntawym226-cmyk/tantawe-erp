@@ -75,6 +75,15 @@ function periodCarryNote(r){
 }
 function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
 function periodLocked(dt){const L=lockUntil();return !!(L&&dt&&String(dt).slice(0,10)<=L)}
+/* أول تاريخ مفتوح للترحيل: لو الفترة مقفولة لحد تاريخ، أول يوم بعده.
+   الإشعار الافتراضي كان «النهارده» فبيترفض لو النهارده جوّه فترة مقفولة. */
+function firstOpenDate(){
+  const L=String(lockUntil()||'').slice(0,10);
+  const t=today();
+  if(!L)return t;
+  if(t>L)return t;
+  try{ const d=new Date(L+'T12:00:00'); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10) }catch(e){ return t }
+}
 function periodGuard(dt,what){
   /* السنة المقفولة بتمنع أي ترحيل بتاريخ جوّاها، مش القفل بس: القفل رقم واحد
      بيتمسح، والسنة المقفولة لازم تفضل محمية مهما حصل */

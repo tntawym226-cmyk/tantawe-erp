@@ -236,7 +236,10 @@ function docNew(type,fromDoc){
   const n='DRAFT-'+Date.now().toString(36)+Math.floor(Math.random()*900+100);
   /* الاستحقاق = تاريخ الفاتورة المحلي + شروط الدفع، مش Date.now() بتوقيت UTC */
   const due=dueFrom(today(),30);
-  DOC={id:n,no:n,type,date:today(),due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
+  /* الإشعار الافتراضي بتاريخ أول فترة مفتوحة، مش «النهارده» اللي ممكن يكون
+     جوّه فترة مقفولة فيترفض الحفظ */
+  const defDate=(type==='credit'&&typeof firstOpenDate==='function')?firstOpenDate():today();
+  DOC={id:n,no:n,type,date:defDate,due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
     warehouse:(S().defWh||((db.warehouses[0]||{}).name||'')),ref:'',terms:30,pay:'آجل',
     lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(S().defWh||((db.warehouses[0]||{}).name||''))}],
     status:'draft',notes:'',source:fromDoc?fromDoc.id:''};
