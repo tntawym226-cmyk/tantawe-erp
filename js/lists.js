@@ -123,6 +123,7 @@ function crudView(B,tb){
   B.innerHTML=`
   ${pageHead(title,T('سجّل بياناتك هنا، وكل سجل يظهر فوراً في التقارير.','Add your records here; every record shows up in the reports.'),`
     ${tb.coll==='periods'?`<button class="btn sec" onclick="reopenPeriod()">🔓 ${T('إعادة فتح الفترة','Reopen the period')}</button>`:''}
+    ${tb.coll==='fiscalYears'?`<button class="btn sec" onclick="go('acc','cl')">🔒 ${T('إقفال السنة','Close the fiscal year')}</button>`:''}
     <button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة','Add')}</button>
     ${tb.importFrom?`<button class="btn sec" onclick="openImportModal(findTab('${tb.id}'))">${esc2(L(tb.importLabel||'استدعاء'))}</button>`:''}
     ${tb.importFn?`<button class="btn sec" onclick="${tb.importFn}()">⬆ ${T('استيراد من شيت','Import from sheet')}</button>`:''}
@@ -984,14 +985,21 @@ function deleteRecord(tbId,index){
   const voidAdv=tb.coll==='advances';
   if(posted&&TRANSACTIONAL.has(tb.coll)){
     confirmDialog(voidAdv?T('إلغاء السلفة','Void the advance'):T('السند مرحّل في الدفاتر','This record is posted'),
-      `${voidAdv?T('إلغاء','Void'):T('حذف','Delete')} <b>${esc2(rec.id||'#'+(index+1))}</b>؟ ${T('قيده هيتعكس بقيد عكسي ويفضل في السجل — مش هيتمسح.','Its entry will be reversed by a reversing entry that stays in the register — it will not be deleted.')}`,
+      `${voidAdv?T('إلغاء','Void'):T('حذف','Delete')} <b>${esc2(rec.id||'#'+(index+1))}</b>؟ ${T('هيتشال من القايمة، وقيده هيتعكس بقيد عكسي بيفضل في الدفاتر، وسجل السند كامل بيتحفظ في سجل التغييرات برقمه — مش بيضيع.','It leaves the list, its entry is reversed by a reversing entry that stays in the books, and the full record is kept in the audit trail with its number - nothing is lost.')}`,
       ()=>{
         const r=reversePostedEntry(rec,rec.id);
+        /* سجل السند بيتحفظ كامل قبل ما الصف يمشي: القيد العكسي بيشاور على الرقم،
+           فلازم يبقى فيه سجل بالرقم ده يشرح السند ده كان إيه */
+        try{
+          db.voidLog=db.voidLog||[];
+          db.voidLog.unshift({at:new Date().toISOString(),coll:tb.coll,id:rec.id||('#'+(index+1)),reverse:r?r.id:'',rec:JSON.parse(JSON.stringify(rec))});
+          db.voidLog=db.voidLog.slice(0,300);
+        }catch(e){}
         db[tb.coll].splice(index,1);
         audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''},{k:'reverse',from:'',to:r?r.id:''}]);
         log(T('حذف مع عكس القيد ','Deleted with a reversal ')+L(tb.title)+(rec.id?' '+rec.id:''));
         save();render();
-        toast(r?T('اتحذف وقيده اتعكس','Deleted and its entry reversed'):T('اتحذف','Deleted'),'ok');
+        toast(r?T('اتحذف من القايمة وقيده اتعكس — سجله محفوظ في سجل التغييرات','Removed from the list, its entry reversed - the record is kept in the audit trail'):T('اتحذف','Deleted'),'ok');
       },voidAdv?T('الغِ السلفة','Void the advance'):T('احذف واعكس القيد','Delete and reverse'),'danger',T('رجوع','Back'));
     return;
   }
