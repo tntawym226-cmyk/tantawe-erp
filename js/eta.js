@@ -415,8 +415,10 @@ function etaWarnAfterSave(doc){
     if(!doc||doc.type!=='invoice')return;
     const st=etaStatus(doc);
     if(st.ok)return;
+    /* الزرار يوديه على الشاشة اللي فيها الناقص وطريق إصلاحه، مش نص بس */
     toast(T('الفاتورة اتحفظت، بس ناقصة للبوابة: ','Saved, but missing for the portal: ')+st.errors.length+
-      T(' حاجة — شوف «الفاتورة الإلكترونية»',' item(s) — see "E-invoicing"'),'warn');
+      T(' حاجة — شوف «الفاتورة الإلكترونية»',' item(s) — see "E-invoicing"'),'warn',
+      {label:T('الفاتورة الإلكترونية','E-invoicing'),fn:()=>{try{go('sales','eta')}catch(e){}}});
   }catch(e){console.error('eta',e)}
 }
 
