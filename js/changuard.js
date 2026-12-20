@@ -166,6 +166,13 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
         /* الحساب اللي المستخدم اختاره من الدليل هو اللي بيتحفظ — مش اسم الخزينة */
         const el2=document.getElementById('rf_acc');
         const chosen=el2?String(el2.value||'').trim():'';
+        /* مفيش رفض صامت: لو مفيش حساب مختار بنقولها في وشه وفي جنب الخانة */
+        if(!chosen){
+          const why=T('اختار الحساب اللي الخزينة هتتربط بيه','Choose the account this box will be linked to');
+          if(typeof fieldError==='function')fieldError(el2,why);
+          toast(why,'bad');
+          return false;
+        }
         let acc=null;
         if(chosen){
           acc=(db.coa||[]).find(a=>a.name===chosen)||(db.coa||[]).find(a=>String(a.code)===chosen)||null;
@@ -233,6 +240,19 @@ function chanShareWarn(shared,boxName,accName,onOwn,onGo,onBack){
         const sel=document.getElementById('rf_acc');
         const typ=document.getElementById('rf_type');
         if(sel){
+          /* حساب مخترع بكود ٩xxx مايتعرضش كخيار: لو اتربطت بيه خزينة، الفلوس
+             تتكدس في حساب مش نقدية ولا بنك */
+          /* الخزينة تتربط بحساب نقدية/بنك بس (١١٠١/١١٠٢ وفروعهم): الربط بحساب
+             مدينين زي «العملاء» بيخلي فلوس الخزينة تظهر كمديونية. بنشيل أي
+             خيار تاني، وبنحتفظ بالحساب المربوط حاليًا عشان مايتلغيش بالغلط. */
+          const accOf=a=>(db.coa||[]).find(x=>x.name===a)||{};
+          const cashish=a=>/^11(01|02)/.test(String(accOf(a).code||''));
+          const keep=sel.value;
+          [...sel.options].forEach(o=>{
+            const v=o.value; if(!v)return;
+            if(v===keep)return;
+            if(!cashish(v))o.remove();
+          });
           const want=sel.value||((typ&&typ.value==='بنك')?'البنوك':'الخزينة');
           /* الحساب اللي الخزينة مربوطة بيه لازم يفضل في القايمة، حتى لو بقى
              حساب رئيسي بعد ما اتعمل له فرعي — وإلا مفيش خزينة تقدر تتربط بيه */
