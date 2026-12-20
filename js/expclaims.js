@@ -30,6 +30,7 @@ function xpApprove(id){
   const je=postJE(c.dt||today(),c.id,T('اعتماد مطالبة مصروف','Expense claim approved')+' - '+(c.emp||''),[
     {acc:xpExpAcc(c),dr:amt,cr:0,desc:c.note||c.type||''},
     {acc:XP_PAYABLE,dr:0,cr:amt,desc:T('مستحق للموظف','Owed to the employee')}],c.id);
+  if(!je)return false;   /* القيد اترفض: مفيش اعتماد */
   c.state='معتمد'; c.approveEntry=je.id; c.approvedAt=today();
   if(typeof log==='function')log(T('اعتماد مطالبة ','Approved claim ')+c.id);
   try{save()}catch(e){}
@@ -49,6 +50,7 @@ function xpPay(id){
     {acc:ch,dr:0,cr:amt,desc:T('صرف من الخزينة','Paid from cash')}]);
   const chan=(db.channels||[]).find(x=>x.name===ch);
   if(chan)chan.balance=(+chan.balance||0)-amt;
+  if(!je)return false;   /* القيد اترفض: مفيش صرف */
   c.state='مدفوع'; c.payEntry=je.id; c.paidAt=today();
   if(typeof log==='function')log(T('صرف مطالبة ','Paid claim ')+c.id);
   try{save()}catch(e){}

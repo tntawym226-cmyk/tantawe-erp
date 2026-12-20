@@ -216,6 +216,7 @@ function hrPostPayroll(){
     {acc:hrPayAcc(),dr:0,cr:+tot.net.toFixed(2),desc:T('صافي مستحق للموظفين','Net owed to staff')}
   ],id);
   db.payrolls=db.payrolls||[];
+  if(!je)return false;   /* القيد اترفض: مفيش مسير ومفيش مرجع */
   db.payrolls.push({id,month,total:+tot.net.toFixed(2),earned,advance:+tot.advance.toFixed(2),
     lines,entry:je.id,dt,paid:false,paidEntry:'',paidFrom:''});
   /* the advances this run settled are marked so they are not deducted twice */
@@ -238,6 +239,7 @@ function hrPayRun(i,chName){
     {acc:ch,dr:0,cr:amt,desc:T('صرف من الخزينة','Paid from cash')}]);
   const chan=(db.channels||[]).find(c=>c.name===ch);
   if(chan)chan.balance=(+chan.balance||0)-amt;
+  if(!je)return false;   /* القيد اترفض: المسير مايتعلّمش مدفوع */
   p.paid=true; p.paidEntry=je.id; p.paidFrom=ch; p.paidAt=today();
   if(typeof log==='function')log(T('صرف مسير رواتب ','Paid payroll ')+p.id+' · '+money2(amt));
   try{save()}catch(e){}
@@ -288,7 +290,7 @@ function seedDemoPayroll(){
       const je=postJE(a.dt||prev+'-15','ADV-'+(a.id||'1'),T('سلفة موظف','Staff advance')+' - '+(a.emp||''),[
         {acc:hrAdvAcc(),dr:+a.amt,cr:0,desc:T('سلفة','Advance')},
         {acc:ch,dr:0,cr:+a.amt,desc:T('صرف من الخزينة','Paid from cash')}]);
-      a.entry=je.id;
+      if(je)a.entry=je.id;   /* القيد اترفض: السلفة تتسجل من غير مرجع قيد */
       const box=(db.channels||[]).find(c=>c.name===ch);
       if(box)box.balance=(+box.balance||0)-(+a.amt||0);
     });

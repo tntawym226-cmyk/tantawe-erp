@@ -107,11 +107,35 @@ function licCopyDevice(){
   }catch(e){ toast(T('انسخه بإيدك: ','Copy it by hand: ')+shown,'warn') }
 }
 
+/* ترتيب مدّة الترخيص: الدائم أبعد من أي تاريخ، وغيره بيتقارن بالتاريخ */
+function licExpKey(lic){
+  const type=String((lic||{}).type||'');
+  const exp=String((lic||{}).expiry||'').slice(0,10);
+  if(type==='l'||!exp)return '9999-12-31';
+  return exp
+}
 async function licActivate(code){
   const core=licCore();
   if(!core){ toast(T('التحقق مش محمّل — حدّث الصفحة','The verifier did not load - refresh the page'),'bad'); return false }
   const got=String(code||'').trim().replace(/\s+/g,'');
   if(!got){ toast(licWhyText('format'),'bad'); return false }
+  /* كود جديد وانت مفعّل: الترقية والتجديد من هنا. بنتحقق الأول (من غير ما
+     نكتب حاجة)، ولو الكود الجديد أقرب من الحالي بنرفضه — الترخيص مايتقصّرش. */
+  let pre=null;
+  try{ pre=await core.verify(got) }catch(e){ pre={ok:false,why:'browser'} }
+  if(!pre||!pre.ok){
+    toast(licWhyText((pre&&pre.why)||'format'),'bad');
+    return false
+  }
+  const cur=licState();
+  if(cur&&cur.mode==='licensed'){
+    const curK=licExpKey(cur.lic), newK=licExpKey(pre.lic);
+    if(newK<=curK){
+      toast(T('الترخيص الحالي أبعد من الكود ده — ماغيّرتش حاجة. الكود ده يبقى للتفعيل بعد '+String(curK).slice(0,10)+'.',
+              'Your current licence runs further than this code - nothing changed. Keep this code for after '+String(curK).slice(0,10)+'.'),'warn');
+      return false
+    }
+  }
   let r=null;
   try{ r=await core.activate(got) }catch(e){ r={ok:false,why:'browser'} }
   if(!r||!r.ok){
@@ -207,18 +231,18 @@ function licPanel(){
       :(days>0
         ?T('البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر. بعد ما التجربة تخلص، الحفظ الجديد بس بيقف لحد التفعيل — بياناتك كلها تفضل مكانها.','The program opens and everything stays readable and exportable. When the trial ends only new saving pauses until activation - all your data stays where it is.')
         :T('التجربة خلصت. البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر، والحفظ الجديد واقف لحد التفعيل. بياناتك كلها موجودة زي ما هي.','The trial has ended. The program opens and everything stays readable and exportable; new saving is paused until activation. All your data is still there.') )}</div>
-    ${paid
-      ?``
-      :`<div style="margin-top:12px;display:flex;gap:8px;align-items:end;flex-wrap:wrap">
-          <div class="field" style="min-width:240px"><label>${T('كود التفعيل','Activation key')}</label>
+    ${'' /* خانة الكود موجودة دايمًا: التجديد والترقية (شهري → دائم) بيحصلوا من هنا،
+          ومفيش زرار إلغاء ترخيص في واجهة عميل دافع */}
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+          <div class="field" style="min-width:240px"><label>${paid?T('كود تجديد أو ترقية','Renewal or upgrade key'):T('كود التفعيل','Activation key')}</label>
             <input id="lic_key" class="inp" dir="ltr" placeholder="TW1...." autocomplete="off" spellcheck="false"></div>
-          <button class="btn" type="button" onclick="licActivate((document.getElementById('lic_key')||{}).value||'')">${T('فعّل','Activate')}</button>
+          <button class="btn" type="button" onclick="licActivate((document.getElementById('lic_key')||{}).value||'')">${paid?T('حدّث الترخيص','Apply key'):T('فعّل','Activate')}</button>
         </div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
           ${buy?`<a class="btn sec" href="${esc(buy)}" target="_blank" rel="noopener">${T('اشتري ترخيص','Buy a licence')}</a>`:''}
           ${waDev?`<a class="btn ghost" href="${esc(waDev)}" target="_blank" rel="noopener">${T('كلّم صاحب النظام على واتساب','Message the owner on WhatsApp')}</a>`:''}
         </div>
-        <div class="mtbl-hint" style="margin-top:6px;line-height:1.9">${T('التفعيل بيشتغل من غير إنترنت. الكود مربوط بالجهاز ده، وبياناتك مابتطلعش من الجهاز أبدًا.','Activation works offline. The key is tied to this device, and your data never leaves it.')}</div>`}
+        <div class="mtbl-hint" style="margin-top:6px;line-height:1.9">${T('التفعيل بيشتغل من غير إنترنت. الكود مربوط بالجهاز ده، وبياناتك مابتطلعش من الجهاز أبدًا.','Activation works offline. The key is tied to this device, and your data never leaves it.')}</div>
   </div>`;
 }
 

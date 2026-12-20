@@ -49,6 +49,9 @@ function fabBuy(){
   const je=postJE(dt,ref,T('شراء أصل ثابت','Fixed-asset purchase')+' - '+name,[
     {acc:DEP_PARENT,dr:cost,cr:0,desc:T('أصل ثابت','Fixed asset')+' - '+name},
     {acc:credit,dr:0,cr:cost,desc:method==='credit'?T('مستحق لمورد الأصل','Owed to the asset supplier'):T('دفع من الخزينة','Paid from cash')}],assetId);
+  /* القيد اترفض (فترة مقفولة/ترخيص): مفيش أصل ومفيش حركة خزينة — قبل كده
+     كان بيكمل ويكسر على je.id ويسجّل أصل من غير قيد */
+  if(!je)return false;
   if(method!=='credit')fabCash(chName,-cost);
   /* الشراء بيسجّل تاريخ تشغيل = تاريخ الشراء افتراضيًا (يتعدل من سجل الأصل) */
   const a={id:assetId,code:code,name:name,acc:DEP_PARENT,depAcc:DEP_ACC,wh:'',dt:dt,inService:(window.__fab_svc||dt),val:cost,
@@ -74,6 +77,7 @@ function fabSettle(i){
     {acc:FA_PAYABLE,dr:amt,cr:0,desc:T('سداد مستحق','Payable settled')},
     {acc:chName,dr:0,cr:amt,desc:T('صرف من الخزينة','Paid from cash')}]);
   fabCash(chName,-amt);
+  if(!je)return false;   /* القيد اترفض: مفيش سداد */
   b.settled=true; b.payEntry=je.id;
   if(typeof log==='function')log(T('سداد مورد أصل ','Paid asset supplier ')+b.id);
   try{save()}catch(e){}

@@ -276,7 +276,7 @@ function posCloseDo(id){
       {acc,dr:diff<0?-diff:0,cr:diff>0?diff:0,desc:T('فرق الدرج','Drawer variance')},
       {acc:s.chan,dr:diff>0?diff:0,cr:diff<0?-diff:0,desc:T('تسوية الدرج','Drawer adjustment')}
     ]);
-    s.entry=je.id;
+    if(je)s.entry=je.id;   /* القيد اترفض: الجلسة تتقفل من غير مرجع قيد */
     const ch=(db.channels||[]).find(x=>x.name===s.chan);
     if(ch)ch.balance=+(((+ch.balance||0)+diff).toFixed(2));
   }

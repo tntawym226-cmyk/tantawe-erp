@@ -341,7 +341,7 @@ function dashHome(){
     </div>
   </div>
 
-  ${trial.mode!=='none'&&trial.daysLeft<=5?`<div class="lic-note">⏳ <b>${T('فاضل','')} ${trial.daysLeft} ${T('يوم','days left')}</b> ${T('في تجربة نشاطك. بياناتك محفوظة على جهازك.','in your trial. Your data stays on your device.')}</div>`:''}
+  ${trial.mode==='trial'&&trial.daysLeft<=5?`<div class="lic-note">⏳ <b>${T('فاضل','')} ${trial.daysLeft} ${T('يوم','days left')}</b> ${T('في تجربة نشاطك. بياناتك محفوظة على جهازك.','in your trial. Your data stays on your device.')}</div>`:''}
 
   <div class="kpis">
     <div class="kpi"><span class="k-ic">${icon('cart')}</span><small>${T('مبيعات هذا الشهر','Sales this month')}</small><b>${money2(salesNow)}</b>

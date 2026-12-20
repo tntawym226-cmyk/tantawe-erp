@@ -73,6 +73,9 @@ function expApprove(id){
   ],c.id);
   const chan=(db.channels||[]).find(x=>x.name===ch);
   if(chan)chan.balance=(+chan.balance||0)-amt;
+  /* postJE بيرجّع null لو القيد اترفض (فترة مقفولة/ترخيص): مفيش اعتماد
+     ومفيش مرجع لقيد مش موجود — قبل كده كان بيكسر على je.id */
+  if(!je)return;
   c.state='مدفوع'; c.entry=je.id; c.paidAt=today();
   log(T('اعتماد مطالبة مصروف','Expense claim approved')+' '+c.id);
   save();render();toast(T('تم اعتماد المطالبة وقيدها','Claim approved and posted'),'ok');
