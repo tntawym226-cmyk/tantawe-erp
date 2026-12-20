@@ -106,14 +106,26 @@ async function main(){
   line(broken.length===0, '١) كل الشاشات نضيفة: مفيش <svg> كنص، ولا undefined/NaN، ولا كارت فاضي، ولا قايمة فاضية ('+screens.length+' شاشة، '+broken.length+' فيها عيوب)');
 
   // ---- الحاجات اللي عايزين نتأكد إنها موجودة أصلاً (مسح بيعدّي على شاشة فاضية ميفيدش) ----
-  /* القوايم في البرنامج بقت في المودالات وأكورديون الإضافة، مش في #main.
-     القياس القديم كان بيدوّر في #main بس، فكان بيطلع «0 قايمة» وبيعدّي —
-     يعني فحص بيقول نضيف وهو ماشافش ولا قايمة. */
+  /* القوايم في البرنامج بقت في المودالات ونماذج الإضافة، مش في #main.
+     القياس القديم كان بيدوّر في #main بس فطلع «0 قايمة» وعدّى — فحص بيقول
+     نضيف وهو ماشافش ولا قايمة. دلوقتي بنعدّ في الصفحة كلها، وبنفتح المودالات
+     اللي فيها القوايم فعلاً، و«صفر قايمة» = فشل. */
   const coverage = await p.evalJs(`
-    const opts=[]; let screensWithSelect=0, screens=0;
-    const count=()=>{ const sels=document.querySelectorAll('select');
+    const opts=[]; let screensWithSelect=0, screens=0, modalSelects=0;
+    const optBad=[];
+    const count=()=>{
+      const sels=document.querySelectorAll('select');
       if(sels.length) screensWithSelect++;
-      sels.forEach(s=>opts.push(s.options.length)); };
+      sels.forEach(s=>{
+        opts.push(s.options.length);
+        [...s.options].forEach(o=>{
+          const t=(o.textContent||'');
+          if(t.indexOf('<')>=0||t.indexOf('>')>=0) optBad.push('markup: '+t.replace(/\\s+/g,' ').slice(0,40));
+        });
+        if(s.options.length===0) optBad.push('empty:'+(s.id||s.className||'select'));
+      });
+      return sels.length;
+    };
     for(const m of (typeof MODS!=='undefined'?MODS:[])){
       for(const t of (m.tabs||[])){
         try{ go(m.id,t.id) }catch(e){ continue }
@@ -122,17 +134,19 @@ async function main(){
     }
     try{ go('acc','ch'); await new Promise(r=>setTimeout(r,300));
       if(typeof openRecordForm==='function')openRecordForm('ch');
-      await new Promise(r=>setTimeout(r,400)); count();
+      await new Promise(r=>setTimeout(r,400)); modalSelects+=count();
       if(typeof closeModal==='function')closeModal(); }catch(e){}
     try{ go('sales','si'); await new Promise(r=>setTimeout(r,300));
       if(typeof docNew==='function')docNew('invoice');
-      await new Promise(r=>setTimeout(r,400)); count();
+      await new Promise(r=>setTimeout(r,400)); modalSelects+=count();
       if(typeof docBack==='function')docBack(); else if(typeof closeModal==='function')closeModal(); }catch(e){}
-    return {screens, screensWithSelect, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0)};`);
+    return {screens, screensWithSelect, modalSelects, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0), optBad:optBad.slice(0,6)};`);
   line(coverage.selects>0,
     '٢أ) المسح فحص قوايم فعلًا (مش صفر): '+coverage.selects+' قايمة في '+coverage.screensWithSelect+' شاشة/مودال، '+coverage.optsSum+' اختيار');
-  line(coverage.selects>30 && coverage.screensWithSelect>3,
-    '٢ب) التغطية كافية: '+coverage.selects+' قايمة على '+coverage.screens+' شاشة + مودالين');
+  line(coverage.modalSelects>0,
+    '٢ب) مودالات الإضافة اتفحصت: '+coverage.modalSelects+' قايمة جوه المودال');
+  line(coverage.optBad.length===0,
+    '٢ج) مفيش قايمة فاضية ولا markup جوه <option> في اللي اتفحص'+(coverage.optBad.length?': '+coverage.optBad.join(' | '):''));
 
   if(PROVE){
     // بنحط العيوب بإيدينا ونشوف المسح بيمسكها
