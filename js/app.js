@@ -3136,6 +3136,11 @@ async function cloudSyncOnBoot(){
     try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
     const base=seed();
     const keepSession=(db&&db.session)||'';
+    /* السحب على البوت بيستبدل اللي على الجهاز: لازم نسخة محلية الأول.
+       من غير السطر ده، تعديل محلي ماترفعش (نت مقطوع مثلًا) كان بيتمسح
+       بلا رجعة أول ما السحابة يبقى عندها نسخة أحدث. نفس اللي بيعمله
+       accAfterSignIn قبل ما يستبدل. */
+    try{ if(typeof dbHasData==='function'&&dbHasData(db))localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db)) }catch(e){}
     const pulled={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
