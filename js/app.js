@@ -2547,7 +2547,13 @@ async function obSubmit(){
   if(cloudReady()){
     try{
       const j=await sbFetch('/auth/v1/signup',{method:'POST',body:{email,password:pass,data:{company,person,phone,activity:prof.activity,city:prof.city,users:prof.users}}});
-      if(j&&j.access_token){sessSet(sessFrom(j));await accAfterSignIn(true)}
+      if(j&&j.access_token){
+        /* صاحب النشاط الجديد = المستخدم اللي لسه اتسجل. بنحفظه من الرد نفسه
+           (مش من الجلسة، لأنها ممكن تكون بلا user) قبل أي سحب أو إحلال للكتاب. */
+        const nu=(j.user&&j.user.id)||(j.session&&j.session.user&&j.session.user.id)||'';
+        if(nu){ try{window.__newOwnerUid=nu}catch(e){}; db.ownerUserId=nu; db.session='admin'; db.setupDone=true; save() }
+        sessSet(sessFrom(j));await accAfterSignIn(true)
+      }
       else{OB.msg=T.checkmail}
     }catch(e){OB.err=(e.status==422?'البريد مسجّل بالفعل — جرّب تسجيل الدخول':'تعذر إنشاء الحساب: '+e.message);obRender();return}
   }else{OB.msg=T.localnote}
@@ -2947,7 +2953,7 @@ function accAfterSave(){
    الدالة مسمّاة ومستقلة عشان تتقاس بتيست، مش سطر مدفون جوه السحب. */
 function sessionForPulledBook(keepSession, sess){
   const s=sess||((typeof sessGet==='function')?sessGet():null);
-  const uid=(s&&s.user&&s.user.id)||'';
+  const uid=(s&&s.user&&s.user.id)||((typeof window!=='undefined'&&window.__newOwnerUid)||'');
   const mail=String((s&&s.user&&s.user.email)||'').trim().toLowerCase();
   /* أول تسجيل لنشاط جديد: الدفتر لسه ماملكوش صاحب على السحابة، فالمستخدم
      الجديد هو صاحبه. من غير السطر ده كان db.session بيترجع null بعد التسجيل،
