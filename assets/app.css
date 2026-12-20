@@ -128,6 +128,7 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 .sync-dot.on{background:#059669}.sync-dot.off{background:#f59e0b}
 #demoBar{position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#0b1220;color:#e2e8f0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:9px 12px;font-size:12.5px;border-top:1px solid #1e293b}
 #demoBar b{color:#fbbf24}
+.ob-bad,.ob-field input.ob-bad,.ob-field select.ob-bad{border-color:#f87171 !important;box-shadow:0 0 0 3px rgba(248,113,113,.15)}
 #demoBar .demo-ver{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;opacity:.75;border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:1px 6px;letter-spacing:.3px}
 #demoBar button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 13px;font-weight:800;font-family:inherit;font-size:12px;cursor:pointer}
 body.demo{padding-bottom:54px}

@@ -2498,6 +2498,7 @@ function obEnter(){
   setTimeout(()=>{try{boot()}catch(e){}},30);
 }
 
+function obBadCls(id){ return (typeof OB!=='undefined'&&OB&&Array.isArray(OB.bad)&&OB.bad.indexOf(id)>=0)?' ob-bad':'' }
 function obRender(){
   const lang=obLang(),T=OB_TXT[lang],el=document.querySelector('#onboard');if(!el)return;
   el.dir=lang=='ar'?'rtl':'ltr';
@@ -2512,12 +2513,12 @@ function obRender(){
   }else if(OB.step==2){
     panel='<div class="ob-form"><h2>'+T.s2t+'</h2><p class="sub">'+T.s2p+'</p>'+
       (OB.err?'<div class="ob-err">'+esc(OB.err)+'</div>':'')+
-      '<div class="ob-field"><label>'+T.company+' *</label><input id="ob_company" value="'+esc(OB.company||'')+'" placeholder="'+(lang=='ar'?'مثال: تنتوي للتجارة والتوريدات':'e.g. Tantawe Trading')+'"></div>'+
-      '<div class="ob-2"><div class="ob-field"><label>'+T.person+' *</label><input id="ob_person" value="'+esc(OB.person||'')+'"></div>'+
-      '<div class="ob-field"><label>'+T.phone+' *</label><input id="ob_phone" value="'+esc(OB.phone||'')+'" inputmode="tel" placeholder="01xxxxxxxxx"></div></div>'+
-      '<div class="ob-field"><label>'+T.email+' *</label><input id="ob_email" value="'+esc(OB.email||'')+'" inputmode="email" placeholder="name@company.com"></div>'+
+      '<div class="ob-field"><label>'+T.company+' *</label><input id="ob_company" class="'+obBadCls('ob_company')+'" value="'+esc(OB.company||'')+'" placeholder="'+(lang=='ar'?'مثال: تنتوي للتجارة والتوريدات':'e.g. Tantawe Trading')+'"></div>'+
+      '<div class="ob-2"><div class="ob-field"><label>'+T.person+' *</label><input id="ob_person" class="'+obBadCls('ob_person')+'" value="'+esc(OB.person||'')+'"></div>'+
+      '<div class="ob-field"><label>'+T.phone+' *</label><input id="ob_phone" class="'+obBadCls('ob_phone')+'" value="'+esc(OB.phone||'')+'" inputmode="tel" placeholder="01xxxxxxxxx"></div></div>'+
+      '<div class="ob-field"><label>'+T.email+' *</label><input id="ob_email" class="'+obBadCls('ob_email')+'" value="'+esc(OB.email||'')+'" inputmode="email" placeholder="name@company.com"></div>'+
       '<div class="ob-2"><div class="ob-field"><label>'+T.activity+'</label><select id="ob_activity">'+OB_ACT[lang].map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join('')+'</select></div>'+
-      '<div class="ob-field"><label>'+T.city+'</label><input id="ob_city" value="'+esc(OB.city||'')+'" placeholder="'+(lang=='ar'?'القاهرة':'Cairo')+'"></div></div>'+
+      '<div class="ob-field"><label>'+T.city+'</label><input id="ob_city" class="'+obBadCls('ob_city')+'" value="'+esc(OB.city||'')+'" placeholder="'+(lang=='ar'?'القاهرة':'Cairo')+'"></div></div>'+
       '<div class="ob-field"><label>'+T.users+'</label><select id="ob_users">'+(OB_USERS[lang]||OB_USERS.ar).map(u=>'<option>'+esc(u)+'</option>').join('')+'</select></div>'+
       '<div class="ob-2"><div class="ob-field"><label>'+T.pass+' *</label><input id="ob_pass" type="password" autocomplete="new-password"></div>'+
       '<div class="ob-field"><label>'+T.pass2+' *</label><input id="ob_pass2" type="password" autocomplete="new-password"></div></div>'+
@@ -2549,7 +2550,8 @@ async function obSubmit(){
   if(!pass)mark('ob_pass');
   if(!pass2)mark('ob_pass2');
   const LBL={ob_company:T.company,ob_person:T.person,ob_phone:T.phone,ob_email:T.email,ob_pass:T.pass,ob_pass2:T.pass2};
-  if(bad.length){ OB.err=(T.req||'')+' ' + bad.map(x=>LBL[x]||x).join(' · '); obRender(); return }
+  if(bad.length){ OB.bad=bad.slice(); OB.err=(T.req||'')+' ' + bad.map(x=>LBL[x]||x).join(' · '); obRender(); return }
+  OB.bad=[];
   if(!/^[0-9+\-\s]{8,16}$/.test(phone)){OB.err=T.badphone;mark('ob_phone');obRender();return}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){OB.err=T.bademail;mark('ob_email');obRender();return}
   if(pass.length<6){OB.err=T.badpass;mark('ob_pass');obRender();return}
@@ -2563,7 +2565,9 @@ async function obSubmit(){
   try{
     db.users=(db.users||[]).filter(u=>u&&u.username==='admin');
     const au=db.users[0];
-    if(au){ await pwdSet(au,pass); delete au.password; au.mustChange=false }
+    /* اسم صاحب النشاط هو اللي يظهر في الترحيب — قبل كده كانت الداشبورد
+       بترحيب باسم «سالم عبد الرحمن» اللي جوه العيّنة، مش باسم العميل */
+    if(au){ if(person)au.name=person; if(email)au.email=email; await pwdSet(au,pass); delete au.password; au.mustChange=false }
   }catch(e){}
   db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
   S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
