@@ -554,6 +554,21 @@ function saveRecordForm(tbId,index){
   /* التحويل المالي: نفس حارس الخزينة. كان بيقبل تحويل ٥٠٠٠ من خزينة
      رصيدها صفر، والخزينة تبقى سالبة — والفلوس اللي مش موجودة مش بتتحول.
      ونفس الحساب لنفسه ممنوع: قيد مدين ودائن على نفس الحساب = حركة بلا معنى. */
+  /* تحصيل/سداد أكبر من رصيد الطرف: تحذير جنب خانة المبلغ قبل الحفظ —
+     الزيادة بتترحّل على «دفعات مقدمة» مش على حساب العميل/المورد */
+  if(tb.coll==='collections'||tb.coll==='payments'){
+    const side=tb.coll==='collections'?'sales':'purchase';
+    const party=String((tb.coll==='collections'?row.cust:row.vnd)||'');
+    const amt=Math.round((+row.amt||0)*100)/100;
+    let open=0;
+    try{ open=Math.round(((typeof lfPartyOpen==='function')?lfPartyOpen(party,side):0)*100)/100 }catch(e){ open=0 }
+    if(party&&amt>open+0.005){
+      const extra=Math.round((amt-open)*100)/100;
+      const why=T('المبلغ أكبر من رصيد ','The amount is more than what ')+party+T(' عليه (',' owes (')+money2(open)+T('). الزيادة ',' ). The excess ')+money2(extra)+T(' هتترحّل على «دفعات مقدمة»',' will post to advance payments');
+      fieldError(document.getElementById('rf_amt'),why);
+      toast(why,'warn');
+    }
+  }
   if(tb.coll==='transfers'){
     const from=String(row.from||''), to=String(row.to||''), amt=+row.amt||0;
     if(from&&to&&from===to){

@@ -355,10 +355,20 @@ function vatView(B,tb){
      VAT; leaving them out overstates what the shop owes the tax office */
   const notes=docsOf('credit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
   const debits=docsOf('debit').filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&(!st.from||d.date>=st.from)&&(!st.to||d.date<=st.to));
-  const outV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
+  /* أرقام الإقرار من الدفاتر: حساب الضريبة نفسه (٢١٠٢). كل مصدر بيولّد ضريبة
+     بيرحّل عليه — فاتورة · سند قبض · سند صرف · مرتجع · إشعار. الاعتماد على
+     المستندات كان بيسيب ضريبة السندات برة التقرير، فيطلع رقم أقل من الحقيقي. */
+  const docOutV=inv.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
             -notes.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
-  const inV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
+  const docInV=bills.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0)
             -debits.reduce((s,d)=>s+(+d.taxTotal||docTotals(d).tax),0);
+  const vatAccR=(db.coa||[]).find(a=>/ضريبة القيمة المضافة/.test(a.name));
+  const vatLed=vatAccR?accTotalsRange(vatAccR.name,st.from,st.to):{dr:0,cr:0};
+  const outV=Math.round((+vatLed.cr||0)*100)/100;
+  const inV=Math.round((+vatLed.dr||0)*100)/100;
+  const docDue=Math.round((docOutV-docInV)*100)/100;
+  const due=Math.round((outV-inV)*100)/100;
+  const vatDiff=Math.round((due-docDue)*100)/100;
   const byMonth={};
   inv.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].out+=(+d.taxTotal||0)});
   bills.forEach(d=>{const k=String(d.date).slice(0,7);byMonth[k]=byMonth[k]||{out:0,in:0};byMonth[k].in+=(+d.taxTotal||0)});
@@ -369,7 +379,13 @@ function vatView(B,tb){
   <div class="kpis">
     <div class="kpi"><small>${T('ضريبة المخرجات (مبيعات)','Output VAT (sales)')}</small><b>${money2(outV)}</b></div>
     <div class="kpi"><small>${T('ضريبة المدخلات (مشتريات)','Input VAT (purchases)')}</small><b>${money2(inV)}</b></div>
-    <div class="kpi"><small>${T('المستحق للمصلحة','Net payable')}</small><b>${money2(outV-inV)}</b></div>
+    <div class="kpi"><small>${T('المستحق للمصلحة','Net payable')}</small><b>${money2(due)}</b></div>
+  </div>
+  <div class="card" style="font-size:13px;line-height:1.9;color:var(--ink-2)">
+    ${T('من حساب الضريبة في الدفاتر','From the VAT account in the ledger')}: <b>${esc2(vatAccR?vatAccR.name:'—')}</b> ·
+    ${T('المستندات','Documents')}: ${money2(docDue)}
+    ${Math.abs(vatDiff)<1?badge(T('مطابق للقيود','Ties to the ledger'),'ok')
+      :badge(T('⚠️ فرق عن المستندات: ','⚠️ Diff vs documents: ')+money2(vatDiff)+T(' — راجع مستند مش مرحّل',' - check an unposted document'),'bad')}
   </div>
   <div class="card tight"><div class="card-h"><h3>${T('بالتفصيل الشهري','Monthly breakdown')}</h3></div>
     <table class="tbl"><thead><tr><th>${T('الشهر','Month')}</th><th style="text-align:end">${T('مخرجات','Output')}</th><th style="text-align:end">${T('مدخلات','Input')}</th><th style="text-align:end">${T('الصافي','Net')}</th></tr></thead>

@@ -27,7 +27,9 @@ function snGet(key){return new Promise((res,rej)=>{snTx('readonly').then(st=>{co
 function snDel(key){return new Promise((res,rej)=>{snTx('readwrite').then(st=>{const q=st.delete(key);q.onsuccess=()=>res(true);q.onerror=()=>rej(q.error)})})}
 function snAll(){return new Promise((res,rej)=>{snTx('readonly').then(st=>{const q=st.getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)})})}
 
-const snapIsCopy=k=>/^tantawe_snap_\d{4}-\d{2}-\d{2}$/.test(String(k||''));
+/* النسخ اليدوية/اليومية + نسخ «قبل الاسترجاع» — كانت مستبعدة من القايمة،
+   فالوعد في نافذة التأكيد ماكانش بيبان للمستخدم في الجدول */
+const snapIsCopy=k=>/^tantawe_snap_(\d{4}-\d{2}-\d{2}|before-restore-)/.test(String(k||''));
 function snapIndexRead(){try{const l=JSON.parse(localStorage.getItem(SNAP_IDX)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 function snapIndexWrite(list){try{localStorage.setItem(SNAP_IDX,JSON.stringify(list.slice(0,60)))}catch(e){}}
 function snapList(){ return snapIndexRead().filter(x=>snapIsCopy(x.key)).sort((a,b)=>a.key<b.key?1:-1) }
@@ -247,7 +249,7 @@ function bkView(B){
         <th style="text-align:end">${T('الفواتير','Invoices')}</th><th style="text-align:end">${T('القيود','Entries')}</th>
         <th style="text-align:end">${T('الحجم','Size')}</th><th style="text-align:center">${T('تنفيذ','Action')}</th></tr></thead>
       <tbody>${list.map(s=>`<tr>
-        <td class="mono"><b>${esc2(s.date)}</b></td>
+        <td class="mono"><b>${esc2(s.date)}</b>${/before-restore/.test(String(s.key))?` <span class="badge" style="background:var(--warn,#d08a00);color:#fff">${T('قبل الاسترجاع','before restore')}</span>`:''}</td>
         <td class="num" style="text-align:end">${fmtNum(s.customers,0)}</td>
         <td class="num" style="text-align:end">${fmtNum(s.invoices,0)}</td>
         <td class="num" style="text-align:end">${((+s.journals||0)+(+s.customers||0)+(+s.invoices||0))===0?`<span class="badge" style="background:var(--bad,#c33);color:#fff">${T('فاضية','empty')}</span>`:fmtNum(s.journals,0)}</td>

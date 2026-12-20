@@ -784,6 +784,53 @@ function ensureDefaultChannel(){
 }
 if(typeof window!=='undefined'){window.__orphans=auditOrphanEntries;window.__ensureChannel=ensureDefaultChannel}
 
+/* تحصيل/سداد أكبر من رصيد الطرف: الجزء الزيادة مش مديونية — ده فلوس مقدمة،
+   ومكانها حساب «دفعات مقدمة» مش حساب العميل/المورد. قبل كده كانت بتتحسب
+   كلها على حساب العميل فيبقى رصيده دائن (رصيد سالب) والتقرير يقراه غلط. */
+function settleAdvAcc(side){
+  if(side==='sales'){
+    try{ if(typeof advAcc==='function')return advAcc() }catch(e){}
+    return 'دفعات مقدمة من العملاء';
+  }
+  try{ if(typeof ensureAcc==='function')return ensureAcc('دفعات مقدمة للموردين','أصول','11','1107') }catch(e){}
+  return 'دفعات مقدمة للموردين';
+}
+function settleDoc(side,r){
+  const amt=Math.round((+r.amt||0)*100)/100;
+  const party=side==='sales'?r.cust:r.vnd;
+  const chanName=r.chan||accNeed('cash');
+  const partyAcc=side==='sales'?((db.customers.find(x=>x.name===party)||{}).acc||'العملاء')
+                              :((db.vendors.find(x=>x.name===party)||{}).acc||'الموردون');
+  let open=0;
+  try{ open=Math.round(((typeof lfPartyOpen==='function')?lfPartyOpen(party,side):0)*100)/100 }catch(e){ open=0 }
+  if(!(open>0)){
+    /* احتياطي: مجموع المستندات المفتوحة للطرف من المستندات المؤكدة */
+    try{
+      const want=side==='sales'?'invoice':'bill';
+      open=Math.round((db.docs||[]).filter(d=>d.type===want&&String(d.partner||'')===party&&d.status!=='draft'&&d.status!=='cancelled')
+        .reduce((x,d)=>x+Math.max(0,(+d.total||0)-(+d.paid||0)),0)*100)/100;
+    }catch(e){}
+  }
+  const applied=Math.max(0,Math.min(amt,open));
+  const extra=Math.round((amt-applied)*100)/100;
+  if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
+  const dt=String(r.dt||'').slice(0,10)||today();
+  const ref=r.id||r.no||'';
+  if(extra>0.004){
+    /* قيد واحد: الخزينة بالإجمالي، والعميل بالمستحق، والزيادة على الدفعات المقدمة */
+    const lines=[ side==='sales'
+      ? {acc:chanName,dr:amt,cr:0}
+      : {acc:chanName,dr:0,cr:amt} ];
+    if(applied>0.004)lines.push(side==='sales'?{acc:partyAcc,dr:0,cr:applied}:{acc:partyAcc,dr:applied,cr:0});
+    lines.push(side==='sales'?{acc:settleAdvAcc('sales'),dr:0,cr:extra}:{acc:settleAdvAcc('purchase'),dr:extra,cr:0});
+    const ok=postJE(dt,ref,T(side==='sales'?'تحصيل من ':'سداد إلى ')+(party||''),lines);
+    if(!ok)return false;
+    if(typeof toast==='function')toast(T('الزيادة ','The excess ')+money2(extra)+T(' اتسجلت في «دفعات مقدمة» لأنها أكبر من رصيد الطرف',' went to advance payments because it is more than the party owes'),'warn');
+    return true;
+  }
+  jr(side==='sales'?'تحصيل من ':'سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  return true;
+}
 const H={
  expVouchers:r=>{
    chan(r.chan,-r.amt);
@@ -854,8 +901,8 @@ const H={
  /* تاريخ القيد = تاريخ السند. كان السند بياخد تاريخه من الفورم والقيد
     بياخد تاريخ النهاردة، فسند بتاريخ 2027 كان بيترحّل على 2026 — يعني
     سنة مقفولة تتعدّل من غير ما الحارس يشم حاجة. */
- collections:r=>{chan(r.chan,r.amt);const cu=db.customers.find(x=>x.name==r.cust);jr('تحصيل من '+(r.cust||''),r.chan||'الخزينة',cu?.acc||'العملاء',r.amt,r.id||r.no,r.dt)},
- payments:r=>{chan(r.chan,-r.amt);const vn=db.vendors.find(x=>x.name==r.vnd);jr('سداد إلى '+(r.vnd||''),vn?.acc||'الموردون',r.chan||'الخزينة',r.amt,r.id||r.no,r.dt)},
+ collections:r=>settleDoc('sales',r),
+ payments:r=>settleDoc('purchase',r),
  transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt,r.id||r.no,r.dt)},
  invMoves:r=>stock(r.item,r.type=='إذن صرف'?-r.qty:r.qty),
  adjustments:r=>{const i=db.items.find(x=>x.name==r.item);if(i)i.qty=r.qty},
