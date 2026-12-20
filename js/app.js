@@ -2452,6 +2452,32 @@ function obBrand(lang,steps){const T=OB_TXT[lang];
    '<div><h1>'+T.s1t+'</h1><p>'+T.s1p+'</p><div class="chips">'+chips.map(c=>'<span>'+esc(c)+'</span>').join('')+'</div></div>'+
    '<div class="ob-steps">'+(steps||'')+'</div></div>'}
 function obLangBar(lang){return '<div class="ob-lang"><button class="'+(lang=='ar'?'on':'')+'" onclick="obSetLang(\'ar\')">العربية</button><button class="'+(lang=='en'?'on':'')+'" onclick="obSetLang(\'en\')">English</button></div>'}
+/* «أنشئ نظامي» كان بيسيب الشاشة فاضية ~٢.٥ ثانية قبل ما الداشبورد يرسم —
+   العميل بيدوس ويشوف فراغ فيفتكر إن البرنامج وقع. بنحط سبينر بيتشال أول ما
+   المحتوى يظهر (أو بعد ٦ ثواني كحد أقصى). */
+function obEnter(){
+  try{
+    if(!document.getElementById('obSpinStyle')){
+      const st=document.createElement('style');st.id='obSpinStyle';
+      st.textContent='@keyframes obspin{to{transform:rotate(360deg)}}';
+      document.head.appendChild(st);
+    }
+    const ov=document.createElement('div');ov.id='obSpinner';
+    ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0b1220';
+    ov.innerHTML='<div style="text-align:center;color:#cbd5e1;font:700 14px system-ui">'
+      +'<div style="width:34px;height:34px;border:3px solid rgba(255,255,255,.18);border-top-color:#22c55e;border-radius:50%;margin:0 auto 12px;animation:obspin .8s linear infinite"></div>'
+      +esc(T('بنجهّز نظامك…','Setting up your system…'))+'</div>';
+    document.body.appendChild(ov);
+    const t0=Date.now();
+    const iv=setInterval(()=>{
+      const m=document.querySelector('#main');
+      const ready=(m&&(m.innerHTML||'').length>200)||(Date.now()-t0>6000);
+      if(ready){clearInterval(iv);try{ov.remove()}catch(e){}}
+    },150);
+  }catch(e){}
+  setTimeout(()=>{try{boot()}catch(e){}},30);
+}
+
 function obRender(){
   const lang=obLang(),T=OB_TXT[lang],el=document.querySelector('#onboard');if(!el)return;
   el.dir=lang=='ar'?'rtl':'ltr';
@@ -2483,7 +2509,7 @@ function obRender(){
       (OB.msg?'<div class="ob-ok">'+esc(OB.msg)+'</div>':'')+
       '<div class="ob-trial">'+esc(T.left)+': <b>'+s.daysLeft+'</b> / '+TRIAL_DAYS+'</div>'+
       ((CLIENT_SLUG&&cloudReady())?'<div style="text-align:right;margin-top:12px"><div class="ob-field"><label>كود الدعوة من '+esc(OWN.brandName||'الشركة')+'</label><input id="ob_code" dir="ltr" placeholder="TNTXXXXXX" style="text-transform:uppercase"></div><button class="btn sec" style="padding:11px" onclick="obClaim()">اربط حسابي بالشركة</button></div>':'')+
-      '<button class="btn" style="padding:12px" onclick="boot()">'+esc(T.enter)+'</button></div>';
+      '<button class="btn" style="padding:12px" onclick="obEnter()">'+esc(T.enter)+'</button></div>';
   }
   el.innerHTML=obBrand(lang,steps)+'<div class="ob-panel"><div style="width:100%;max-width:440px">'+obLangBar(lang)+panel+'</div></div>';
   const f=el.querySelector('#ob_company');if(f)f.focus();
