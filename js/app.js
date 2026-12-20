@@ -944,15 +944,18 @@ const H={
  /* إقفال فترة من شاشة «الفترات المحاسبية» كان شكلي: الحالة بتتحفظ في الصف
     ومفيش حاجة بتمنع الترحيل. دلوقتي إقفال الفترة بيقفل القيود لحد تاريخها. */
  periods:r=>{
-   if(String(r.st||'')==='مغلقة'&&r.to){
-     const to=String(r.to).slice(0,10);
-     const L=String((db.settings||{}).lockUntil||'').slice(0,10);
-     if(!L||to>L){
-       db.settings=db.settings||{}; db.settings.lockUntil=to;
-       try{audit('edit','periods',r.name||to,[{k:'lockUntil',from:L,to}])}catch(e){}
-       if(typeof toast==='function')toast(T('اتقفلت الفترة لحد ','Closed the period up to ')+fmtDate(to)+T(' — مفيش قيد قبل التاريخ ده',' - no entries dated before that'),'ok');
-     }
-   }
+   /* القفل بيتحسب من الجدول بعد الحفظ — فحذف الفترة أو فتحها بيرفع القفل */
+   setTimeout(()=>{
+     try{
+       const L=String((db.settings||{}).lockUntil||'').slice(0,10);
+       if(typeof recomputeLock==='function')recomputeLock();
+       const N=String((db.settings||{}).lockUntil||'').slice(0,10);
+       if(N!==L){
+         try{audit('edit','periods',r.name||N,[{k:'lockUntil',from:L,to:N}])}catch(e){}
+         if(typeof toast==='function')toast(N?(T('اتقفلت الفترة لحد ','Closed the period up to ')+fmtDate(N)):(T('اتفتحت الفترات','Periods reopened')),'ok');
+       }
+     }catch(e){}
+   },0);
  },
  collections:r=>settleDoc('sales',r),
  payments:r=>settleDoc('purchase',r),
@@ -1658,6 +1661,13 @@ function repairPreview(){
         <td>${r.known?esc2(r.target):`<select id="rp_${esc2(r.name)}" class="select" style="max-width:190px">${(db.coa||[]).filter(a=>!/^9\d{3,}$/.test(String(a.code||'').trim())).map(a=>`<option value="${esc2(a.name)}">${esc2(String(a.code||'')+' · '+a.name)}</option>`).join('')}</select>
           <button class="btn sm" onclick="repairLink('${esc2(r.name).replace(/'/g,'&#39;')}')">${T('اربطه','Link it')}</button>`}</td></tr>`).join('')}</tbody></table></div>`:
       `<div style="margin-top:10px">${T('مفيش حسابات مخترعة في الدليل — مفيش حاجة تتصحح.','No invented accounts in the chart - nothing to repair.')}</div>`}
+    ${(typeof badNoVouchers==='function'&&badNoVouchers().length)?`
+      <div style="margin-top:14px;font-weight:800">${T('سندات بأرقام عشوائية (بدل السلسلة)','Vouchers with a random number instead of the series')}</div>
+      <div class="table-wrap" style="margin-top:6px"><table class="tbl">
+        <thead><tr><th>${T('السند','Voucher')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th><th style="text-align:end">${T('المبلغ','Amount')}</th><th></th></tr></thead>
+        <tbody>${badNoVouchers().map(v=>`<tr><td class="mono">${esc2(v.id)}</td><td>${esc2(String(v.dt||'').slice(0,10))}</td>
+          <td>${esc2(v.party)}</td><td class="num" style="text-align:end">${money2(+v.amt||0)}</td>
+          <td><button class="btn sm" onclick="repairVoucherNo('${esc2(v.coll)}','${esc2(v.id)}')">${T('صلّح الرقم','Fix the number')}</button></td></tr>`).join('')}</tbody></table></div>`:''}
     <div style="margin-top:10px;font-weight:700">${T('دي معاينة بس: مفيش أي حاجة اتغيرت ولا هتتغير غير بموافقتك.','This is a preview only: nothing has been or will be changed without your approval.')}</div>
   </div>`,{title:T('تصليح الحسابات المخترعة','Repair invented accounts'),width:760,
   footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
@@ -1693,6 +1703,34 @@ function repairLink(name){
   toast(T('اتنقل ','Moved ')+moved+T(' سطر من ',' line(s) from ')+name+T(' إلى ',' to ')+to+
     (Math.abs(before.dr-after.dr)<0.01?' · '+T('الإجمالي زي ما هو','total unchanged'):''),'ok');
   if(again.some(r=>!r.known&&r.lines>0))repairPreview();
+}
+/* سندات بأرقام عشوائية (R-xxxx) بدل السلسلة: بتتعرض للمستخدم بالرقم المقترح،
+   ومفيش أي تغيير غير لما يدوس «صلّح الرقم» — والتعديل بيتسجل في سجل التغييرات
+   مع نسخة احتياطية قبلها. */
+function badNoVouchers(){
+  const out=[];
+  [['collections','col','RCPT-'],['payments','pay','PAY-']].forEach(([coll,tbId,pfx])=>{
+    (db[coll]||[]).forEach(r=>{
+      if(/^R-[0-9a-z]{6,}$/i.test(String(r.id||'')))out.push({coll,tbId,pfx,id:r.id,dt:r.dt,amt:r.amt,party:r.cust||r.vnd||''});
+    });
+  });
+  return out;
+}
+function repairVoucherNo(coll,id){
+  const tb=(typeof findTab==='function')?findTab(coll==='collections'?'col':'pay'):null;
+  if(!tb){toast(T('مش لاقي الشاشة','Screen not found'),'bad');return}
+  const rec=(db[coll]||[]).find(r=>String(r.id)===String(id));
+  if(!rec){toast(T('السند مش موجود','Voucher not found'),'bad');return}
+  const key='tantawe-repair-backup-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  try{ localStorage.setItem(key,JSON.stringify(db)) }catch(e){ toast(T('مش قادر آخد نسخة احتياطية','Could not take a backup'),'bad'); return }
+  const oldId=rec.id;
+  const newNo=nextRecordNo(tb);
+  rec.id=newNo;
+  let touched=0;
+  (db.journals||[]).forEach(j=>{ if(String(j.ref||'')===String(oldId)){ j.ref=newNo; touched++ } });
+  try{audit('repair',coll,oldId,[{k:'id',from:oldId,to:newNo},{k:'journalRefs',from:'',to:String(touched)}])}catch(e){}
+  save(); closeModal(); render(); repairPreview();
+  toast(T('الرقم اتصلح: ','Number fixed: ')+oldId+' → '+newNo+T(' · نسخة احتياطية ',' · backup ')+key,'ok');
 }
 function repairExecute(){
   const rows=(typeof chanMergeDetect==='function')?chanMergeDetect():[];

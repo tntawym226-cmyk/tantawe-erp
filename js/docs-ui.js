@@ -252,7 +252,16 @@ function docCreditFrom(id){
   const inv=(db.docs||[]).find(x=>x.id===id);
   if(!inv){ DOC.source=''; docPaint(); return }
   DOC.source=inv.id; DOC.ref=inv.no; DOC.partner=inv.partner;
-  DOC.lines=JSON.parse(JSON.stringify(inv.lines||[]));
+  /* الكمية بترجع رقم صريح دايمًا: لو الفاتورة متخزنة بكمية نصية أو فاضية،
+     خانة الكمية في الإشعار كانت بتطلع فاضية والمستخدم يحسبها اتمسحت */
+  DOC.lines=(inv.lines||[]).map(l=>{
+    const q=+l.qty;
+    let qty=isFinite(q)&&q>0?q:0;
+    if(!qty){ try{ const left=(typeof docRemaining==='function')?docRemaining(inv,DOC.id):null;
+      const hit=(left||[]).find(x=>x.item===l.item); if(hit&&+hit.qty>0)qty=+hit.qty }catch(e){} }
+    if(!qty)qty=1;
+    return Object.assign({},l,{qty,price:+l.price||0,disc:+l.disc||0});
+  });
   if(!DOC.lines.length)DOC.lines=[{item:'',qty:1,price:0,disc:0,tax:true,wh:DOC.warehouse}];
   toast(T('اتحمّلت سطور ','Loaded the lines of ')+inv.no,'ok');
   docPaint();

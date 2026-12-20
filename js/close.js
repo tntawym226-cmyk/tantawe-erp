@@ -74,6 +74,40 @@ function periodCarryNote(r){
   try{ toast(msg,'warn',{label:T('الفترات المالية','Fiscal periods'),fn:()=>{try{go('acc','periods')}catch(e){}}}) }catch(e){}
 }
 function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
+/* القفل بيتحسب من جدول الفترات نفسه: أقصى «إلى» لفترة مقفولة. كده حذف
+   الفترة بيرفع القفل، والقفل بيسافر مع النسخة الاحتياطية زي أي بيانات. */
+function recomputeLock(){
+  let max='';
+  (db.periods||[]).forEach(p=>{
+    if(String(p&&p.st||'')!=='مغلقة')return;
+    const to=String((p&&p.to)||'').slice(0,10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(to)&&to>max)max=to;
+  });
+  db.settings=db.settings||{};
+  const cur=String(db.settings.lockUntil||'').slice(0,10);
+  /* القفل اليدوي/الأشد اللي مش جاي من جدول فترات يفضل، إلا لو المستخدم فتح */
+  if(!max&&cur&&!(db.periods||[]).length)db.settings.lockUntil='';
+  else if(max!==cur)db.settings.lockUntil=max;
+  return db.settings.lockUntil;
+}
+/* إعادة فتح الفترة: فعل متعمد، بتحذير، وبيسجّل في سجل التغييرات */
+function reopenPeriod(){
+  const L=String(lockUntil()||'').slice(0,10);
+  if(!L){ toast(T('مفيش فترة مقفولة','No closed period'),'warn'); return false }
+  const after=(db.journals||[]).filter(j=>String(j.dt||'').slice(0,10)>L).length;
+  confirmDialog(T('إعادة فتح الفترة','Reopen the period'),
+    `${T('هيتشال القفل لحد','The lock through')} <b>${fmtDate(L)}</b> ${T('ويبقى الترحيل مفتوح.','is removed and posting is open again.')}
+     ${after?`<br><b>${after}</b> ${T('قيد اتسجل بعد القفل — راجعهم بعد الفتح.','entries were posted after the lock - review them after reopening.')}`:''}
+     <br>${T('الفترة هتتحول «مفتوحة» في جدول الفترات.','The period will be marked open in the periods table.')}`,
+    ()=>{
+      (db.periods||[]).forEach(p=>{ if(String(p.st||'')==='مغلقة'&&String(p.to||'').slice(0,10)<=L)p.st='مفتوحة' });
+      db.settings=db.settings||{}; db.settings.lockUntil='';
+      try{audit('edit','periods','reopen',[{k:'lockUntil',from:L,to:''}])}catch(e){}
+      save(); closeModal(); render();
+      toast(T('اتفتحت الفترة لحد ','Reopened the period through ')+fmtDate(L),'ok');
+    },T('افتح الفترة','Reopen'),'danger',T('رجوع','Back'));
+  return true;
+}
 function periodLocked(dt){const L=lockUntil();return !!(L&&dt&&String(dt).slice(0,10)<=L)}
 /* أول تاريخ مفتوح للترحيل: لو الفترة مقفولة لحد تاريخ، أول يوم بعده.
    الإشعار الافتراضي كان «النهارده» فبيترفض لو النهارده جوّه فترة مقفولة. */

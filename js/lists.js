@@ -122,6 +122,7 @@ function crudView(B,tb){
 
   B.innerHTML=`
   ${pageHead(title,T('سجّل بياناتك هنا، وكل سجل يظهر فوراً في التقارير.','Add your records here; every record shows up in the reports.'),`
+    ${tb.coll==='periods'?`<button class="btn sec" onclick="reopenPeriod()">🔓 ${T('إعادة فتح الفترة','Reopen the period')}</button>`:''}
     <button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة','Add')}</button>
     ${tb.importFrom?`<button class="btn sec" onclick="openImportModal(findTab('${tb.id}'))">${esc2(L(tb.importLabel||'استدعاء'))}</button>`:''}
     ${tb.importFn?`<button class="btn sec" onclick="${tb.importFn}()">⬆ ${T('استيراد من شيت','Import from sheet')}</button>`:''}
@@ -949,6 +950,8 @@ function deleteRecord(tbId,index){
     `${T('هل تحذف','Delete')} <b>${esc2(rec.name||rec.title||rec.no||rec.code||rec.id||'#'+(index+1))}</b>؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
     ()=>{
       db[tb.coll].splice(index,1);
+      /* حذف فترة مقفولة لازم يرفع القفل — وإلا القفل يفضل على الدفتر للأبد */
+      if(tb.coll==='periods'&&typeof recomputeLock==='function'){try{recomputeLock()}catch(e){}}
       audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''}]);
       log(T('حذف من ','Deleted from ')+L(tb.title)+(rec.id?' '+rec.id:''));
       save();render();toast(T('تم الحذف','Deleted'),'ok');
