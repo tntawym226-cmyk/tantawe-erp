@@ -1550,7 +1550,8 @@ function repairPreview(){
         <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th>${T('هيتنقل لـ','Move to')}</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td class="mono">${esc2(r.code)}</td><td>${esc2(r.name)}</td><td>${r.lines}</td>
         <td class="num" style="text-align:end">${money2(r.dr)}</td><td class="num" style="text-align:end">${money2(r.cr)}</td>
-        <td>${r.known?esc2(r.target):`<span style="color:var(--bad,#c33)">${T('محتاج قرار','Needs a decision')}</span>`}</td></tr>`).join('')}</tbody></table></div>`:
+        <td>${r.known?esc2(r.target):`<select id="rp_${esc2(r.name)}" class="select" style="max-width:190px">${(db.coa||[]).filter(a=>!/^9\d{3,}$/.test(String(a.code||'').trim())).map(a=>`<option value="${esc2(a.name)}">${esc2(String(a.code||'')+' · '+a.name)}</option>`).join('')}</select>
+          <button class="btn sm" onclick="repairLink('${esc2(r.name).replace(/'/g,'&#39;')}')">${T('اربطه','Link it')}</button>`}</td></tr>`).join('')}</tbody></table></div>`:
       `<div style="margin-top:10px">${T('مفيش حسابات مخترعة في الدليل — مفيش حاجة تتصحح.','No invented accounts in the chart - nothing to repair.')}</div>`}
     <div style="margin-top:10px;font-weight:700">${T('دي معاينة بس: مفيش أي حاجة اتغيرت ولا هتتغير غير بموافقتك.','This is a preview only: nothing has been or will be changed without your approval.')}</div>
   </div>`,{title:T('تصليح الحسابات المخترعة','Repair invented accounts'),width:760,
@@ -1568,6 +1569,26 @@ function jeTotalsAll(){
 }
 /* تنفيذ التصليح: بعد معاينة وموافقة. نسخة احتياطية → نقل السطور → إقفال
    الحساب المخترع (مش مسحه) → صف audit لكل حساب → تقرير بالأرقام قبل/بعد. */
+/* ربط حساب «محتاج قرار» بحساب من الدليل باختيار المستخدم: بينقل سطوره ويقفل
+   الحساب المخترع، ويسجّل الصف في سجل التغييرات */
+function repairLink(name){
+  const sel=document.getElementById('rp_'+name);
+  const to=sel?String(sel.value||''):'';
+  if(!to){toast(T('اختار الحساب اللي هيتنقل ليه','Choose the account to move it to'),'bad');return}
+  if(String(to)===String(name)){toast(T('اختار حساب تاني','Choose a different account'),'bad');return}
+  const before=jeTotalsAll();
+  const moved=(typeof chanMoveLines==='function')?chanMoveLines(name,to):0;
+  const acc=(db.coa||[]).find(a=>String(a.name)===String(name)&&(!String(a.code||'').trim()||/^9\d{3,}$/.test(String(a.code||'').trim())));
+  if(acc&&!acc.closed){acc.closed=true;acc.closedAt=today()}
+  try{audit('repair','coa',name,[{k:'from',from:name,to},{k:'lines',from:'',to:String(moved)}])}catch(e){}
+  save();
+  const again=(typeof chanMergeDetect==='function')?chanMergeDetect():[];
+  const after=jeTotalsAll();
+  closeModal(); render();
+  toast(T('اتنقل ','Moved ')+moved+T(' سطر من ',' line(s) from ')+name+T(' إلى ',' to ')+to+
+    (Math.abs(before.dr-after.dr)<0.01?' · '+T('الإجمالي زي ما هو','total unchanged'):''),'ok');
+  if(again.some(r=>!r.known&&r.lines>0))repairPreview();
+}
 function repairExecute(){
   const rows=(typeof chanMergeDetect==='function')?chanMergeDetect():[];
   const todo=rows.filter(r=>r.known&&r.lines>0);

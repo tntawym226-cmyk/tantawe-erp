@@ -349,10 +349,17 @@ function chanMoveLines(from,to){
   let moved=0;
   (db.journals||[]).forEach(j=>{
     if(j.void||j.reversed)return;
+    /* القيد المسطّح (dr/cr/amt) بيتكتب في حقوله هو: تحويله لمصفوفة lines
+       ومسح amt كان بيضيّع المبلغ — الفلوس تختفي من كل الحسابات. */
+    if(!Array.isArray(j.lines)&&(j.dr||j.cr)){
+      if(String(j.dr||'')===String(from)){ j.dr=to; moved++ }
+      if(String(j.cr||'')===String(from)){ j.cr=to; moved++ }
+      return;
+    }
     const ls=(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).map(l=>Object.assign({},l));
     let hit=false;
     ls.forEach(l=>{ if(String(l.acc)===String(from)){ l.acc=to; hit=true; moved++ } });
-    if(hit){ j.lines=ls; delete j.dr; delete j.cr; delete j.amt; }
+    if(hit)j.lines=ls;
   });
   return moved;
 }
