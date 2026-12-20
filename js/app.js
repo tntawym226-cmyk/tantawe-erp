@@ -443,26 +443,31 @@ const MODS=[
    const crnTax=Math.round((crn.reduce((s,d)=>s+((+d.total||0)-(+d.untaxed||0)),0))*100)/100;
    const purTaxable=Math.round(sum(bil,'untaxed')*100)/100, dbtTaxable=sum(dbt,'untaxed');
    const dbtTax=Math.round((dbt.reduce((s,d)=>s+((+d.total||0)-(+d.untaxed||0)),0))*100)/100;
-   const netOut=Math.round((outTax-crnTax)*100)/100;
-   const netIn=Math.round((inTax-dbtTax)*100)/100;
-   const due=Math.round((netOut-netIn)*100)/100;
-   /* المطابقة: حركة حساب الضريبة في القيود خلال نفس الفترة */
+   /* الأرقام الرسمية من الدفاتر: حساب الضريبة نفسه هو المصدر، فكل مصدر بيولّد
+      ضريبة (فاتورة · سند قبض · سند صرف · مرتجع · إشعار) داخل بحكم إنه بيرحّل
+      عليه. التقرير كان بيعدّ الفواتير بس، فضريبة سندات القبض تغيب عنه ويطلع
+      رقم أقل من الحقيقي — وده إقرار ضريبي غلط. */
    const vatAcc=(db.coa||[]).find(x=>/ضريبة القيمة المضافة/.test(x.name));
-   const ledgerVat=vatAcc?Math.round((-accTotalsRange(vatAcc.name,from,to).net)*100)/100:0;
-   const tied=Math.abs(due-ledgerVat)<1;
+   const led=vatAcc?accTotalsRange(vatAcc.name,from,to):{dr:0,cr:0};
+   const ledgerOut=Math.round((+led.cr||0)*100)/100;   /* دائن = مخرجات */
+   const ledgerIn=Math.round((+led.dr||0)*100)/100;    /* مدين = مدخلات */
+   const due=Math.round((ledgerOut-ledgerIn)*100)/100;
+   /* أرقام المستندات للمراجعة فقط — لو اختلفت عن القيود يبقى فيه مستند مش مرحّل */
+   const docOut=Math.round((outTax-crnTax)*100)/100;
+   const docIn=Math.round((inTax-dbtTax)*100)/100;
+   const docDue=Math.round((docOut-docIn)*100)/100;
+   const diffDocs=Math.round((due-docDue)*100)/100;
+   const tied=Math.abs(diffDocs)<1;
    const rows=[
-     [T('مبيعات خاضعة للضريبة','Taxable sales'),money2(salesTaxable)],
-     [T('ضريبة المخرجات','Output tax'),money2(outTax)],
-     [T('إشعارات دائن ومرتجعات (خاضعة)','Credit notes and returns (taxable)'),money2(crnTaxable)],
-     [T('ضريبة إشعارات الدائن','Credit-note tax'),money2(crnTax)],
-     [T('صافي ضريبة المخرجات','Net output tax'),money2(netOut)],
-     [T('مشتريات خاضعة للضريبة','Taxable purchases'),money2(purTaxable)],
-     [T('ضريبة المدخلات','Input tax'),money2(inTax)],
-     [T('إشعارات مدين للموردين (خاضعة)','Supplier debit notes (taxable)'),money2(dbtTaxable)],
-     [T('ضريبة إشعارات المدين','Debit-note tax'),money2(dbtTax)],
-     [T('صافي ضريبة المدخلات','Net input tax'),money2(netIn)],
+     [T('ضريبة المخرجات (من القيود)','Output tax (from the ledger)'),money2(ledgerOut)],
+     [T('ضريبة المدخلات (من القيود)','Input tax (from the ledger)'),money2(ledgerIn)],
      [T('الصافي المستحق للمصلحة','Net payable'),money2(due)],
-     [tied?T('مطابق لحساب الضريبة في القيود','Ties to the VAT account in the ledger'):T('فرق عن القيود: ','Diff vs ledger: ')+money2(due-ledgerVat),money2(ledgerVat)]
+     [T('مبيعات خاضعة للضريبة','Taxable sales'),money2(salesTaxable)],
+     [T('إشعارات دائن ومرتجعات (خاضعة)','Credit notes and returns (taxable)'),money2(crnTaxable)],
+     [T('مشتريات خاضعة للضريبة','Taxable purchases'),money2(purTaxable)],
+     [T('إشعارات مدين للموردين (خاضعة)','Supplier debit notes (taxable)'),money2(dbtTaxable)],
+     [T('من المستندات (فواتير وإشعارات)','From documents (invoices and notes)'),money2(docDue)],
+     [tied?T('المستندات مطابقة للقيود','Documents tie to the ledger'):T('⚠️ فرق بين المستندات والقيود — راجع مستند مش مرحّل: ','⚠️ Diff between documents and ledger - check an unposted document: ')+money2(diffDocs),money2(diffDocs)]
    ];
    Object.keys(byRate).sort((a,b)=>+b-+a).forEach(k=>{
      const x=byRate[k];

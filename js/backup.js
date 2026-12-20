@@ -102,12 +102,52 @@ function snapPrune(){
     drop.forEach(x=>snDel(x.key).catch(()=>{}));
   }catch(e){}
 }
+/* استرجاع نسخة: ممنوع يمسح دفاتر بدوسة واحدة. بنعرض محتوى النسخة والأرقام
+   الحالية ونسأل، وبنرفض نسخة فاضية فوق كتاب فيه شغل، وبنصوّر الوضع الحالي
+   الأول باسم «قبل الاسترجاع» عشان الاسترجاع نفسه يبقى قابل للتراجع. */
 async function snapRestore(key){
   try{
     const rec=await snGet(key);
     if(!rec||!rec.json){toast(T('النسخة مش موجودة','That snapshot is gone'),'bad');return false}
-    const d=JSON.parse(rec.json);
-    if(!d||typeof d!=='object')throw new Error('bad');
+    let d=null; try{ d=JSON.parse(rec.json) }catch(e){ d=null }
+    if(!d||typeof d!=='object'){toast(T('النسخة تالفة','That snapshot cannot be read'),'bad');return false}
+    const cnt=o=>({customers:(o.customers||[]).length,invoices:(o.salesInvoices||[]).length,journals:(o.journals||[]).length,docs:(o.docs||[]).length});
+    const snapC=cnt(d), nowC=cnt(db||{});
+    const empty=(snapC.journals+snapC.docs+snapC.customers+snapC.invoices)===0;
+    const haveWork=(nowC.journals+nowC.docs+nowC.customers+nowC.invoices)>0;
+    if(empty&&haveWork){
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${T('النسخة دي فاضية','This snapshot is empty')} (${T('٠ قيد','0 entries')}) ${T('ودفاترك فيها','and your books have')} <b>${nowC.journals}</b> ${T('قيد و','entries and')} <b>${nowC.customers}</b> ${T('عميل','customers')}.<br>
+        <b>${T('مش هتترجع.','It will not be restored.')}</b> ${T('النسخة الفاضية بتمسح شغل الشركة — لو قصدك تبدأ من الأول، استخدم «دفتر جديد» بدل الاسترجاع.','An empty snapshot wipes the company books - if you mean to start over, use a new book instead of a restore.')}
+        </div>`,{title:T('مش هتترجع','Not restored'),width:560,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      toast(T('النسخة فاضية — الاسترجاع اترفض','The snapshot is empty - restore refused'),'bad');
+      return false;
+    }
+    const go=()=>snapRestoreDo(key,rec,d);
+    confirmDialog(T('استرجاع نسخة','Restore a snapshot'),
+      `${T('هيتم استبدال دفاتر الشركة بالنسخة دي:','The company books will be replaced by this snapshot:')}
+       <b>${fmtNum(snapC.customers,0)}</b> ${T('عميل','customers')} · <b>${fmtNum(snapC.invoices,0)}</b> ${T('فاتورة','invoices')} · <b>${fmtNum(snapC.journals,0)}</b> ${T('قيد','entries')}
+       ${rec.day?(' · '+esc2(String(rec.day))):''}
+       <br>${T('دفاترك الحالية:','Your current books:')} ${fmtNum(nowC.journals,0)} ${T('قيد','entries')} · ${fmtNum(nowC.customers,0)} ${T('عميل','customers')}
+       <br>${T('هتاخد نسخة تلقائية «قبل الاسترجاع» الأول.','An automatic "before restore" copy is taken first.')}`,
+      go,T('رجّع النسخة','Restore the snapshot'),'danger',T('رجوع','Back'));
+    return true;
+  }catch(e){toast(T('النسخة تالفة','That snapshot cannot be read'),'bad');return false}
+}
+async function snapRestoreDo(key,rec,d){
+  try{
+    /* نسخة أمان من الوضع الحالي قبل الاستبدال */
+    let preKey='';
+    try{ preKey=SNAP_PRE+'before-restore-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+      const body=JSON.stringify(db);
+      await snPut({key:preKey,day:new Date().toISOString().slice(0,10),at:new Date().toISOString(),bytes:body.length,json:body,
+        customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
+      const idx=snapIndexRead().filter(x=>x.key!==preKey);
+      idx.unshift({key:preKey,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round(body.length/1024)),
+        customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
+      snapIndexWrite(idx);
+    }catch(e){ preKey='' }
     /* keep the account and session we are in: only the books come back */
     const keepLic=db&&db.license, keepSess=db&&db.session;
     const prev=db;
@@ -122,7 +162,7 @@ async function snapRestore(key){
     if(typeof log==='function')log(T('استعادة نسخة احتياطية ','Restored a backup ')+rec.day);
     try{save()}catch(e){}
     if(typeof cloudReady==='function'&&cloudReady()&&typeof cloudPush==='function'){cloudPush().catch(()=>{})}
-    toast(T('رجعت بيانات ','Restored the books of ')+rec.day,'ok');
+    toast(T('اترجعت نسخة ','Restored the snapshot ')+(rec.day||'')+' : '+(db.journals||[]).length+T(' قيد · ',' entries · ')+(db.customers||[]).length+T(' عميل',' customers')+(preKey?(T(' — النسخة اللي قبلها محفوظة باسم ',' - the previous copy is saved as ')+preKey):''),'ok');
     try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
     render();
     return true;
@@ -210,7 +250,7 @@ function bkView(B){
         <td class="mono"><b>${esc2(s.date)}</b></td>
         <td class="num" style="text-align:end">${fmtNum(s.customers,0)}</td>
         <td class="num" style="text-align:end">${fmtNum(s.invoices,0)}</td>
-        <td class="num" style="text-align:end">${fmtNum(s.journals,0)}</td>
+        <td class="num" style="text-align:end">${((+s.journals||0)+(+s.customers||0)+(+s.invoices||0))===0?`<span class="badge" style="background:var(--bad,#c33);color:#fff">${T('فاضية','empty')}</span>`:fmtNum(s.journals,0)}</td>
         <td class="num" style="text-align:end">${fmtNum(s.kb,0)} KB</td>
         <td style="text-align:center;white-space:nowrap">
           <button class="btn sec" style="padding:4px 10px" onclick="snapRestore('${s.key}')">${T('رجّع','Restore')}</button>

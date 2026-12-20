@@ -245,10 +245,20 @@ const CHECKS = [
     const key=((snapList()[0])||{}).key||'';
     db.customers.push({name:'ج'}); save();
     const before=(db.customers||[]).length;
-    const back=await snapRestore(key); await new Promise(r=>setTimeout(r,500));
+    /* الاسترجاع بقى بيسأل الأول: بنأكد من نفس الحوار */
+    await snapRestore(key); await new Promise(r=>setTimeout(r,300));
+    const asked=!!document.querySelector('.modal');
+    const yes=document.querySelector('.modal #cfmYes'); if(yes)yes.click();
+    await new Promise(r=>setTimeout(r,900));
     const after=(db.customers||[]).length;
-    return {ok: !!took && !!key && back!==false && before===3 && after===2,
-            measured: 'اتعملت='+took+' المفتاح='+key+' · قبل الرجوع='+before+' · الرجوع='+(back!==false)+' · بعد الرجوع='+after}`],
+    /* ونسخة فاضية فوق كتاب فيه بيانات لازم تترفض */
+    db.customers=[{name:'أ'},{name:'ب'}]; save();
+    const emptyKey='tantawe_snap_test-empty';
+    await snPut({key:emptyKey,day:today(),at:new Date().toISOString(),bytes:4,json:JSON.stringify({customers:[],salesInvoices:[],journals:[],docs:[]}),customers:0,invoices:0,journals:0,items:0});
+    const refused=(await snapRestore(emptyKey))===false;
+    const kept=(db.customers||[]).length;
+    return {ok: !!took && !!key && asked && before===3 && after===2 && refused && kept===2,
+            measured: 'اتعملت='+took+' · قبل الرجوع='+before+' · سأل قبل الاسترجاع='+asked+' · بعد الرجوع='+after+' · رفض النسخة الفاضية='+refused+' · الدفاتر بعد الرفض='+kept}`],
 
   ['١٦) التاريخ محلي (القاهرة) مش UTC — في الفاتورة والنسخة الاحتياطية', `
     const RealDate=Date;
@@ -697,7 +707,7 @@ const CHECKS = [
     const dupEntries=(db.journals||[]).filter(j=>String(j.ref||'')===String(dbl)||String(j.id||'').indexOf(dbl)>=0).length;
     const L=ledgerFlat(); const dr=__sum(L,l=>l.dr), cr=__sum(L,l=>l.cr);
     return {ok: nan===0 && dupEntries<=1 && Math.abs(dr-cr)<0.01,
-            measured: 'NaN/Infinity='+nan+(nanDoc?(' ('+nanDoc+')'):'')+' قيود بعد دبل كليك='+dupEntries+' إجمالي الملايين='+bt.total.toFixed(0)+' فرق الميزان='+(dr-cr).toFixed(2)}`]
+            measured: 'NaN/Infinity='+nan+(nanDoc?(' ('+nanDoc+')'):'')+' قيود بعد دبل كليك='+dupEntries+' إجمالي الملايين='+bt.total.toFixed(0)+' فرق الميزان='+(dr-cr).toFixed(2)}`],
 ];
 
 // one sabotage per check: the matching check must FAIL on it
