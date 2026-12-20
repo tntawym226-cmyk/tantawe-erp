@@ -725,7 +725,43 @@ function accMovements(name){
   });
   return {n,net:Math.round(net*100)/100};
 }
+/* حساب مستخدم: حذف آخر مستخدم أو صاحب الدفتر بيقفل البرنامج على الكل، وحذف
+   مستخدم ليه أثر في سجل التغييرات بيسيب السجل بيشاور على اسم مش موجود —
+   نفس مشكلة الصفوف الشبح. الطريق المسدود ممنوع: البديل مكتوب في الرسالة. */
+function userActivity(un){
+  let n=0;
+  try{ n=(db.audit||[]).filter(a=>String((a&&a.user)||'')===String(un)).length }catch(e){}
+  return n;
+}
 function deleteBlocked(tb,rec){
+  if(tb.coll==='users'&&rec&&rec.username){
+    const un=String(rec.username);
+    const users=(db.users||[]);
+    const owner=(typeof ownerName==='function')?String(ownerName()||''):'';
+    const mine=String(db.session||'')===un;
+    const act=userActivity(un);
+    let why='';
+    if(users.length<=1)why=T('ده المستخدم الوحيد في الدفتر — لو اتحذف مفيش حد يدخل البرنامج.','This is the only user in the book - deleting it leaves nobody able to sign in.');
+    else if(mine)why=T('انت داخل بالحساب ده دلوقتي — سجّل خروج منه أو ادخل بحساب تاني الأول.','You are signed in with this account - sign out or sign in with another account first.');
+    else if(owner&&owner===un)why=T('ده صاحب الدفتر — كل حفظ بيمر باسمه. حذفه بيقفل البرنامج على الكل.','This is the book owner - every save runs under it. Deleting it locks everyone out.');
+    if(why){
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${T('المستخدم','The user')} <b>${esc2(un)}</b>: ${why}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:580,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      return true;
+    }
+    if(act>0){
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${T('المستخدم','The user')} <b>${esc2(un)}</b> ${T('عليه','has')} <b>${act}</b> ${T('عملية في سجل التغييرات.','action(s) in the audit trail.')}<br>
+        ${T('لو اتحذف، السجل يفضل بيشاور على اسم مش موجود. اقفل دخوله بدل ما تحذفه: غيّر كلمة السر من شاشة المستخدمين، وحوّله لمجموعة بلا صلاحيات — الحساب يفضل في السجل ومش قادر يعمل حاجة.',
+            'Deleting it leaves the trail pointing at a name that no longer exists. Close its access instead: change its password from the users screen and move it to a group with no rights - the account stays in the trail and can no longer do anything.')}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:600,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+                <button class="btn" onclick="closeModal();go('cmp','us')">${T('شاشة المستخدمين','Users screen')}</button>`});
+      return true;
+    }
+  }
   /* خزينة/بنك أو نوع مصروف/إيراد اسمه مستخدم كحساب وله حركة: ممنوع الحذف.
      الحذف كان بيشيل الحساب من التقارير وقيوده تفضل في الدفاتر — يعني رصيد
      البنك يختفي من الميزان من غير أي رسالة. */
@@ -793,6 +829,13 @@ function deleteBlocked(tb,rec){
           const ls=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
           ls.forEach(l=>{ if(String(l.cc||'')===nm)used++ });
         });
+        /* مركز التكلفة بيتحط على المستند نفسه كمان (d.cc) قبل ما يترحّل،
+           فمسودة أو مستند من غير قيد لسه بيشاور على الاسم */
+        [db.docs||[],db.vouchers||[],db.collections||[],db.payments||[],
+         db.expVouchers||[],db.revVouchers||[],db.transfers||[],db.cheques||[]].forEach(arr=>arr.forEach(d=>{
+          if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
+          if(String(d.cc||'')===nm)used++;
+        }));
       }else{
         const KEYS=['party','partner','customer','vendor','supplier','name'];
         const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.advances||[],db.expenseClaims||[]];

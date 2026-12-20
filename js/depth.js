@@ -761,7 +761,7 @@ function demoAuditSeed(){
   (db.customers||[]).slice(0,2).forEach((c,i)=>rows.push({ts:D(16+i),user:'admin',action:'create',coll:'customers',id:c.name,
     changes:[{k:'*',from:'',to:T('تم الإنشاء','created')}]}));
   rows.push({ts:D(4),user:'منى عبد الله',action:'blocked',coll:'periods',
-    id:(db.settings&&db.settings.lockUntil)||'2026-11-30',
+    id:((typeof lockUntil==='function'&&lockUntil())||'2026-11-30'),
     changes:[{k:'attempt',from:'',to:T('ترحيل مستند','post a document')}]});
   db.audit=rows.sort((a,b)=>String(b.ts).localeCompare(String(a.ts))).slice(0,600);
 }

@@ -134,7 +134,7 @@ function ycRun(opt){
 
   /* قفل السنة القديمة ضد أي ترحيل بتاريخ جوّاها */
   const L=lockUntil();
-  if(!L||L<p.to)db.settings.lockUntil=p.to;
+  if(!L||L<p.to)lockTo(p.to);
 
   /* قيد افتتاحي لأول السنة الجديدة: من غير كده ميزان السنة الجديدة بيقول
      «لا حركة في الفترة» وهو فيه أرصدة — وده بيوهم إن الدفاتر فاضية */
@@ -215,13 +215,12 @@ function ycReopenDo(yr){
   if(!je){toast(T('مفيش قيد إقفال للسنة دي — مفيش حاجة تتعكس','No closing entry found for this year'),'bad');return false}
   const L=lockUntil();
   const before=fy.lockBefore!==undefined?String(fy.lockBefore||''):'';
-  if(L&&L>=String(fy.to).slice(0,10)){db.settings.lockUntil='';}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
+  if(L&&L>=String(fy.to).slice(0,10)){lockOpenAll();}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
   const rev=je.lines.map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
   postJE(String(fy.to).slice(0,10),'REV-'+ycRef(yr),
     T('قيد عكسي لإقفال السنة ','Reversal of the closing entry for ')+yr,rev,null,{system:true});
   /* القفل يرجع لحالته قبل إقفال السنة: قفل شهر قديم يفضل، وقفل السنة بيتشال */
-  db.settings=db.settings||{};
-  db.settings.lockUntil=before;
+  lockSetExact(before);
   fy.st=YC_ST_OPEN; fy.reopenedAt=today();
   const cl=(db.closings||[]).find(c=>c.yr===yr&&!c.reverted);
   if(cl){cl.reverted=true;cl.revertedAt=today()}
@@ -363,7 +362,7 @@ function ycLockPeriods(){
      بيرجّع القفل لـ31/12: السنة تبقى مفتوحة وكل تواريخها جوّه القفل،
      فالعميل يفتح السنة عشان يصحّح قيد قديم ومايقدرش يكتب فيه حاجة. */
   try{ const fy=p.fy; if(fy&&fy.lockBefore===undefined)fy.lockBefore=String(lockUntil()||'') }catch(e){}
-  db.settings.lockUntil=String(p.to).slice(0,10);
+  lockTo(p.to);
   try{audit('setting','periods',T('قفل لحد ','closed through ')+p.to,[{k:'lockUntil',from:'',to:p.to}])}catch(e){}
   save();render();
   toast(T('الفترات اتقفلت لحد '+fmtDate(p.to),'Periods locked through '+fmtDate(p.to)),'ok');
@@ -383,8 +382,7 @@ function openPeriodForDrafts(){
   if(!d.length)return;
   const earliest=d.map(x=>String(x.date||'').slice(0,10)).sort()[0];
   const back=new Date(new Date(earliest+'T00:00:00').getTime()-86400000).toISOString().slice(0,10);
-  db.settings=db.settings||{};
-  db.settings.lockUntil=back;
+  lockSetExact(back);
   try{audit('setting','periods',T('فتح الفترة لمسودات قديمة','Period opened for old drafts'),[{k:'lockUntil',from:'',to:back}])}catch(e){}
   try{save()}catch(e){}
   try{closeModal()}catch(e){}

@@ -16,7 +16,7 @@
 function journalLockCheck(next,prev){
   try{
     if(!next||!prev)return null;
-    const L=String(((next.settings||{}).lockUntil)||'').slice(0,10);
+    const L=lockFromPeriods(next.periods);
     const closed=(next.fiscalYears||[]).filter(f=>f&&String(f.st||'')==='مغلقة');
     if(!L&&!closed.length)return null;
     const key=j=>String(j.id||'')+'|'+String(j.ref||'')+'|'+String(j.dt||'');
@@ -48,10 +48,12 @@ function periodCarryOver(prev){
   const out={lock:'',years:[],kept:false};
   try{
     if(!prev||!db)return out;
-    const a=String(((prev.settings||{}).lockUntil)||'').slice(0,10);
-    const b=String(((db.settings||{}).lockUntil)||'').slice(0,10);
+    /* القفل مصدره صفوف الفترات: قفل النسخة القديمة بيتحوّل لصف فترة مقفولة
+       في الدفتر الجديد لو كان أطول — مش لقيمة متخزنة في الإعدادات */
+    const a=lockFromPeriods(prev.periods)||String(((prev.settings||{}).lockUntil)||'').slice(0,10);
+    const b=lockFromPeriods(db.periods);
     const keep=(a&&(!b||a>b))?a:b;
-    if(keep&&keep!==b){ db.settings=db.settings||{}; db.settings.lockUntil=keep; out.kept=true }
+    if(keep&&keep!==b){ lockTo(keep); out.kept=true }
     out.lock=keep;
     const prevClosed=(prev.fiscalYears||[]).filter(f=>f&&String(f.st||'')===YC_ST_CLOSED);
     if(prevClosed.length){
@@ -73,22 +75,91 @@ function periodCarryNote(r){
   const msg=bits.join(' · ')+T(' — فضلت زي ما كانت. فتحها فعل متعمد من شاشة الفترات.',' - kept exactly as it was. Reopening is a deliberate action from the periods screen.');
   try{ toast(msg,'warn',{label:T('الفترات المالية','Fiscal periods'),fn:()=>{try{go('acc','periods')}catch(e){}}}) }catch(e){}
 }
-function lockUntil(){return (db.settings&&db.settings.lockUntil)||''}
-/* القفل بيتحسب من جدول الفترات نفسه: أقصى «إلى» لفترة مقفولة. كده حذف
-   الفترة بيرفع القفل، والقفل بيسافر مع النسخة الاحتياطية زي أي بيانات. */
-function recomputeLock(){
+/* ---------- القفل: مصدر واحد هو جدول الفترات ----------
+   القفل كان متخزن في الإعدادات (settings.lockUntil) جنب جدول الفترات، فكان
+   ممكن الاتنين يختلفوا: التحذير يقول 31/12 والجدول يقول 30/06، والقرار يتبني
+   على رقم مش موجود في الشاشة اللي جنبه. دلوقتي القفل بيتقرا من صفوف الفترات
+   بس، ومفيش أي كتابة في الإعدادات. */
+function lockFromPeriods(list){
   let max='';
-  (db.periods||[]).forEach(p=>{
-    if(String(p&&p.st||'')!=='مغلقة')return;
+  (list||[]).forEach(p=>{
+    if(String((p&&p.st)||'')!=='مغلقة')return;
     const to=String((p&&p.to)||'').slice(0,10);
     if(/^\d{4}-\d{2}-\d{2}$/.test(to)&&to>max)max=to;
   });
-  db.settings=db.settings||{};
-  const cur=String(db.settings.lockUntil||'').slice(0,10);
-  /* القفل اليدوي/الأشد اللي مش جاي من جدول فترات يفضل، إلا لو المستخدم فتح */
-  if(!max&&cur&&!(db.periods||[]).length)db.settings.lockUntil='';
-  else if(max!==cur)db.settings.lockUntil=max;
-  return db.settings.lockUntil;
+  return max;
+}
+function lockUntil(){ try{return lockFromPeriods(db.periods)}catch(e){return ''} }
+function lockNextDay(d){
+  try{const x=new Date(String(d).slice(0,10)+'T12:00:00');x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)}catch(e){return String(d).slice(0,10)}
+}
+/* توسيع القفل = صف فترة مقفولة جديد. القفل مش رقم في الإعدادات، فهو بيسافر
+   مع النسخة الاحتياطية زي أي صف تاني، وبيتشال بحذف الصف أو فتحه. */
+function lockTo(v){
+  v=String(v||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return lockUntil();
+  const cur=lockUntil();
+  if(cur>=v)return cur;
+  db.periods=db.periods||[];
+  db.periods.push({name:T('فترة مقفولة لحد ','Closed through ')+fmtDate(v),
+    from:(cur?lockNextDay(cur):(v.slice(0,4)+'-01-01')),to:v,st:'مغلقة'});
+  return lockUntil();
+}
+/* ضبط القفل على تاريخ بالظبط: الأقدم بيفضل مقفول، واللي بعده بيتقص */
+function lockSetExact(v){
+  v=String(v||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v))v='';
+  db.periods=db.periods||[];
+  db.periods.forEach(p=>{
+    if(String((p&&p.st)||'')!=='مغلقة')return;
+    if(!v){p.st='مفتوحة';return}
+    const to=String(p.to||'').slice(0,10),from=String(p.from||'').slice(0,10);
+    if(to<=v)return;
+    if(from<=v){p.to=v;return}
+    p.st='مفتوحة';
+  });
+  if(v&&lockUntil()<v)lockTo(v);
+  return lockUntil();
+}
+function lockOpenAll(){
+  (db.periods||[]).forEach(p=>{ if(String((p&&p.st)||'')==='مغلقة')p.st='مفتوحة' });
+  return lockUntil();
+}
+/* ترحيل مرة واحدة: القفل القديم المتخزن في الإعدادات بيتحول لصف فترة حقيقي
+   بتاريخه هو (آخر يوم مقفول فعلًا، مش النهارده)، وبعدها المفتاح بيتمسح.
+   من غير الترحيل ده الاشتقاق لوحده كان هيفتح شهور كانت مقفولة بصمت. */
+function migrateLockToPeriods(){
+  try{
+    if(!db)return false;
+    db.settings=db.settings||{};
+    const legacy=String(db.settings.lockUntil||'').slice(0,10);
+    if(!legacy||!/^\d{4}-\d{2}-\d{2}$/.test(legacy)){
+      if('lockUntil' in db.settings){delete db.settings.lockUntil;return true}
+      return false;
+    }
+    let changed=false;
+    const cur=lockUntil();
+    if(legacy>cur){
+      const dup=(db.periods||[]).some(p=>String((p&&p.to)||'').slice(0,10)===legacy&&String((p&&p.st)||'')==='مغلقة');
+      if(!dup){
+        db.periods=db.periods||[];
+        db.periods.push({name:T('فترة مقفولة لحد ','Closed through ')+fmtDate(legacy),
+          from:(cur?lockNextDay(cur):(legacy.slice(0,4)+'-01-01')),to:legacy,st:'مغلقة'});
+        changed=true;
+        try{audit('setting','periods',T('ترحيل القفل المتخزن لصف فترة','Migrated the stored lock to a period row'),
+          [{k:'lockUntil',from:legacy,to:String(lockUntil())}])}catch(e){}
+      }
+    }
+    delete db.settings.lockUntil;
+    db.settings.lockMigratedAt=today();
+    return true;
+  }catch(e){return false}
+}
+/* بيشتغل عند التحميل وبعد أي استعادة أو استيراد أو حفظ لصف فترة */
+function recomputeLock(){
+  try{ migrateLockToPeriods() }catch(e){}
+  try{ if(db&&db.settings)delete db.settings.lockUntil }catch(e){}
+  return lockUntil();
 }
 /* إعادة فتح الفترة: فعل متعمد، بتحذير، وبيسجّل في سجل التغييرات */
 function reopenPeriod(){
@@ -97,11 +168,10 @@ function reopenPeriod(){
   const after=(db.journals||[]).filter(j=>String(j.dt||'').slice(0,10)>L).length;
   confirmDialog(T('إعادة فتح الفترة','Reopen the period'),
     `${T('هيتشال القفل لحد','The lock through')} <b>${fmtDate(L)}</b> ${T('ويبقى الترحيل مفتوح.','is removed and posting is open again.')}
-     ${after?`<br><b>${after}</b> ${T('قيد اتسجل بعد القفل — راجعهم بعد الفتح.','entries were posted after the lock - review them after reopening.')}`:''}
+     <br><b>${after}</b> ${T('قيد مسجل بتاريخ بعد القفل','entry/entries dated after the lock')}${after?T(' — هيفضلوا زي ما هما، بس راجعهم بعد الفتح.',' - they stay as they are, but review them after reopening.'):T(' (مفيش قيود بعد القفل).',' (none after the lock).')}
      <br>${T('الفترة هتتحول «مفتوحة» في جدول الفترات.','The period will be marked open in the periods table.')}`,
     ()=>{
       (db.periods||[]).forEach(p=>{ if(String(p.st||'')==='مغلقة'&&String(p.to||'').slice(0,10)<=L)p.st='مفتوحة' });
-      db.settings=db.settings||{}; db.settings.lockUntil='';
       try{audit('edit','periods','reopen',[{k:'lockUntil',from:L,to:''}])}catch(e){}
       save(); closeModal(); render();
       toast(T('اتفتحت الفترة لحد ','Reopened the period through ')+fmtDate(L),'ok');
@@ -215,8 +285,7 @@ function periodClose(){
     toast(T('فيه '+drafts.length+' مستند مسودة جوه الفترة. رحّلها أو احذفها الأول.','There are '+drafts.length+' drafts inside the period. Post or delete them first.'),'bad');
     return;
   }
-  db.settings=db.settings||{};
-  db.settings.lockUntil=v;
+  lockTo(v);
   audit('setting','periods',T('إقفال حتى ','Closed through ')+v,[{k:'lockUntil',from:L||'',to:v}]);
   save();
   toast(T('تم إقفال الفترة حتى '+fmtDate(v),'Period closed through '+fmtDate(v)),'ok');
@@ -240,7 +309,7 @@ function periodReopen(){
     T('فتح فترة مقفولة بيسمح بترحيل قيود في تاريخ اتقفل. ده بيمسح أثر الإقفال — تكمّل؟',
       'Reopening a closed period allows posting entries dated inside it. This erases the effect of the close - continue?'),
     ()=>{
-      db.settings.lockUntil='';
+      lockOpenAll();
       audit('setting','periods',T('فتح الفترة','Reopened the period'),[{k:'lockUntil',from:L,to:''}]);
       save();
       toast(T('تم فتح الفترة، أي تاريخ بقى مسموح','Period reopened, any date is allowed again'),'warn');
@@ -313,8 +382,8 @@ function seedDemoPeriod(){
   try{
     if(typeof DEMO==='undefined'||!DEMO)return false;
     if(typeof db==='undefined'||!db||!db.settings)return false;
-    if(db.settings.lockUntil)return true;
-    db.settings.lockUntil=monthEnd(lastMonths(2)[1]);
+    if(lockUntil())return true;
+    lockTo(monthEnd(lastMonths(2)[1]));
     try{save()}catch(e){}
     return true;
   }catch(e){return false}

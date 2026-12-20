@@ -816,9 +816,15 @@ function settleDoc(side,r){
         .reduce((x,d)=>{let tot=+d.total||0; if(!tot){try{tot=+docTotals(d).total||0}catch(e){tot=0}} return x+Math.max(0,tot-(+d.paid||0))},0)*100)/100;
     }catch(e){}
   }
-  const applied=Math.max(0,Math.min(amt,open));
-  const extra=Math.round((amt-applied)*100)/100;
-  if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
+  let applied=Math.max(0,Math.min(amt,open));
+  let extra=Math.round((amt-applied)*100)/100;
+  /* التقسيم اللي المستخدم وافق عليه هو اللي بيترحّل. بعد ما السند نفسه بيتضاف
+     للدفتر، إعادة حساب الرصيد بترجّع رقم مختلف — فاللي اتقال في التحذير هو
+     اللي بيتنفذ، مش رقم جديد */
+  if(window.__advOk&&window.__advSplit&&Math.abs((+window.__advSplit.amt||0)-amt)<0.005){
+    applied=Math.round((+window.__advSplit.applied||0)*100)/100;
+    extra=Math.round((+window.__advSplit.extra||0)*100)/100;
+  }
   const dt=String(r.dt||'').slice(0,10)||today();
   const ref=r.id||r.no||'';
   /* تحذير قبل الحفظ: العميل لازم يعرف إن الزيادة هتتحول دفعة مقدمة قبل ما
@@ -840,8 +846,9 @@ function settleDoc(side,r){
             if(!row.id)row.id=nextId();
             db[tb.coll].push(row);
             window.__advOk=true;
+            window.__advSplit={amt:amt,applied:applied,extra:extra};
             settleDoc(side,row);
-            window.__advOk=false;
+            window.__advOk=false; window.__advSplit=null;
             try{ if(typeof reconcileSettlements==='function')reconcileSettlements() }catch(e){}
             try{audit('create',tb.coll,row.id||'',[{k:'*',from:'',to:'created'},{k:'advance',from:'',to:String(extra)}])}catch(e){}
             save(); render();
@@ -861,12 +868,16 @@ function settleDoc(side,r){
     lines.push(side==='sales'?{acc:settleAdvAcc('sales'),dr:0,cr:extra}:{acc:settleAdvAcc('purchase'),dr:extra,cr:0});
     const ok=postJE(dt,ref,T(side==='sales'?'تحصيل من ':'سداد إلى ')+(party||''),lines);
     if(!ok)return false;
+    /* حركة الخزينة بتتسجل مرة واحدة، وبعد ما القيد ينزل — كانت بتتسجل قبل
+       التحذير وقبله في النداء التاني، فالخزينة تتحرك مرتين وسند واحد */
+    if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
     if(typeof toast==='function')toast(T('الزيادة ','The excess ')+money2(extra)+T(' اتسجلت في «دفعات مقدمة» لأنها أكبر من رصيد الطرف',' went to advance payments because it is more than the party owes'),'warn');
     return true;
   }
   /* الاتجاه: تحصيل = خزينة مدين / عميل دائن · سداد = مورد مدين / خزينة دائن */
   if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
   else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  if(side==='sales')chan(chanName,amt); else chan(chanName,-amt);
   return true;
 }
 const H={
@@ -949,9 +960,9 @@ const H={
    /* القفل بيتحسب من الجدول بعد الحفظ — فحذف الفترة أو فتحها بيرفع القفل */
    setTimeout(()=>{
      try{
-       const L=String((db.settings||{}).lockUntil||'').slice(0,10);
+       const L=String((typeof lockUntil==='function'?lockUntil():'')||'').slice(0,10);
        if(typeof recomputeLock==='function')recomputeLock();
-       const N=String((db.settings||{}).lockUntil||'').slice(0,10);
+       const N=String((typeof lockUntil==='function'?lockUntil():'')||'').slice(0,10);
        if(N!==L){
          try{audit('edit','periods',r.name||N,[{k:'lockUntil',from:L,to:N}])}catch(e){}
          if(typeof toast==='function')toast(N?(T('اتقفلت الفترة لحد ','Closed the period up to ')+fmtDate(N)):(T('اتفتحت الفترات','Periods reopened')),'ok');
@@ -1184,6 +1195,10 @@ function boot(){
  try{if(typeof migratePasswords==='function')migratePasswords()}catch(e){}
  /* كل سجل ياخد معرّف — القيود بتتربط بالسجل بالمعرّف مش برقم العرض */
  try{if(typeof ensureRecordIds==='function')ensureRecordIds()}catch(e){}
+ /* القفل بقى مشتق من جدول الفترات بس. القيمة القديمة المتخزنة في الإعدادات
+    بتتحوّل مرة واحدة لصف فترة حقيقي (بسجل في سجل التغييرات) قبل ما تتمسح،
+    عشان مايتفتحش شهر كان مقفول بصمت. لو مفيش قيمة قديمة، مفيش أي كتابة. */
+ try{ if(typeof migrateLockToPeriods==='function'&&migrateLockToPeriods())save() }catch(e){}
  /* أصناف اتسجلت بمخزن فاضي (قبل ما الفورم يحطّ المخزن الافتراضي) بتاخد
     المخزن الافتراضي عند الفتح، وإلا تفضل غايبة عن أرصدة المخزون. */
  try{
@@ -1666,10 +1681,10 @@ function repairPreview(){
     ${(typeof badNoVouchers==='function'&&badNoVouchers().length)?`
       <div style="margin-top:14px;font-weight:800">${T('سندات بأرقام عشوائية (بدل السلسلة)','Vouchers with a random number instead of the series')}</div>
       <div class="table-wrap" style="margin-top:6px"><table class="tbl">
-        <thead><tr><th>${T('السند','Voucher')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th><th style="text-align:end">${T('المبلغ','Amount')}</th><th></th></tr></thead>
-        <tbody>${badNoVouchers().map(v=>`<tr><td class="mono">${esc2(v.id)}</td><td>${esc2(String(v.dt||'').slice(0,10))}</td>
+        <thead><tr><th>${T('الرقم الحالي','Current number')}</th><th>${T('هيتحول لـ','Becomes')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th><th style="text-align:end">${T('المبلغ','Amount')}</th><th></th></tr></thead>
+        <tbody>${badNoVouchers().map(v=>`<tr><td class="mono">${esc2(v.id)}</td><td class="mono"><b>${esc2(v.proposed)}</b></td><td>${esc2(String(v.dt||'').slice(0,10))}</td>
           <td>${esc2(v.party)}</td><td class="num" style="text-align:end">${money2(+v.amt||0)}</td>
-          <td><button class="btn sm" onclick="repairVoucherNo('${esc2(v.coll)}','${esc2(v.id)}')">${T('صلّح الرقم','Fix the number')}</button></td></tr>`).join('')}</tbody></table></div>`:''}
+          <td><button class="btn sm" onclick="repairVoucherNo('${esc2(v.coll)}','${esc2(v.id)}','${esc2(v.proposed)}')">${T('صلّح الرقم','Fix the number')}</button></td></tr>`).join('')}</tbody></table></div>`:''}
     <div style="margin-top:10px;font-weight:700">${T('دي معاينة بس: مفيش أي حاجة اتغيرت ولا هتتغير غير بموافقتك.','This is a preview only: nothing has been or will be changed without your approval.')}</div>
   </div>`,{title:T('تصليح الحسابات المخترعة','Repair invented accounts'),width:760,
   footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
@@ -1712,13 +1727,21 @@ function repairLink(name){
 function badNoVouchers(){
   const out=[];
   [['collections','col','RCPT-'],['payments','pay','PAY-']].forEach(([coll,tbId,pfx])=>{
-    (db[coll]||[]).forEach(r=>{
-      if(/^R-[0-9a-z]{6,}$/i.test(String(r.id||'')))out.push({coll,tbId,pfx,id:r.id,dt:r.dt,amt:r.amt,party:r.cust||r.vnd||''});
-    });
+    const rows=(db[coll]||[]).filter(r=>/^R-[0-9a-z]{6,}$/i.test(String(r.id||'')));
+    if(!rows.length)return;
+    /* الرقم المقترح بيتحسب هنا بنفس قاعدة الترقيم (بادئة النوع + أول رقم
+       فاضي)، فاللي في المعاينة هو اللي هيتكتب فعلًا — المستخدم بيوافق على
+       حاجة شايفها، مش على وعد */
+    let max=1000;
+    (db[coll]||[]).forEach(r=>{const m=String(r.id||'').match(/(\d+)\s*$/);if(m)max=Math.max(max,+m[1])});
+    try{const s=+((db.seq||{})['rec_'+coll])||0;if(s>max)max=s}catch(e){}
+    rows.sort((a,b)=>String(a.dt||'').localeCompare(String(b.dt||''))||String(a.id).localeCompare(String(b.id)));
+    rows.forEach((r,i)=>out.push({coll,tbId,pfx,id:r.id,dt:r.dt,amt:r.amt,party:r.cust||r.vnd||'',
+      proposed:pfx+(max+i+1)}));
   });
   return out;
 }
-function repairVoucherNo(coll,id){
+function repairVoucherNo(coll,id,proposed){
   const tb=(typeof findTab==='function')?findTab(coll==='collections'?'col':'pay'):null;
   if(!tb){toast(T('مش لاقي الشاشة','Screen not found'),'bad');return}
   const rec=(db[coll]||[]).find(r=>String(r.id)===String(id));
@@ -1726,7 +1749,9 @@ function repairVoucherNo(coll,id){
   const key='tantawe-repair-backup-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
   try{ localStorage.setItem(key,JSON.stringify(db)) }catch(e){ toast(T('مش قادر آخد نسخة احتياطية','Could not take a backup'),'bad'); return }
   const oldId=rec.id;
-  const newNo=nextRecordNo(tb);
+  /* الرقم اللي المستخدم شافه في المعاينة هو اللي بيتكتب، إلا لو اتحجز بعده */
+  let newNo=String(proposed||'').trim();
+  if(!newNo||(db[coll]||[]).some(r=>String(r.id)===newNo))newNo=nextRecordNo(tb);
   rec.id=newNo;
   let touched=0;
   (db.journals||[]).forEach(j=>{ if(String(j.ref||'')===String(oldId)){ j.ref=newNo; touched++ } });
