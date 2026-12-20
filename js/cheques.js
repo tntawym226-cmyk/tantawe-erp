@@ -178,9 +178,20 @@ function chqDeposit(id){chqSet(id,'deposit')}
 function chqCollect(id){chqSet(id,'collect')}
 function chqReturn(id){
   const c=chqFind(id); if(!c)return;
-  const v=prompt(T('مصاريف البنك على الشيك المرتجع (اكتب 0 لو مفيش):','Bank charges on the returned cheque (0 if none):'),'0');
-  if(v===null)return;
-  chqSet(id,'return',{fee:Math.max(0,+v||0)});
+  /* كان prompt() المتصفح: في المتصفحات اللي بتمنعه (أو في تشغيل آلي) بيرجع
+     null، فالزر يبقى ميّت تمامًا — العميل يدوس «مرتجع» ومفيش أي حاجة بتحصل.
+     بقى نافذة داخل البرنامج بنفس الحقل. */
+  openModal(`<div class="field"><label>${T('مصاريف البنك على الشيك المرتجع','Bank charges on the returned cheque')}</label>
+      <input id="chq_fee" class="inp" type="number" step="any" value="0"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">${T('اكتب 0 لو مفيش مصاريف. الشيك هيتقفل كـ«مرتجع» وقيوده تتعكس.','Enter 0 if there are none. The cheque closes as returned and its entries are reversed.')}</div>`,
+    {title:T('مرتجع - ','Returned - ')+esc2(c.no||''),width:460,
+     footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+             <button class="btn red" onclick="chqReturnGo('${esc2(c.id)}')">${T('سجّل الارتداد','Record the return')}</button>`});
+}
+function chqReturnGo(id){
+  const fee=Math.max(0,+((document.getElementById('chq_fee')||{}).value||0));
+  closeModal();
+  chqSet(id,'return',{fee:fee});
 }
 function chqReplace(id){
   const c=chqFind(id); if(!c)return;
@@ -263,9 +274,9 @@ function chequesView(B,tb){
           <td class="num" style="text-align:end;font-weight:800">${money2(c.amt)}</td>
           <td>${chqStatusChip(c.status)}</td>
           <td class="act" style="white-space:nowrap">
-            ${(c.status==='pending')?`<button class="btn sec sm" onclick="chqDeposit('${c.id}')">${T('إيداع','Deposit')}</button>`:''}
-            ${(c.status==='pending'||c.status==='deposited')?`<button class="btn sec sm" onclick="chqCollect('${c.id}')">${T('تحصيل','Collect')}</button>
-              <button class="btn sec sm" onclick="chqReturn('${c.id}')">${T('مرتجع','Return')}</button>
+            ${(c.status==='pending'&&c.dir==='in')?`<button class="btn sec sm" onclick="chqDeposit('${c.id}')">${T('إيداع','Deposit')}</button>`:''}
+            ${(c.status==='pending'||c.status==='deposited')?`<button class="btn sec sm" onclick="chqCollect('${c.id}')">${c.dir==='in'?T('تحصيل','Collect'):T('سداد','Settle')}</button>
+              <button class="btn sec sm" onclick="chqReturn('${c.id}')">${c.dir==='in'?T('مرتجع','Return'):T('ارتداد','Bounced')}</button>
               <button class="btn sec sm" onclick="chqReplace('${c.id}')">${T('استبدال','Replace')}</button>`:''}
             ${(c.status!=='void')?`<button class="btn sec sm" onclick="chqVoid('${c.id}')">${T('إلغاء','Void')}</button>`:''}
           </td></tr>`).join(''):`<tr><td colspan="9">${emptyState(T('مفيش شيكات في الحالة دي','No cheques in this state'))}</td></tr>`}</tbody>

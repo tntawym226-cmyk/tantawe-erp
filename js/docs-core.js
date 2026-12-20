@@ -290,6 +290,19 @@ function confirmDoc(id){
   toast(T('تم تأكيد المستند وترحيله','Document confirmed and posted'),'ok');
   render();
 }
+/* القيد في البرنامج بيتخزن بشكل dr/cr/amt (سطر واحد لكل ناحية)، وبعض القيود
+   القديمة/المركبة بشكل lines. أي عكس لازم يقرا الشكلين — وإلا المستند بيتلغي
+   وقيوده تفضل في الدفاتر (اللي اتقاس: إلغاء إشعار دائن كان بيلغيه من غير
+   ما يعكس قيده، فالدفاتر تفضل فيها الحركة). */
+function reverseLinesOf(je){
+  if(!je)return null;
+  if(Array.isArray(je.lines)&&je.lines.length)
+    return je.lines.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+  const amt=+je.amt||0;
+  if(je.dr&&je.cr&&amt)
+    return [{acc:je.dr,dr:0,cr:amt,desc:T('عكس إلغاء','void reversal')},{acc:je.cr,dr:amt,cr:0,desc:T('عكس إلغاء','void reversal')}];
+  return null;
+}
 function cancelDoc(id){
   const d=(db.docs||[]).find(x=>x.id===id); if(!d)return;
   if(d.status==='cancelled'){toast(T('المستند ملغي بالفعل','This document is already cancelled'),'warn');return}
@@ -301,9 +314,10 @@ function cancelDoc(id){
     /* قيد تقييم المخزون لأمر التسليم/إذن الاستلام (stockValuationSync) بيتعكس هو كمان */
     if(d.valEntry&&!d.valReverse){
       const sj=(db.journals||[]).find(j=>j.id===d.valEntry);
-      if(sj&&(sj.lines||[]).length){
+      const sr0=reverseLinesOf(sj);
+      if(sr0){
         try{
-          const sr=(sj.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+          const sr=sr0;
           const rv2=postJE(today(),'REV-'+(d.no||sj.ref||d.id)+'-VAL',T('عكس تقييم مخزون ','Reversal of stock valuation ')+(d.no||''),sr);
           if(rv2)d.valReverse=rv2.id;
         }catch(e){}
@@ -312,9 +326,10 @@ function cancelDoc(id){
     /* قيد فرق سعر الشراء (بيتولد في المطابقة الثلاثية) بيتعكس هو كمان */
     if(d.varEntry&&!d.varReverse){
       const vj=(db.journals||[]).find(j=>j.id===d.varEntry);
-      if(vj&&(vj.lines||[]).length){
+      const vr0=reverseLinesOf(vj);
+      if(vr0){
         try{
-          const vr=(vj.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+          const vr=vr0;
           const rv=postJE(today(),'REV-'+(d.no||vj.ref||d.id)+'-VAR',T('عكس فرق سعر ','Reversal of price variance ')+(d.no||''),vr);
           if(rv)d.varReverse=rv.id;
         }catch(e){}
@@ -322,9 +337,10 @@ function cancelDoc(id){
     }
     if(d.entry&&!d.reverseEntry){
       const je=(db.journals||[]).find(j=>j.id===d.entry);
-      if(je&&(je.lines||[]).length){
+      const rev0=reverseLinesOf(je);
+      if(rev0){
         try{
-          const rev=(je.lines||[]).map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+          const rev=rev0;
           const r=postJE(today(),'REV-'+(d.no||je.ref||d.id),
             T('عكس قيد إلغاء ','Reversal of voided ')+(d.no||''),rev);
           if(r){d.reverseEntry=r.id;r.doc=d.id}
