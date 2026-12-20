@@ -864,7 +864,9 @@ function settleDoc(side,r){
     if(typeof toast==='function')toast(T('الزيادة ','The excess ')+money2(extra)+T(' اتسجلت في «دفعات مقدمة» لأنها أكبر من رصيد الطرف',' went to advance payments because it is more than the party owes'),'warn');
     return true;
   }
-  jr(side==='sales'?'تحصيل من ':'سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
+  /* الاتجاه: تحصيل = خزينة مدين / عميل دائن · سداد = مورد مدين / خزينة دائن */
+  if(side==='sales') jr('تحصيل من '+(party||''),chanName,partyAcc,amt,ref,dt);
+  else jr('سداد إلى '+(party||''),partyAcc,chanName,amt,ref,dt);
   return true;
 }
 const H={
