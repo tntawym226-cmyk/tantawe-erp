@@ -735,11 +735,23 @@ const chan=(nm,dv)=>{
   if(!x){x={name:nm,type:'خزينة',accNo:'',balance:0};db.channels.push(x);try{log('خزينة جديدة: '+nm)}catch(e){}}
   x.balance=(+x.balance||0)+dv;
 };
+/* تاريخ القيد لازم ISO دايمًا: مودال التحصيل بيقرا الخانة المقنّعة (DD/MM/YYYY)،
+   فالقيد كان بيتخزن بتاريخ «20/12/2026» — وأي تقرير بيفلتر بفترة ISO كان
+   بيستثنيه (الميزان) وتقرير تاني بيشمله (المركز المالي). ده اللي خلى رقمين
+   يختلفوا 228 في نفس البرنامج. */
+function isoDate(v){
+  const s=String(v||'').trim();
+  let m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if(m)return m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+  m=s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if(m)return m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
+  return /^\d{4}-\d{2}-\d{2}$/.test(s.slice(0,10))?s.slice(0,10):today();
+}
 const jr=(desc,dr,cr,amt,ref,dt)=>{
   if(!dr||!cr)throw new Error('قيد بدون حساب: '+(desc||''));
   /* تاريخ القيد = تاريخ السند نفسه، مش تاريخ النهارده: سند بتاريخ قديم كان
      بيتسجل بتاريخ النهارده، فبيدخل فترة غلط. */
-  const day=String(dt||'').slice(0,10)||today();
+  const day=(typeof isoDate==='function')?isoDate(dt):(String(dt||'').slice(0,10)||today());
   /* الخزينة/البنك بيترحّلوا على حسابهم في الدليل، مش باسم الخزينة نفسها */
   try{ if(typeof channelAcc==='function'){ const m1=channelAcc(dr); if(m1)dr=m1; const m2=channelAcc(cr); if(m2)cr=m2 } }catch(e){}
   /* ممنوع اختراع حساب: كان ensureAcc بيعمل حساب 9xxx بأي اسم مش في الدليل،
@@ -1957,8 +1969,14 @@ function coaAddSave(){
   const en=v('ca_en'); if(en)row.en=en;
   db.coa.push(row);
   try{log(T('إضافة حساب ','Account added ')+row.code+' - '+row.name)}catch(e){}
-  save();closeModal();render();
-  toast(T('اتضاف الحساب ','Account added ')+row.code+' — '+row.name,'ok');
+  const okSave=save();
+  closeModal();render();
+  /* الرسالة بتطلع سواء الحفظ نزل أو لأ — الزرار اللي بيسكت بيخلي المستخدم
+     يضغط تاني ويضيف حساب مكرر */
+  const msg=okSave?(T('اتضاف الحساب ','Account added ')+row.code+' — '+row.name)
+                  :(T('الحساب اتحفظ على الشاشة بس مااتخزنش: ','The account is on screen but was not stored: ')+row.code+' — '+row.name);
+  toast(msg,okSave?'ok':'bad');
+  try{ if(!okSave&&typeof modalErr==='function')modalErr(msg) }catch(e){}
 }
 /* An account that has movements or children is not a delete: the entries stay
    where they are, the account disappears from the tree, and a screen quietly
