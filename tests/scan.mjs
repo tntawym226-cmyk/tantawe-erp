@@ -39,7 +39,7 @@ const SCAN = `
   [...main.querySelectorAll('.card')].forEach((c,i)=>{
     if(!(c.innerText||'').trim()) bad.push({kind:'empty-card',where:'كارت رقم '+(i+1)+' '+(c.className||'')});
   });
-  [...main.querySelectorAll('select')].forEach(s=>{
+  [...document.querySelectorAll('select')].forEach(s=>{
     if(s.disabled||s.getAttribute('data-ok1')) return;
     if(s.options.length===0) bad.push({kind:'empty-select',where:(s.id||s.className||'select')+' (صفر اختيارات)'});
     else if(s.options.length===1&&!s.options[0].value) bad.push({kind:'empty-select',where:(s.id||s.className||'select')+' (عنوان بس)'});
@@ -106,43 +106,60 @@ async function main(){
   line(broken.length===0, '١) كل الشاشات نضيفة: مفيش <svg> كنص، ولا undefined/NaN، ولا كارت فاضي، ولا قايمة فاضية ('+screens.length+' شاشة، '+broken.length+' فيها عيوب)');
 
   // ---- الحاجات اللي عايزين نتأكد إنها موجودة أصلاً (مسح بيعدّي على شاشة فاضية ميفيدش) ----
+  /* القوايم في البرنامج بقت في المودالات وأكورديون الإضافة، مش في #main.
+     القياس القديم كان بيدوّر في #main بس، فكان بيطلع «0 قايمة» وبيعدّي —
+     يعني فحص بيقول نضيف وهو ماشافش ولا قايمة. */
   const coverage = await p.evalJs(`
-    const opts=[]; let screensWithSelect=0;
+    const opts=[]; let screensWithSelect=0, screens=0;
+    const count=()=>{ const sels=document.querySelectorAll('select');
+      if(sels.length) screensWithSelect++;
+      sels.forEach(s=>opts.push(s.options.length)); };
     for(const m of (typeof MODS!=='undefined'?MODS:[])){
       for(const t of (m.tabs||[])){
         try{ go(m.id,t.id) }catch(e){ continue }
-        await new Promise(r=>setTimeout(r,260));
-        const main=document.getElementById('main');
-        const sels=main?main.querySelectorAll('select'):[];
-        if(sels.length) screensWithSelect++;
-        sels.forEach(s=>opts.push(s.options.length));
+        await new Promise(r=>setTimeout(r,240)); screens++; count();
       }
     }
-    return {screensWithSelect, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0)};`);
-  line(coverage.screensWithSelect>10 && coverage.selects>30,
-    '٢) المسح شاف قوايم فعلاً: '+coverage.screensWithSelect+' شاشة فيها قوايم، '+coverage.selects+' قايمة، '+coverage.optsSum+' اختيار');
+    try{ go('acc','ch'); await new Promise(r=>setTimeout(r,300));
+      if(typeof openRecordForm==='function')openRecordForm('ch');
+      await new Promise(r=>setTimeout(r,400)); count();
+      if(typeof closeModal==='function')closeModal(); }catch(e){}
+    try{ go('sales','si'); await new Promise(r=>setTimeout(r,300));
+      if(typeof docNew==='function')docNew('invoice');
+      await new Promise(r=>setTimeout(r,400)); count();
+      if(typeof docBack==='function')docBack(); else if(typeof closeModal==='function')closeModal(); }catch(e){}
+    return {screens, screensWithSelect, selects:opts.length, optsSum:opts.reduce((a,b)=>a+b,0)};`);
+  line(coverage.selects>0,
+    '٢أ) المسح فحص قوايم فعلًا (مش صفر): '+coverage.selects+' قايمة في '+coverage.screensWithSelect+' شاشة/مودال، '+coverage.optsSum+' اختيار');
+  line(coverage.selects>30 && coverage.screensWithSelect>3,
+    '٢ب) التغطية كافية: '+coverage.selects+' قايمة على '+coverage.screens+' شاشة + مودالين');
 
   if(PROVE){
     // بنحط العيوب بإيدينا ونشوف المسح بيمسكها
     const proveRes = await p.evalJs(`
-      go('rep','rb'); await new Promise(r=>setTimeout(r,400));
+      go('acc','ch'); await new Promise(r=>setTimeout(r,400));
+      if(typeof openRecordForm==='function')openRecordForm('ch');
+      await new Promise(r=>setTimeout(r,500));
       const out={};
       const before=(function(){${SCAN}})();
       out.before=before.length;
-      const sel=document.querySelector('#main select');
-      if(sel) sel.insertAdjacentHTML('beforeend','<option value="x">&lt;svg class="ic-svg sm"&gt; الدفعات&lt;/option&gt;</option>');
-      const h=document.querySelector('#main .card h3');
-      if(h) h.insertAdjacentText('beforeend',' undefined');
-      const card=document.createElement('div'); card.className='card'; document.getElementById('main').appendChild(card);
-      const empty=document.createElement('select'); document.getElementById('main').appendChild(empty);
-      await new Promise(r=>setTimeout(r,60));
+      const sel=document.querySelector('select');
+      out.hadSelect=!!sel;
+      if(sel) sel.insertAdjacentHTML('beforeend','<option value="x">&lt;svg class="ic-svg sm"&gt; الدفعات&lt;/option&gt;');
+      const main=document.getElementById('main');
+      if(main){
+        const h=document.createElement('div'); h.textContent='undefined'; main.appendChild(h);
+        const card=document.createElement('div'); card.className='card'; main.appendChild(card);
+        const empty=document.createElement('select'); document.body.appendChild(empty);
+      }
+      await new Promise(r=>setTimeout(r,80));
       const after=(function(){${SCAN}})();
-      out.kinds=after.map(i=>i.kind);
+      out.kinds=[...new Set(after.map(i=>i.kind))];
       out.after=after.length;
       return out;`);
     const caught = (k)=> (proveRes.kinds||[]).includes(k);
-    line(proveRes.before===0 && proveRes.after>=4,
-      '٣) العيوب المزروعة اتلقطت: '+proveRes.before+' قبل → '+proveRes.after+' بعده');
+    line(proveRes.before===0 && proveRes.after>=4 && proveRes.hadSelect,
+      '٣) العيوب المزروعة اتلقطت: '+proveRes.before+' قبل → '+proveRes.after+' بعده ('+(proveRes.kinds||[]).join(', ')+')');
     line(caught('markup-in-option'), '٤) اتلقط markup جوه <option> (عيب النهاردة)');
     line(caught('undefined'), '٥) اتلقط undefined في النص');
     line(caught('empty-card'), '٦) اتلقط كارت فاضي');

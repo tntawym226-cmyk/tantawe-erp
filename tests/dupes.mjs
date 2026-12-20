@@ -56,12 +56,23 @@ async function page(){
   return {evalJs, open, close:()=>{try{ws.close()}catch(e){} chrome.kill()}};
 }
 
-/* ---------- ١) تكرار ثابت في الملفات: دالة أو متغير في العمود صفر ---------- */
+/* ---------- ١) تكرار ثابت في الملفات: دالة أو متغير في العمود صفر ----------
+   الفحص بيقرا الملفات اللي الصفحة نفسها بتحمّلها من index.html في مجلد التشغيل.
+   قبل كده كان بيقرا ./js أيّاً كان، فلو اتشغّل من مجلد تاني كان بيعدّي على
+   مصدر غلط ويقول «0 تكرار» وهو مافحصش حاجة. */
 function staticDupes(){
-  const dir=path.join(process.cwd(),'js');
+  const ROOT=process.cwd();
+  const idx=path.join(ROOT,'index.html');
+  if(!fs.existsSync(idx)) return {error:'مش لاقي المصدر: مفيش index.html في '+ROOT+' — شغّل السكربت من روت الموقع نفسه (نفس المجلد اللي بيتقدّم منه)'};
+  const html=fs.readFileSync(idx,'utf8');
+  const srcs=[...html.matchAll(/<script[^>]+src="([^"]+\.js)(\?[^"]*)?"/g)].map(m=>m[1])
+    .filter(u=>!/^(https?:)?\/\//.test(u));
+  if(!srcs.length) return {error:'index.html مافيهوش أي سكربت محلي — مش قادر أحدد المصدر'};
+  const missing=srcs.filter(u=>!fs.existsSync(path.join(ROOT,u)));
+  if(missing.length) return {error:'سكربتات في الصفحة مش موجودة على الديسك ('+missing.length+'): '+missing.slice(0,4).join(' · ')};
   const funcs={}, vars={};
-  for(const f of fs.readdirSync(dir).filter(x=>x.endsWith('.js')).sort()){
-    const lines=fs.readFileSync(path.join(dir,f),'utf8').split('\n');
+  for(const f of srcs){
+    const lines=fs.readFileSync(path.join(ROOT,f),'utf8').split('\n');
     lines.forEach((line,i)=>{
       /* العمود صفر = نطاق عام. المعرّفات المتزحزحة جوه دالة مش تعارض. */
       let m=line.match(/^function\s+([A-Za-z_$][\w$]*)\s*\(/);
@@ -71,7 +82,7 @@ function staticDupes(){
     });
   }
   const pick=o=>Object.keys(o).filter(k=>o[k].length>1).map(k=>({name:k,where:o[k]}));
-  return {funcs:pick(funcs),vars:pick(vars)};
+  return {files:srcs.length, funcs:pick(funcs), vars:pick(vars)};
 }
 
 async function main(){
@@ -79,9 +90,15 @@ async function main(){
   const line=(ok,msg)=>{ console.log((ok?'✔ ':'✘ ')+msg); if(!ok)fails++; };
 
   const st=staticDupes();
+  if(st.error){
+    line(false,'١) '+st.error);
+    console.log('\nفشل: الفحص الثابت ماقراش المصدر، فالنتيجة مش دليل');
+    process.exit(1);
+  }
+  console.log('   اتحقق من '+st.files+' ملف اللي الصفحة بتحمّله فعلاً');
   st.funcs.forEach(d=>console.log('   دالة مكررة: '+d.name+' → '+d.where.join(', ')));
   st.vars.forEach(d=>console.log('   متغير مكرر: '+d.name+' → '+d.where.join(', ')));
-  line(st.funcs.length===0, '١) مفيش دالة معرّفة مرتين في نفس النطاق ('+st.funcs.length+' تكرار)');
+  line(st.funcs.length===0, '١) مفيش دالة معرّفة مرتين في نفس النطاق ('+st.funcs.length+' تكرار، '+st.files+' ملف)');
   line(st.vars.length===0, '٢) مفيش متغير عام معرّف مرتين ('+st.vars.length+' تكرار)');
 
   const p=await page();
