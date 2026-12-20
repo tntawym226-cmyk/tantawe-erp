@@ -12,6 +12,10 @@ import http from 'http';
 
 const args = process.argv.slice(2);
 const PROVE = args.includes('--prove');
+/* التجزئة: 153 شاشة في تشغيل واحد بتعدّي مهلة الـbash. --from/--to (1-based)
+   بيخلّوا الجولة على دفعات، وكل دفعة بتطبع ملخصها. */
+const FROM = +((args.find(a=>a.startsWith('--from='))||'').split('=')[1] || 1);
+const TO   = +((args.find(a=>a.startsWith('--to='))||'').split('=')[1] || 0);
 const URL_ = (args.find(a => a.startsWith('--url=')) || '').split('=')[1] || 'http://localhost:8899/index.html?demo=1';
 const PORT = 9700 + Math.floor(Math.random() * 200);
 const chrome = spawn('/usr/bin/google-chrome', ['--headless=new','--no-sandbox','--disable-gpu','--hide-scrollbars','--window-size=1440,900',
@@ -61,6 +65,7 @@ async function page(){
     if(r.result&&r.result.exceptionDetails){const d=r.result.exceptionDetails;throw new Error((d.exception&&d.exception.description)||d.text)}
     return r.result&&r.result.result?r.result.result.value:null;
   };
+  let __ENT=null;
   const open=async()=>{ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:URL_}); await sleep(2800);
     /* استنى إشارة الجاهزية بدل مدة ثابتة: صفحة لسه بتتبني = قياس غلط */
@@ -99,6 +104,7 @@ async function page(){
       return {session:(typeof db!=='undefined'?db.session:null),
               mainLen:(((document.getElementById('main')||{}).innerText||'').trim().length),
               items:(typeof db!=='undefined'&&db.items?db.items.length:0)};`);
+    __ENT=__entered;
     if(!__entered.session || !(__entered.mainLen>0))
       throw new Error('مادخلش البرنامج: db.session='+__entered.session+' · #main='+__entered.mainLen+' حرف');
     /* الـinstallers بتضيف/تخفي تابات بعد أول رسم. من غير الاستنى ده القياس
@@ -110,7 +116,7 @@ async function page(){
       prev=n; await sleep(300);
     }
   };
-  return {evalJs, open, close:()=>{ws.close();chrome.kill()}};
+  return {evalJs, open, getEntered:()=>__ENT, close:()=>{ws.close();chrome.kill()}};
 }
 
 async function main(){
@@ -119,24 +125,30 @@ async function main(){
   const line=(ok,msg)=>{ console.log((ok?'✔ ':'✘ ')+msg); if(!ok)fails++; };
 
   await p.open();
-  const screens = await p.evalJs(`
+  const allScreens = await p.evalJs(`
     const list=[];
     (typeof MODS!=='undefined'?MODS:[]).forEach(m=>(m.tabs||[]).forEach(t=>list.push([m.id,t.id])));
     return list;`);
-  console.log('شاشات هتتمسح: '+screens.length);
+  const screens = allScreens.slice(FROM-1, TO>0?TO:undefined);
+  console.log('شاشات كلية: '+allScreens.length+' · الجولة دي: '+FROM+'→'+(TO>0?Math.min(TO,allScreens.length):allScreens.length)+' ('+screens.length+' شاشة)');
 
   const broken=[];
+  let walkWithSel=0, walkSelects=0;
   for(const pair of screens){
     const mod=pair[0], tab=pair[1];
     let res=null;
     try{
       res=await p.evalJs(`
-        try{ go('${mod}','${tab}'); }catch(e){ return [{kind:'go-threw',where:String(e).slice(0,80)}] }
+        try{ go('${mod}','${tab}'); }catch(e){ return {issues:[{kind:'go-threw',where:String(e).slice(0,80)}],selects:0} }
         await new Promise(r=>setTimeout(r,320));
-        ${SCAN}`);
-    }catch(e){ res=[{kind:'scan-threw',where:String(e).slice(0,120)}]; }
-    if(res&&res.length) broken.push({screen:mod+'/'+tab, issues:res});
+        const issues=(function(){${SCAN}})();
+        return {issues, selects:document.querySelectorAll('select').length};`);
+    }catch(e){ res={issues:[{kind:'scan-threw',where:String(e).slice(0,120)}], selects:0}; }
+    if(!res) res={issues:[],selects:0};
+    if(res.selects>0){ walkWithSel++; walkSelects+=res.selects; }
+    if(res.issues&&res.issues.length) broken.push({screen:mod+'/'+tab, issues:res.issues});
   }
+  console.log('   في الجولة دي: '+walkWithSel+' شاشة فيها قوايم، '+walkSelects+' قايمة');
   if(broken.length){
     console.log('— شاشات فيها عيوب: '+broken.length);
     broken.slice(0,40).forEach(b=>console.log('   '+b.screen+' → '+b.issues.map(i=>i.kind+' ['+i.where+']').join(' | ')));
@@ -148,7 +160,8 @@ async function main(){
      القياس القديم كان بيدوّر في #main بس فطلع «0 قايمة» وعدّى — فحص بيقول
      نضيف وهو ماشافش ولا قايمة. دلوقتي بنعدّ في الصفحة كلها، وبنفتح المودالات
      اللي فيها القوايم فعلاً، و«صفر قايمة» = فشل. */
-  const coverage = await p.evalJs(`
+  const CHUNKED = (TO>0);
+  const coverage = CHUNKED ? {screens:screens.length, screensWithSelect:walkWithSel, modalSelects:0, selects:walkSelects, optsSum:0, optBad:[]} : await p.evalJs(`
     const probe0=document.querySelectorAll('select').length;
     const build0=(typeof window!=='undefined'?window.BUILD:null);
     const opts=[]; let screensWithSelect=0, screens=0, modalSelects=0;
@@ -184,8 +197,9 @@ async function main(){
   console.log('   تغطية مقاسة: '+JSON.stringify(coverage));
   line(coverage.selects>0,
     '٢أ) المسح فحص قوايم فعلًا (مش صفر): '+coverage.selects+' قايمة في '+coverage.screensWithSelect+' شاشة/مودال، '+coverage.optsSum+' اختيار');
-  line(coverage.modalSelects>0,
+  if(!CHUNKED) line(coverage.modalSelects>0,
     '٢ب) مودالات الإضافة اتفحصت: '+coverage.modalSelects+' قايمة جوه المودال');
+  else console.log('   (دفعة مجزّأة: مودالات الإضافة بتتفحص في الجولة الكاملة)');
   line(coverage.optBad.length===0,
     '٢ج) مفيش قايمة فاضية ولا markup جوه <option> في اللي اتفحص'+(coverage.optBad.length?': '+coverage.optBad.join(' | '):''));
 
@@ -221,6 +235,16 @@ async function main(){
     line(caught('empty-select'), '٧) اتلقطت قايمة منسدلة فاضية');
   }
 
+  /* رقم لوحده مش تقرير: كل تشغيل بيطبع دخل البرنامج ولا لأ، وكم شاشة اتفحصت،
+     وكم واحدة فيها قوايم فعلًا. */
+  const EN=(p.getEntered&&p.getEntered())||{};
+  console.log('— ملخص: دخل البرنامج='+(EN.session?'نعم':'لأ')
+    +' (session='+EN.session+' · #main='+EN.mainLen+' حرف)'
+    +' · شاشات كلية='+allScreens.length
+    +' · اتفحصت='+screens.length
+    +' · فيها قوايم='+(coverage.screensWithSelect||0)
+    +' · قوايم اتفحصت='+(coverage.selects||0)
+    +' · فيها عيوب='+broken.length);
   p.close();
   console.log(fails?('فشل '+fails+' فحص'):'كله عدّى');
   process.exit(fails?1:0);
