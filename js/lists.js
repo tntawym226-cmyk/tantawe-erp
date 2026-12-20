@@ -689,28 +689,9 @@ function deleteBlocked(tb,rec){
   /* خزينة/بنك أو نوع مصروف/إيراد اسمه مستخدم كحساب وله حركة: ممنوع الحذف.
      الحذف كان بيشيل الحساب من التقارير وقيوده تفضل في الدفاتر — يعني رصيد
      البنك يختفي من الميزان من غير أي رسالة. */
-  const ACCNAME=new Set(['channels','expenseTypes','revenueTypes','banks']);
+  const ACCNAME=new Set(['expenseTypes','revenueTypes','banks']);
   if(ACCNAME.has(tb.coll)&&rec&&rec.name){
-    /* الخزينة/البنك قيوده مش باسمها — باسم حسابها في الدليل (الخزينة/البنوك)
-       أو الحساب المربوط بيها، فبنجمع الاتنين */
-    const names=[rec.name];
-    if(rec.acc)names.push(rec.acc);          /* حساب الدليل المربوط بيه صراحة */
-    let mv={n:0,net:0};
-    [...new Set(names.filter(Boolean))].forEach(nm=>{const x=accMovements(nm);mv.n+=x.n;mv.net=Math.round((mv.net+x.net)*100)/100});
-    /* الخزائن بتشترك في حساب واحد (الخزينة/البنوك)، فقيودها مش باسمها.
-       فبنقيس الحركة الحقيقية للخزينة دي: رصيدها + المستندات اللي بتشاور عليها */
-    if(tb.coll==='channels'){
-      let docs=0;
-      try{
-        const KEYS=['channel','ch','chan','fromChannel','toChannel','from','to','cash','bank'];
-        const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.reconciles||[]];
-        lists.forEach(arr=>arr.forEach(d=>{
-          if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
-          if(KEYS.some(k=>String(d[k]||'')===String(rec.name)))docs++;
-        }));
-      }catch(e){}
-      if(docs){ mv.n=Math.max(mv.n,docs); if(!mv.net)mv.net=0 }
-    }
+    const mv=accMovements(rec.name);
     if(mv.n>0){
       const bal=Math.abs(mv.net)>0.004?(T('ورصيده ','and a balance of ')+'<b>'+money2(mv.net)+'</b>'):'';
       openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
@@ -718,6 +699,31 @@ function deleteBlocked(tb,rec){
         ${T('مش ممكن يتحذف. لو اتحذف، قيوده تفضل في الدفاتر من غير حساب يظهر بيه في الميزان — الأرصدة تتلخبط. اقفله بدل ما تحذفه، أو رحّل التسويات الأول.',
             'It cannot be deleted. If it is, its entries stay in the register with no account to show them in the balance sheet and the balances stop adding up. Close it instead of deleting it, or settle it first.')}
         </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:580,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      return true;
+    }
+  }
+  /* الخزينة: الحساب اللي مربوطة بيه مشترك مع خزائن تانية، فحركات الحساب مش
+     حركاتها. بنمنع الحذف بحركات الخزينة نفسها بس (مستندات بتشاور عليها أو
+     قيود باسمها)، والخزينة اللي مفيهاش حركة بتتحذف حتى لو الحساب مشغول. */
+  if(tb.coll==='channels'&&rec&&rec.name){
+    const nm=String(rec.name);
+    let own=0;
+    try{
+      const KEYS=['channel','ch','chan','fromChannel','toChannel','from','to','cash','bank'];
+      const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.reconciles||[]];
+      lists.forEach(arr=>arr.forEach(d=>{
+        if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
+        if(KEYS.some(k=>String(d[k]||'')===nm))own++;
+      }));
+    }catch(e){}
+    own+=accMovements(nm).n;               /* قيود باسم الخزينة نفسها */
+    if(own>0){
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${T('الخزينة','The cash box')} <b>${esc2(nm)}</b> ${T('عليها','has')} <b>${own}</b> ${T('حركة','movement(s)')}.<br>
+        ${T('مش ممكن تتحذف وهي عليها حركة — تاريخها المالي يضيع. اقفلها بدل ما تحذفها، أو رحّل حركاتها على خزينة تانية الأول.',
+            'It cannot be deleted while it has movements - its financial history would be lost. Close it instead, or move its movements to another box first.')}
+        </div>`,{title:T('مينفعش تتحذف','Cannot be deleted'),width:580,
         footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
       return true;
     }

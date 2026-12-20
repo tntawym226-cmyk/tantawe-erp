@@ -1508,19 +1508,46 @@ function coaView(B){
     return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(typeof accLabel==='function'?accLabel(a):a.name)} <button class="link-btn" style="opacity:.6" onclick="accSetEn('${esc(a.code)}')" title="${T('الاسم بالإنجليزية','English name')}">EN</button> <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
   };
   const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent));
-  B.innerHTML=`<div class="card"><h3>🌳 إضافة حساب رئيسي أو فرعي</h3><form id="cf" class="grid"><div><label>الكود</label><input id="c_code" class="inp" required></div><div><label>اسم الحساب</label><input id="c_name" class="inp" required></div><div><label>الاسم بالإنجليزية</label><input id="c_en" class="inp"></div><div><label>النوع</label><select id="c_type" class="inp"><option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div><div><label>الحساب الأب (اختياري لجعله فرعياً)</label><select id="c_par" class="inp"><option value="">— حساب رئيسي —</option>${db.coa.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(typeof accLabel==='function'?accLabel(a):a.name)}</option>`).join('')}</select></div><div><label>الرصيد الافتتاحي</label><input id="c_bal" type="number" step="any" class="inp" value="0"></div><button class="btn">إضافة</button></form></div><div class="card tree"><h3>شجرة الحسابات (مربوطة بالقيود وميزان المراجعة)</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
-  $('#c_par').onchange=()=>{
-    const par=db.coa.find(x=>x.code==$('#c_par').value);
-    if(par)$('#c_type').value=par.type;
-  };
-  $('#cf').onsubmit=e=>{
-    e.preventDefault();
-    if(db.coa.some(a=>a.code==c_code.value)){alert('الكود مستخدم من قبل');return}
-    if(db.coa.some(a=>a.name==c_name.value.trim())){alert('اسم الحساب موجود بالفعل');return}
-    const row={code:c_code.value.trim(),name:c_name.value.trim(),type:c_type.value,parent:c_par.value,openBal:+c_bal.value||0};
-    const enEl=document.getElementById('c_en'); if(enEl&&enEl.value.trim())row.en=enEl.value.trim();
-    db.coa.push(row);log('إضافة حساب '+row.code+' - '+row.name);save();render();
-  };
+  B.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <h3 style="margin:0">🌳 ${T('شجرة الحسابات','Chart of accounts')}</h3>
+    <span class="sp" style="flex:1"></span>
+    <button class="btn" onclick="coaAdd()">＋ ${T('إضافة حساب','Add an account')}</button>
+  </div><div class="card tree"><h3>${T('الحسابات (مربوطة بالقيود وميزان المراجعة)','Accounts (linked to entries and the trial balance)')}</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
+}
+/* إضافة حساب: كانت فورم جوّه الصفحة وزرارها مبيعملش حاجة عند ناس كتير —
+   بقيت مودال بنفس الحقول ورسالة واضحة لكل رفض، والقواعد زي ما هي:
+   الكود والاسم مايتكرروش، والحساب اللي عليه حركة مايتعدلش كوده. */
+function coaAdd(){
+  const opts=(db.coa||[]).map(a=>`<option value="${esc(a.code)}">${esc(a.code)} — ${esc(typeof accLabel==='function'?accLabel(a):a.name)}</option>`).join('');
+  openModal(`<div class="form-grid">
+      <div class="field"><label>${T('الكود','Code')}</label><input id="ca_code" class="inp" placeholder="1105"></div>
+      <div class="field"><label>${T('اسم الحساب','Account name')}</label><input id="ca_name" class="inp"></div>
+      <div class="field"><label>${T('الاسم بالإنجليزية','English name')}</label><input id="ca_en" class="inp"></div>
+      <div class="field"><label>${T('النوع','Type')}</label><select id="ca_type" class="inp">
+        <option>أصول</option><option>التزامات</option><option>حقوق ملكية</option><option>إيرادات</option><option>مصروفات</option></select></div>
+      <div class="field"><label>${T('الحساب الأب (اختياري)','Parent account (optional)')}</label>
+        <select id="ca_par" class="inp"><option value="">${T('— حساب رئيسي —','— main account —')}</option>${opts}</select></div>
+      <div class="field"><label>${T('الرصيد الافتتاحي','Opening balance')}</label><input id="ca_bal" type="number" step="any" class="inp" value="0"></div>
+    </div>`,{title:T('إضافة حساب','Add an account'),width:620,
+    footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
+            <button class="btn" onclick="coaAddSave()">${T('أضف الحساب','Add the account')}</button>`});
+  const par=document.getElementById('ca_par');
+  if(par)par.onchange=()=>{const p=(db.coa||[]).find(x=>String(x.code)===String(par.value));const ty=document.getElementById('ca_type');if(p&&ty)ty.value=p.type};
+}
+function coaAddSave(){
+  const v=id=>((document.getElementById(id)||{}).value||'').trim();
+  const code=v('ca_code'), name=v('ca_name');
+  const codeEl=document.getElementById('ca_code'), nameEl=document.getElementById('ca_name');
+  if(!code){const why=T('اكتب كود الحساب','Enter the account code');fieldError(codeEl,why);toast(why,'bad');return}
+  if(!name){const why=T('اكتب اسم الحساب','Enter the account name');fieldError(nameEl,why);toast(why,'bad');return}
+  if((db.coa||[]).some(a=>String(a.code)===code)){const why=T('الكود ','Code ')+code+T(' مستخدم لحساب تاني',' is already used by another account');fieldError(codeEl,why);toast(why,'bad');return}
+  if((db.coa||[]).some(a=>String(a.name)===name)){const why=T('الاسم «','The name «')+name+T('» موجود بالفعل','» already exists');fieldError(nameEl,why);toast(why,'bad');return}
+  const row={code,name,type:v('ca_type')||'أصول',parent:v('ca_par')||'',openBal:+v('ca_bal')||0};
+  const en=v('ca_en'); if(en)row.en=en;
+  db.coa.push(row);
+  try{log(T('إضافة حساب ','Account added ')+row.code+' - '+row.name)}catch(e){}
+  save();closeModal();render();
+  toast(T('اتضاف الحساب ','Account added ')+row.code+' — '+row.name,'ok');
 }
 /* An account that has movements or children is not a delete: the entries stay
    where they are, the account disappears from the tree, and a screen quietly
