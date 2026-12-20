@@ -121,9 +121,12 @@ function tieBadge(ok,diff,what){
 function guardWrite(action,mid){
   /* الحساب: تجربة خلصت ومش مفعّل = مفيش كتابة (القراءة والتصدير شغالين) */
   try{
-    const fromUser0=!!(typeof window!=='undefined'&&window.event&&window.event.type);
+    /* الترخيص: كل محاولة كتابة بتاخد رد — مش أول مرة بس. زر صامت بيخلي
+       العميل يفتكر إن البرنامج باظ، وهو مش عارف إن السبب الترخيص. */
     if(typeof licBlocked==='function'&&licBlocked()){
-      if(fromUser0)toast(T('التجربة خلصت — فعّل الحساب عشان تقدر تحفظ. القراءة والتصدير شغالين.','Your trial has ended - activate the account to save. Reading and exporting still work.'),'bad');
+      try{ document.querySelectorAll('#toasts .toast').forEach(t=>{ if((t.getAttribute('data-msg')||'').indexOf('التجربة خلصت')>=0)t.remove() }) }catch(e){}
+      toast(T('التجربة خلصت — الحفظ واقف لحد التفعيل. القراءة والتصدير شغالين، وبياناتك موجودة.','Your trial has ended - saving is paused until activation. Reading and exporting still work, and your data is there.'),'bad',
+        {label:T('فعّل بكود','Activate'),fn:()=>{try{go('sys','lic')}catch(e){}}});
       return false;
     }
   }catch(e){}

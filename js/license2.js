@@ -180,6 +180,38 @@ function licPanel(){
   </div>`;
 }
 
+/* شريط ثابت فوق المحتوى لما الحفظ يبقى واقف: العميل يشوف السبب من غير ما
+   يدوس حاجة، وبيفضل موجود بعد الـreload — مش توست بيطير وخلاص. */
+function licStrip(){
+  if(licDemo())return;
+  const host=document.getElementById('main'); if(!host)return;
+  const old=document.getElementById('licStrip');
+  if(!licBlocked()){ if(old)old.remove(); return }
+  const s=licState();
+  const why=s.mode==='device'
+    ? T('الكود ده متسجل لجهاز تاني — ابعتلنا كود الجهاز وهنبعتلك كود إعادة تفعيل.','This code is registered to another device - send us the device code and we will send a re-activation code.')
+    : (s.mode==='expired'
+      ? T('الترخيص انتهى — جدد وهنبعتلك كود جديد. البرنامج شغال والقراءة والتصدير مفتوحين.','The licence has ended - renew and we will send a new code. The program works and reading and exporting stay open.')
+      : T('التجربة خلصت — البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر، والحفظ الجديد واقف لحد التفعيل.','The trial has ended - the program opens and everything stays readable and exportable; new saving is paused until activation.'));
+  const html='<span style="flex:1;min-width:200px;line-height:1.7">'+why+'</span>'+
+    '<button class="btn sm primary" type="button" onclick="go(\'sys\',\'lic\')">'+T('فعّل بكود','Activate')+'</button>';
+  if(old){ old.innerHTML=html; return }
+  const bar=document.createElement('div');
+  bar.id='licStrip';
+  bar.setAttribute('style','display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.45);font-size:12.8px');
+  bar.innerHTML=html;
+  host.insertBefore(bar,host.firstChild);
+}
+(function(){
+  if(typeof render!=='function')return;
+  const __licRender=render;
+  render=function(){
+    const r=__licRender.apply(this,arguments);
+    try{ licStrip() }catch(e){}
+    return r
+  };
+})();
+
 /* البطاقة بتتحط جوه شاشة «الحساب والمزامنة» في الإعدادات.
    الشاشة متسجلة بمرجع لدالة، فإحنا بنلف المرجع نفسه مش اسم الدالة. */
 (function(){
@@ -212,7 +244,7 @@ function licGateCheck(){
   const __licBoot=boot;
   boot=function(){
     const r=__licBoot.apply(this,arguments);
-    try{ setTimeout(()=>{ Promise.resolve(licSync()).then(()=>{try{licGateCheck()}catch(e){}}).catch(()=>{}) },900) }catch(e){}
+    try{ setTimeout(()=>{ Promise.resolve(licSync()).then(()=>{try{licGateCheck()}catch(e){};try{licStrip()}catch(e){}}).catch(()=>{}) },900) }catch(e){}
     return r;
   };
 })();

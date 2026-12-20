@@ -301,7 +301,9 @@ function writeRefused(wa){
   const act=(wa.why==='no-right')?null
     :(wa.why==='license')?{label:T('الترخيص','Licence'),fn:()=>{try{go('sys','lic')}catch(e){}}}
     :{label:T('تسجيل الدخول','Sign in'),fn:()=>{try{AUTH.open=true;AUTH.view='local';authRender()}catch(e){}}};
-  if(!signedOut&&__lastRefusal!==msg){ __lastRefusal=msg; try{toast(msg,'bad',act)}catch(e){} }
+  /* الترخيص مش زي «مفيش جلسة»: الرفض بيتكرر كل مرة، عشان ما يبقاش فيه
+     زرار صامت. باقي الأسباب بتفضل مرة واحدة عشان ما تغرّقش الشاشة. */
+  if(wa.why==='license'||(!signedOut&&__lastRefusal!==msg)){ __lastRefusal=msg; try{toast(msg,'bad',act)}catch(e){} }
   try{console.warn('[write refused]',wa)}catch(e){}
   try{audit('blocked','write',wa.why||'',[{k:'why',from:'',to:String(wa.why||'')}])}catch(e){}
   return false;
@@ -3352,7 +3354,8 @@ function licPaint(){
     b.onclick=()=>go('sys','lic');b.title='حالة الحساب والتجربة';
   }
   const main=document.querySelector('#main');
-  if(main&&s.mode!='none'&&s.daysLeft<=3){
+  /* لما شريط الترخيص ظاهر فوق، مش محتاجين تنبيه تاني تحته بنفس الكلام */
+  if(main&&s.mode!='none'&&s.daysLeft<=3&&!document.getElementById('licStrip')){
     const msg=s.daysLeft>0?('<b>فاضل '+s.daysLeft+' يوم</b> في تجربة نشاطك. بياناتك محفوظة على جهازك، والاشتراك هيتحدد في التحديث الجاي.'):'<b>تجربة نشاطك خلصت.</b> بياناتك كلها موجودة وشغالة زي ما هي — الاشتراك هيتحدد في التحديث الجاي.';
     main.innerHTML='<div class="lic-note">⏳ '+msg+'<button class="btn sec" style="padding:7px 14px" onclick="go(\'sys\',\'lic\')">حالة الحساب</button></div>'+main.innerHTML;
   }
