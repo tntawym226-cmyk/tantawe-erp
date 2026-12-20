@@ -156,7 +156,14 @@ function monthEnd(k){
 }
 function periodClose(){
   if(!canDo('acc','edit')){toast(T('مش عندك صلاحية إقفال الفترات','You cannot close periods'),'bad');return}
-  const v=$1('#perUntil').value;
+  /* الخانة مقنّعة DD/MM/YYYY: القيمة الخام مش ISO، فمقارنتها بالقفل كانت
+     بترفض أي تاريخ للأمام («مش ممكن ترجع القفل لورا»). بنقرا data-iso الأول. */
+  const el=$1('#perUntil');
+  const raw=el?String(el.value||'').trim():'';
+  const iso=el&&el.getAttribute('data-iso')?String(el.getAttribute('data-iso')).slice(0,10):'';
+  const v=iso||(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:(function(){
+    const m=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?(m[3]+'-'+m[2]+'-'+m[1]):'';
+  })());
   if(!v){toast(T('اختار تاريخ الإقفال','Pick the closing date'),'bad');return}
   const L=lockUntil();
   if(L&&v<L){toast(T('مش ممكن ترجع القفل لورا. افتح الفترة الأول.','You cannot move the lock backwards. Reopen first.'),'bad');return}

@@ -131,6 +131,7 @@ function scPost(){
   /* doc = معرّف سجل الجرد (ADJ-n) مش رقم العرض SC-n — الربط بالعرض هو اللي
      كان بيخلي القيد يتوه. الـref فضل SC-n للعرض بس */
   const entry=postJE(dt,ref,T('تسوية جرد مخزون','Stock count adjustment')+' - '+ref,lines,adjIds[0]||ref);
+  if(!entry)return false;   /* الإقفال رفض القيد: مفيش تسوية ومفيش توست عطل */
   entry.countIds=adjIds;
   if(typeof log==='function')log(T('ترحيل جرد ','Posted stock count ')+ref);
   try{save()}catch(e){}

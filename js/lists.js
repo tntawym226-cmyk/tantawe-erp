@@ -112,6 +112,7 @@ function crudView(B,tb){
     <button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة','Add')}</button>
     ${tb.importFrom?`<button class="btn sec" onclick="openImportModal(findTab('${tb.id}'))">${esc2(L(tb.importLabel||'استدعاء'))}</button>`:''}
     ${tb.importFn?`<button class="btn sec" onclick="${tb.importFn}()">⬆ ${T('استيراد من شيت','Import from sheet')}</button>`:''}
+    ${coll==='fixedAssets'?`<button class="btn sec" onclick="go('acc','disp')">${T('تخلص من أصل','Dispose of an asset')}</button>`:''}
     <button class="btn sec" onclick="exportList('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printList('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,icon)}
   ${tb.note?`<div class="ai-note" style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(63,224,164,.07);border:1px solid rgba(63,224,164,.22);color:var(--ink-2);font-size:12.6px">${esc2(LANG==='en'?(tb.noteEn||tb.note):tb.note)}</div>`:''}
@@ -405,6 +406,12 @@ function saveRecordForm(tbId,index){
     bad.forEach(f=>fieldError(document.getElementById('rf_'+f.k), T('القيمة دي مش موجودة في القايمة','This value is not in the list')));
     toast(T('قيمة غير موجودة في:','Value not found in:')+' '+bad.map(f=>fLabel(f)).join('، '),'bad');
     return;
+  }
+  /* السندات وغيرها بترحّل قيد بتاريخها: تاريخ السجل لازم يعدّي حارس الإقفال
+     قبل أي كتابة. كانت سندات القبض/الصرف بتعدّي القفل من هنا. */
+  const POSTING=['expVouchers','revVouchers','collections','payments','cheques','transfers','reconciles','adjustments'];
+  if(row.dt&&POSTING.indexOf(tb.coll)>=0&&typeof periodGuard==='function'){
+    if(periodGuard(row.dt,T('حفظ سند','save a voucher')))return;
   }
   const vbad=validateRecordRow(tb,fs,row);
   if(vbad){

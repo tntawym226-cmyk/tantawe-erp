@@ -56,6 +56,7 @@ function dispDispose(i,dtOverride){
   lines.push({acc:a.acc||DEP_PARENT,dr:0,cr:cost,desc:T('استبعاد أصل','Asset removed')});
   if(gain>0)lines.push({acc:accs.gain,dr:0,cr:gain,desc:T('ربح التخلص','Gain on disposal')});
   const entry=postJE(dt,ref,T('التخلص من أصل','Disposal of asset')+' - '+a.name,lines);
+  if(!entry)return false;   /* فترة مقفولة: مفيش قيد ومفيش تعديل على الأصل */
   if(proceeds>0&&cash&&typeof chan==='function')chan(cash,proceeds);
   a.disposed=true; a.dispDate=dt; a.dispProceeds=proceeds;
   a.dispGain=gain>0?gain:0; a.dispLoss=gain<0?-gain:0; a.dispEntry=entry.id; a.dispRef=ref;

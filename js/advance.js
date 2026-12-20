@@ -37,6 +37,7 @@ function advRecord(){
   const entry=postJE(dt,id,T('دفعة مقدمة من عميل','Customer advance')+' - '+cust,[
     {acc:chanName,dr:amt,cr:0,desc:T('تحصيل مقدماً','Received in advance')},
     {acc:advAcc(),dr:0,cr:amt,desc:T('دفعة مقدمة','Advance')}]);
+  if(!entry)return 0;   /* الإقفال رفض القيد: مفيش دفعة مقدمة */
   if(typeof chan==='function')chan(chanName,amt);
   db.custAdvances.push({id:id,dt:dt,cust:cust,amt:amt,chan:chanName,note:window.__adv_note||'',
     entry:entry.id,apps:[]});
@@ -60,6 +61,7 @@ function advApply(i){
   const entry=postJE(dt,a.id+'-APP',T('تسوية دفعة مقدمة','Advance applied')+' - '+a.cust,[
     {acc:advAcc(),dr:amt,cr:0,desc:T('استخدام دفعة مقدمة','Advance applied')},
     {acc:ACC.ar,dr:0,cr:amt,desc:T('تخفيض رصيد العميل','Customer balance reduced')}]);
+  if(!entry)return 0;
   a.apps=a.apps||[];
   a.apps.push({dt:dt,amt:amt,entry:entry.id});
   if(typeof log==='function')log(T('تسوية دفعة مقدمة ','Applied advance ')+a.id+' · '+amt);
@@ -168,7 +170,7 @@ function seedDemoAdvance(){
       const entry=postJE(dt,a.id+'-APP',T('تسوية دفعة مقدمة','Advance applied')+' - '+a.cust,[
         {acc:advAcc(),dr:part,cr:0,desc:T('استخدام دفعة مقدمة','Advance applied')},
         {acc:ACC.ar,dr:0,cr:part,desc:T('تخفيض رصيد العميل','Customer balance reduced')}]);
-      a.apps=[{dt:dt,amt:part,entry:entry.id}];
+      if(entry)a.apps=[{dt:dt,amt:part,entry:entry.id}];
     }
     try{save()}catch(e){}
     return true;

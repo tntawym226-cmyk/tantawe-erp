@@ -694,10 +694,13 @@ const chan=(nm,dv)=>{
   if(!x){x={name:nm,type:'خزينة',accNo:'',balance:0};db.channels.push(x);try{log('خزينة جديدة: '+nm)}catch(e){}}
   x.balance=(+x.balance||0)+dv;
 };
-const jr=(desc,dr,cr,amt,ref)=>{
+const jr=(desc,dr,cr,amt,ref,dt)=>{
   if(!dr||!cr)throw new Error('قيد بدون حساب: '+(desc||''));
+  /* تاريخ القيد = تاريخ السند نفسه، مش تاريخ النهارده: سند بتاريخ قديم كان
+     بيتسجل بتاريخ النهارده، فبيدخل فترة غلط. */
+  const day=String(dt||'').slice(0,10)||today();
   [dr,cr].forEach(a=>{ if(!(db.coa||[]).some(x=>x.name==a)) ensureAcc(a,inferAccType(a),inferAccParent(a),'') });
-  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:today(),dr,cr,cc:'عام',amt,desc,ref:ref||'',doc:ref||''});
+  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:day,dr,cr,cc:'عام',amt,desc,ref:ref||'',doc:ref||''});
 };
 /* one-time relink: an entry that names a document number in its own text gets
    that number as its ref. Nothing is guessed - no match, no ref. */
@@ -757,14 +760,14 @@ const H={
    const et=db.expenseTypes.find(x=>x.name==r.expType);
    const acc=r.acc||et?.acc||accFor('expense');
    if(!acc)throw new Error('حدد حساب المصروف في الإعدادات › إعدادات الحسابات');
-   jr('سند صرف مصروف: '+(r.expType||''),acc,r.chan||accNeed('cash'),r.amt,r.id||r.no);
+   jr('سند صرف مصروف: '+(r.expType||''),acc,r.chan||accNeed('cash'),r.amt,r.id||r.no,r.dt);
  },
  revVouchers:r=>{
    chan(r.chan,r.amt);
    const rt=db.revenueTypes.find(x=>x.name==r.revType);
    const acc=r.acc||rt?.acc||accFor('revenue');
    if(!acc)throw new Error('حدد حساب الإيراد في الإعدادات › إعدادات الحسابات');
-   jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt,r.id||r.no);
+   jr('سند قبض إيراد: '+(r.revType||''),r.chan||accNeed('cash'),acc,r.amt,r.id||r.no,r.dt);
  },
  salesInvoices:(r,tb)=>{
    if(S().creditCheck&&r.pay=='آجل'){

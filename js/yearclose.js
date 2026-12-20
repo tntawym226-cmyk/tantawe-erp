@@ -123,6 +123,9 @@ function ycRun(opt){
   const fy=p.fy;
   const je=postJE(p.to,ycRef(fy.name),
     T('قيد إقفال السنة المالية ','Closing entry for fiscal year ')+fy.name,lines,null,{system:true});
+  /* القفل اللي كان قبل الإقفال بنحفظه: الفتح بيرجّعه، مش يمسح القفل كله.
+     من غير كده فتح سنة كان بيفتح الدفاتر لأي تاريخ. */
+  if(fy.lockBefore===undefined)fy.lockBefore=String(lockUntil()||'');
   fy.st=YC_ST_CLOSED; fy.closedAt=today(); fy.closingRef=je.ref; fy.closedNet=p.net;
 
   /* السنة الجديدة */
@@ -211,10 +214,14 @@ function ycReopenDo(yr){
   const je=(db.journals||[]).find(j=>j.ref===ycRef(yr));
   if(!je){toast(T('مفيش قيد إقفال للسنة دي — مفيش حاجة تتعكس','No closing entry found for this year'),'bad');return false}
   const L=lockUntil();
+  const before=fy.lockBefore!==undefined?String(fy.lockBefore||''):'';
   if(L&&L>=String(fy.to).slice(0,10)){db.settings.lockUntil='';}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
   const rev=je.lines.map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
   postJE(String(fy.to).slice(0,10),'REV-'+ycRef(yr),
     T('قيد عكسي لإقفال السنة ','Reversal of the closing entry for ')+yr,rev,null,{system:true});
+  /* القفل يرجع لحالته قبل إقفال السنة: قفل شهر قديم يفضل، وقفل السنة بيتشال */
+  db.settings=db.settings||{};
+  db.settings.lockUntil=before;
   fy.st=YC_ST_OPEN; fy.reopenedAt=today();
   const cl=(db.closings||[]).find(c=>c.yr===yr&&!c.reverted);
   if(cl){cl.reverted=true;cl.revertedAt=today()}
