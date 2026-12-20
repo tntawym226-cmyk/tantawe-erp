@@ -2991,6 +2991,10 @@ async function accAfterSignIn(isNew){
       try{ db.session=sessionForPulledBook(keepSession) }catch(e){ db.session=null }
       db.schema=Math.max(+db.schema||0,+base.schema||0,3);
       if(!db.license)db.license={};db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
+      /* الدفتر اللي لسه اتسجل: السحابة بترجّع صف فاضي فبيستبدل الدفتر المحلي
+         ويمسح الجلسة — فالعميل بيسجّل ومابيدخلش. بعد السحب بنثبّت صاحب
+         الدفتر الجديد والجلسة، وإلا «ادخل النظام» بيفضل على «بنجهّز نظامك…». */
+      if(isNew&&uid){ db.ownerUserId=uid; db.session=db.session||'admin'; db.setupDone=true; }
       save();log('تم تحميل بيانات الحساب من السحابة');
     }else if(dbHasData(db)){
       await cloudPush();log('تم رفع بيانات الجهاز لحسابك (ترحيل أول مرة)');
