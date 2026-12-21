@@ -61,9 +61,7 @@ d.branches=[{name:'الفرع الرئيسي'}];d.warehouses=[{name:'المخز�
 d.currencies=[{name:'الجنيه المصري (EGP)',rate:1},{name:'الدولار الأمريكي (USD)',rate:50},{name:'اليورو (EUR)',rate:53},{name:'الريال السعودي (SAR)',rate:13.3}];
 d.fiscalYears=[{name:'2026',from:'2026-01-01',to:'2026-12-31',st:'مفتوحة'}];
 d.groups=[{name:'مدير عام',perms:'all'},{name:'محاسب',perms:'acc,sales,pur,rep'},{name:'مبيعات ومخازن',perms:'sales,inv,rep'}];
-/* كتاب محلي = جهاز صاحبه الواحد: مفيش حساب افتراضي بكلمة سر معروفة يدخل بها
-   أي حد قري الكود. الحساب بيتعمل بكلمة سر صاحب الكتاب أول ما يفتحه. */
-d.users=[{username:'admin',name:'صاحب النشاط',group:'مدير عام',owner:true}];
+d.users=[{username:'admin',name:'سالم عبد الرحمن',password:'1234',group:'مدير عام'},{username:'acc1',name:'منى عبد الله',password:'123',group:'محاسب'}];
 d.dynReports=[{name:'أرصدة الأصناف الحالية',coll:'items',cols:['code','name','wh','qty','cost','price'],filters:[],group:'',agg:'',aggCol:''},{name:'فواتير المبيعات الآجلة',coll:'salesInvoices',cols:['id','dt','cust','item','qty','total'],filters:[{k:'pay',op:'eq',v:'آجل'}],group:'',agg:'',aggCol:''}];
 return d}
 /* ---- one local book per activity ----
@@ -1425,13 +1423,6 @@ function boot(){
      save();
    }
  }
- /* كتاب محلي بكلمة سر: الجلسة مش بتتحفظ مع الكتاب. كانت محفوظة، فأي حد يفتح
-    الجهاز بيدخل من غير كلمة سر، والكلمة كانت زينة. */
- try{
-   const cs=(typeof sessGet==='function')?sessGet():null;
-   const own=localOwner();
-   if(!DEMO&&!(cs&&cs.user)&&own&&(own.passHash||own.password)&&!window.__localUnlocked){ db.session=null }
- }catch(e){}
  const on=!!db.session;
  /* no session on a cloud build: the entry screen must offer sign-up, sign-in and
     the demo. The old local user/password box is only for an offline copy. */
@@ -1447,12 +1438,7 @@ function boot(){
   }
   authShow('signin');return;
  }
- login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);
- if(!on){
-   /* دفتر محلي: شاشة دخول صاحب الكتاب، مش شاشة حساب سحابي */
-   try{ if(!DEMO&&!cloudReady()){ AUTH.view='local'; AUTH.err=''; authRender(); } }catch(e){}
-   return;
- }
+ login.classList.toggle('hidden',on);app.classList.toggle('hidden',!on);if(!on)return;
  cname.textContent=S().name;
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
@@ -1495,17 +1481,6 @@ async function pwdIsDefault(u){
   }
   return false;
 }
-function localOwner(){
-  const us=(db&&db.users)||[];
-  return us.find(x=>x&&x.owner)||us[0]||null;
-}
-function localBookMode(){
-  try{
-    if(typeof DEMO!=='undefined'&&DEMO)return false;
-    const cs=(typeof sessGet==='function')?sessGet():null;
-    return !(cs&&cs.user);
-  }catch(e){return false}
-}
 async function pwdGate(){
   if(typeof DEMO!=='undefined'&&DEMO)return false;
   /* كتاب جاي من السحابة: الجلسة هي اللي أثبتت مين صاحبه، والكلمة المحلية
@@ -1515,26 +1490,20 @@ async function pwdGate(){
      اتعمل هنا بكلمة سر افتراضية، مش على كتاب اترجع من الحساب. */
   try{ if(db&&db.license&&db.license.fromCloud)return false }catch(e){}
   try{
-    /* كتاب جاي من السحابة بيعدي بالجلسة — مفيش كلمة سر محلية تتطلب */
-    if(!localBookMode())return false;
     const name=(db&&db.session)||'';
     if(!name)return false;
-    const u=(db.users||[]).find(x=>x&&x.username===name)||localOwner();
+    const u=(db.users||[]).find(x=>x&&x.username===name);
     if(!u)return false;
-    const has=!!(u.passHash||u.password);
-    if(has&&!(await pwdIsDefault(u)))return false;   /* كلمة سر حقيقية: الباب بيسألها في شاشة الدخول */
-    pwdGateShow(u, has?'default':'first');
+    if(!(await pwdIsDefault(u)))return false;
+    pwdGateShow(u);
     return true;
   }catch(e){ return false }
 }
-function pwdGateShow(u,mode){
+function pwdGateShow(u){
   if(document.getElementById('pwdGate'))return;
-  const first=(mode==='first');
   const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
-    <b>${first?T('الكتاب ده على الجهاز ده، ومحتاج كلمة سر بتاعتك انت.','This book lives on this device and needs a password that is yours.')
-              :T('الكتاب ده لسه بكلمة سر افتراضية، وأي حد يعرفها يقدر يفتحه.','This book still uses a default password that anyone knows.')}</b>
-    <div style="margin-top:6px">${first?T('عيّن كلمة سر للكتاب — بعد كده هتتطلب منك كل مرة تفتحه. بياناتك زي ما هي، مفيش حاجة اتغيرت.','Set a password for the book - it will be asked every time you open it. Your data is untouched.')
-              :T('عيّن كلمة سر جديدة قبل ما تبدأ الشغل — الكتاب مش هيتفتح قبل كده.','Set a new password before you start. The book does not open until you do.')}</div>
+    <b>${T('الكتاب ده لسه بكلمة سر افتراضية، وأي حد يعرفها يقدر يفتحه.','This book still uses a default password that anyone knows.')}</b>
+    <div style="margin-top:6px">${T('عيّن كلمة سر جديدة قبل ما تبدأ الشغل — الكتاب مش هيتفتح قبل كده.','Set a new password before you start. The book does not open until you do.')}</div>
     <div class="field" style="margin-top:10px"><label>${T('كلمة السر الجديدة','New password')}</label><input id="pg1" class="inp" type="password" autocomplete="new-password"></div>
     <div class="field"><label>${T('تأكيدها','Confirm it')}</label><input id="pg2" class="inp" type="password" autocomplete="new-password"></div>
     <div id="pgErr" class="ob-err" style="display:none"></div>
@@ -1555,10 +1524,6 @@ async function pwdGateSave(){
   const u=(db.users||[]).find(x=>x&&x.username===db.session);
   if(!u)return;
   await pwdSet(u,a);
-  /* الجهاز اتفك: من غير السطر ده أول إعادة تحميل كانت هتطلب الكلمة الجديدة
-     على طول في وش المستخدم اللي لسه عيّنها */
-  try{ window.__localUnlocked=true }catch(e){}
-  try{ db.session=u.username; db.lock=false }catch(e){}
   try{save()}catch(e){}
   const g=document.getElementById('pwdGate'); if(g){g.classList.remove('hidden');g.innerHTML='';g.classList.add('hidden')}
   try{ const bar=document.getElementById('defPwdBar'); if(bar)bar.remove() }catch(e){}
@@ -3831,7 +3796,6 @@ async function localSignIn(){
   rec.failCount=0; rec.lockedUntil=0;
   if(!rec.pwdAt)rec.pwdAt=Date.now();
   AUTH.err='';AUTH.open=false;db.session=rec.username;db.lock=false;
-  try{ window.__localUnlocked=true }catch(e){}
   /* لقطة الهوية والصلاحيات وقت الدخول: تعديل الدفتر بعد كده مش بيفتح صلاحية
      جديدة قبل ما المستخدم يسجّل دخول تاني بكلمة مروره */
   try{authBind(rec)}catch(e){}
@@ -4248,7 +4212,7 @@ function authRender(){
   }else if(AUTH.view=='local'){
     body='<div class="ob-form"><h2>'+T('دخول مستخدم','User sign-in')+'</h2><p class="sub">'+T('بمستخدم وكلمة سر من داخل النشاط.','With a user and password from inside this activity.')+'</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
-      '<div class="ob-field"><label>'+T('المستخدم','User')+'</label><input id="lu_name" value="'+esc((localOwner()||{}).username||'admin')+'"></div>'+
+      '<div class="ob-field"><label>'+T('اسم المستخدم','Username')+'</label><input id="lu_name" value=""></div>'+
       '<div class="ob-field"><label>'+T('كلمة المرور','Password')+'</label><input id="lu_pass" type="password" autocomplete="current-password"></div>'+
       '<button class="btn" style="padding:12px" onclick="localSignIn()">'+T('دخول','Sign in')+'</button>'+
       '<div class="ob-alt"><a onclick="authShow(\'forgot\')">'+T('نسيت كلمة المرور؟','Forgot your password?')+'</a></div>'+
