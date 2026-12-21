@@ -185,8 +185,41 @@ create policy store_products_owner_write on public.store_products
   for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 
 drop policy if exists store_orders_public_insert on public.store_orders;
+/* الزائر بيكتب أوردر من المتجر، وده المكان الوحيد في النظام اللي حد برّه
+   بيقدر يكتب فيه على كتاب حد تاني. السياسة القديمة كانت with check (true):
+   أي حد يعرف uid عميل يقدر يرمي فيه أوردرات بلا حدود وبأي محتوى. الشروط دي
+   هي أقل حاجة تخلي الكتاب يفضل كتاب صاحبه:
+   - صاحب المتجر لازم يكون عنده منتج مفعّل فعلاً (يعني المتجر شغال)،
+   - وأطوال النصوص محدودة، عشان صف واحد مايبقاش ميجابايت في قاعدة العميل.
+   مفيش rate limit هنا عن قصد: العدّ لكل إدراج في السياسة غالي، وده مكانه
+   طبقة قدام المتجر لو الأذى بقى حقيقي. */
 create policy store_orders_public_insert on public.store_orders
-  for insert to anon, authenticated with check (true);
+  for insert to anon, authenticated
+  with check (
+    exists (select 1 from public.store_products p
+             where p.owner = store_orders.owner and p.active = true)
+    and char_length(customer_name)  between 1 and 120
+    and char_length(customer_phone) between 1 and 40
+    and char_length(customer_addr)  between 1 and 400
+    and char_length(coalesce(note,'')) <= 1000
+    and char_length(coalesce(pay,''))  <= 40
+    and char_length(order_no) between 1 and 60
+    and coalesce(total,0) >= 0 and coalesce(total,0) <= 100000000
+    and coalesce(ship,0)  >= 0 and coalesce(ship,0)  <= 1000000
+    and coalesce(jsonb_array_length(case when jsonb_typeof(lines)='array' then lines else '[]'::jsonb end),0) <= 200
+  );
+
+/* نفس الأوردر مايتسجلش مرتين لو الزائر دوس مرتين أو النت قطع ورجع.
+   على مشروع قديم ممكن يكون فيه تكرار بالفعل، والفهرس كان هيوقف التثبيت كله —
+   فبنتحقق الأول وبنقولها بصوت عالي بدل ما نفشل في نص الملف. */
+do $$
+begin
+  if exists (select 1 from public.store_orders group by owner, order_no having count(*) > 1) then
+    raise notice 'store_orders: duplicate (owner, order_no) rows exist - unique index skipped, clean them and rerun';
+  else
+    execute 'create unique index if not exists store_orders_owner_no_idx on public.store_orders(owner, order_no)';
+  end if;
+end $$;
 
 drop policy if exists store_orders_owner_read on public.store_orders;
 create policy store_orders_owner_read on public.store_orders
