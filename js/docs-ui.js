@@ -46,6 +46,25 @@ function docChainButtons(d,big){
     : `<button title="${T('تحويل إلى','Convert to')} ${n.label}" onclick="docFrom('${d.id}','${n.type}')">${icon(ic[n.type]||'arrow')}</button>`
   ).join('');
 }
+/* مستندات فاضية: لو فيه بحث أو فلتر شغّال بنقول إن السبب هو الفلتر وبنعدّ
+   اللي كان موجود قبلها، بدل «لا مستندات» اللي بتخلّي المستخدم يفتكر إن
+   المستندات ضاعت. وبنعرض زرار يمسح البحث. */
+function docEmptyCell(type,st){
+  const all=docsOf(type).length;
+  const q=String(st.q||'').trim(), stt=String(st.status||'all');
+  if(q||stt!=='all'){
+    const why=q?T('مفيش مستندات مطابقة للبحث «','No documents match the search "')+q+'»':T('مفيش مستندات بالحالة دي','No documents with this status');
+    return `<div style="padding:12px 6px;line-height:1.9"><b>${esc2(why)}</b>`
+      +`<div class="cmuted" style="font-size:12px">${T('الشاشة فيها ','This screen has ')}${all}${T(' مستند قبل الفلتر.',' documents before the filter.')}</div>`
+      +`<button class="btn sec sm" type="button" style="margin-top:6px" onclick="docClearFilter('${type}')">${T('امسح البحث والفلتر','Clear the search and filter')}</button></div>`;
+  }
+  return emptyState(T('لا مستندات','No documents'),'',
+    `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>`);
+}
+function docClearFilter(type){
+  const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
+  st.q=''; st.status='all'; st.from=''; st.to=''; render();
+}
 function docView(B,tb){
   const type=tb.docType, cfg=DOCS[type];
   const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
@@ -81,7 +100,7 @@ function docView(B,tb){
         </div>
         <span class="sp"></span>
         <div class="search" style="max-width:230px"><span class="sic">${icon('search')}</span>
-          <input class="inp" value="${esc2(st.q)}" placeholder="${T('رقم أو طرف…','Number or party…')}" oninput="docSetFilter('${type}','q',this.value,1)"></div>
+          <input class="inp" value="${esc2(st.q)}" placeholder="${T('بحث: رقم أو طرف…','Search: number or party…')}" oninput="docSetFilter('${type}','q',this.value,1)"></div>
       </div>
     </div>
     <div class="table-wrap" style="border:0;border-radius:0">
@@ -107,9 +126,14 @@ function docView(B,tb){
               <button title="${T('تفاصيل','Details')}" onclick="docOpen('${d.id}')">${icon('eye')}</button>
               <button title="${T('طباعة','Print')}" onclick="docPrint('${d.id}')">${icon('print')}</button>
               ${typeof slipKind==='function'&&slipKind(d.type)?`<button title="${esc2(slipLabel(d.type))}" onclick="printSlip('${d.id}')">${icon('box')}</button>`:''}
-              ${d.status==='draft'?`<button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>`:d.status==='confirmed'?`<button title="${T('إلغاء المستند','Void document')}" onclick="voidDoc('${d.id}')">${icon('close')}</button>`:''}
-            </td></tr>`}).join('')||`<tr><td colspan="8">${emptyState(T('لا مستندات','No documents'),'',
-              `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>`)}</td></tr>`}
+              ${d.status==='draft'
+                ?`<button title="${T('تعديل المسودة','Edit the draft')}" onclick="docEdit('${d.id}')">${icon('edit')}</button>
+                  <button title="${T('حذف','Delete')}" onclick="docRemove('${d.id}')">${icon('trash')}</button>`
+                :d.status==='confirmed'
+                  ?`<button title="${T('مستند مرحّل — مابيتعدلش في مكانه (إلغاء ثم مستند جديد)','Posted — not edited in place (void, then a new one)')}" onclick="docEdit('${d.id}')">${icon('edit')}</button>
+                    <button title="${T('إلغاء المستند','Void document')}" onclick="voidDoc('${d.id}')">${icon('close')}</button>`
+                  :''}
+            </td></tr>`}).join('')||`<tr><td colspan="8">${docEmptyCell(type,st)}</td></tr>`}
         </tbody>
         ${rows.length?`<tfoot><tr><td colspan="4">${rows.length} ${T('مستند','documents')}</td>
           <td class="num" style="text-align:end">${money2(totalAll)}</td>
@@ -229,18 +253,35 @@ function dueSync(){
   const el=document.getElementById('d_due'); if(!el)return;
   DOC.due=dueFrom(DOC.date,DOC.terms); el.value=DOC.due;
 }
+/* اختيار المخزن في المستند بيحرّك سطوره معاه — قبل كده السطر كان بيفضل
+   على مخزن الصنف، فالخصم كان بيروح لمخزن غير اللي المستخدم اختاره */
+function docWhSet(v){
+  if(!DOC)return;
+  DOC.warehouse=v;
+  (DOC.lines||[]).forEach(l=>{l.wh=v});
+  docPaint();
+}
 function docNew(type,fromDoc){
   if(!guardWrite('create'))return;
   const cfg=DOCS[type];
   /* المسودة مش بتاخد رقم من مسلسل المستندات: الرقم بيتحجز لحظة الترحيل الناجح،
      فمحاولة مرفوضة أو مسودة اتقفلت مش بتاكل رقم من تسلسل الفواتير */
+  /* رقم المسودة رقم بشري مقروء («مسودة ٣») — التوكن العشوائي كان بيطلع في
+     المستند اللي العميل بيقراه ويطبعه. المعرّف الداخلي بيفضل توكن ومش بيتعرض. */
   const n='DRAFT-'+Date.now().toString(36)+Math.floor(Math.random()*900+100);
+  const __seq=(()=>{
+    try{
+      const used=(db.docs||[]).filter(d=>d.type===type&&d.status==='draft')
+        .map(d=>{const m=String(d.no||'').match(/(\d+)\s*$/);return m?+m[1]:0});
+      return Math.max(0,...used)+1;
+    }catch(e){return 1}
+  })();
   /* الاستحقاق = تاريخ الفاتورة المحلي + شروط الدفع، مش Date.now() بتوقيت UTC */
   const due=dueFrom(today(),30);
   /* الإشعار الافتراضي بتاريخ أول فترة مفتوحة، مش «النهارده» اللي ممكن يكون
      جوّه فترة مقفولة فيترفض الحفظ */
   const defDate=(type==='credit'&&typeof firstOpenDate==='function')?firstOpenDate():today();
-  DOC={id:n,no:n,type,date:defDate,due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
+  DOC={id:n,no:T('مسودة ','Draft ')+__seq,type,date:defDate,due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
     warehouse:(S().defWh||((db.warehouses[0]||{}).name||'')),ref:'',terms:30,pay:'آجل',
     lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(S().defWh||((db.warehouses[0]||{}).name||''))}],
     status:'draft',notes:'',source:fromDoc?fromDoc.id:''};
@@ -348,7 +389,7 @@ function docPaint(){
       <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" class="inp date-mask" type="text" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>
       ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" class="inp date-mask" type="text" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
-        <select class="select" onchange="DOC.warehouse=this.value">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
+        <select class="select" onchange="docWhSet(this.value)">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
       ${(function(){
         const opts=(typeof docPullOptions==='function')?docPullOptions(d.type):[];
         if(!opts.length)return '';
@@ -440,6 +481,18 @@ const DOC_FUTURE_OK=['quote','order','po','so','rfq'];
    مش غلطة — وكان بيقفل الإقفال في وش العميل من غير سبب */
 const DOC_NOPRICE_OK=['delivery','receipt'];
 function docValidate(){
+  /* الطرف لازم يكون سجل حقيقي: اسم مكتوب بالحرية بيعمل فاتورة على عميل
+     مالوش حساب ولا كشف ولا رصيد — الفلوس تروح مكان مش ظاهر. */
+  try{
+    const side=(DOCS[DOC.type]||{}).side||'sales';
+    const list=(side==='sales'?(db.customers||[]):(db.vendors||[]));
+    const name=String(DOC.partner||'').trim();
+    if(name&&!list.some(x=>String(x.name||'').trim()===name)){
+      return (side==='sales'?T('العميل «','The customer «'):T('المورد «','The supplier «'))+name
+        +(side==='sales'?T('» مش موجود في العملاء. اختاره من القايمة، أو ضيفه من شاشة العملاء الأول.','» is not in the customers list. Pick it from the list, or add it from the customers screen first.')
+                        :T('» مش موجود في الموردين. اختاره من القايمة، أو ضيفه من شاشة الموردين الأول.','» is not in the suppliers list. Pick it from the list, or add it from the suppliers screen first.'));
+    }
+  }catch(e){}
   const todayStr=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
   const d=String((DOC&&DOC.date)||'').slice(0,10);
   if(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)&&d>todayStr&&DOC_FUTURE_OK.indexOf(DOC.type)<0){
@@ -468,9 +521,23 @@ function docValidate(){
   return null;
 }
 function docStore(){
-  /* سطر من غير صنف بيتشال قبل التحقق: السطر الفاضي الافتراضي مش غلطة المستخدم،
-     لكن سطر بصنف وكمية أو سعر صفر غلطة وبيترفض في docValidate */
-  try{ if(DOC&&Array.isArray(DOC.lines)) DOC.lines=DOC.lines.filter(l=>String((l&&l.item)||'').trim()) }catch(e){}
+  /* السطر الفاضي الافتراضي بيتشال (مش غلطة المستخدم). لكن سطر مكتوب فيه صنف
+     بالاسم من غير ما يختاره من القايمة كان بيتشال في صمت، والفاتورة تتحفظ
+     بصفر — المستخدم يفتكر إنه حفظ فاتورة فيها سطر. بقى يترفض برسالة تقول
+     رقم السطر. */
+  try{
+    if(DOC&&Array.isArray(DOC.lines)){
+      const missing=DOC.lines.map((l,i)=>({l,i})).filter(x=>x.l&&!String(x.l.item||'').trim()
+        &&((+x.l.qty||0)!==0||(+x.l.price||0)!==0||String(x.l.desc||'').trim()));
+      if(missing.length){
+        const n=missing[0].i+1;
+        toast(T('السطر '+n+': الصنف مش متحدد — اختار الصنف من القايمة قبل الحفظ (السطر ده فيه كمية أو سعر).',
+                'Line '+n+': no item selected - pick the item from the list before saving (this line has a quantity or a price).'),'bad');
+        return false;
+      }
+      DOC.lines=DOC.lines.filter(l=>String((l&&l.item)||'').trim());
+    }
+  }catch(e){}
   const bad=docValidate();
   if(bad){toast(bad,'bad');return false}
   const t=docTotals(DOC);
@@ -478,6 +545,20 @@ function docStore(){
   const ix=db.docs.findIndex(x=>x.id===DOC.id);
   if(ix>=0)db.docs[ix]=JSON.parse(JSON.stringify(DOC)); else db.docs.push(JSON.parse(JSON.stringify(DOC)));
   legacySync();save();
+}
+/* تعديل مسودة: نفس الفورم بنفس رقم المستند. المسودة كانت طريق مسدود —
+   تتفرج عليها أو تطبعها أو تمسحها، ومش تقدر تكمّلها. */
+function docEdit(id){
+  const d=(db.docs||[]).find(x=>x.id===id);
+  if(!d){toast(T('المستند مش موجود','That document is not here'),'bad');return}
+  if(d.status==='confirmed'){
+    toast(T('المستند مرحّل — مابيتعدلش في مكانه. الغيه واعمل واحد جديد، أو اعمل مرتجع/إشعار بالفروق.','A posted document is not edited in place - void it and create a new one, or raise a return/credit note for the difference.'),'warn');
+    return;
+  }
+  if(d.status==='cancelled'){toast(T('المستند ملغي ومابيتعدلش','A cancelled document cannot be edited'),'warn');return}
+  DOC=JSON.parse(JSON.stringify(d));
+  if(!Array.isArray(DOC.lines)||!DOC.lines.length)DOC.lines=[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:DOC.warehouse||((db.warehouses||[])[0]||{}).name||''}];
+  docPaint();
 }
 function docSaveDraft(){
   if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}

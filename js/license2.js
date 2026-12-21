@@ -193,7 +193,31 @@ function licRollback(){
 }
 
 /* ---------- شاشة الترخيص ---------- */
+/* ================= السعر: مصدر واحد =================
+   إعدادات «الاشتراك والدفع» هي اللي بتغذّي كارت الترخيص. النواة (lic-core)
+   بتعرض اللي إحنا بنبعته ليها، وقيمها الافتراضية (CFG) تبقى fallback لما
+   ميكونش فيه إعداد خالص. لازم تتنادى قبل رسم الكارت وفي كل render، عشان
+   السعر الجديد يظهر من غير reload. */
+function licSyncPrice(){
+  try{
+    const b=(typeof db!=='undefined'&&db&&db.settings&&db.settings.billing)||null;
+    const plans=(b&&b.plans)||[];
+    /* مفيش plans = صاحب النظام مالمسش السعر → سيب النواة على 10/350.
+       plans موجودة = فيه إعداد، حتى لو مسح السعر — ابعت اللي فيها. */
+    if(!plans.length)return false;
+    const one=id=>{const p=plans.filter(x=>x&&x.id===id)[0]||{};return (p.price===undefined?null:p.price)};
+    let pm=one('monthly'), pl=one('lifetime');
+    if(pm==null&&b&&b.period==='month')pm=(b.price===undefined?null:b.price);
+    if(pl==null&&b&&b.period==='once')pl=(b.price===undefined?null:b.price);
+    const L=(typeof window!=='undefined')?window.TANTAWE_LIC:null;
+    if(!L||typeof L.setPrice!=='function')return false;
+    L.setPrice(pm==null?null:pm, pl==null?null:pl);
+    return true;
+  }catch(e){ return false }
+}
+
 function licPanel(){
+  try{ licSyncPrice() }catch(e){}
   if(licDemo())return '';
   const stale=licStaleInfo();
   const s=licState(),d=licDaysLeft(),core=licCore();
@@ -205,6 +229,9 @@ function licPanel(){
   const build=(typeof window!=='undefined'&&window.BUILD)?window.BUILD:'';
   const price=(core&&core.priceLine)?core.priceLine():'';
   const buy=(core&&core.buyLink)?core.buyLink('l'):'';
+  /* لينك الدفع اللي صاحب النظام بيحطه في «الاشتراك والدفع». نفس الشرط
+     اللي بيبني الزرار، فمهما يتغير اللينك الزرار بيعكسه في نفس اللحظة. */
+  const payHref=(typeof BILL!=='undefined'&&BILL.payHref)?BILL.payHref():'';
   const waDev=dev?('https://wa.me/'+((core&&core.CFG&&core.CFG.wa)||'201028438896')+'?text='+encodeURIComponent('كود الجهاز بتاع TANTAWE ERP: '+dev+' — عايز كود تفعيل')):'';
   const statusTxt=paid?T('مفعّل','Active'):(days>0?T('تجربة','Trial'):T('التجربة خلصت','Trial ended'));
   const statusCls=paid?'ok':(days>0?'warn':'bad');
@@ -239,6 +266,7 @@ function licPanel(){
           <button class="btn" type="button" onclick="licActivate((document.getElementById('lic_key')||{}).value||'')">${paid?T('حدّث الترخيص','Apply key'):T('فعّل','Activate')}</button>
         </div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          ${payHref?`<a class="btn" href="${esc(payHref)}" target="_blank" rel="noopener" id="licPay">${T('افتح صفحة الدفع','Open the payment page')}</a>`:''}
           ${buy?`<a class="btn sec" href="${esc(buy)}" target="_blank" rel="noopener">${T('اشتري ترخيص','Buy a licence')}</a>`:''}
           ${waDev?`<a class="btn ghost" href="${esc(waDev)}" target="_blank" rel="noopener">${T('كلّم صاحب النظام على واتساب','Message the owner on WhatsApp')}</a>`:''}
         </div>
@@ -275,6 +303,8 @@ function licStrip(){
   if(typeof render!=='function')return;
   const __licRender=render;
   render=function(){
+    /* السعر يتزامن قبل الرسم — أي تغيير في الإعدادات بيظهر في الكارت فورًا */
+    try{ licSyncPrice() }catch(e){}
     const prev=(typeof window!=='undefined')?window.__rendering:false;
     try{ window.__rendering=true }catch(e){}
     try{ return __licRender.apply(this,arguments) }
@@ -296,9 +326,34 @@ function licStrip(){
     tb.custom=function(B){
       prev.apply(this,arguments);
       try{ const h=licPanel(); if(h) B.insertAdjacentHTML('beforeend', h) }catch(e){}
+      /* لينك الدفع بتيجي من السيرفر (صاحب النظام بيحطها مرة واحدة). لو
+         الشاشة اتفتحت قبل ما الاشتراك يوصل، الزرار كان بيغيب لحد ما
+         تتنقل بره وترجع — فبنعيد رسم الكارت أول ما البيانات توصل. */
+      try{
+        if(typeof BILL!=='undefined'&&BILL&&typeof BILL.loadSub==='function'&&
+           typeof SUB!=='undefined'&&SUB&&!SUB.loaded&&!SUB._licWait){
+          SUB._licWait=1;
+          BILL.loadSub().then(()=>{SUB._licWait=0;licRepaint()}).catch(()=>{SUB._licWait=0});
+        }
+      }catch(e){}
     };
   }catch(e){}
 })();
+
+/* إعادة رسم كارت الترخيص في مكانه من غير ما الشاشة كلها تترسم من الأول */
+function licRepaint(){
+  try{
+    const old=document.getElementById('licCard');
+    if(!old)return false;
+    const h=licPanel();
+    if(!h)return false;
+    const box=document.createElement('div'); box.innerHTML=h;
+    const nw=box.firstElementChild;
+    if(!nw)return false;
+    old.replaceWith(nw);
+    return true;
+  }catch(e){ return false }
+}
 
 /* أول ما الترخيص يمنع الحفظ: نقول للعميل مرة واحدة، ونوديه على شاشة
    الترخيص لو حاول يحفظ. البرنامج نفسه بيفضل فاتح. */

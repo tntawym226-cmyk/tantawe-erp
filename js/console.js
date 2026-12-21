@@ -73,7 +73,7 @@ async function ocLoad(){
     OC.tenants=[];
     OC.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')
       ? T('شغّل ملف multitenant.sql في Supabase الأول، وبعدها الشاشة دي هتلاقي عملاءها.','Run multitenant.sql in Supabase first; then this screen finds its customers.')
-      : (e.message||String(e));
+      : errHuman(e,T('مش قادر أقرا البيانات من السيرفر دلوقتي.','Could not read the data from the server right now.'));
   }
   OC.busy=false;
 }
@@ -136,7 +136,7 @@ async function ocMemOpen(tid){
       const s=await accEnsure();if(!s)throw new Error('سجّل الدخول الأول');
       OC.mem.rows=await rpc('owner_tenant_members',{p_tenant:tid},s.access_token)||[];
     }
-  }catch(e){OC.mem.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')?T('شغّل members.sql في Supabase الأول.','Run members.sql in Supabase first.'):(e.message||String(e));OC.mem.rows=[]}
+  }catch(e){OC.mem.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')?T('شغّل members.sql في Supabase الأول.','Run members.sql in Supabase first.'):errHuman(e,T('مش قادر أقرا الأعضاء من السيرفر دلوقتي.','Could not read the members from the server right now.'));OC.mem.rows=[]}
   ocPaint();
 }
 function ocMemPanel(){
@@ -241,7 +241,7 @@ async function ocSubSave(){
   }catch(e){
     OC.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')
       ? T('شغّل subscription.sql في Supabase الأول.','Run subscription.sql in Supabase first.')
-      : (e.message||String(e));
+      : errHuman(e,T('مش قادر أقرا البيانات من السيرفر دلوقتي.','Could not read the data from the server right now.'));
   }
   ocPaint();
 }
@@ -259,7 +259,7 @@ async function payLoad(){
     PAYV.rows=[];
     PAYV.err=/does not exist|PGRST202|schema cache/i.test(e.message||'')
       ? T('شغّل payments.sql في Supabase الأول.','Run payments.sql in Supabase first.')
-      : (e.message||String(e));
+      : errHuman(e,T('مش قادر أقرا البيانات من السيرفر دلوقتي.','Could not read the data from the server right now.'));
   }
 }
 function paymentsView(B){
@@ -298,7 +298,7 @@ async function payProof(path){
     const url=j.signedURL?(CLOUD.url+'/storage/v1'+j.signedURL):null;
     if(!url)throw new Error(j.message||'no link');
     window.open(url,'_blank','noopener');
-  }catch(e){toast(T('مش قادر يفتح الصورة: ','Cannot open the proof: ')+String(e&&e.message||e),'bad')}
+  }catch(e){toast(errHuman(e,T('مش قادر يفتح الصورة — جرّب تاني','Cannot open the proof - try again')),'bad')}
 }
 async function payDecide(id,approve){
   if(PAYV.busy)return;
@@ -320,7 +320,7 @@ async function payDecide(id,approve){
     toast(approve?T('اتفعّل الاشتراك','Subscription activated'):T('اترفض الطلب','Request rejected'),'ok');
   }catch(e){
     PAYV.busy=false;
-    toast(String(e&&e.message||e),'bad');
+    toast(errHuman(e),'bad');
   }
 }
 /* ---------- هينتهوا قريب ---------- */
@@ -383,7 +383,7 @@ async function ocOpen(tid){
     }
     const keys=Object.keys(OC.book).filter(k=>Array.isArray(OC.book[k])&&OC.book[k].length);
     OC.coll=keys[0]||'';
-  }catch(e){OC.err=e.message||String(e)}
+  }catch(e){OC.err=errHuman(e,T('مش قادر أقرا بيانات المنصة دلوقتي.','Could not read the platform data right now.'))}
   ocPaint();
 }
 function ocBack(){OC.view='list';OC.tenant=null;OC.book=null;OC.edit=null;OC.err='';OC.msg='';ocPaint()}

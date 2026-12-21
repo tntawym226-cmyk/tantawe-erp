@@ -22,7 +22,20 @@
   });
   applyLang();
   try{
-    if(DEMO){db=demoData();demoPostAll()}
+    if(DEMO){
+      db=demoData();demoPostAll();
+      /* بعض حركات الديمو بتترحّل بعد التهيئة، فالتنضيف بيتنفذ كمان بعد ما
+         الشاشة تقف — عشان مفيش صنف يفضل برصيد سالب في أول تقرير */
+      try{demoNormaliseStock()}catch(e){console.error('demoStock',e)}
+      setTimeout(function(){try{
+        demoNormaliseStock();
+        /* التسوية بعد آخر حركة، وبعدها الفحص الذاتي: ديمو مش متوازن
+           بيتعلّم على الشاشة ومش بيعدّي كأنه سليم */
+        try{if(typeof demoTieUp==='function')demoTieUp()}catch(e){console.error('demoTie',e)}
+        save();render();
+        try{if(typeof demoSelfCheck==='function')window.__demoTie=demoSelfCheck()}catch(e){console.error('demoCheck',e)}
+      }catch(e){console.error('demoStock2',e)}},1600);
+    }
     else{migrateDocs();legacySync()}
     /* كل installer معزول: واحد بيرمي استثناء ميكسرش اللي بعده
        (ده اللي كان بيوقّف applyTabDiet فيظهر الشريط كله بلا «المزيد») */
@@ -49,6 +62,12 @@
   try{boot()}catch(e){
     console.error(e);
     var m=document.getElementById('main');
-    if(m)m.innerHTML='<div class="card"><h3>خطأ في التشغيل</h3><pre style="direction:ltr;text-align:left;white-space:pre-wrap">'+String(e&&e.stack||e)+'</pre></div>';
+    /* العميل بيشوف جملة مفهومة وزرار تحديث. التفاصيل التقنية مطويّة تحتها
+       لحد ما صاحب النظام يطلبها، مش أول حاجة على الشاشة. */
+    if(m)m.innerHTML='<div class="card"><h3>البرنامج مش قادر يفتح</h3>'
+      +'<div style="line-height:1.9">الصفحة وقفت عند التشغيل. حدّث الصفحة (Ctrl+F5) — لو رجعت تاني، ابعت الرسالة دي لصاحب النظام.</div>'
+      +'<div style="margin-top:10px"><button class="btn sec" type="button" onclick="location.reload()">حدّث الصفحة</button></div>'
+      +'<details style="margin-top:10px"><summary style="cursor:pointer;opacity:.7;font-size:12px">تفاصيل تقنية</summary>'
+      +'<pre style="direction:ltr;text-align:left;white-space:pre-wrap;font-size:11px;opacity:.8">'+String(e&&e.stack||e)+'</pre></details></div>';
   }
 })();

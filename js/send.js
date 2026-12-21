@@ -87,7 +87,7 @@ async function docSend(id){
   let blob;
   try{ toast(T('بجهّز الملف…','Preparing the file…'),'warn') }catch(e){}
   try{ blob=await docPdfBlob(id) }
-  catch(e){ toast(T('تعذّر تجهيز ملف PDF على هذا المتصفح','Could not build the PDF on this browser')+': '+e.message,'bad'); return }
+  catch(e){ toast(errHuman(e,T('تعذّر تجهيز ملف PDF على هذا المتصفح','Could not build the PDF on this browser')),'bad'); return }
   const name=docPdfName(id);
   const file=new File([blob],name,{type:'application/pdf'});
   const d=(db.docs||[]).find(x=>x.id===id)||{};

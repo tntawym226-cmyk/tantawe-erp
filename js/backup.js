@@ -212,6 +212,69 @@ function snapCSV(){
   if(typeof exportCSV==='function')exportCSV('tantawe-backups-'+today(),cols,rows);
   return true;
 }
+/* ---------- نسخ الجهاز اللي بتتحفظ قبل المزامنة ----------
+   كل مرة السحابة بتيجي بنسخة أحدث، الكود بيحفظ نسخة من اللي على الجهاز في
+   localStorage تحت tantawe_local_backup_<ms> قبل ما يستبدله. النسخ دي كانت
+   بتتحفظ ومافيش شاشة بتوريها، يعني المستخدم اللي اتبدل شغله كان معاه نسخة
+   ومايعرفش إنها موجودة. هنا بقت بند في جدول: وقتها وحجمها وزر رجوع. */
+const LB_PRE='tantawe_local_backup_';
+function lbList(){
+  const out=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(!k||k.indexOf(LB_PRE)!==0)continue;
+      const ts=+String(k).slice(LB_PRE.length)||0;
+      const raw=localStorage.getItem(k)||'';
+      let d=null;try{d=JSON.parse(raw)}catch(e){}
+      out.push({key:k,ts,at:ts?new Date(ts):null,kb:Math.round(raw.length/1024),
+        customers:(d&&d.customers)?d.customers.length:0,
+        invoices:(d&&d.salesInvoices)?d.salesInvoices.length:0,
+        journals:(d&&d.journals)?d.journals.length:0});
+    }
+  }catch(e){}
+  return out.sort((a,b)=>b.ts-a.ts);
+}
+function lbRestore(key){
+  const raw=localStorage.getItem(key); if(!raw)return;
+  let data=null; try{data=JSON.parse(raw)}catch(e){toast(T('النسخة دي مش مقروءة','That copy cannot be read'),'bad');return}
+  confirmDialog(T('استعادة نسخة الجهاز','Restore the device copy'),
+    T('هيتم استبدال بيانات الجهاز بالنسخة اللي اتسجلت قبل المزامنة، والنسخة الحالية هتتحفظ الأول. لو في حساب سحابي، النسخة دي هتترفع فوقه بعد كده عشان مارجعش تتبدل.','The device data will be replaced by the copy saved before the sync, and the current data is saved first. With a cloud account, this copy is uploaded over it afterwards so it is not replaced again.'),
+    async()=>{
+      try{localStorage.setItem(LB_PRE+Date.now(),JSON.stringify(db))}catch(e){}
+      const base=seed();
+      db={...base,...data,settings:{...base.settings,...((data&&data.settings)||{})}};
+      db.schema=Math.max(+db.schema||0,+base.schema||0,3);
+      db.__bookReplace=true;
+      try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
+      try{delete db.__bookReplace}catch(e){}
+      try{boot()}catch(e){}
+      toast(T('رجعت النسخة','Restored'),'ok');
+      try{
+        if(typeof cloudReady==='function'&&cloudReady()&&sessGet()){
+          const row=await cloudPull().catch(()=>null);
+          if(row&&db.license)db.license.rev=row.updated_at||'';
+          await cloudPush({force:true});
+          toast(T('واترفعت فوق السحابة كمان','Uploaded over the cloud too'),'ok');
+        }
+      }catch(e){toast(T('اترجعت على الجهاز، بس ماقدرتش أرفعها فوق السحابة','Restored on the device, but could not upload it over the cloud'),'warn')}
+    },T('استعادة','Restore'),'danger');
+}
+function lbDownload(key){
+  const raw=localStorage.getItem(key); if(!raw)return;
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+    a.download='tantawe-device-'+String(key).slice(LB_PRE.length)+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+  }catch(e){toast(T('مقدرتش أنزّلها','Could not download it'),'bad')}
+}
+function lbDelete(key){
+  confirmDialog(T('حذف نسخة الجهاز','Delete a device copy'),
+    T('هتتشال من المتصفح نهائي.','It is removed from the browser for good.'),
+    ()=>{try{localStorage.removeItem(key)}catch(e){}render();toast(T('اتشالت','Deleted'),'ok')},
+    T('احذف','Delete'),'danger');
+}
 function bkView(B){
   const list=snapList();
   const totalKb=list.reduce((s,x)=>s+x.kb,0);
@@ -247,6 +310,26 @@ function bkView(B){
         'These copies live on this device. With a synced cloud account your books are also on the server, and these snapshots are what bring you back if a day goes wrong.')}
     </div>
   </div>
+  ${lbList().length?`<div class="card tight" style="margin-bottom:12px">
+    <div class="card-h" style="padding:14px 18px 0"><h3>${T('نسخ الجهاز قبل المزامنة','Device copies taken before a sync')}</h3><span class="sp"></span><span class="badge">${fmtNum(lbList().length,0)}</span></div>
+    <p class="sub" style="padding:2px 18px 0">${T('لما نسخة أحدث من حسابك تستبدل اللي على الجهاز، بنحفظ اللي كان على الجهاز هنا الأول. لو حسّيت إن شغلك ضاع، دور هنا.','When a newer copy from your account replaces what is on the device, what was on the device is kept here first. If work looks lost, look here.')}</p>
+    <div class="table-wrap mtbl-wrap" style="border:0;border-radius:0">
+      <table class="tbl mtbl"><thead><tr>
+        <th>${T('الوقت','When')}</th><th style="text-align:end">${T('العملاء','Customers')}</th>
+        <th style="text-align:end">${T('الفواتير','Invoices')}</th><th style="text-align:end">${T('القيود','Entries')}</th>
+        <th style="text-align:end">${T('الحجم','Size')}</th><th style="text-align:center">${T('تنفيذ','Action')}</th></tr></thead>
+      <tbody>${lbList().map(b=>`<tr>
+        <td class="mono"><b>${esc2(b.at?b.at.toLocaleString('ar-EG'):String(b.ts))}</b></td>
+        <td class="num" style="text-align:end">${fmtNum(b.customers,0)}</td>
+        <td class="num" style="text-align:end">${fmtNum(b.invoices,0)}</td>
+        <td class="num" style="text-align:end">${fmtNum(b.journals,0)}</td>
+        <td class="num" style="text-align:end">${fmtNum(b.kb,0)} KB</td>
+        <td style="text-align:center;white-space:nowrap">
+          <button class="btn sec" style="padding:4px 10px" onclick="lbRestore('${esc2(b.key)}')">${T('رجّع','Restore')}</button>
+          <button class="btn sec" style="padding:4px 10px" onclick="lbDownload('${esc2(b.key)}')">${T('نزّل','Download')}</button>
+          <button class="btn sec" style="padding:4px 10px" onclick="lbDelete('${esc2(b.key)}')">${T('احذف','Delete')}</button>
+        </td></tr>`).join('')}</tbody></table></div>
+  </div>`:''}
   <div class="card tight">
     <div class="card-h" style="padding:14px 18px 0"><h3>${T('النسخ المحفوظة','Saved snapshots')}</h3><span class="sp"></span><span class="badge">${fmtNum(list.length,0)}</span></div>
     <div class="table-wrap mtbl-wrap" style="border:0;border-radius:0">
@@ -283,7 +366,8 @@ function bkView(B){
   setTimeout(()=>snapExportNudge(),22000);
   try{Object.assign(EN_DICT,{'النسخ الاحتياطي':'Backups','اعمل نسخة دلوقتي':'Take a snapshot now',
     'نزّل نسخة كاملة (JSON)':'Download a full copy (JSON)','استورد نسخة':'Import a copy','رجّع':'Restore','نزّل':'Download','احذف':'Delete',
-    'النسخ المحفوظة':'Saved snapshots','الحجم':'Size','المساحة المستخدمة':'Space used','آخر نسخة':'Last snapshot'})}catch(e){}
+    'النسخ المحفوظة':'Saved snapshots','الحجم':'Size','المساحة المستخدمة':'Space used','آخر نسخة':'Last snapshot',
+    'نسخ الجهاز قبل المزامنة':'Device copies taken before a sync','الوقت':'When'})}catch(e){}
 })();
 
 /* once a week, say it out loud: a copy on this device dies with the device */

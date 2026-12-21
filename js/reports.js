@@ -55,19 +55,23 @@ function tbRows(from,to){
     const b=byName[nm]||(byName[nm]={dr:0,cr:0});
     b.dr+=+l.dr||0; b.cr+=+l.cr||0;
   });
+  /* الرصيد الافتتاحي بيدخل **دايما**، حتى لو الحساب عليه حركة.
+     قبل كده كان بيتضاف للحسابات اللي مالهاش أي حركة بس — فأي حساب ليه رصيد
+     افتتاحي وحركة كان بيفقد افتتاحيه في الميزان: الخزينة والبنوك والمخزون
+     (٤٣٣٬٠٧٥ مدين) كانوا بيختفوا ورأس المال (٤٣٣٬٠٧٥ داين) بيفضل،
+     فالميزان يطلع غير متوازن بفرق رأس المال بالحرف. */
+  const carried=(db.journals||[]).some(j=>/^OPEN-/.test(String(j.ref||'')));
+  if(!carried)chart.forEach(a=>{
+    const v=+a.openBal||0;
+    if(!v)return;
+    const sign=['أصول','مصروفات'].includes(a.type)?1:-1;
+    const b=byName[a.name]||(byName[a.name]={dr:0,cr:0});
+    if(sign>0)b.dr+=v; else b.cr+=v;
+  });
   const rows=Object.keys(byName).map(nm=>{
     const a=chart.find(x=>String(x.name)===nm)||{code:'—',name:nm,type:'—',unmapped:1};
     const b=byName[nm];
     return {a,dr:b.dr,cr:b.cr,net:b.dr-b.cr};
-  });
-  /* أرصدة افتتاحية على حسابات الدليل من غير حركة: بتظهر برصيدها */
-  const carried=(db.journals||[]).some(j=>/^OPEN-/.test(String(j.ref||'')));
-  if(!carried)chart.forEach(a=>{
-    if(!a.parent||!(+a.openBal))return;
-    if(byName[a.name])return;
-    const sign=['أصول','مصروفات'].includes(a.type)?1:-1;
-    const v=+a.openBal||0;
-    rows.push({a,dr:sign>0?v:0,cr:sign>0?0:v,net:sign*v});
   });
   return rows.filter(r=>Math.abs(r.dr)>0.001||Math.abs(r.cr)>0.001);
 }
@@ -76,6 +80,39 @@ function rangeBar(id,from,to,onChange){
     <div class="field" style="max-width:170px"><label>${T('من تاريخ','From')}</label><input class="inp date-mask" type="text" value="${from||''}" onchange="${onChange}('from',this.value)"></div>
     <div class="field" style="max-width:170px"><label>${T('إلى تاريخ','To')}</label><input class="inp date-mask" type="text" value="${to||''}" onchange="${onChange}('to',this.value)"></div>
     <span class="sp"></span><div id="${id}"></div></div>`;
+}
+
+/* ================= الأرصدة الافتتاحية =================
+   الرصيد الافتتاحي كان رقم جانبي على الحساب (openBal) والتقارير بتضيفه لوحدها،
+   فالميزان بيجمع من مصدرين: القيود + الأرقام الجانبية. أي اختلاف بينهم بيطلع
+   «ميزان غير متوازن» أو رقم مختلف عن الأستاذ.
+   الحل: الرصيد الافتتاحي يتحوّل مرة واحدة لقيد مرحّل حقيقي (OPEN-)، والحسابات
+   تتصفّر — من ساعتها الميزان والأستاذ والميزانية كلهم بيتجمعوا من القيود بس. */
+function ensureOpeningEntry(){
+  try{
+    if((db.journals||[]).some(j=>/^OPEN-/.test(String(j.ref||''))))return false;
+    const lines=[];
+    (db.coa||[]).forEach(a=>{
+      const v=+a.openBal||0; if(!v)return;
+      const dr=['أصول','مصروفات'].includes(a.type);
+      lines.push({acc:a.name,dr:dr?v:0,cr:dr?0:v,desc:T('رصيد افتتاحي','Opening balance')});
+    });
+    if(!lines.length)return false;
+    const dr=Math.round(lines.reduce((s,l)=>s+(+l.dr||0),0)*100)/100;
+    const cr=Math.round(lines.reduce((s,l)=>s+(+l.cr||0),0)*100)/100;
+    /* قيد مش متوازن مابيتكتبش: بنسيب الأرقام زي ما هي وبنقولها بالعربي */
+    if(Math.abs(dr-cr)>0.01)return false;
+    const dt=(typeof lfFiscalYear==='function'?((lfFiscalYear()||{}).from||''):'')||today();
+    const je=(typeof postJE==='function')
+      ? postJE(dt,'OPEN-'+String(dt).slice(0,4),T('قيد افتتاحي — أرصدة بداية المدة','Opening entry - balances at the start'),lines,null,{system:true})
+      : null;
+    if(!je)return false;
+    /* الحسابات تتصفّر: القيد بقى هو المصدر، ولو سبنا الرقم الجانبي بيتحسب مرتين */
+    (db.coa||[]).forEach(a=>{ if(+a.openBal){a.openBal=0} });
+    try{save()}catch(e){}
+    try{audit('create','journal',je.ref,[{k:'open',from:'',to:String(dr)}])}catch(e){}
+    return true;
+  }catch(e){ return false }
 }
 
 /* ---------------- trial balance ---------------- */
@@ -90,13 +127,23 @@ function trialBalanceView(B,tb){
   const tbDr=Math.round(totDr*100)/100, tbCr=Math.round(totCr*100)/100;
   const gap=Math.round((tbDr-tbCr)*100)/100;
   const offJournals=Math.round((allDr-tbDr)*100)/100;
+  /* الحساب المسؤول عن الفرق: اللي صافي حركته أو رصيده الافتتاحي يساوي الفرق
+     بالحرف — ده اللي بيساعد المحاسب يلاقي السبب بدل ما يدوّر في ٥٤ قيد */
+  const gapAbs=Math.abs(gap)>0.5?Math.abs(gap):Math.abs(offJournals);
+  const suspect=(()=>{
+    if(gapAbs<0.5)return null;
+    const hit=rows.find(r=>Math.abs(Math.abs(r.net)-gapAbs)<0.01);
+    if(hit)return hit.a;
+    return (db.coa||[]).find(a=>Math.abs((+a.openBal||0)-gapAbs)<0.01)||null;
+  })();
   const selfCheck=(Math.abs(gap)>0.5||Math.abs(offJournals)>0.5)?`<div class="card" style="border-inline-start:4px solid var(--bad,#c33);margin-bottom:10px">
       <div style="font-size:13.2px;line-height:1.9;color:var(--bad,#f87171);font-weight:800">
         ⚠️ ${T('الميزان مش متوازن — فيه قيود مش داخلة التقرير','The trial balance does not balance - entries are missing from it')}<br>
         <span style="color:var(--ink-2);font-weight:700">${T('القيود المرحّلة','Posted entries')}: ${money2(allDr)} / ${money2(allCr)} ·
         ${T('الميزان','Trial balance')}: ${money2(tbDr)} / ${money2(tbCr)} ·
         ${Math.abs(gap)>0.5?`${T('الميزان مش متوازن بفرق','The trial balance is off by')} <b>${money2(gap)}</b> · `:''}
-        ${Math.abs(offJournals)>0.5?`${T('ناقص من الميزان','missing from the trial balance')}: <b>${money2(offJournals)}</b>`:''}</span>
+        ${Math.abs(offJournals)>0.5?`${T('ناقص من الميزان','missing from the trial balance')}: <b>${money2(offJournals)}</b>`:''}
+        ${suspect?` · ${T('الحساب المسؤول','Responsible account')}: <b>${esc2(suspect.code||'')} ${esc2(suspect.name||'')}</b>`:''}</span>
       </div></div>`:'';
   B.innerHTML=`${pageHead(L(tb.title),T('كل حساب برصيده المدين والدائن من القيود المرحّلة.','Every account with its debit and credit from posted entries.'),
     (typeof reportActions==='function'?reportActions('tb')
@@ -142,6 +189,33 @@ function glDefaultAcc(){
   return leaf.length?leaf[0].name:'';
 }
 function glAnyMovement(){ try{ return ledgerFlat().length>0 }catch(e){ return false } }
+/* ================= حساب الأستاذ =================
+   الأستاذ بيتحسب في مكان واحد (`glData`) وشاشة المحاسبة وشاشة التقارير
+   الاثنتين بيقروا منه. قبل كده الحساب كان مكتوب جوه الرسم، وشاشة التقارير
+   كانت بتنادي دالة تقرير مش موجودة — الأرقام كانت بتتفق بالصدفة. */
+function glData(acc,from,to){
+  const lines=ledgerFlat().filter(l=>l.acc===acc&&(!from||l.dt>=from)&&(!to||l.dt<=to))
+    .sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
+  /* الرصيد الافتتاحي جزء من الأستاذ: من غيره الرصيد الجاري مايطابقش رصيد الحساب */
+  const accRec=(db.coa||[]).find(x=>x.name===acc)||{};
+  const openRaw=+accRec.openBal||0;
+  const openSign=['أصول','مصروفات'].includes(accRec.type)?1:-1;
+  const openDr=openRaw?openRaw*openSign:0;
+  let bal=openDr;
+  const rows=lines.map(l=>{bal+=l.dr-l.cr;return {...l,bal}});
+  const closing=Math.round(bal*100)/100;
+  const tie=Math.round(accTotalsRange(acc,from,to).net*100)/100;
+  return {acc,from,to,openDr,rows,closing,tie,tied:Math.abs(closing-tie)<0.01};
+}
+/* نقطة تقرير حقيقية لشاشة المحاسبة: نفس الأرقام بنفس الدالة */
+function glReport(){
+  const st=window.__gl||{};
+  const acc=st.acc||glDefaultAcc();
+  const D=glData(acc,st.from||'',st.to||'');
+  const out=[];
+  D.rows.forEach(r=>out.push([r.dt,r.ref,r.desc,+r.dr||0,+r.cr||0,r.bal]));
+  return {cols:[T('التاريخ','Date'),T('المستند','Document'),T('البيان','Description'),T('مدين','Debit'),T('دائن','Credit'),T('الرصيد','Balance')],rows:out};
+}
 function glView(B,tb){
   const st=window.__gl||(window.__gl={acc:'',from:'',to:'',manual:false});
   /* لو المستخدم ماختارش حساب بنفسه، الافتراضي بيتحسب كل مرة من الحركة الفعلية —
@@ -151,18 +225,8 @@ function glView(B,tb){
     if(want&&want!==st.acc)st.acc=want;
   }
   if(!st.acc)st.acc=glDefaultAcc();
-  const lines=ledgerFlat().filter(l=>l.acc===st.acc&&(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to))
-    .sort((a,b)=>String(a.dt).localeCompare(String(b.dt)));
-  /* الرصيد الافتتاحي جزء من الأستاذ: من غيره الرصيد الجاري مايطابقش رصيد الحساب */
-  const accRec=(db.coa||[]).find(x=>x.name===st.acc)||{};
-  const openRaw=+accRec.openBal||0;
-  const openSign=['أصول','مصروفات'].includes(accRec.type)?1:-1;
-  const openDr=openRaw?openRaw*openSign:0;
-  let bal=openDr;
-  const rows=lines.map(l=>{bal+=l.dr-l.cr;return {...l,bal}});
-  const closing=Math.round(bal*100)/100;
-  const tie=Math.round(accTotalsRange(st.acc,st.from,st.to).net*100)/100;
-  const tied=Math.abs(closing-tie)<0.01;
+  const __G=glData(st.acc,st.from,st.to);
+  const openDr=__G.openDr, rows=__G.rows, closing=__G.closing, tied=__G.tied, tie=__G.tie;
   B.innerHTML=`${pageHead(L(tb.title),T('حركة كل حساب بالترتيب مع الرصيد الجاري.','Account movement in order with the running balance.'),'','book')}
   <div class="card tight">
     <div style="padding:12px 14px 0"><div class="toolbar">
@@ -225,14 +289,27 @@ function bsStartFor(to){
   const open=(db.journals||[]).some(j=>String(j.ref||'')==='OPEN-'+String(use.name));
   return open?String(use.from||'').slice(0,10):'';
 }
-function bsView(B,tb){
-  const st=window.__bsR||(window.__bsR={to:''});
-  const bsFrom=bsStartFor(st.to);
-  const get=t=>accByType(t).filter(a=>a.parent).map(a=>{const r=accTotalsRange(a.name,bsFrom,st.to);return {a,v:t==='أصول'?r.net:-r.net}});
+/* المركز المالي: حساب واحد (`bsData`) للشاشتين */
+function bsData(to){
+  const from=bsStartFor(to);
+  const get=t=>accByType(t).filter(a=>a.parent).map(a=>{const r=accTotalsRange(a.name,from,to);return {a,v:t==='أصول'?r.net:-r.net}});
   const assets=get('أصول'),liab=get('التزامات'),eq=get('حقوق ملكية');
   const ta=assets.reduce((s,x)=>s+x.v,0),tl=liab.reduce((s,x)=>s+x.v,0),te=eq.reduce((s,x)=>s+x.v,0);
-  const pl=(()=>{const rev=accByType('إيرادات').filter(a=>a.parent).reduce((s,a)=>s-accTotalsRange(a.name,bsFrom,st.to).net,0);
-    const exp=accByType('مصروفات').filter(a=>a.parent).reduce((s,a)=>s+accTotalsRange(a.name,'',st.to).net,0);return rev-exp})();
+  const pl=(()=>{const rev=accByType('إيرادات').filter(a=>a.parent).reduce((s,a)=>s-accTotalsRange(a.name,from,to).net,0);
+    const exp=accByType('مصروفات').filter(a=>a.parent).reduce((s,a)=>s+accTotalsRange(a.name,'',to).net,0);return rev-exp})();
+  return {from,to,assets,liab,eq,pl,ta,tl,te};
+}
+function bsReport(){
+  const D=bsData((window.__bsR||{}).to||'');
+  const nm=x=>(typeof accLabel==='function'?accLabel(x.a):x.a.name);
+  return {cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[
+    ...D.assets.map(x=>[nm(x),x.v]),...D.liab.map(x=>[nm(x),x.v]),
+    ...D.eq.map(x=>[nm(x),x.v]),[T('الربح المحتجز / أرباح الفترة','Retained / period result'),D.pl]]};
+}
+function bsView(B,tb){
+  const st=window.__bsR||(window.__bsR={to:''});
+  const __D=bsData(st.to);
+  const assets=__D.assets,liab=__D.liab,eq=__D.eq,ta=__D.ta,tl=__D.tl,te=__D.te,pl=__D.pl;
   const blk=(title,arr,total,cls)=>`<div class="card tight"><div class="card-h"><h3>${title}</h3></div>
     <table class="tbl"><tbody>${arr.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(typeof accLabel==='function'?accLabel(x.a):L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">—</td></tr>`}</tbody>
     <tfoot><tr><td>${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${money2(total)}</td></tr></tfoot></table></div>`;

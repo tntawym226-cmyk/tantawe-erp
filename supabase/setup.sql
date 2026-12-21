@@ -181,6 +181,17 @@ grant select on public.store_products to anon, authenticated;
 grant insert on public.store_orders to anon, authenticated;
 grant select, update on public.store_orders to authenticated;
 
+-- الصلاحية على الجدول نص صلاحية: المعرّفات bigserial، فالإدخال بيقرا من
+-- sequence والـsequence ملك postgres لوحده. من غير السطور دي الإدخال بيفشل بـ
+--   permission denied for sequence store_orders_id_seq
+-- على مشروع جديد، وأول حاجة عميل جديد بيعملها هي أوردر من المتجر.
+grant usage on sequence public.admin_log_id_seq, public.store_orders_id_seq,
+                          public.store_products_id_seq to authenticated;
+grant usage on sequence public.store_orders_id_seq to anon;
+-- data_audit مالهاش grant: مفيش كود في التطبيق بيكتب فيها مباشرة،
+-- audit_row() هي اللي بتكتب وهي SECURITY DEFINER.
+
+
 -- 5) a customer must be able to erase their own cloud copy ------------------
 drop policy if exists workspaces_own_delete on public.workspaces;
 create policy workspaces_own_delete on public.workspaces

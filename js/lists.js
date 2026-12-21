@@ -241,6 +241,27 @@ function filteredRows(tb){
   }
   return out;
 }
+/* القايمة الفاضية: لو فيه بحث أو فلتر شغّال بنقول إن السبب هو الفلتر وبنعدّ
+   اللي كان في القايمة قبله، ونعرض زرار يمسحه. «لا توجد بيانات بعد» وقت بحث
+   مش نتيجته صفر كانت بتخلّي المستخدم يفتكر إن السجلات اتمسحت. */
+function listEmptyCell(tb,shown){
+  const st=lstate(tb.id)||{};
+  const q=String(st.q||'').trim(), other=(st.status||st.party||st.from||st.to);
+  const allRows=(db[tb.coll]||[]).length;
+  if(q||other){
+    const why=q?T('مفيش نتائج مطابقة للبحث «','No records match the search "')+q+'»':T('مفيش نتائج مطابقة للفلتر ده','No records match this filter');
+    return `<div class="empty" style="padding:16px 6px"><span class="e-ic">${icon('inbox')}</span><b>${esc2(why)}</b>`
+      +`<div class="cmuted" style="font-size:12px">${T('القايمة فيها ','This list has ')}${allRows}${T(' سجل قبل البحث.',' records before the search.')}</div>`
+      +`<div style="margin-top:10px"><button class="btn sec sm" type="button" onclick="listClearSearch('${esc2(tb.id)}')">${T('امسح البحث والفلتر','Clear the search and filter')}</button></div></div>`;
+  }
+  return emptyState(T('لا توجد بيانات بعد','No records yet'),T('ابدأ بإضافة أول سجل من زر الإضافة فوق.','Add your first record with the button above.'),`<button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة سجل','Add record')}</button>`);
+}
+function listClearSearch(id){
+  const st=lstate(id); if(!st)return;
+  st.q=''; st.status=''; st.party=''; st.from=''; st.to=''; st.page=1;
+  try{drawList(findTab(id))}catch(e){}
+  const inp=document.getElementById('lq_'+id); if(inp)inp.value='';
+}
 function drawList(tb){
   const fs=tb.fields||[], cols=fs.slice(0,8), st=lstate(tb.id);
   const all=filteredRows(tb);
@@ -284,7 +305,7 @@ function drawList(tb){
           :`<button title="${T('حذف','Delete')}" onclick="deleteRecord('${tb.id}',${i})">${icon('trash')}</button>`}
       </td>
     </tr>`).join('')||`<tr><td colspan="${cols.length+3}">
-      ${emptyState(T('لا توجد بيانات بعد','No records yet'),T('ابدأ بإضافة أول سجل من زر الإضافة فوق.','Add your first record with the button above.'),`<button class="btn" onclick="openRecordForm('${tb.id}')">＋ ${T('إضافة سجل','Add record')}</button>`)}
+      ${listEmptyCell(tb,all.length)}
       </td></tr>`;
   const cnt=$1('#lc_'+tb.id); if(cnt)cnt.textContent=all.length+' '+T('سجل','records');
   const pg=$1('#lp_'+tb.id);
@@ -318,6 +339,20 @@ function openRecordForm(tbId,index){
             <button class="btn" id="recSave">${T('حفظ','Save')}</button>`,
     after:m=>{
       dfBindForm();   /* حقول التاريخ بالقناع من أول لحظة */
+      /* رصيد الصنف مش بيتغيّر من فورم التعديل (الكود بيرجّعه لقيمته القديمة
+         عند الحفظ). الحقل يبقى ظاهر للقراءة فقط ومكتوب جنبه من فين يتغيّر،
+         بدل ما المستخدم يكتب رقم ويشوف القديم بعد الحفظ */
+      if(tb.coll==='items'&&isEdit){
+        const q=document.getElementById('rf_qty');
+        if(q){
+          q.readOnly=true; q.style.opacity=.75; q.style.cursor='not-allowed';
+          const hint=document.createElement('div');
+          hint.style.cssText='font-size:11.5px;color:var(--muted);margin-top:4px';
+          hint.textContent=T('الرصيد بيتغيّر بالمستندات أو بـ«الجرد وتسوية المخزون» — مش من هنا',
+                             'Stock changes through documents or Stock adjustment - not here');
+          (q.parentElement||q).appendChild(hint);
+        }
+      }
       m.querySelector('#recSave').onclick=()=>saveRecordForm(tbId,isEdit?index:null);
       const it=document.getElementById('rf_item');
       if(it&&tb.calc)it.addEventListener('change',()=>{
@@ -454,6 +489,13 @@ function saveRecordForm(tbId,index){
   if(row.dt&&POSTING.indexOf(tb.coll)>=0&&typeof periodGuard==='function'){
     if(periodGuard(row.dt,T('حفظ سند','save a voucher')))return;
   }
+  /* إذن صرف أكبر من رصيد المخزن ميتسجلش — نفس حارس الفاتورة، مش نسخة تانية */
+  if(tb.coll==='invMoves'&&String(row.type||'')==='إذن صرف'&&typeof stockOutRefuse==='function'){
+    const prev=(db.invMoves||[]).find(x=>row.id&&x.id===row.id);
+    const already=(prev&&prev.item===row.item&&prev.wh===row.wh&&String(prev.type||'')==='إذن صرف')?Math.abs(+prev.qty||0):0;
+    const need=Math.abs(+row.qty||0)-already;
+    if(need>0&&!stockOutRefuse(row.item,row.wh,need))return;
+  }
   const vbad=validateRecordRow(tb,fs,row);
   if(vbad){
     fieldError(document.getElementById('rf_'+vbad.k), vbad.msg);
@@ -531,8 +573,17 @@ function saveRecordForm(tbId,index){
   }
   const chf=fs.find(f=>String(f.o||'').startsWith('channels'));
   if(chf&&!row[chf.k]){
-    toast(T('مفيش خزينة تتحرك عليها الحركة دي — اعمل خزينة أو بنك الأول','No cash or bank account for this movement - add one first'),
-      'bad',{label:T('الخزائن والبنوك','Cash & banks'),fn:()=>{try{go('acc','ch')}catch(e){}}});
+    /* الرسالة كانت بتقول «اعمل خزينة الأول» وفيه خزائن ظاهرة على شاشتها -
+       المشكلة إن الخانة نفسها فاضية. بنقول الخانة الناقصة والاختيارات
+       الموجودة، وبنوجّه لعمل خزينة بس لما مفيش ولا واحدة فعلاً. */
+    const boxes=(db.channels||[]).map(c=>String(c.name||'')).filter(Boolean);
+    const label=fLabel(chf);
+    const msg=boxes.length
+      ? T('اختار ','Choose ')+label+T(' - الخزائن والبنوك الموجودة: ',' - the boxes and banks you have: ')+boxes.slice(0,4).join('، ')+(boxes.length>4?' …':'')
+      : T('مفيش خزينة ولا بنك على النظام - اعمل واحد الأول','There is no cash box or bank yet - create one first');
+    const el=document.getElementById('rf_'+chf.k);
+    if(el&&typeof fieldError==='function')fieldError(el,msg);
+    toast(msg,'bad',boxes.length?null:{label:T('الخزائن والبنوك','Cash & banks'),fn:()=>{try{go('acc','ch')}catch(e){}}});
     return;
   }
   if((tb.id=='sr'||tb.id=='pr')&&!row.total){const i=db.items.find(x=>x.name==row.item);row.total=row.qty*(i?.price||0)}
@@ -617,6 +668,28 @@ function saveRecordForm(tbId,index){
        في اليد، ومايعملش قيد افتتاحي جديد. الكمية بتتغيّر بالمستندات أو
        بتسوية مخزون — مش بفورم تعديل بيعرض رقم قديم */
     if(tb.coll==='items'&&rec)row.qty=rec.qty;
+    /* تعديل تكلفة صنف عليه رصيد بيغيّر تقييم المخزون: القيود لازم تمشي معاه.
+       قبل كده التكلفة كانت بتتغير والتقييم يتغير وحساب المخزون يفضل زي ما هو
+       — فرق 24.00 في تجربة، ومفيش أي رسالة على الشاشة. بنرحّل قيد إعادة
+       تقييم بالفرق بتاريخ النهارده عشان الميزان يفضل متوازن والتقييم يساوي
+       حساب المخزون. */
+    if(tb.coll==='items'&&rec){
+      try{
+        const oldCost=+(typeof itemCost==='function'?itemCost(rec.name):(+rec.cost||0))||0;
+        const newCost=+row.cost||0;
+        const qty=+(rec.qty||0);
+        const diff=Math.round((qty*(newCost-oldCost))*100)/100;
+        if(Math.abs(diff)>0.004&&qty>0&&typeof postJE==='function'){
+          const invAcc=(typeof ACC!=='undefined'&&ACC.inv)?ACC.inv:'المخزون';
+          const varAcc=(typeof scAcc==='function')?scAcc():'فروق جرد المخزون';
+          const lines=diff>0
+            ?[{acc:invAcc,dr:diff,cr:0,desc:T('إعادة تقييم مخزون','Stock revaluation')},{acc:varAcc,dr:0,cr:diff,desc:T('فرق تكلفة','Cost difference')}]
+            :[{acc:invAcc,dr:0,cr:-diff,desc:T('إعادة تقييم مخزون','Stock revaluation')},{acc:varAcc,dr:-diff,cr:0,desc:T('فرق تكلفة','Cost difference')}];
+          postJE(today(),'REVAL-'+String(rec.code||rec.name||''),T('إعادة تقييم ','Revaluation ')+String(rec.name||'')+' - '+money2(oldCost)+' -> '+money2(newCost),lines);
+          toast(T('اترحّل قيد إعادة تقييم بالفرق: ','A revaluation entry was posted for the difference: ')+money2(Math.abs(diff)),'ok');
+        }
+      }catch(e){console.error('reval',e)}
+    }
     const changes=[];
     Object.keys(row).forEach(k=>{if(String(rec[k]??'')!==String(row[k]??''))changes.push({k,from:rec[k],to:row[k]})});
     Object.assign(rec,row);
@@ -664,6 +737,20 @@ function itemStockWhere(rec){
    honest alternative: archive it. */
 /* رصيد الخزينة من الدفاتر مش من خانة: أي رقم مكتوب في الخانة كان بيحرّك
    الخزينة من غير قيد، فالخزينة في الشاشة تختلف عن الأستاذ */
+/* رصيد حساب بالمطابقة التامة للاسم - مش بالبادئة. أي حساب اسمه بيحتوي اسم
+   حساب تاني كان بياخد جزء من رصيده، وأي إثبات مبني على كده بيوري رقم لكل
+   حساب ومابيثبتش حاجة. */
+function accBalExact(name){
+  const nm=String(name||''); if(!nm)return 0;
+  let n=0;
+  try{
+    const rows=(typeof ledgerFlat==='function')?ledgerFlat():[];
+    rows.forEach(function(l){ if(String(l.acc)===nm)n+=(+l.dr||0)-(+l.cr||0) });
+  }catch(e){}
+  const a=(db.coa||[]).find(function(x){return String(x.name)===nm});
+  if(a)n+=(+a.openBal||0);
+  return Math.round(n*100)/100;
+}
 function channelLedgerBal(name){
   try{
     /* الأستاذ بيرسم أسماء الحسابات على الحسابات الفرعية (accMap في depth.js)،
@@ -681,8 +768,10 @@ function channelLedgerBal(name){
     const rows=(typeof lfRows==='function')?lfRows():[];
     rows.forEach(l=>{ if(l.acc===name||l.acc===target)n+=(+l.dr||0)-(+l.cr||0) });
     if(Math.abs(n)>0.004)return Math.round(n*100)/100;
-    return Math.round((+(db.channels||[]).find(c=>c.name===name)?.balance||0)*100)/100;
-  }catch(e){ return Math.round((+(db.channels||[]).find(c=>c.name===name)?.balance||0)*100)/100 }
+    /* مفيش رجوع للخانة المتخزنة: الرقم اللي على الشاشة لازم ييجي من القيود،
+       والخانة المتخزنة هي اللي كانت بتفضل 100 بعد قيد عكسي صافي صفر. */
+    return 0;
+  }catch(e){ return 0 }
 }
 /* رصيد افتتاحي للخزينة: قيد حقيقي بتاريخه، مش كتابة في خانة */
 function channelOpening(name){
@@ -717,7 +806,7 @@ function channelOpeningSave(name){
     audit('create','channels',name,[{k:'opening',from:'',to:String(amt)}]);
     save();closeModal();render();
     toast(T('اترحّل الرصيد الافتتاحي ','Opening balance posted ')+money2(amt),'ok');
-  }catch(e){toast(String(e&&e.message||e),'bad')}
+  }catch(e){toast(errHuman(e),'bad')}
 }
 /* حركة حساب في الدفاتر: عدد السطور والمبلغ الصافي — بيُستخدم قبل أي حذف
    لسجل اسمه مستخدم كحساب، عشان الحذف مايشيلش حساب من التقارير وقيوده تفضل
@@ -824,6 +913,32 @@ function deleteBlocked(tb,rec){
       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
     return true;
   }
+  /* المخزن والفرع: مسحهم بيسيب حركة مخزون أو مستند أو موظف بيشاور على اسم
+     مش موجود. القاعدة واحدة: صاحب السجل يمشي، واللي بيملكه يمشي معاه أو
+     يتأرشف — ومش بنسمح بمستند بيشاور على مخزن مش موجود. */
+  if((tb.coll==='warehouses'||tb.coll==='branches')&&rec&&rec.name){
+    const nm=String(rec.name);
+    let used=0;
+    if(tb.coll==='warehouses'){
+      used+=(db.invMoves||[]).filter(m=>String(m.wh||'')===nm).length;
+      used+=(db.docs||[]).filter(d=>String(d.warehouse||d.wh||'')===nm).length;
+      used+=(db.items||[]).filter(i=>String(i.wh||'')===nm&&(Math.abs(+i.qty||0)>0.0001||(Array.isArray(i.whs)&&Object.keys(i.whs||{}).length))).length;
+    }else{
+      used+=(db.employees||[]).filter(e=>String(e.branch||'')===nm).length;
+      used+=(db.docs||[]).filter(d=>String(d.branch||'')===nm).length;
+      used+=(db.users||[]).filter(u=>String(u.branch||'')===nm).length;
+    }
+    if(used>0){
+      const what=tb.coll==='warehouses'?T('المخزن','The warehouse'):T('الفرع','The branch');
+      openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+        ${what} <b>${esc2(nm)}</b> ${T('مستخدم في','is used in')} <b>${used}</b> ${T('سجل','record(s)')}.<br>
+        ${T('لو اتحذف، الحركة والمستندات تفضل بتشاور على اسم مش موجود. اقفله بدل ما تحذفه.',
+            'Deleting it leaves movements and documents pointing at a name that no longer exists. Close it instead of deleting it.')}
+        </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:580,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+      return true;
+    }
+  }
   /* مورد/عميل/مركز تكلفة اسمه مستخدم في مستند أو قيد: الحذف بيسيب مستندات
      وقيد يومية بيشاوروا على اسم مش موجود — نفس مشكلة الصفوف الشبح */
   if(tb.coll==='customers'||tb.coll==='vendors'||tb.coll==='costCenters'){
@@ -840,14 +955,17 @@ function deleteBlocked(tb,rec){
            فمسودة أو مستند من غير قيد لسه بيشاور على الاسم */
         [db.docs||[],db.vouchers||[],db.collections||[],db.payments||[],
          db.expVouchers||[],db.revVouchers||[],db.transfers||[],db.cheques||[]].forEach(arr=>arr.forEach(d=>{
-          if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
+          if(!d)return;
           if(String(d.cc||'')===nm)used++;
         }));
       }else{
         const KEYS=['party','partner','customer','vendor','supplier','name'];
         const lists=[db.docs||[],db.vouchers||[],db.transfers||[],db.cheques||[],db.advances||[],db.expenseClaims||[]];
+        /* المستند الملغي بيفضل بيحمل اسم الطرف وبيتعرض في السجل — فمسح الطرف
+           بيخلّي سطر في الدفتر بيشاور على اسم مش موجود. الملغي بيتحسب هنا زي
+           الشغال، لأن القاعدة «مفيش مستند بيشاور على سجل اتمسح». */
         lists.forEach(arr=>arr.forEach(d=>{
-          if(!d||d.void||d.cancelled||d.status==='void'||d.status==='cancelled')return;
+          if(!d)return;
           if(KEYS.some(k=>String(d[k]||'')===nm))used++;
         }));
       }
@@ -1010,6 +1128,31 @@ function deleteRecord(tbId,index){
     `${T('هل تحذف','Delete')} <b>${esc2(rec.name||rec.title||rec.no||rec.code||rec.id||'#'+(index+1))}</b>؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
     ()=>{
       db[tb.coll].splice(index,1);
+      /* خزينة اتحذفت وحسابها فضل في الدليل: الحساب كان بيفضل معروض في كل
+         قايمة منسدلة ومفيش وراه حاجة. لو الحساب اتعمل للخزينة دي ومالوش
+         حركة ومحدش بيشاركه، بيتشال معاها. لو عليه حركة أو حد تاني بيستخدمه،
+         بيتأرشف: يطلع من القوايم وتاريخه يفضل في الدفاتر. */
+      if(tb.coll==='channels'){
+        try{
+          /* الاسم من السجل نفسه: channelAcc بيدوّر في db.channels، والسجل
+             اتشال من القايمة قبل السطر ده فكان بيرجع فاضي */
+          const accName=String(rec.acc||'').trim();
+          const acc=(db.coa||[]).find(a=>a.name===accName);
+          const moved=(db.journals||[]).some(j=>{
+            const ls=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
+            return (ls||[]).some(l=>String(l.acc)===accName&&(Math.abs(+l.dr||0)>0.004||Math.abs(+l.cr||0)>0.004));
+          });
+          const shared=(db.channels||[]).some(c=>c.name!==rec.name&&((typeof channelAcc==='function')?channelAcc(c.name):String(c.acc||''))===accName);
+          const base=['الخزينة','البنوك','النقدية','البنك'].indexOf(accName)>=0;
+          if(acc&&!base&&!moved&&!shared){
+            db.coa=db.coa.filter(a=>a!==acc);
+            toast(T('اتحذف معاه الحساب اللي كان متعمل له','Its account was removed with it'),'ok');
+          }else if(acc&&!base&&(moved||shared)){
+            acc.archived=true;
+            toast(T('الحساب عليه حركة — اتأرشف وطلع من القوايم وتاريخه فضل في الدفاتر','The account has movement - it was archived, removed from the pickers, and its history stays in the books'),'ok');
+          }
+        }catch(e){console.error('chanDel',e)}
+      }
       /* حذف فترة مقفولة لازم يرفع القفل — وإلا القفل يفضل على الدفتر للأبد */
       if(tb.coll==='periods'&&typeof recomputeLock==='function'){try{recomputeLock()}catch(e){}}
       audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''}]);
@@ -1047,6 +1190,9 @@ function exportCell(v){
   if(m)s=m[3]+'/'+m[2]+'/'+m[1];
   const k=s.toLowerCase();
   if(EXP_STATUS[k])s=EXP_STATUS[k];
+  /* كود بيبدأ بصفر (0012) Excel بيحوله رقم وياكل الصفر. بنكتبه ="0012"
+     عشان يفضل نص زي ما هو. أي رقم عادي مابيتأثرش. */
+  if(/^0\d+$/.test(s))return '="'+s+'"';
   return csvCell(s);
 }
 /* أي ملف بيتفتح في Excel لازم يقول مجموعه: بنجمع أي عمود (غير الأول) كله أرقام */
@@ -1092,10 +1238,11 @@ function repRange(tbId){
 }
 function repFilterSet(tbId,k,v){ repRange(tbId)[k]=v; render() }
 function repFilterClear(tbId){
-  const st=repRange(tbId); st.q=''; st.item=''; st.wh='';
-  let from='',to='';
-  try{const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():null; if(fy){from=fy.from||'';to=fy.to||''}}catch(e){}
-  st.from=from; st.to=to; render();
+  /* «مسح» معناه الشاشة ترجع زي ما فتحت أول مرة: كل الخانات فاضية والجدول كامل.
+     قبل كده كان بيسيب الفترة على السنة المالية، فالمستخدم يشوف خانة مليانة
+     وجدول مش كامل — نفس عيب «الخانات مليانة والبادج صفر». */
+  const st=repRange(tbId); st.q=''; st.item=''; st.wh=''; st.from=''; st.to='';
+  render();
 }
 function repFiltered(R,tbId){
   const st=repRange(tbId||view.t);
@@ -1156,7 +1303,7 @@ function repListTable(B,tb){
   ${pageHead(L(tb.title),T('تقرير مبني على بياناتك الحالية.','Report built from your current data.'),`
     ${(typeof reportActions==='function')?reportActions(tb.id):`<button class="btn sec" onclick="exportReport('${tb.id}')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printReport('${tb.id}')">${icon('print')} ${T('طباعة','Print')}</button>`}`,tb.icon)}
-  ${R.tie?`<div style="margin-bottom:8px">${tieBadge(R.tie.ok,R.tie.diff,R.tie.what)}</div>`:''}
+  ${(R.tie&&!repHasFilter(tb.id))?`<div style="margin-bottom:8px">${tieBadge(R.tie.ok,R.tie.diff,R.tie.what)}</div>`:''}
   ${tb.chart===false?'':repChartSvg(FR)}
   <div class="card tight" style="margin-bottom:10px"><div class="toolbar" style="padding:10px 12px">
     <div class="search"><span class="sic">⌕</span><input class="inp" value="${esc2(st.q||'')}" placeholder="${T('بحث في التقرير…','Search the report…')}" oninput="repFilterSet('${tb.id}','q',this.value)"></div>
@@ -1178,10 +1325,22 @@ function repListTable(B,tb){
   <div class="card tight"><div class="table-wrap" style="border:0">
     <table class="tbl" id="rpt_${tb.id}">
       <thead><tr>${R.cols.map((c,i)=>`<th style="${money1[i]?'text-align:end':''}">${esc2(c)}</th>`).join('')}</tr></thead>
-      <tbody>${R.rows.map((r,ri)=>`<tr>${r.map((x,i)=>`<td class="${money1[i]?'num':''}" style="${money1[i]?'text-align:end':''}">${esc2(x)}</td>`).join('')}</tr>`).join('')
-        ||`<tr><td colspan="${R.cols.length}">${emptyState(T('لا بيانات لعرضها','Nothing to show'))}</td></tr>`}</tbody>
+      <tbody>${FR.rows.map((r,ri)=>`<tr>${r.map((x,i)=>`<td class="${money1[i]?'num':''}" style="${money1[i]?'text-align:end':''}">${esc2(x)}</td>`).join('')}</tr>`).join('')
+        ||`<tr><td colspan="${R.cols.length}">${repEmptyCell(tb.id,R.rows.length)}</td></tr>`}</tbody>
     </table></div></div>`;
-  window.__rep={cols:R.cols,rows:R.rows};
+  window.__rep={cols:FR.cols,rows:FR.rows};
+}
+/* مفيش نتائج: بنقول إن ده بسبب الفلتر (مش «مفيش بيانات») وبندّي طريق رجوع.
+   الجدول الفاضي الساكت كان بيخلّي المستخدم يفتكر إن البيانات ضاعت. */
+function repHasFilter(tbId){
+  try{ const st=repRange(tbId); return !!(String(st.q||'').trim()||st.item||st.wh||st.from||st.to) }catch(e){ return false }
+}
+function repEmptyCell(tbId,total){
+  if(repHasFilter(tbId))
+    return `<div style="padding:10px 4px;line-height:1.9"><b>${T('مفيش نتائج للفلتر ده','No results for this filter')}</b>
+      <div class="cmuted" style="font-size:12px">${T('الجدول فيه ','The report has ')}${total}${T(' صف قبل الفلترة.',' rows before filtering.')}</div>
+      <button class="btn sec sm" type="button" style="margin-top:6px" onclick="repFilterClear('${esc2(tbId)}')">${T('امسح الفلتر','Clear the filter')}</button></div>`;
+  return emptyState(T('لا بيانات لعرضها','Nothing to show'));
 }
 function exportReport(tbId){
   const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
@@ -1197,29 +1356,44 @@ function printReport(tbId){
    أي شاشة مخصصة فيها جدول بتاخد بحث + تصدير + طباعة، والتصدير
    بيصدّر كل الصفوف المفلترة مش اللي على الشاشة. */
 function genericTableTools(B,tb){
-  if(!B||B.__tools)return; 
-  const tbl=B.querySelector('table');
-  if(!tbl||!tbl.tBodies||!tbl.tBodies[0])return;
-  const bodyRows=()=>[...tbl.tBodies[0].rows].filter(r=>r.cells.length>1);
-  if(!bodyRows().length)return;
+  if(!B||B.__tools)return;
+  /* كل جدول على الشاشة، مش أول جدول بس: شاشات كتير فيها جدولين أو تلاتة
+     (مركز مالي: أصول/التزامات، قائمة دخل: إيراد/مصروف/ملخص، تحليل مبيعات:
+     مناديب/أصناف، مطابقة: أكتر من جدول). قبل كده البحث كان بيشتغل على أول
+     جدول بس، فباقي الشاشة تفضل مليانة — نص الشاشة مفلتر ونصها لأ. */
+  /* كل جدول، حتى اللي مالوش tbody وجسمه كله سطر إجمالي في tfoot: الجدول ده
+     كان بيتخطى فسطر الإجمالي بتاعه يفضل ظاهر بعد الفلتر (شاشة مطابقة) */
+  const allTables=()=>[...B.querySelectorAll('table')].filter(t=>t.tHead||t.tBodies.length||t.tFoot);
+  const bodyRows=t=>[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1);
+  /* الشريط بيترسم مع الشاشة نفسها مش بعدها: شاشة بثلاث صفوف، أو شاشة جدولها
+     لسه بيتبني، كانت بتطلع من غير خانة بحث — والمستخدم يستنتج إن مفيش بحث.
+     الشريط بيظهر على أي شاشة فيها جدول مهما كان عدد الصفوف. */
+  let tables=allTables();
+  const totalRows=()=>tables.reduce((n,t)=>n+bodyRows(t).length,0);
   B.__tools=1;
   const id='gt_'+String(tb&&tb.id||'x');
+  /* البحث بيفضل مكتوب بعد أي إعادة رسم: قبل كده كانت خانة البحث بتتفضّى لوحدها
+     مع أول render، فالمستخدم يكتب ويلاقي الشاشة رجعت لعرض الكل */
+  window.__gtQ=window.__gtQ||{};
+  const qKey=String(tb&&tb.id||'x');
+  const savedQ=window.__gtQ[qKey]||'';
   const bar=document.createElement('div');
   bar.className='card tight';
   bar.style.margin='0 0 10px';
   bar.innerHTML=`<div class="toolbar" style="padding:10px 12px">
-    <div class="search"><span class="sic">⌕</span><input class="inp" id="${id}" placeholder="${T('بحث في الشاشة…','Search this screen…')}"></div>
+    <div class="search"><span class="sic">⌕</span><input class="inp" id="${id}" value="${esc2(savedQ)}" placeholder="${T('بحث في الشاشة…','Search this screen…')}"></div>
+    <button class="btn sec" id="${id}_clr" type="button">${T('مسح البحث','Clear')}</button>
     <button class="btn sec" onclick="gtExport('${id}',this)">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="gtPrint(this)">🖨️ ${T('طباعة','Print')}</button>
-    <span class="badge" id="${id}_c">${bodyRows().length}</span>
+    <span class="badge" id="${id}_c">${totalRows()}</span>
   </div>`;
   /* رسم بياني بسيط من أعمدة الجدول نفسه — بس للشاشة اللي بتعلن إنه مفيد (tb.chart===true).
-     الشاشات اللي جدولها هو القايمة نفسها (شيكات، أرصدة، مستخدمين…) مابترسمش: المخطط
-     بيعيد نفس الصفوف كأعمدة فمش بيضيف معلومة وبياخد نص الشاشة. */
+     الشاشات اللي جدولها هو القايمة نفسها (شيكات، أرصدة، مستخدمين…) مابترسمش. */
+  const tbl=tables[0];
   try{
     if(!(tb&&tb.chart===true))throw 0;
     const head=[...tbl.tHead.rows[0].cells].map(c=>c.innerText.trim());
-    const data=bodyRows().slice(0,60).map(r=>{
+    const data=bodyRows(tbl).slice(0,60).map(r=>{
       const cells=[...r.cells].map(c=>c.innerText.trim());
       let val='',ci=-1;
       for(let i=cells.length-1;i>=1;i--){ if(/[\d]/.test(cells[i])){val=cells[i];ci=i;break} }
@@ -1231,39 +1405,341 @@ function genericTableTools(B,tb){
         if(el){(tbl.closest('.card')||tbl.parentElement).parentElement.insertBefore(el,(tbl.closest('.card')||tbl.parentElement));}}
     }
   }catch(e){}
-  const host=tbl.closest('.card')||tbl.parentElement;
+  /* مكان الشريط ثابت: فوق أول جدول. لو الجدول لسه مبنى، بيتحط تحت عنوان
+     الصفحة فورًا — الشريط مش مستني الجدول */
+  const anchorTbl=allTables()[0]||null;
+  const host=anchorTbl?(anchorTbl.closest('.card')||anchorTbl.parentElement):null;
   if(host&&host.parentElement)host.parentElement.insertBefore(bar,host);
-  else B.insertBefore(bar,B.firstChild);
+  else{
+    const ph=B.querySelector('.page-head')||B.querySelector('.strip')||B.firstElementChild;
+    if(ph&&ph.parentElement)ph.parentElement.insertBefore(bar,ph.nextSibling||null);
+    else B.insertBefore(bar,B.firstChild);
+  }
   const inp=bar.querySelector('#'+id);
-  inp.oninput=()=>{
+  /* الفلتر لازم يغيّر **كل** رقم على الشاشة، مش صفوف الجدول بس.
+     الأرقام اللي بتتحسب في الرسم (كروت، رسوم) مش مربوطة بالجدول، فكانت بتفضل
+     بقيم الدفتر كله جنب جدول مفلتر — رقمين مختلفين على شاشة واحدة. القاعدة:
+     سطر الإجمالي جوه الجدول بيتحسب من الصفوف المعروضة ومكتوب عليه كده، وأي
+     رقم بره الجدول بيتقال صريح إنه للدفتر كله. */
+  const banner=()=>{
+    let el=document.getElementById(id+'_fb');
+    const host=tbl.closest('.card')||tbl.parentElement;
+    if(!el&&host&&host.parentElement){
+      el=document.createElement('div'); el.id=id+'_fb';
+      el.style.cssText='margin:0 0 8px;padding:8px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);font-size:12px;font-weight:700;line-height:1.7';
+      el.textContent=T('الفلتر شغال على صفوف الجداول اللي تحت، وسطر الإجمالي جوه كل جدول بقى مجموع الصفوف المعروضة. أي رقم أو رسم فوق الجداول معمول على الدفتر كله مش على الفلتر.',
+        'The filter applies to the rows below, and each table totals line now sums the rows shown. Any figure or chart above the tables is for the whole book, not for the filter.');
+      host.parentElement.insertBefore(el,host);
+    }
+    return el;
+  };
+  const numCell=t=>{
+    let x=String(t||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/ج\.م|EGP|SAR|USD|ر\.س|د\.إ/g,'').replace(/[\s,]/g,'');
+    return /^-?\d+(\.\d+)?$/.test(x)?Number(x):null;
+  };
+  /* جدول واحد: يخفي الصفوف اللي مش مطابقة، ويحسب سطر الإجمالي من المعروض */
+  const paintTable=(t,q)=>{
+    const rows=bodyRows(t);
+    let n=0;
+    /* النص اللي بيتدوّر فيه لازم يشمل قيم خانات الإدخال: جدول الترقيم
+       (sys/snum) كل نصه جوه inputs، فـinnerText لوحده كان بيرجع فاضي والبحث
+       يفضل 12 صف مهما كتبت - صندوق بحث شكله شغال وهو مش بيدوّر. */
+    const hay=r=>{
+      let t=r.innerText||'';
+      const f=r.querySelectorAll('input,select,textarea');
+      for(const e of f){ t+=' '+(e.value||'')+' '+(e.tagName==='SELECT'&&e.selectedOptions&&e.selectedOptions[0]?e.selectedOptions[0].text:'') }
+      return t.toLowerCase();
+    };
+    rows.forEach(r=>{
+      const hit=!q||hay(r).includes(q);
+      r.style.display=hit?'':'none'; if(hit)n++;
+    });
+    if(t.tFoot&&t.tFoot.rows.length){
+      /* أي سطر إجمالي زيادة في tfoot بيتشال وقت الفلترة: سطر إجمالي قديم
+         جنب صفوف مفلترة هو الرقم الغلط اللي المستخدم مش بيثق فيه */
+      [...t.tFoot.rows].forEach((r,ix)=>{ if(ix>0) r.style.display=q?'none':'' });
+      const fr=t.tFoot.rows[0];
+      if(t.__footHTML===undefined)t.__footHTML=fr.innerHTML;
+      if(!q){ if(fr.innerHTML!==t.__footHTML)fr.innerHTML=t.__footHTML }
+      else{
+        const vis=rows.filter(r=>r.style.display!=='none');
+        const head=t.tHead&&t.tHead.rows[0]?[...t.tHead.rows[0].cells].map(c=>c.innerText.trim()):[];
+        let cols=1; vis.forEach(r=>{cols=Math.max(cols,r.cells.length)});
+        const sums=[];
+        for(let i=1;i<cols;i++){
+          let total=0,ok=vis.length>0;
+          for(const r of vis){
+            const v=numCell(r.cells[i]?r.cells[i].innerText:'');
+            if(v===null){ok=false;break}
+            total+=v;
+          }
+          if(ok&&Math.abs(total)>0.0001)sums.push({i,total,label:head[i]||''});
+        }
+        fr.innerHTML=`<td colspan="${cols}"><span class="badge">${T('إجمالي الصفوف المعروضة','Totals of the rows shown')} (${vis.length})</span>`
+          +sums.map(x=>`<span style="margin-inline-start:10px">${esc2(x.label)}: <b>${money0(x.total)}</b></span>`).join('')+'</td>';
+      }
+    }
+    /* «مفيش نتائج» جوه كل جدول، مش على الشاشة كلها: شاشة فيها جدولين واحد
+       مفلتر لوحده لازم تقول إن الجدول ده مفيش فيه نتايج */
+    let nr=t.__nr;
+    if(q&&n===0){
+      if(!nr||!nr.isConnected){
+        const cols=Math.max(1,(t.tHead&&t.tHead.rows[0]?t.tHead.rows[0].cells.length:1));
+        nr=document.createElement('tr');
+        nr.innerHTML='<td colspan="'+cols+'"><div style="padding:10px 4px;line-height:1.9"><b>'+T('مفيش نتائج للبحث ده','No results for this search')+'</b>'
+          +'<div class="cmuted" style="font-size:12px">'+T('الجدول ده فيه ','This table has ')+rows.length+T(' صف قبل البحث.',' rows before the search.')+'</div>'
+          +'<button class="btn sec sm" type="button" style="margin-top:6px" onclick="document.getElementById(\''+id+'_clr\').click()">'+T('امسح البحث','Clear the search')+'</button></div></td>';
+        (t.tBodies[0]||t).appendChild(nr);
+      }
+      t.__nr=nr;
+    }else if(nr&&nr.isConnected){ nr.remove() }
+    return n;
+  };
+  const paint=()=>{
     const q=inp.value.trim().toLowerCase();
     let n=0;
-    bodyRows().forEach(r=>{
-      const hit=!q||r.innerText.toLowerCase().includes(q);
-      r.style.display=hit?'':'none';
-      if(hit)n++;
-    });
+    /* الجداول بتتقرا من جديد في كل بحث: الشاشات اللي بتبني جدولها بعد الرسم
+       بتتفلتر برضه من غير أي تأخير أو محاولة تانية */
+    tables=allTables();
+    tables.forEach(t=>{ try{ n+=paintTable(t,q) }catch(e){} });
     const c=document.getElementById(id+'_c'); if(c)c.textContent=n;
+    const b=banner(); if(b)b.style.display=q?'':'none';
   };
-  B.__gtTable=tbl; B.__gtInput=inp;
+  inp.oninput=()=>{ window.__gtQ[qKey]=inp.value; paint() };
+  const clr=bar.querySelector('#'+id+'_clr');
+  if(clr)clr.onclick=()=>{ inp.value=''; window.__gtQ[qKey]=''; paint() };
+  B.__gtTable=tbl; B.__gtTables=tables; B.__gtInput=inp; window.__gtHost=B;
+  if(savedQ)paint();
+}
+/* ---------- «مفيش نتائج» على مستوى الشاشة ----------
+   شاشات كتير بتفلتر صفوفها بنفسها (بتبحث وتشيل الصفوف) وبتسيب الجدول فاضي
+   من غير أي كلمة — المستخدم بيشوف جدول فاضي ويفتكر إن البيانات ضاعت. بدل ما
+   نصلّح كل شاشة لوحدها، مراقب واحد بيشتغل بعد أي كتابة في خانة بحث أو أي
+   ضغطة على فلتر، وبيحط سطر «مفيش» في أي جدول اتقفل على صفر صف. */
+/* ---------- ترتيب بالنقر على عنوان العمود ----------
+   الجداول اللي بترسم نفسها (قيود اليومية، ميزان المراجعة، سجل التغييرات،
+   حركة الصنف، أرصدة المخزون) مكانتوش بتترتب خالص، والعمود شكله زرار ومابيعملش
+   حاجة. الدالة دي بتخلي العنوان يترتب فعلاً: تصاعدي/تنازلي، وأعمدة الأزرار
+   (آخر عمود فاضي) مش بتاخد مؤشر ولا بتترتب. */
+function sortClean(v){
+  return String(v==null?'':v)
+    .replace(/[\u0660-\u0669]/g,d=>String(d.charCodeAt(0)-0x0660))
+    .replace(/[\u06f0-\u06f9]/g,d=>String(d.charCodeAt(0)-0x06f0))
+    .replace(/[\u200e\u200f\u061c\u202a-\u202e]/g,'')
+    .replace(/\u066c/g,'')
+    .replace(/\u066b/g,'.')
+    .replace(/\u00a0/g,' ')
+    .trim();
+}
+function sortNum(txt){
+  let s=sortClean(txt);
+  if(!s)return null;
+  if(/^[\u2014\u2013\-\u2212]$/.test(s))return null;   /* الشرقية معناها «فاضي» */
+  let neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}
+  /* رقم حقيقي = الأرقام في الأول، وأي كلام بعده (ج.م / مدين / %) مسموح؛
+     لكن لو فيه حروف قبل الرقم يبقى ده كود (PL-3002) مش رقم، ومايتحولش لسالب غلط */
+  const m=s.match(/^(-?\d[\d,]*(?:\.\d+)?)/);
+  if(!m)return null;
+  const head=s.slice(0,s.search(/\d/));
+  if(/[A-Za-z\u0621-\u064a]/.test(head))return null;
+  if(/\d/.test(s.slice(m[1].length)))return null;   /* 1101-01 كود مش رقم */
+  let core=m[1].replace(/,/g,'');
+  if(neg)core='-'+core.replace(/-/g,'');
+  const n=Number(core);
+  return isFinite(n)?n:null;
+}
+function sortDate(txt){
+  const s=sortClean(txt);
+  const t=(h,mi)=>((+h||0)*60+(+mi||0));
+  let m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[^\d]*(\d{1,2}):(\d{2}))?(?:[^\d]*(\u0645|\u0635))?/);
+  if(m)return Date.UTC(+m[1],+m[2]-1,+m[3])+t(m[4],m[5])*60000;
+  m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(?:[^\d]*(\d{1,2}):(\d{2}))?(?:[^\d]*(\u0645|\u0635))?/);
+  if(m){let y=+m[3];if(y<100)y+=2000;let hh=+m[4]||0;if(m[6]==='\u0645'&&hh<12)hh+=12;if(m[6]==='\u0635'&&hh===12)hh=0;
+    return Date.UTC(y,+m[2]-1,+m[1])+(hh*60+(+m[5]||0))*60000}
+  return null;
+}
+function makeSortable(root){
+  const host=root||document.getElementById('main')||document.body;
+  if(!host)return 0;
+  let n=0;
+  [...host.querySelectorAll('table')].forEach(function(t){
+    if(t.__sortable)return;
+    if(!t.tHead||!t.tHead.rows.length)return;
+    const body=t.tBodies&&t.tBodies[0];
+    if(!body)return;
+    const liveRows=function(){return [...body.rows].filter(function(r){
+      return r.cells.length>1&&!r.classList.contains('nores-row')&&!r.classList.contains('totals-row');
+    })};
+    const sample=liveRows();
+    if(sample.length<2)return;
+    const bodyCols=sample[0].cells.length;
+    let hr=null;
+    for(let i=t.tHead.rows.length-1;i>=0;i--){
+      const r=t.tHead.rows[i]; let c=0;
+      [...r.cells].forEach(function(x){c+=(x.colSpan||1)});
+      if(c===bodyCols){hr=r;break}
+    }
+    if(!hr)hr=t.tHead.rows[t.tHead.rows.length-1];
+    t.__sortable=1;
+    let col=0;
+    [...hr.cells].forEach(function(th){
+      const start=col;
+      col+=(th.colSpan||1);
+      const i=start;
+      const label=(th.textContent||'').trim();
+      if(!label)return;
+      if(th.querySelector('input,select,button'))return;
+      if((th.colSpan||1)>1)return;
+      th.style.cursor='pointer';
+      th.title=T('دوس للترتيب','Click to sort');
+      th.setAttribute('role','button');
+      th.onclick=function(){
+        const dir=(th.getAttribute('data-dir')==='asc')?'desc':'asc';
+        [...hr.cells].forEach(function(c){
+          c.removeAttribute('data-dir'); c.removeAttribute('aria-sort');
+          c.textContent=(c.textContent||'').replace(/[▲▼]\s*$/,'').trim();
+        });
+        th.setAttribute('data-dir',dir);
+        th.setAttribute('aria-sort',dir==='asc'?'ascending':'descending');
+        th.textContent=label+' '+(dir==='asc'?'▲':'▼');
+        const all=liveRows();
+        const raw=function(r){const c=r.cells[i];return c?sortClean(c.innerText||c.textContent||''):''};
+        const asDate=all.map(function(r){return sortDate(raw(r))});
+        const asNum=all.map(function(r){return sortNum(raw(r))});
+        const allDate=asDate.every(function(v){return v!==null});
+        const allNum=asNum.every(function(v){return v!==null});
+        const key=function(r,ix){
+          if(allDate)return asDate[ix];
+          if(allNum)return asNum[ix];
+          return raw(r).toLowerCase();
+        };
+        const blank=function(r){return raw(r)===''};
+        const idx=new Map(); all.forEach(function(r,k){idx.set(r,k)});
+        const cmp=function(a,b){
+          const ba=blank(a),bb=blank(b);
+          if(ba&&bb)return 0;
+          if(ba)return 1;
+          if(bb)return -1;
+          const A=key(a,idx.get(a)),B=key(b,idx.get(b));
+          let c;
+          if(allDate||allNum)c=A-B;
+          else c=String(A).localeCompare(String(B),'ar',{numeric:true,sensitivity:'base'});
+          return dir==='asc'?c:-c;
+        };
+        all.sort(cmp);
+        all.forEach(function(r){body.appendChild(r)});
+        if(t.__nrRow&&t.__nrRow.isConnected)body.appendChild(t.__nrRow);
+        n++;
+      };
+    });
+  });
+  return n;
+}
+/* جداول بترسم نفسها بعد الرسم الأساسي (زي شاشة عملاء النظام) بتفوت من غير
+   ترتيب لو نادينا الدالة مرة واحدة. مراقب واحد بيعيد النداء بعد أي تغيير في
+   الشاشة، والدالة نفسها بتتخطى الجداول اللي اتعملها ترتيب (t.__sortable). */
+if(!window.__sortWatch){
+  window.__sortWatch=1;
+  let sw=null;
+  const swKick=()=>{clearTimeout(sw);sw=setTimeout(()=>{try{makeSortable(document.getElementById('main')||document.body)}catch(e){}},260)};
+  const swBoot=()=>{
+    if(document.body&&!window.__sortObs){try{window.__sortObs=new MutationObserver(swKick);window.__sortObs.observe(document.body,{childList:true,subtree:true})}catch(e){}}
+    swKick();
+  };
+  if(document.body)swBoot(); else document.addEventListener('DOMContentLoaded',swBoot);
+  setTimeout(swBoot,1500);
+}
+function screenNoResults(){
+  const M=document.getElementById('main')||document.body;
+  if(!M)return;
+  [...M.querySelectorAll('table')].forEach(t=>{
+    if(!t.tBodies||!t.tBodies[0])return;
+    const body=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1&&!r.classList.contains('nores-row'));
+    if(!body.length)return;
+    if(t.__nrRow&&!t.__nrRow.isConnected)t.__nrRow=null;
+    const vis=body.filter(r=>r.style.display!=='none'&&r.offsetParent!==null);
+    if(vis.length===0){
+      if(t.__nrRow||/مفيش/.test(t.innerText||''))return;
+      const cols=Math.max(1,(t.tHead&&t.tHead.rows[0]?t.tHead.rows[0].cells.length:1));
+      const tr=document.createElement('tr');
+      tr.className='nores-row';
+      tr.innerHTML='<td colspan="'+cols+'"><div style="padding:10px 4px;line-height:1.9"><b>'
+        +T('مفيش نتائج مطابقة','No matching results')+'</b>'
+        +'<div class="cmuted" style="font-size:12px">'+T('الجدول ده فيه ','This table has ')+body.length+T(' صف قبل البحث.',' rows before the search.')+'</div>'
+        +'<button class="btn sec sm" type="button" style="margin-top:6px" onclick="clearScreenSearch(this)">'+T('امسح البحث','Clear the search')+'</button></div></td>';
+      t.tBodies[0].appendChild(tr); t.__nrRow=tr;
+    }else if(t.__nrRow){ t.__nrRow.remove(); t.__nrRow=null }
+  });
+}
+function clearScreenSearch(el){
+  const M=document.getElementById('main')||document.body;
+  let n=0;
+  [...M.querySelectorAll('input')].forEach(i=>{
+    if(i.offsetParent===null)return;
+    if(!/بحث|ابحث/.test(i.placeholder||''))return;
+    if(!i.value)return;
+    i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); n++;
+  });
+  setTimeout(()=>{try{screenNoResults()}catch(e){}},180);
+}
+if(!window.__noResWatch){
+  window.__noResWatch=1;
+  const kick=()=>setTimeout(()=>{try{screenNoResults()}catch(e){}},150);
+  document.addEventListener('input',e=>{
+    const t=e.target;
+    if(t&&t.tagName==='INPUT'&&/بحث|ابحث/.test(t.placeholder||''))kick();
+  },true);
+  document.addEventListener('click',e=>{
+    const t=e.target;
+    if(t&&t.closest&&(t.closest('.chipset .chip')||t.closest('.toolbar')||t.closest('.search')))kick();
+  },true);
 }
 function gtRows(tblId){
   const inp=document.getElementById(tblId);
-  const B=inp&&inp.closest('#body');
-  const tbl=B&&B.__gtTable;
-  if(!tbl)return null;
+  if(!inp)return null;
+  const B=inp.closest('#body')||inp.closest('main')||window.__gtHost;
+  const ts=(B&&B.__gtTables)||(B&&B.__gtTable?[B.__gtTable]:[]);
+  if(!ts.length)return null;
   const q=(inp.value||'').trim().toLowerCase();
-  return [...tbl.tBodies[0].rows].filter(r=>r.cells.length>1)
-    .filter(r=>!q||r.innerText.toLowerCase().includes(q));
+  const out=[];
+  ts.forEach(t=>[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1)
+    .filter(r=>r.style.display!=='none')
+    .filter(r=>!q||r.innerText.toLowerCase().includes(q))
+    .forEach(r=>out.push(r)));
+  return out;
 }
 function gtExport(tblId){
-  const rows=gtRows(tblId); if(!rows||!rows.length){toast(T('مفيش صفوف','No rows'),'bad');return}
-  const head=[...rows[0].closest('table').tHead.rows[0].cells].map(c=>c.innerText.trim());
-  const data=rows.map(r=>[...r.cells].map(c=>c.innerText.trim()));
-  if(typeof exportCSV==='function')exportCSV('screen-'+today(),head,data);
+  const inp=document.getElementById(tblId); if(!inp)return;
+  const B=inp.closest('#body')||inp.closest('main')||window.__gtHost;
+  const ts=(B&&B.__gtTables)||[];
+  if(!ts.length){toast(T('مفيش صفوف','No rows'),'bad');return}
+  /* التصدير بيصدّر **المعروض** من كل جدول على الشاشة، وكل جدول بعنوان أعمدته،
+     عشان الملف يبقى نفس اللي المستخدم شايفه مش الدفتر كله */
+  let cols=0; const rows=[];
+  ts.forEach((t,ix)=>{
+    const head=t.tHead&&t.tHead.rows[0]?[...t.tHead.rows[0].cells].map(c=>c.innerText.trim()):[];
+    const vis=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1&&r.style.display!=='none');
+    if(!vis.length)return;
+    if(rows.length)rows.push([]);
+    rows.push(head.map(h=>String(h)));
+    vis.forEach(r=>rows.push([...r.cells].map(c=>c.innerText.trim())));
+    cols=Math.max(cols,head.length);
+  });
+  if(!rows.length){toast(T('مفيش صفوف','No rows'),'bad');return}
+  if(typeof exportCSV==='function')exportCSV('screen-'+today(),new Array(cols).fill(''),rows);
 }
 function gtPrint(btn){
-  const B=btn.closest('#body'); const tbl=B&&B.__gtTable; if(!tbl)return;
-  printHtml(document.querySelector('.page-head h1')?document.querySelector('.page-head h1').innerText.trim():T('شاشة','Screen'),
-    `<table><tr>${[...tbl.tHead.rows[0].cells].map(c=>`<th>${esc2(c.innerText.trim())}</th>`).join('')}</tr>${[...tbl.tBodies[0].rows].filter(r=>r.style.display!=='none'&&r.cells.length>1).map(r=>`<tr>${[...r.cells].map(c=>`<td>${esc2(c.innerText.trim())}</td>`).join('')}</tr>`).join('')}</table>`);
+  const B=btn.closest('#body')||btn.closest('main')||window.__gtHost;
+  const ts=(B&&B.__gtTables)||[]; if(!ts.length)return;
+  const title=document.querySelector('.page-head h1')?document.querySelector('.page-head h1').innerText.trim():T('شاشة','Screen');
+  const html=ts.map(t=>{
+    const head=t.tHead&&t.tHead.rows[0]?[...t.tHead.rows[0].cells].map(c=>esc2(c.innerText.trim())):[];
+    const body=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1&&r.style.display!=='none');
+    if(!head.length&&!body.length)return '';
+    return `<table style="margin-bottom:14px">${head.length?`<tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`:''}`
+      +body.map(r=>`<tr>${[...r.cells].map(c=>`<td>${esc2(c.innerText.trim())}</td>`).join('')}</tr>`).join('')+'</table>';
+  }).join('');
+  printHtml(title,html);
 }

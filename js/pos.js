@@ -82,6 +82,14 @@ function posCheckout(){
   if(!s){toast(T('افتح جلسة كاشير الأول','Open a cash session first'),'warn');return}
   if(typeof guardWrite==='function'&&!guardWrite('create'))return;
   const cfg=posCfg();
+  /* بيع بالبطاقة من غير حساب بطاقة كان بينزل في الخزينة النقدية في صمت —
+     رقم واحد بيغطي حركتين. بنوقف البيعة ونقول للحارس يظبط الحساب. */
+  if(POS.pay==='بطاقة'&&!String(cfg.bank||'').trim()){
+    toast(T('البيع بالبطاقة مش هيتسجل: مفيش «حساب البطاقة» متظبط في إعدادات الكاشير، ومش هنحطه في درج النقدي. ظبط الحساب الأول.',
+            'Card sale blocked: no "Card account" is set in the till settings, and it will not be put in the cash drawer instead. Set the account first.'),'bad',
+          {label:T('افتح إعدادات الكاشير','Open the till settings'),fn:()=>{try{go('pos','poscfg')}catch(e){try{render()}catch(_){}}}});
+    return;
+  }
   const partner=POS.cust||posWalkIn();
   if(!(db.customers||[]).some(c=>c.name===partner)){
     db.customers.push({name:partner,phone:'',email:'',addr:'',taxNo:'',limit:0,rep:'',acc:'العملاء'});
@@ -163,6 +171,7 @@ function posTillView(B){
     <p>${T('اضغط الصنف يضاف للفاتورة، وحصّل. كل بيعة تخرج من المخزون وتُرحّل قيدها في نفس اللحظة.','Tap a product to add it to the ticket, then take the money. Every sale moves stock and posts its entry at once.')}</p>
   </div><div class="ph-a">
     ${s?`<span class="badge ok dot">${T('جلسة مفتوحة','Session open')} · ${esc2(s.id)}</span>
+        <span class="badge" title="${T('العهدة + النقدي المحصّل','Float + cash taken')}">${T('المتوقع في الدرج','Expected in the drawer')}: ${money2((+s.float||0)+(+s.cash||0))}</span>
         <button class="btn sec" onclick="posCloseAsk('${esc2(s.id)}')">${T('تقفيل الجلسة','Close session')}</button>`
       :`<span class="badge warn dot">${T('لا جلسة مفتوحة','No open session')}</span>
         <button class="btn" onclick="posOpenAsk()">${icon('plus')} ${T('فتح جلسة','Open session')}</button>`}
@@ -207,7 +216,11 @@ function posTillView(B){
         <input class="inp" list="posCusts" value="${esc2(POS.cust)}" placeholder="${T('عميل نقدي','Cash customer')}" onchange="POS.cust=this.value">
         <datalist id="posCusts">${(db.customers||[]).map(c=>`<option>${esc2(c.name)}</option>`).join('')}</datalist></div>
       <div style="display:flex;gap:6px;margin-bottom:10px">
-        ${['نقدي','بطاقة'].map(p=>`<button class="chip ${POS.pay===p?'on':''}" style="flex:1" onclick="POS.pay='${p}';render()">${p==='نقدي'?T('نقدي','Cash'):T('بطاقة','Card')}</button>`).join('')}
+        ${['نقدي','بطاقة'].map(p=>{
+          const dest=p==='نقدي'?String(cfg.chan||''):String(cfg.bank||'');
+          return `<button class="chip ${POS.pay===p?'on':''}" style="flex:1;flex-direction:column;gap:1px;line-height:1.35" onclick="POS.pay='${p}';render()">
+            <span>${p==='نقدي'?T('نقدي','Cash'):T('بطاقة','Card')}</span>
+            <small style="font-size:10.5px;font-weight:700;opacity:.85;${dest?'':'color:var(--bad)'}">${dest?esc2(dest):T('مش متظبط','not set')}</small></button>`}).join('')}
       </div>
       <div class="pos-pay" style="border-top:1px solid rgba(255,255,255,.1);padding-top:10px">
         <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${T('قبل الضريبة','Before tax')}</span><span class="mono">${money2(t.net)}</span></div>

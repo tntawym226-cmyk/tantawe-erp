@@ -244,7 +244,7 @@ function ownerName(){
 /* doImport: استرجاع نسخة على دفتره هو، بعد مودال معاينة وتأكيد صريح — زي snapRestore
    بالظبط. النسخة المصدّرة مفيهاش passHash (بالتصميم)، فبدون السطر ده كل استيراد
    على دفتر حقيقي بيترفض والعميل مش قادر يرجّع نسخته. */
-const SYS_WRITERS=['localSignIn','logout','boot','resetAll','snapRestore','doImport','cloudApply','cloudPush',
+const SYS_WRITERS=['localSignIn','logout','accSignOut','boot','resetAll','snapRestore','doImport','cloudApply','cloudPush',
   'enforceSingleSession','migrateDocs','migratePasswords','reconcileSettlements','relinkJournalRefs',
   'ensureDefaultChannel','linkOrphanAccounts','accAfterSave','applyRemoteBook','loadBook'];
 function sysCaller(){
@@ -540,7 +540,7 @@ const MODS=[
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
  {id:'kart',title:'كارت الصنف',icon:'box2',custom:(B)=>{ if(typeof kartView==='function')kartView(B) }},
  {id:'igbal',title:'أرصدة المجموعات',icon:'box2',custom:(B)=>{ if(typeof igView==='function')igView(B) }},
- {id:'bal',title:'أرصدة المخزون',icon:'📊',filters:['item','wh'],rep:()=>({cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:db.items.map(i=>[i.code,i.name,i.wh||'-',i.qty,money(typeof itemCost==='function'?itemCost(i.name):(i.cost||0)),money((+i.qty||0)*(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0))),i.qty<=(+i.min||+S().lowStock)?'⚠ تحت حد الطلب':'متوفر'])})},
+ {id:'bal',title:'أرصدة المخزون',icon:'📊',filters:['item','wh'],rep:()=>{const out=[];(db.items||[]).forEach(i=>{const cost=typeof itemCost==='function'?itemCost(i.name):(+i.cost||0);const parts=(typeof whStock==='function'?whStock(i.name):[]);const rows=parts.length?parts:[{wh:i.wh||'-',qty:+i.qty||0}];rows.forEach(p=>out.push([i.code,i.name,p.wh,p.qty,money(cost),money((+p.qty||0)*cost),(+p.qty||0)<0?'⛔ رصيد سالب':(((+i.min||0)>0&&(+p.qty||0)<=(+i.min||0))?'⚠ تحت حد الطلب':'متوفر')]))});return {cols:['الكود','الصنف','المخزن','الرصيد','سعر التكلفة','القيمة','الحالة'],rows:out}}},
  {id:'val',title:'تقييم المخزون',icon:'scale',filters:['item','wh'],rep:()=>{
    const cost=i=>(typeof itemCost==='function'?itemCost(i.name):(+i.cost||0));
    const rows=(db.items||[]).map(i=>{
@@ -585,11 +585,23 @@ const MODS=[
 {id:'rep',name:'التقارير',icon:'📑',color:'#475569',sub:'كشوف الحسابات وتقارير الأداء',tabs:[
  {id:'r1',title:'كشف حساب عميل',icon:'👥',rep:()=>findTab('cs').rep()},
  {id:'r2',title:'كشف حساب مورد',icon:'🏭',rep:()=>findTab('vs').rep()},
- {id:'r3',title:'أرصدة الخزائن والبنوك',icon:'🏦',rep:()=>({cols:['الاسم','النوع','الرصيد'],rows:db.channels.map(x=>[x.name,x.type,money(x.balance)])})},
+ /* رصيد الخزينة من القيود مش من خانة متخزنة: الخانة كانت بتفضل 100 بعد
+    قيد عكسي صافي صفر، والشاشة اللي الكاشير بيبص عليها تقرا رقم مش في الدفاتر.
+    ولما أكتر من خزينة بتشترك في نفس الحساب بنقولها صريح — الرقم ساعتها
+    رصيد الحساب مش رصيد الصندوق لوحده. */
+ {id:'r3',title:'أرصدة الخزائن والبنوك',icon:'🏦',rep:()=>{
+   const accOf=n=>{try{return accMap(n)}catch(e){return n}};
+   const cnt={};db.channels.forEach(c=>{const a=accOf(c.name);cnt[a]=(cnt[a]||0)+1});
+   return {cols:['الاسم','النوع','الحساب','رصيد الحساب من الدفاتر','ملاحظة'],
+     rows:db.channels.map(x=>{const a=accOf(x.name);
+       return [x.name,x.type,a,money(typeof channelLedgerBal==='function'?channelLedgerBal(x.name):0),
+         cnt[a]>1?('حساب مشترك بين '+cnt[a]+' خزائن'):'']})};
+ }},
+
  {id:'r4',title:'تقييم المخزون',icon:'📦',rep:()=>findTab('bal').rep()},
  {id:'r5',title:'المبيعات والمشتريات',icon:'📊',rep:()=>{const p=lfPnl('','');return{cols:['البند','المبلغ'],rows:[['إجمالي المبيعات',money(p.totalRevenue)],['إجمالي المشتريات',money(lfPurchasesPosted('',''))],['تكلفة المبيعات',money(p.totalCost)],['إجمالي الربح',money(p.gross)]]}}},
  {id:'r6',title:'الأرباح وتكلفة الرواتب والمصاريف',icon:'💹',rep:()=>findTab('is').rep()},
- {id:'r7',title:'الأصناف تحت حد الطلب',icon:'⚠️',filters:['item','wh'],rep:()=>({cols:['الصنف','الرصيد','حد الطلب'],rows:db.items.filter(i=>i.qty<=(+i.min||+S().lowStock)).map(i=>[i.name,i.qty,i.min||S().lowStock])})},
+ {id:'r7',title:'الأصناف تحت حد الطلب',icon:'⚠️',filters:['item','wh'],rep:()=>({cols:['الصنف','الرصيد','حد الطلب'],rows:db.items.filter(i=>(+i.min||0)>0&&(+i.qty||0)<=(+i.min||0)).map(i=>[i.name,i.qty,+i.min||0])})},
 ]},
 {id:'sys',name:'الإعدادات',icon:'⚙️',color:'#0f172a',sub:'تحكم في كل جزء من النظام',tabs:[]}];
 
@@ -715,7 +727,7 @@ function refItems(ref){
     if(a=='items')sub=`رصيد: ${x.qty||0} | بيع: ${x.price||0} | تكلفة: ${x.cost||0}`;
     else if(a=='customers')sub=x.phone||x.taxNo||'عميل';
     else if(a=='vendors')sub=x.phone||x.taxNo||'مورد';
-    else if(a=='channels')sub=`${x.type||''} · رصيد: ${money(x.balance)}`;
+    else if(a=='channels')sub=`${x.type||''} · رصيد: ${money(typeof channelLedgerBal==='function'?channelLedgerBal(x.name):0)}`;
     else if(a=='employees')sub=x.job||x.dept||'موظف';
     else if(a=='fixedAssets')sub=`كود: ${x.code||'-'} · صافي: ${money((+x.val||0)-(+x.accDep||0))}`;
     else if(a=='expenseTypes')sub=`مرتبط بحساب: ${x.acc||'عام'}`;
@@ -934,7 +946,7 @@ function settleDoc(side,r){
           save(); render();
           toast(T('اتسجل السند ','Voucher recorded ')+(row.id||'')+' — '+money2(extra)+T(' دفعة مقدمة',' as an advance'),'ok');
         }
-      }catch(e){ toast(String(e&&e.message||e),'bad') }
+      }catch(e){ toast(errHuman(e),'bad') }
     });
     return false;
   }
@@ -1049,7 +1061,12 @@ const H={
  payments:r=>settleDoc('purchase',r),
  transfers:r=>{chan(r.from,-r.amt);chan(r.to,r.amt);jr('تحويل مالي',r.to,r.from,r.amt,r.id||r.no,r.dt)},
  invMoves:r=>stock(r.item,r.type=='إذن صرف'?-r.qty:r.qty),
- adjustments:r=>{const i=db.items.find(x=>x.name==r.item);if(i)i.qty=r.qty},
+ adjustments:r=>{const i=db.items.find(x=>x.name==r.item);if(i){const q=+r.qty||0;
+   if(q<0){toast(T('تسوية المخزون مينفعش تكون أقل من صفر','A stock adjustment cannot be below zero'),'bad');return}
+   const w=(r.wh||i.wh||''); const d=q-(+i.qty||0);
+   if(d<0&&typeof stockOutRefuse==='function'&&!stockOutRefuse(i.name,w,Math.abs(d)))return;
+   if(d!==0&&typeof stockPostMove==='function')stockPostMove({dt:r.dt||today(),type:'تسوية يدوية',item:i.name,wh:w,qty:Math.abs(d),dir:d>0?1:-1,ref:r.id||'',unitCost:+i.cost||0});
+   i.qty=q}},
  fixedAssets:r=>{
    const life=+r.lifeYears||0;
    if(life>0&&!r.rate)r.rate=+(((100/life)).toFixed(2));
@@ -1264,6 +1281,8 @@ function boot(){
  try{if(typeof applyModuleOrder==='function')applyModuleOrder()}catch(e){}
  applyTabDiet();
  try{relinkJournalRefs()}catch(e){}
+ /* الأرصدة الافتتاحية تبقى قيد مرحّل: الميزان والأستاذ بيتجمّعوا من القيود بس */
+ try{ if(typeof ensureOpeningEntry==='function'&&ensureOpeningEntry())save() }catch(e){}
  ensureDefaultChannel();
  linkOrphanAccounts();
  /* كلمات السر القديمة المكتوبة نص بتتحول هاش أول ما الجهاز يفتح */
@@ -1338,8 +1357,13 @@ function boot(){
        /* one screen only: if the landing is showing, the auth screen stays hidden
           (it used to be left visible and empty, so a click looked like it did nothing) */
        /* جلسة محلية شغالة = مفيش شاشة دخول، حتى لو مفيش جلسة سحابية */
-       showAuth=!showOb&&!db.session&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK)||AUTH.open);
+       /* AUTH.open معناه المستخدم داس «تسجيل الدخول» بنفسه — لازم الشاشة تفتح
+          حتى لو فيه جلسة محلية شغالة. قبل كده الزرار ده كان بيتبلع: الجلسة
+          المحلية كانت بتمنع شاشة الدخول، فالضغطة ماتعملش أي حاجة. */
+       showAuth=!showOb&&AUTH.view!='newpass'&&(((cloudReady()&&!sessGet())&&!localOK&&!db.session)||AUTH.open);
  let needAuth=showAuth;
+ /* الدفتر المقفول بيفتح على شاشة الدخول مهما كان على الجهاز */
+ if(db.lock&&!db.session)needAuth=true;
  if(!showOb&&!db.session&&deviceHasAccount)needAuth=true;
  AUTH.needsSignIn=!db.session&&deviceHasAccount;
  const ob=document.querySelector('#onboard'),au=document.querySelector('#auth');
@@ -1419,6 +1443,7 @@ function boot(){
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
  render();licPaint();cloudSyncOnBoot();
+ try{pwdGate()}catch(e){}
  try{defPwdBanner()}catch(e){}
 }
 /* بانر أحمر ثابت: كلمة سر افتراضية معروفة = أي حد يدخل. مش بنجبر التغيير،
@@ -1441,6 +1466,68 @@ async function defPwdBanner(){
       '<button class="btn sm" onclick="go(\'cmp\',\'us\')">'+T('غيّرها','Change it')+'</button>';
     document.body.appendChild(d);
   }catch(e){}
+}
+/* ---------- بوّابة أول دخول: كلمة سر افتراضية = مفيش حماية ----------
+   الكتاب الجديد بيتعمل بحساب admin بكلمة 1234، والباب بيفتح على طول، وشريط
+   أحمر بيقول «غيّرها». الشريط مش حماية: أي حد قري الكود بيدخل قبل ما حد
+   يغيّرها. هنا أول دخول بحساب كلمة سره من القايمة الافتراضية بيقف على شاشة
+   تغيير مالهاش مخرج غير الحفظ، والكتاب مابيتفتحش قبلها. */
+const DEF_PWDS=['1234','0000','1111','1234 ','admin','password','12345678','123456','qwerty123'];
+async function pwdIsDefault(u){
+  if(!u)return false;
+  for(const p of DEF_PWDS){
+    if(u.passHash){ try{ if(await pwdHash(p,u.salt)===u.passHash)return true }catch(e){} }
+    else if(u.password!=null&&String(u.password)===p)return true;
+  }
+  return false;
+}
+async function pwdGate(){
+  if(typeof DEMO!=='undefined'&&DEMO)return false;
+  /* كتاب جاي من السحابة: الجلسة هي اللي أثبتت مين صاحبه، والكلمة المحلية
+     بتاعة الكتاب ده اتعملت على الجهاز التاني. الطلب هنا كان بيخلي العميل
+     يخترع كلمة سر جديدة لكتاب عنده كلمة سر بالفعل، على جهاز لسه مثبت
+     هويته فيه — وده مطلبش حد ولا بيحمي حاجة. البوابة بتشتغل على كتاب
+     اتعمل هنا بكلمة سر افتراضية، مش على كتاب اترجع من الحساب. */
+  try{ if(db&&db.license&&db.license.fromCloud)return false }catch(e){}
+  try{
+    const name=(db&&db.session)||'';
+    if(!name)return false;
+    const u=(db.users||[]).find(x=>x&&x.username===name);
+    if(!u)return false;
+    if(!(await pwdIsDefault(u)))return false;
+    pwdGateShow(u);
+    return true;
+  }catch(e){ return false }
+}
+function pwdGateShow(u){
+  if(document.getElementById('pwdGate'))return;
+  const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+    <b>${T('الكتاب ده لسه بكلمة سر افتراضية، وأي حد يعرفها يقدر يفتحه.','This book still uses a default password that anyone knows.')}</b>
+    <div style="margin-top:6px">${T('عيّن كلمة سر جديدة قبل ما تبدأ الشغل — الكتاب مش هيتفتح قبل كده.','Set a new password before you start. The book does not open until you do.')}</div>
+    <div class="field" style="margin-top:10px"><label>${T('كلمة السر الجديدة','New password')}</label><input id="pg1" class="inp" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>${T('تأكيدها','Confirm it')}</label><input id="pg2" class="inp" type="password" autocomplete="new-password"></div>
+    <div id="pgErr" class="ob-err" style="display:none"></div>
+    <div class="cmuted" style="margin-top:6px">${T('8 حروف على الأقل، ومتكونش أرقام بس.','At least 8 characters, and not digits only.')}</div>
+  </div>`;
+  const m=openModal(body,{title:T('غيّر كلمة السر','Change the password'),width:520,
+    footer:`<button class="btn" onclick="pwdGateSave()">${T('احفظ وافتح الكتاب','Save and open the book')}</button>`});
+  /* مفيش إغلاق: لا ✕ ولا ضغطة بره ولا Esc — الشاشة دي بتتحل بالحفظ بس */
+  try{ const x=m.querySelector('.x'); if(x)x.remove(); m.onclick=null; }catch(e){}
+  try{ m.id='pwdGate' }catch(e){}
+}
+async function pwdGateSave(){
+  const a=((document.getElementById('pg1')||{}).value||'');
+  const b=((document.getElementById('pg2')||{}).value||'');
+  const err=m=>{const e=document.getElementById('pgErr'); if(e){e.style.display='';e.textContent=m}};
+  if(a.length<8||!/[^\d]/.test(a))return err(T('كلمة السر 8 حروف على الأقل، ومش أرقام بس.','At least 8 characters, and not digits only.'));
+  if(a!==b)return err(T('كلمتا السر مش متطابقتين.','The two passwords do not match.'));
+  const u=(db.users||[]).find(x=>x&&x.username===db.session);
+  if(!u)return;
+  await pwdSet(u,a);
+  try{save()}catch(e){}
+  const g=document.getElementById('pwdGate'); if(g){g.classList.remove('hidden');g.innerHTML='';g.classList.add('hidden')}
+  try{ const bar=document.getElementById('defPwdBar'); if(bar)bar.remove() }catch(e){}
+  toast(T('اتغيرت، والكتاب اتفتح','Changed, the book is open'),'ok');
 }
 function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
 /* جذر مشكلة «١٥ تاب بلا المزيد»: الرسم القديم ده كان بيشتغل وقت تحميل الصفحة
@@ -1703,17 +1790,64 @@ function delCur(idx){if(confirm('حذف هذه العملة؟')){db.currencies.s
 
 function coaView(B){
   const kids=p=>db.coa.filter(a=>a.parent==p);
+  /* الشجرة بتفتح مقفولة: كل مستوى بيتفتح لما المستخدم يطلبه. شجرة من ٤٠
+     حساب مفتوحة كلها في مرة واحدة مش شجرة، دي قايمة. */
+  const open=window.__coaOpen||(window.__coaOpen={});
   const node=(a,l)=>{
     const t=accTotals(a),bal=t.dr-t.cr;
-    return`<div class="nd" style="padding-right:${10+l*26}px">${kids(a.code).length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(typeof accLabel==='function'?accLabel(a):a.name)} <button class="link-btn" style="opacity:.6" onclick="accSetEn('${esc(a.code)}')" title="${T('الاسم بالإنجليزية','English name')}">EN</button> <em>${esc(a.type)} · مدين: ${money(t.dr)} · دائن: ${money(t.cr)} · صافي: ${money(bal)}</em>${kids(a.code).length?'':`<button style="background:none;border:0" onclick="delCoa('${esc(a.code)}')">🗑️</button>`}</div>`+kids(a.code).map(k=>node(k,l+1)).join('');
+    const ch=kids(a.code);
+    const isOpen=!!open[a.code];
+    const arrow=ch.length
+      ?`<button class="link-btn" style="width:20px" onclick="coaToggle('${esc(a.code)}')" title="${isOpen?T('اقفل','Collapse'):T('افتح','Expand')}">${isOpen?'▾':'▸'}</button>`
+      :`<span style="display:inline-block;width:20px"></span>`;
+    const balTxt=`${T('مدين','Dr')}: ${money(t.dr)} · ${T('دائن','Cr')}: ${money(t.cr)} · ${T('صافي','Net')}: ${money(bal)}`;
+    return `<div class="nd" style="padding-right:${10+l*26}px">${arrow}${ch.length?'📂':'📄'} <b>${esc(a.code)}</b> ${esc(typeof accLabel==='function'?accLabel(a):a.name)}
+      <button class="link-btn" style="opacity:.6" onclick="accSetEn('${esc(a.code)}')" title="${T('الاسم بالإنجليزية','English name')}">EN</button>
+      <button class="link-btn" title="${T('أضف حساب فرعي تحت الحساب ده','Add a child account under this one')}" onclick="coaAddChild('${esc(a.code)}')">＋</button>
+      <button class="link-btn" title="${T('أضف حساب شقيق جنبه','Add a sibling account next to this one')}" onclick="coaAddSibling('${esc(a.code)}')">＋↔</button>
+      <button class="link-btn" title="${T('حذف الحساب','Delete the account')}" onclick="delCoa('${esc(a.code)}')">🗑️</button>
+      <em>${esc(a.type)} · ${balTxt}</em></div>`
+      +(isOpen?ch.map(k=>node(k,l+1)).join(''):'');
   };
   const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent));
+  const parents=db.coa.filter(a=>kids(a.code).length).length;
   B.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
     <h3 style="margin:0">🌳 ${T('شجرة الحسابات','Chart of accounts')}</h3>
+    <span class="badge">${db.coa.length}</span>
     <span class="sp" style="flex:1"></span>
+    <button class="btn sec" onclick="coaExpandAll(true)">${T('افتح الكل','Expand all')}</button>
+    <button class="btn sec" onclick="coaExpandAll(false)">${T('اقفل الكل','Collapse all')}</button>
     <button class="btn sec" onclick="repairPreview()">🔍 ${T('فحص الحسابات المخترعة','Check invented accounts')}</button>
     <button class="btn" onclick="coaAdd()">＋ ${T('إضافة حساب','Add an account')}</button>
-  </div><div class="card tree"><h3>${T('الحسابات (مربوطة بالقيود وميزان المراجعة)','Accounts (linked to entries and the trial balance)')}</h3>${roots.map(a=>node(a,0)).join('')}</div>`;
+  </div><div class="card tree"><h3>${T('الحسابات (مربوطة بالقيود وميزان المراجعة)','Accounts (linked to entries and the trial balance)')}</h3>
+    <div class="cmuted" style="font-size:12px;margin-bottom:6px">${parents} ${T('حساب رئيسي - دوس ▸ عشان تفتح فرعه','parent account(s) - press the arrow to open one')}</div>
+    ${roots.map(a=>node(a,0)).join('')}</div>`;
+}
+function coaToggle(code){
+  const o=window.__coaOpen||(window.__coaOpen={});
+  o[code]=!o[code]; render();
+}
+function coaExpandAll(on){
+  const o=window.__coaOpen||(window.__coaOpen={});
+  (db.coa||[]).forEach(function(a){
+    const has=(db.coa||[]).some(function(x){return String(x.parent||'')===String(a.code)});
+    if(has)o[a.code]=!!on;
+  });
+  render();
+}
+/* إضافة من جوه الشجرة: الحساب الأب بيتحدد مقدمًا، والباقي على نفس قواعد
+   الإضافة العامة (كود واسم مش متكررين) */
+function coaAddChild(code){
+  const a=(db.coa||[]).find(x=>String(x.code)===String(code));
+  if(!a)return;
+  window.__coaPrefill={parent:String(a.code),type:a.type};
+  coaAdd();
+}
+function coaAddSibling(code){
+  const a=(db.coa||[]).find(x=>String(x.code)===String(code));
+  if(!a)return;
+  window.__coaPrefill={parent:String(a.parent||''),type:a.type};
+  coaAdd();
 }
 /* إضافة حساب: كانت فورم جوّه الصفحة وزرارها مبيعملش حاجة عند ناس كتير —
    بقيت مودال بنفس الحقول ورسالة واضحة لكل رفض، والقواعد زي ما هي:
@@ -1731,7 +1865,14 @@ function coaAdd(){
       <div class="field"><label>${T('الرصيد الافتتاحي','Opening balance')}</label><input id="ca_bal" type="number" step="any" class="inp" value="0"></div>
     </div>`,{title:T('إضافة حساب','Add an account'),width:620,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
-            <button class="btn" onclick="coaAddSave()">${T('أضف الحساب','Add the account')}</button>`});
+            <button class="btn" onclick="coaAddSave()">${T('أضف الحساب','Add the account')}</button>`,
+    after:()=>{
+      const pf=window.__coaPrefill; window.__coaPrefill=null;
+      if(!pf)return;
+      const par=document.getElementById('ca_par'), ty=document.getElementById('ca_type');
+      if(par&&pf.parent!=null)par.value=String(pf.parent);
+      if(ty&&pf.type)ty.value=pf.type;
+    }});
   const par=document.getElementById('ca_par');
   if(par)par.onchange=()=>{const p=(db.coa||[]).find(x=>String(x.code)===String(par.value));const ty=document.getElementById('ca_type');if(p&&ty)ty.value=p.type};
 }
@@ -2014,16 +2155,30 @@ function accHasMoves(a){
 }
 function delCoa(code){
   const a=(db.coa||[]).find(x=>x.code==code); if(!a)return;
-  if((db.coa||[]).some(x=>String(x.parent||'')===String(code))){
-    toast(T('الحساب عليه حسابات فرعية — احذفها أو انقلها الأول.','This account has sub-accounts. Delete or move them first.'),'bad');
+  const kids=(db.coa||[]).filter(x=>String(x.parent||'')===String(code));
+  if(kids.length){
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      ${T('الحساب','The account')} <b>${esc2(a.code)} ${esc2(a.name)}</b> ${T('عليه','has')} <b>${kids.length}</b> ${T('حساب فرعي.','sub-account(s).')}<br>
+      ${T('لو اتحذف، فروعه تفضل معلّقة على كود مش موجود. احذف الفروع الأول أو انقلها لحساب تاني.','Deleting it would leave its children pointing at a code that no longer exists. Delete or move the children first.')}
+      </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:560,
+      footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
     return;
   }
   if(accHasMoves(a)){
-    toast(T('الحساب عليه حركة — مقدرش أحذفه. سيب الحساب، أو صفّره بقيد تسوية.','This account has movements, so it cannot be deleted. Keep it, or clear it with an adjusting entry.'),'bad');
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      ${T('الحساب','The account')} <b>${esc2(a.code)} ${esc2(a.name)}</b> ${T('عليه حركة في الدفاتر.','has movements in the ledger.')}<br>
+      ${T('لو اتحذف، قيوده تفضل من غير حساب يظهر بيه في الميزان. سيب الحساب، أو صفّره بقيد تسوية، أو اقفله.','Deleting it leaves its entries with no account to show them in the balance sheet. Keep it, clear it with an adjusting entry, or close it.')}
+      </div>`,{title:T('مينفعش يتحذف','Cannot be deleted'),width:560,
+      footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
     return;
   }
-  if(!confirm(T('حذف الحساب؟','Delete the account?')))return;
-  db.coa=db.coa.filter(x=>x.code!=code);save();render();
+  /* حوار التطبيق مش confirm المتصفح: الحوار الأصلي بيقفل الصفحة وبيمنع أي
+     اختبار آلي، ومابيعرضش تفاصيل الحساب */
+  confirmDialog(T('حذف الحساب','Delete the account'),
+    `${T('هيتحذف الحساب','The account')} <b>${esc2(a.code)} ${esc2(a.name)}</b> ${T('ومفيش عليه حركة ولا فروع.','and it has no movement and no children.')}`,
+    ()=>{ db.coa=db.coa.filter(x=>x.code!=code); save(); render();
+      toast(T('اتحذف الحساب','Account deleted'),'ok'); },
+    T('حذف','Delete'),'danger');
 }
 
 /* ---------- التقارير الديناميكية ---------- */
@@ -2054,6 +2209,16 @@ function importBk(el){
     const su=(typeof sessGet==='function')?sessGet():null;
     const sessMail=String((su&&su.user&&su.user.email)||'').trim().toLowerCase();
     const otherAccount=!!(sessMail&&mail&&mail.toLowerCase()!==sessMail);
+    /* نسخة فيها رصيد سالب مابتدخلش الدفاتر: الدفتر المستورد بيتحاسب عليه
+       بعد كده في كل تقرير، وأول جرد بعده بيرمي الفرق على مخزن واحد */
+    const negFile=(typeof negStockIn==='function')?negStockIn(data):[];
+    if(negFile.length){
+      const list=negFile.slice(0,6).map(x=>x.item+' · '+x.wh+' · '+x.qty).join(' | ')+(negFile.length>6?' …':'');
+      toast(T('مرفوض: النسخة دي فيها '+negFile.length+' رصيد مخزون سالب: '+list+'. ظبّطهم في البرنامج اللي طلّع النسخة وصدّرها تاني — مش هنستورد دفتر فيه مخزون سالب.',
+              'Rejected: this copy has '+negFile.length+' negative stock balance(s): '+list+'. Fix them in the app that produced it and export again - a copy with negative stock will not be imported.'),'bad');
+      el.value='';
+      return;
+    }
     if(otherAccount){
       toast(T('الملف ده بتاع حساب تاني (','This file belongs to another account (')+mail+'). '+T('سجّل دخول بالحساب صاحبه الأول.','Sign in with the account that owns it first.'),'bad');
       el.value='';
@@ -2063,11 +2228,36 @@ function importBk(el){
       `<div style="line-height:1.9">${T('الشركة','Company')}: <b>${esc2(name)}</b><br>
        ${T('المستندات','Documents')}: <b>${docs}</b> · ${T('القيود','Entries')}: <b>${jr}</b> · ${T('العملاء','Customers')}: <b>${cust}</b>
        ${when?`<br>${T('تاريخ النسخة','Backup date')}: <b>${esc2(when)}</b>`:''}
+       ${(function(){const neg=(typeof negStockIn==='function')?negStockIn(data):[];
+         if(!neg.length)return '';
+         return `<div class="ai-warn" style="margin-top:10px;border-color:var(--bad)">
+           ⚠ ${T('النسخة دي فيها ','This copy has ')}<b>${neg.length}</b> ${T('رصيد مخزون سالب','negative stock balance(s)')}:
+           ${esc2(neg.slice(0,6).map(x=>x.item+' · '+x.wh+' · '+x.qty).join(' | '))}${neg.length>6?' …':''}
+           <br>${T('الاستيراد مش هيصلّحهم. بعد الاستيراد ظبّطهم بـ«الجرد وتسوية المخزون».','Importing will not fix them. After importing, correct them with Stock count & adjustment.')}</div>`})()}
        <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}</div></div>`,
       ()=>doImport(data), T('استيراد','Import'), 'danger');
   }).catch(()=>toast(T('مقدرتش أقرا الملف','Could not read the file'),'bad'));
 }
+/* أرصدة سالبة جوّه نسخة احتياطية: بنحسبها من ملف النسخة قبل ما نستورد،
+   عشان نقول للمستخدم قبل ما يستبدل دفتره — مش نكتشفها بعدين في تقرير */
+function negStockIn(data){
+  const items=(data.items||[]), moves=(data.invMoves||[]);
+  const out=[];
+  items.forEach(it=>{
+    const total=+it.qty||0;
+    const mine=moves.filter(m=>m.item===it.name&&m.wh);
+    const map={};
+    mine.forEach(m=>{const w=m.wh;const dir=(+m.dir<0)?-1:((m.dir)?1:(/صرف|صادر/.test(m.type||'')?-1:1));map[w]=(map[w]||0)+dir*Math.abs(+m.qty||0)});
+    if(!mine.length){ if(total<0)out.push({item:it.name,wh:it.wh||'-',qty:total}); return }
+    const sum=Object.keys(map).reduce((s,w)=>s+map[w],0);
+    const rest=Math.round((total-sum)*100)/100;
+    if(Math.abs(rest)>0.001){const w=it.wh||'-';map[w]=(map[w]||0)+rest}
+    Object.keys(map).forEach(w=>{ if(map[w]<-0.001)out.push({item:it.name,wh:w,qty:Math.round(map[w]*100)/100}) });
+  });
+  return out;
+}
 function doImport(data){
+  const negIn=(typeof negStockIn==='function')?negStockIn(data):[];
   const prev=db;
   const wanted=(data.docs||[]).length;
   db={...seed(),...data};
@@ -2090,7 +2280,13 @@ function doImport(data){
   try{ delete db.__bookReplace }catch(e){}
   /* التأكيد من التخزين نفسه: لو save() رفضت (دفتر حساب تاني) مفيش حاجة اتكتبت */
   let stored=null; try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
-  const landed=stored?((stored.docs||[]).length===wanted):false;
+  /* في وضع التجربة مفيش حفظ على الديسك (بالتصميم)، فالتحقق من التخزين كان
+     بيرفض كل استرجاع ويخلي مسار الاسترجاع غير قابل للاختبار خالص.
+     في التجربة بنتحقق من الدفتر اللي في الذاكرة — نفس الكود بيمشي، والفرق
+     الوحيد إن النسخة مش بتفضل بعد إعادة تحميل الصفحة. */
+  const landed=(typeof DEMO!=='undefined'&&DEMO)
+    ? ((db.docs||[]).length===wanted)
+    : (stored?((stored.docs||[]).length===wanted):false);
   if(!landed){
     db=prev;
     const su=(typeof sessGet==='function')?sessGet():null;
@@ -2108,7 +2304,13 @@ function doImport(data){
     return false;
   }
   boot();
-  toast(T('تم الاستيراد: ','Imported: ')+wanted+' '+T('مستند','documents'),'ok');
+  /* الرسالة بتقول اللي رجع فعلًا: نسخة فيها صنف وقيود ومفيش مستندات كانت
+     بتقول «تم الاستيراد: ٠ مستند» — اللي استرجع نسخته يفتكر إنها فشلت. */
+  const back=[['docs',T('مستند','documents')],['items',T('صنف','items')],['customers',T('عميل','customers')],
+              ['vendors',T('مورد','suppliers')],['journals',T('قيد','entries')],['invMoves',T('حركة مخزون','stock moves')]]
+    .map(([k,lab])=>{const n=(db[k]||[]).length;return n?n+' '+lab:''}).filter(Boolean).join(' · ');
+  toast(T('تم استرجاع النسخة','The backup was restored')+(back?' — '+back:'')
+    +((typeof DEMO!=='undefined'&&DEMO)?T(' (وضع التجربة - النسخة دي في الجلسة دي بس، اتعمل حساب باش تفضل)',' (demo mode - this copy lasts for this session only; create an account to keep it)'):''),'ok');
   try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
   /* النسخة المصدرة مفيهاش كلمات سر (عن قصد)، فاللي بيستورد لازم يعيّنها */
   const noPw=(db.users||[]).filter(u=>!u.passHash).length;
@@ -2148,7 +2350,8 @@ function docPrintHtml(tb,row){
   return plainDocHtml(tb.title+(row.id?' رقم '+row.id:''),docBody(tb,row));
 }
 function printDoc(tb,row,chainCall){
-  printHtml(tb.title+(row.id?' رقم '+row.id:''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
+  /* رقم المستند المطبوع بياخده من رقمه المعروض، مش من معرّفه الداخلي */
+  printHtml(tb.title+((row.no||row.code||row.ref)?' '+String(row.no||row.code||row.ref):''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
 }
 function printRow(id,i){const tb=findTab(id);printDoc(tb,db[tb.coll][i])}
 function printList(id){const tb=findTab(id),pf=tb.fields.concat(cfAllFields(tb.coll));printHtml(tb.title,`<table><tr>${pf.map(f=>`<th>${L(f.l)}</th>`).join('')}</tr>${db[tb.coll].map(r=>`<tr>${pf.map(f=>`<td>${f.custom?cfCell(f,r[f.k]):esc(r[f.k])}</td>`).join('')}</tr>`).join('')}</table>`)}
@@ -2254,7 +2457,7 @@ function cfAdminView(B){
       cfAdd({coll:cur,label:nm,type:$('#cf_type').value,options:$('#cf_opts').value,showInForm:$('#cf_form').checked,showInList:$('#cf_list').checked});
       log('إضافة حقل مخصص في '+((ents.find(x=>x.coll==cur)||{}).label||cur)+': '+nm);
       render();
-    }catch(err){alert(err.message)}
+    }catch(err){alert(errHuman(err))}
   };
 }
 function cfRename(coll,id){const f=cfReg().find(x=>x.coll==coll&&x.id==id);if(!f)return;const v=prompt('اسم الحقل الجديد:',f.label);if(v&&v.trim()&&v.trim()!=f.label){f.label=v.trim();save();log('تعديل اسم حقل مخصص إلى '+f.label);render()}}
@@ -2325,9 +2528,9 @@ function aiDiag(){
       cols:['السجل','التفاصيل'],rows:hits.slice(0,6).map(i=>[i.name||i.id||i.item||'—',i.phone||i.cust||i.job||'—']),
       more:Math.max(0,hits.length-6),acts:[{t:'فتح الشاشة لإكمال البيانات',f:()=>go(r.open[0],r.open[1])}]});
   });
-  const negCh=db.channels.filter(c=>(+c.balance||0)<0);
+  const negCh=db.channels.filter(c=>((typeof channelLedgerBal==='function'?channelLedgerBal(c.name):0)<0));
   if(negCh.length)out.push({key:'negch',icon:'🏦',sev:'bad',title:'خزائن أو بنوك برصيد سالب',n:negCh.length,
-    cols:['الخزينة / البنك','الرصيد'],rows:negCh.map(c=>[c.name,aiFmtNum(c.balance)]),more:0,
+    cols:['الخزينة / البنك','الرصيد'],rows:negCh.map(c=>[c.name,aiFmtNum(typeof channelLedgerBal==='function'?channelLedgerBal(c.name):0)]),more:0,
     acts:[{t:'فتح شاشة الخزائن',f:()=>go('acc','ch')}]});
   const over=db.customers.map(c=>{const a=(typeof lfPartyOpen==='function')?lfPartyOpen(c.name,'sales'):sum(db.salesInvoices.filter(i=>i.cust==c.name&&i.pay=='آجل'),'total')-sum(db.collections.filter(i=>i.cust==c.name),'amt')-sum(db.creditNotes.filter(i=>i.cust==c.name),'amt');return{c,bal:a}}).filter(x=>x.c.limit>0&&x.bal>x.c.limit);
   if(over.length)out.push({key:'credit',icon:'💳',sev:'warn',title:'عملاء تجاوزوا حد الائتمان',n:over.length,
@@ -2663,7 +2866,7 @@ function aiUndo(){
     try{localStorage.removeItem(AI_UNDO_STORE)}catch(e){}
     aiSay('↩️ رجعت الحالة قبل: '+esc(u.label),'ok');
     aiChatPush('model','↩️ تراجع عن: '+u.label);
-  }catch(e){aiSay('تعذر التراجع: '+esc(e.message||e),'err')}
+  }catch(e){aiSay(errHuman(e,T('تعذر التراجع — جرّب تاني','Could not undo - try again')),'err')}
 }
 /* ---------- المحادثة المحفوظة ---------- */
 function aiChatPush(role,text){
@@ -2694,7 +2897,7 @@ function aiPropose(title,note,changes,apply){
 }
 function aiApply(id){
   const p=AI.props[id];if(!p){aiSay('انتهت صلاحية هذا المقترح.','err');return}
-  try{aiMutate(p.title,p.apply)}catch(e){aiSay('تعذر التنفيذ: '+esc(e.message||e),'err');return}
+  try{aiMutate(p.title,p.apply)}catch(e){aiSay(errHuman(e,T('تعذر التنفيذ — جرّب تاني','Could not run it - try again')),'err');return}
   delete AI.props[id];
   const el=document.getElementById('prop_'+id);
   if(el){el.className='ai-msg ok';el.innerHTML='✅ تم التنفيذ: '+esc(p.title)+'<div class="ai-lim">'+new Date().toLocaleString('ar-EG')+' — مسجّل في سجل التغييرات</div><div class="ai-actions"><button class="ai-btn" onclick="aiUndo()">↩️ تراجع</button></div>'}
@@ -2725,7 +2928,7 @@ function aiRunDiag(quiet){
 function aiAct(i,j){
   const d=AI.diag&&AI.diag[i];if(!d)return;
   const a=(d.acts||[])[j];if(!a)return;
-  try{a.f()}catch(e){aiSay('تعذر: '+esc(e.message||e),'err')}
+  try{a.f()}catch(e){aiSay(errHuman(e),'err')}
 }
 /* ---------- الشرائح السريعة ---------- */
 const AI_CHIPS=[
@@ -2739,7 +2942,7 @@ const AI_CHIPS=[
  {t:'⚙️ الإعدادات',f:()=>aiSettings()}
 ];
 function aiChipsRender(){$('#aiChips').innerHTML=AI_CHIPS.map((c,i)=>'<button class="ai-chip" onclick="aiChip('+i+')">'+c.t+'</button>').join('')}
-function aiChip(i){try{AI_CHIPS[i].f()}catch(e){aiSay('تعذر: '+esc(e.message||e),'err')}}
+function aiChip(i){try{AI_CHIPS[i].f()}catch(e){aiSay(errHuman(e),'err')}}
 function aiChipLow(){
   const lim=i=>(+i.min||+S().lowStock||0),low=db.items.filter(i=>(+i.qty||0)<=lim(i));
   if(!low.length){aiSay('✅ كل الأصناف فوق حد الطلب.','ok');return}
@@ -2793,7 +2996,7 @@ function aiFieldSave(){
     aiLogAdd('حقل مخصص','إضافة حقل "'+f.label+'" في '+(E?E.label:ent),'النوع: '+f.type);
     aiSay('✅ تمت إضافة الحقل <b>'+esc(f.label)+'</b> في شاشة <b>'+esc(E?E.label:ent)+'</b> وظهر فوراً في النموذج والجدول.','ok');
     render();
-  }catch(e){aiSay('تعذر: '+esc(e.message||e),'err')}
+  }catch(e){aiSay(errHuman(e),'err')}
 }
 /* ---------- الإعدادات ---------- */
 function aiSettings(){
@@ -3014,7 +3217,7 @@ INVITES.accept=async function(id){
     try{if(typeof BILL!=='undefined')BILL.loadSub(true)}catch(e){}
   }catch(e){
     this.busy=false;
-    if(typeof toast==='function')toast(String(e&&e.message||e),'bad');
+    if(typeof toast==='function')toast(errHuman(e),'bad');
   }
 };
 
@@ -3241,6 +3444,10 @@ async function obSubmit(){
      النشاط، وأي مستخدم افتراضي تاني (acc1) بيتشال */
   try{
     db.users=(db.users||[]).filter(u=>u&&u.username==='admin');
+    /* مفيش مدير؟ بنعمله. قبل كده لو الدفتر الجديد جه من غير مستخدمين،
+       ماكانش فيه حد يتعيّن له الباسورد: الدفتر بيفتح على طول من غير كلمة سر
+       (db.session='admin') وبانر «كلمة سر افتراضية» يظهر على حساب مش موجود */
+    if(!db.users.length)db.users=[{username:'admin',name:person||'المدير',role:'admin',active:true}];
     const au=db.users[0];
     /* اسم صاحب النشاط هو اللي يظهر في الترحيب — قبل كده كانت الداشبورد
        بترحيب باسم «سالم عبد الرحمن» اللي جوه العيّنة، مش باسم العميل */
@@ -3380,13 +3587,22 @@ async function ownerRefresh(){
   const s=await accEnsure();if(!s||!s.user){OWN.isOwner=false;OWN.list=null;return}
   try{
     OWN.my=await rpc('my_client',{},s.access_token).catch(()=>null);
-    const am=await rpc('am_owner',{},s.access_token).catch(()=>false);
+    /* صاحب النظام بيتقرا من is_owner() — نفس الدالة اللي ٢١ سياسة في القاعدة
+       بتستخدمها، وبتقرا platform_owners. am_owner() بيسأل جدول public.owners
+       بالإيميل، والجدول ده كان فاضي، فلوحة العملاء كانت بتختفي عن صاحب النظام
+       الحقيقي وهو موجود.
+       ⚠️ شيم توافق مؤقت (٢١ ديسمبر ٢٠٢٦): السطر اللي بيرجع لـ am_owner() موجود
+       للقواعد اللي اتعملت قبل التاريخ ده بس. التثبيت الجديد مابيعملش الجدول ولا
+       الدالة دي خلاص. يتشال أول ما نتأكد إن مفيش قاعدة قديمة شغالة. */
+    let am=false;
+    try{ am=await rpc('is_owner',{},s.access_token) }
+    catch(e){ am=await rpc('am_owner',{},s.access_token).catch(()=>false) }
     OWN.isOwner=!!am;
     if(OWN.isOwner){
       const rows=await sbFetch('/rest/v1/clients?select=id,name,slug,status,invite_code,created_at,workspaces(updated_at)&order=created_at.desc',{token:s.access_token});
       OWN.list=rows||[];
     }
-  }catch(e){OWN.err=e.message}
+  }catch(e){OWN.err=errHuman(e,T('مش قادر أقرا بيانات الحساب دلوقتي.','Could not read the account data right now.'))}
   ownerTab();
 }
 function ownerTab(){
@@ -3437,13 +3653,13 @@ async function cNew(){
       body:{owner_id:s.user.id,name,slug,invite_code:code}});
     OWN.msg='اتعمل العميل: '+name;OWN.err='';
     await ownerRefresh();clientsView(document.querySelector('#body'));
-  }catch(e){err(/duplicate|unique/i.test(e.message)?'اللينك مستخدم قبل كده — جرّب لينك تاني':'تعذر الإنشاء: '+e.message)}
+  }catch(e){err(/duplicate|unique/i.test(e.message)?'اللينك مستخدم قبل كده — جرّب لينك تاني':errHuman(e,T('تعذر الإنشاء — جرّب تاني','Could not create - try again')))}
 }
 async function cStatus(id,status){
   const s=await accEnsure();if(!s)return;
   try{await sbFetch('/rest/v1/clients?id=eq.'+encodeURIComponent(id),{method:'PATCH',token:s.access_token,prefer:'return=minimal',body:{status}});
     OWN.msg=status=='active'?'اللينك اتفعّل':'اللينك اتوقف';OWN.err='';await ownerRefresh();clientsView(document.querySelector('#body'))}
-  catch(e){OWN.err='تعذر التغيير: '+e.message;clientsView(document.querySelector('#body'))}
+  catch(e){OWN.err=errHuman(e,T('تعذر التغيير — جرّب تاني','Could not change it - try again'));clientsView(document.querySelector('#body'))}
 }
 async function cOpen(id){
   const s=await accEnsure();if(!s)return;
@@ -3462,14 +3678,14 @@ async function cOpen(id){
     OWN.before=JSON.stringify(db);OWN.err='';OWN.msg='';
     document.body.classList.add('support');supportBar();
     go('sys','clients');
-  }catch(e){err('تعذر فتح بيانات العميل: '+e.message)}
+  }catch(e){err(errHuman(e,T('تعذر فتح بيانات العميل — جرّب تاني','Could not open the client data - try again')))}
 }
 async function claimInvite(){
   const code=((document.querySelector('#au_code')||{}).value||'').trim().toUpperCase();
   if(!code){AUTH.err='اكتب كود الدعوة';authRender();return}
   const s=await accEnsure();if(!s){AUTH.err='سجّل الدخول الأول وبعدها اكتب الكود';authRender();return}
   try{const r=await rpc('claim_client',{code},s.access_token);OWN.my=r||null;AUTH.err='';AUTH.msg='تم ربط حسابك بـ '+((r&&r.name)||'الشركة')+' ✅';AUTH.view='signin';AUTH.open=false;await accAfterSignIn(false);boot()}
-  catch(e){AUTH.err=/not found/i.test(e.message)?'الكود مش صحيح — اتأكد منه وجرب تاني':'تعذر الربط: '+e.message;authRender()}
+  catch(e){AUTH.err=/not found/i.test(e.message)?'الكود مش صحيح — اتأكد منه وجرب تاني':errHuman(e,T('تعذر الربط — جرّب تاني','Could not link - try again'));authRender()}
 }
 async function obClaim(){
   const code=((document.querySelector('#ob_code')||{}).value||'').trim().toUpperCase();
@@ -3477,7 +3693,7 @@ async function obClaim(){
   if(!s){OB.msg='سجّل الدخول الأول عشان نربط حسابك بالشركة.';obRender();return}
   if(!code){OB.msg='اكتب الكود اللي وصلك من الشركة.';obRender();return}
   try{const r=await rpc('claim_client',{code},s.access_token);OWN.my=r;OB.msg='تم ربط حسابك بـ '+((r&&r.name)||'الشركة')+' ✅';obRender()}
-  catch(e){OB.msg=/not found/i.test(e.message)?'الكود مش صح — اتأكد منه وجرب تاني.':'تعذر الربط: '+e.message;obRender()}
+  catch(e){OB.msg=/not found/i.test(e.message)?'الكود مش صح — اتأكد منه وجرب تاني.':errHuman(e,T('تعذر الربط — جرّب تاني','Could not link - try again'));obRender()}
 }
 async function accEnsure(){
   const s=sessGet();if(!s)return null;
@@ -3573,7 +3789,7 @@ async function localSignIn(){
   }
   rec.failCount=0; rec.lockedUntil=0;
   if(!rec.pwdAt)rec.pwdAt=Date.now();
-  AUTH.err='';AUTH.open=false;db.session=rec.username;
+  AUTH.err='';AUTH.open=false;db.session=rec.username;db.lock=false;
   /* لقطة الهوية والصلاحيات وقت الدخول: تعديل الدفتر بعد كده مش بيفتح صلاحية
      جديدة قبل ما المستخدم يسجّل دخول تاني بكلمة مروره */
   try{authBind(rec)}catch(e){}
@@ -3607,7 +3823,11 @@ async function accSignIn(email,password){
 async function accSignOut(){
   const s=sessGet();
   try{if(s&&s.access_token)await sbFetch('/auth/v1/logout',{method:'POST',token:s.access_token})}catch(e){}
-  sessSet(null);db.session=null;save();boot();
+  /* «خرجت» معناها محدش تاني يفتح دفاتري: بنمسح جلسة الدفتر المحلية كمان،
+     وبنقفل الدفتر — أول reload بيفتح شاشة دخول مش البرنامج. الكتابة دي
+     بتعدي من مسار كتابة النظام (accSignOut في SYS_WRITERS) عشان تتخزن فعلًا:
+     من غير كده الحارس بيرفض الحفظ والدفتر بيرجع مفتوح بعد الـreload. */
+  sessSet(null);db.session=null;db.lock=true;AUTH.open=true;AUTH.view='signin';AUTH.err='';save();boot();
 }
 async function accRecover(email){
   /* من غير redirect_to الإيميل بيرجع على localhost — اللينك لازم يرجع للموقع */
@@ -3634,10 +3854,15 @@ function cloudStateText(){
 async function cloudBackupNow(){
   try{
     if(typeof cloudReady!=='function'||!cloudReady()||!sessGet()){toast(T('سجّل دخول الأول عشان ترفع نسخة على حسابك','Sign in first to upload a backup to your account'),'warn');return}
-    const ok=await cloudPush();
+    let ok=false;
+    try{ ok=await cloudPush(); }
+    catch(e){
+      if(String(e&&e.message)=='conflict'){cloudConflictAsk();return}
+      throw e;
+    }
     toast(ok?T('اترفعت نسخة على حسابك','A copy was uploaded to your account'):T('مقدرتش أرفع النسخة','Upload failed'),ok?'ok':'bad');
     if(ok&&typeof render==='function')render();
-  }catch(e){toast(T('تعذر الرفع: ','Upload failed: ')+e.message,'bad')}
+  }catch(e){toast(errHuman(e,T('تعذر الرفع — جرّب تاني','Upload failed - try again')),'bad')}
 }
 async function cloudRestoreNow(){
   try{
@@ -3653,12 +3878,19 @@ async function cloudRestoreNow(){
         db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
         db.schema=Math.max(+db.schema||0,3);
         let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
+        /* النسخة اللي لسه اتسحبت هي المرجع الجديد: من غير السطر ده أول حفظ
+           بعد الاستعادة كان بيتبعت بالرقم القديم فيتعارض مع نفسه ويفتح
+           نافذة تعارض على شغل المستخدم اللي لسه استعاده */
+        if(!db.license)db.license={};
+        db.license.rev=row.updated_at||'';
+        db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
+        db.license.fromCloud=true;
         db.__bookReplace=true;
         save();boot(); try{ delete db.__bookReplace }catch(e){}
         try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
         toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
       },T('استعادة','Restore'),'danger');
-  }catch(e){toast(T('تعذر الاستعادة: ','Restore failed: ')+e.message,'bad')}
+  }catch(e){toast(errHuman(e,T('تعذر الاستعادة — جرّب تاني','Restore failed - try again')),'bad')}
 }
 /* المستأجر بتاع الحساب: بنجيبه مرة واحدة من السيرفر (ensure_my_tenant) وبنبعته
    مع كل رفع. الاعتماد على التريجر وحده كان بيخلي أي حساب من غير عضوية يفشل بـ42501. */
@@ -3675,20 +3907,86 @@ async function myTenant(s){
   return null;
 }
 function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
-async function cloudPush(){
+/* الرفع بقى «قارن واكتب»: بنبعت رقم النسخة اللي بدأنا منه (updated_at)، ولو
+   الصف اتحرك من ساعتها السيرفر بيرجع صفر صفوف — يعني جهاز تاني حفظ بعدنا.
+   ساعتها بنرفض الرفع ونقول للمستخدم بالعربي، بدل ما نكتب فوق شغله أو يكتب
+   فوق شغلنا من غير ما حد يعرف. نفس اللي وضع الدعم بيعمله، بس لكل جهاز. */
+async function cloudPush(opts){
   const s=await accEnsure();if(!s||!s.user)return false;
   if(OWN.support)return await pushSupport(s);
-  const body={user_id:s.user.id,data:db,updated_at:new Date().toISOString()};
-  const tid=await myTenant(s); if(tid)body.tenant_id=tid;
-  await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,prefer:'resolution=merge-duplicates,return=minimal',
-    body:body});
-  if(db.license){db.license.syncAt=Date.now();try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
+  const force=!!(opts&&opts.force);
+  const uid=s.user.id;
+  const tid=await myTenant(s);
+  const rev=(db.license&&db.license.rev)||'';
+  const stamp=new Date().toISOString();
+  const payload={data:db,updated_at:stamp};
+  if(tid)payload.tenant_id=tid;
+  const enc=encodeURIComponent;
+  let rows=null;
+  if(rev){
+    const q=force?('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid))
+                 :('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid)+'&updated_at=eq.'+enc(rev));
+    rows=await sbFetch(q,{method:'PATCH',token:s.access_token,prefer:'return=representation',body:payload});
+    if(!rows||!rows.length){
+      if(!force)throw new Error('conflict');
+      /* الصف نفسه اتمسح من جهاز تاني (حذف النسخة السحابية): الاختيار «اكتب
+         فوق» معناها نرجّعه، مش نقف على تعارض مفيش منه مخرج */
+      rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
+        prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload)});
+      if(!rows||!rows.length)throw new Error('conflict');
+    }
+  }else{
+    /* أول رفع من الجهاز ده: لو فيه صف فيه شغل بالفعل يبقى جهاز تاني سبقنا،
+       ومش من حقنا نكتب فوقه من غير ما نسأل */
+    const cur=await cloudPull().catch(()=>null);
+    const hasWork=!!(cur&&cur.data&&typeof dbHasData==='function'&&dbHasData(cur.data));
+    if(hasWork&&!force)throw new Error('conflict');
+    rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
+      prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload)});
+    if(!rows||!rows.length)throw new Error('conflict');
+  }
+  if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||stamp;try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   return true;
+}
+/* ---------- تعارض المزامنة: قرار للمستخدم، مش رسالة عابرة ---------- */
+function cloudConflictPending(){const m=$1('#modal');return !!(m&&!m.classList.contains('hidden')&&m.getAttribute('data-cloud')==='conflict')}
+function cloudConflictAsk(){
+  if(cloudConflictPending())return;
+  const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+    <b>${T('فيه نسخة أحدث من حسابك اتحفظت من جهاز تاني.','A newer copy of your account was saved from another device.')}</b>
+    <div style="margin-top:6px">${T('تعديلاتك على الجهاز ده لسه ماترفعتش، وعشان كده محتاج تختار واحدة:','Your changes on this device have not been uploaded, so you need to pick one:')}</div>
+    <div style="margin-top:8px"><b>1.</b> ${T('تاخد النسخة الأحدث من السحابة — تعديلاتك هنا هتتستبدل، وبنحفظ نسخة منها الأول وتلاقيها في شاشة النسخ الاحتياطي.','Take the newer cloud copy - your changes here are replaced, and a copy of them is saved first and appears on the backups screen.')}</div>
+    <div style="margin-top:6px"><b>2.</b> ${T('تخلي نسختك وتكتب فوق السحابة — شغل الجهاز التاني هو اللي هيتستبدل.','Keep your copy and overwrite the cloud - the other device work is what gets replaced.')}</div>
+  </div>`;
+  const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:600,
+    footer:`<button class="btn sec" onclick="cloudConflictKeepMine()">${T('خلي نسختي واكتب فوق','Keep mine and overwrite')}</button>
+            <button class="btn" onclick="cloudConflictTakeTheirs()">${T('خد النسخة الأحدث','Take the newer copy')}</button>`});
+  try{m.setAttribute('data-cloud','conflict')}catch(e){}
+  try{accPaint('error')}catch(e){}
+}
+function cloudConflictTakeTheirs(){
+  try{$1('#modal').classList.add('hidden')}catch(e){}
+  cloudRestoreNow();
+}
+async function cloudConflictKeepMine(){
+  try{$1('#modal').classList.add('hidden')}catch(e){}
+  try{
+    await cloudPush({force:true});
+    toast(T('اترفعت نسختك، وهي دلوقتي اللي على حسابك','Your copy was uploaded and is now the one on your account'),'ok');
+    if(typeof accPaint==='function')accPaint('synced');
+  }catch(e){
+    toast(errHuman(e,T('مقدرتش أرفع نسختك — جرّب تاني','Could not upload your copy - try again')),'bad');
+  }
 }
 function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
   clearTimeout(accTimer);
-  accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(e=>{accPaint('error');if(String(e&&e.message)=='conflict')supNote('البيانات اتغيرت من جهاز تاني — محدش اتحفظ. اعمل تحديث وكرر التعديل.')})},2500);
+  accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(e=>{
+    accPaint('error');
+    /* التعارض مابيتحلش برسالة بتعدي: لازم يفضل على الشاشة لحد ما المستخدم
+       يختار، وإلا تعديلاته تفضل مرفوعة لأ ويقفل البرنامج وهو مش عارف */
+    if(String(e&&e.message)=='conflict')cloudConflictAsk();
+  })},2500);
 }
 /* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
    عام، ومستخدم بنفس الإيميل بيدخل باسمه، وأي حد تاني مفيش له جلسة.
@@ -3767,7 +4065,7 @@ async function accAfterSignIn(isNew){
   /* مفيش جلسة سحابية خالص (نشاط محلي): منطفيش جلسة موجودة — ده كان بيطفي
      صاحب نشاط لسه مسجّل، وأول كتابة بعدها كانت بتترفض */
   if(!s||!s.user){ save(); return }
-  if(owns) db.session=db.session||((db.users&&db.users.length)?null:'admin');
+  if(owns&&!db.lock) db.session=db.session||((db.users&&db.users.length)?null:'admin');
   else if(byMail) db.session=byMail.username;
   else db.session=null;
   if(!db.license)db.license={};
@@ -3789,10 +4087,15 @@ async function accAfterSignIn(isNew){
       try{ db.session=sessionForPulledBook(keepSession) }catch(e){ db.session=null }
       db.schema=Math.max(+db.schema||0,+base.schema||0,3);
       if(!db.license)db.license={};db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
+      /* المرجع اللي الرفع بيعتمد عليه: رقم النسخة اللي السيرفر كان عليها لما
+         سحبنا. من غيره كل رفع كان بيكتب فوق أي حاجة من غير ما يعرف إن في
+         جهاز تاني عدّل — وده اللي كان بيضيع شغل اليوم كله في صمت */
+      db.license.rev=row.updated_at||'';
       /* الدفتر اللي لسه اتسجل: السحابة بترجّع صف فاضي فبيستبدل الدفتر المحلي
          ويمسح الجلسة — فالعميل بيسجّل ومابيدخلش. بعد السحب بنثبّت صاحب
          الدفتر الجديد والجلسة، وإلا «ادخل النظام» بيفضل على «بنجهّز نظامك…». */
       if(isNew&&uid){ db.ownerUserId=uid; db.session=db.session||'admin'; db.setupDone=true; }
+      db.license.fromCloud=true;   /* الكتاب ده جه من الحساب — مش كتاب جديد على الجهاز */
       db.__bookReplace=true; save(); try{ delete db.__bookReplace }catch(e){}
       log('تم تحميل بيانات الحساب من السحابة');
     }else if(dbHasData(db)){
@@ -3820,7 +4123,7 @@ async function cloudSyncOnBoot(){
     const pulled={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
-    if(!db.license)db.license={};db.license.syncAt=remote;
+    if(!db.license)db.license={};db.license.syncAt=remote;db.license.rev=row.updated_at||'';db.license.fromCloud=true;
     db.__bookReplace=true;
     try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
     try{ delete db.__bookReplace }catch(e){}
@@ -3940,15 +4243,52 @@ function authRender(){
    («اسم المستخدم أو كلمة المرور غير صحيحة») — العميل يبدأ حساب جديد
    ويلاقي رسالة فشل مش بتاعته. بنفضّيها مع أول خطوة في التسجيل. */
 function obStart(){OB.step=2;OB.err='';OB.bad=[];OB.fmsg={};OB.force=true;try{AUTH.err='';AUTH.msg=''}catch(e){}obRender();boot()}
+/* مين الحساب المحلي اللي على الجهاز ده؟ بالإيميل أو باسم المستخدم، ولو فيه
+   مستخدم واحد بس على الدفتر فده هو (دفتر مستخدم واحد). */
+function localRecFor(id){
+  const s=String(id||'').trim().toLowerCase();
+  const list=(db.users||[]);
+  return list.find(u=>String(u.email||'').trim().toLowerCase()===s)
+      || list.find(u=>String(u.username||'').trim().toLowerCase()===s)
+      || (list.length===1?list[0]:null);
+}
 async function authSignIn(){
   const e=(document.querySelector('#au_email')||{}).value||'',p=(document.querySelector('#au_pass')||{}).value||'';
   AUTH.email=e.trim();
   if(!e.trim()||!p){AUTH.err='اكتب البريد وكلمة المرور';authRender();return}
   if(!cloudReady()){AUTH.err='الخدمة السحابية لسه مش مفعّلة على النسخة دي. الحساب بيشتغل محلياً على الجهاز.';authRender();return}
-  try{await accSignIn(e.trim(),p);AUTH.err='';AUTH.open=false;if(db.license)db.license.localOnly=false;boot()}
+  try{await accSignIn(e.trim(),p);AUTH.err='';AUTH.open=false;db.lock=false;if(db.license)db.license.localOnly=false;boot()}
   catch(err){
     /* say what actually happened: a silent form is what makes people give up */
     const st=+err.status||0, msg=String(err.message||'');
+    const netFail=(st===0||/fetch|network|Failed|offline/i.test(msg));
+    /* أوفلاين: بنتحقق من هاش الباسورد المحفوظ على الجهاز. العميل اللي قاطع
+       عنده النت مايتحبسش بره دفتره، والباسورد الغلط بيترفض برضه. */
+    if(netFail){
+      try{
+        const rec=localRecFor(e.trim());
+        if(rec){
+          if(userLocked(rec)){
+            AUTH.err=T('الحساب مقفول بعد محاولات فاشلة — جرب بعد شوية','Account locked after failed attempts - try again later');
+            authRender(); return;
+          }
+          if(await pwdCheck(rec,p)){
+            rec.failCount=0;rec.lockedUntil=0;if(!rec.pwdAt)rec.pwdAt=Date.now();
+            db.lock=false;db.session=rec.username;
+            try{authBind(rec)}catch(_){}
+            loginLogAdd(rec.username,true,'offline');save();
+            AUTH.err='';AUTH.open=false;boot();
+            if(typeof toast==='function')toast(T('دخلت من غير إنترنت — البيانات اللي على الجهاز.','Signed in offline - the data on this device.'),'ok');
+            return;
+          }
+          const until=noteFail(rec);
+          loginLogAdd(rec.username,false,until?'locked':'bad-password');save();
+          AUTH.err=until?T('تم قفل الحساب بعد محاولات فاشلة — جرب بعد شوية','Account locked after failed attempts - try again later')
+                        :T('البريد أو كلمة المرور غير صحيحة (ومفيش إنترنت للتحقق من السيرفر).','Wrong email or password (and there is no connection to check with the server).');
+          authRender(); return;
+        }
+      }catch(_){}
+    }
     AUTH.err = st===400 ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة. لو ماعندكش حساب، اضغط «تسجيل نشاط جديد».'
              : st===422 ? 'صيغة البريد الإلكتروني غير صحيحة.'
              : st===429 ? 'محاولات كثيرة في وقت قصير. استنى شوية وجرب تاني.'
@@ -3991,7 +4331,7 @@ async function authNewPass(){
   const s=sessGet();
   if(!s||!s.access_token){AUTH.err='لينك الاستعادة انتهت صلاحيته — اطلب لينك جديد.';authRender();return}
   try{await accSetPassword(s.access_token,p);db.session='admin';AUTH.open=false;save();alert('تم تعيين كلمة المرور ✅');boot()}
-  catch(err){AUTH.err='تعذر الحفظ: '+err.message;authRender()}
+  catch(err){AUTH.err=errHuman(err,T('تعذر الحفظ — جرّب تاني','Could not save - try again'));authRender()}
 }
 function accHashCheck(){
   const h=String(location.hash||'');

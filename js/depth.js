@@ -63,8 +63,13 @@ function xlsxBytes(sheetName,cols,rows){
   const cell=(r,c,v)=>{
     const ref=colName(c)+(r+1);
     if(v===null||v===undefined||v==='')return '';
-    if(isNum(v))return `<c r="${ref}"><v>${numOf(v)}</v></c>`;
-    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    const str=String(v);
+    /* الكود اللي بيبدأ بصفر (0012) والموبايل/الرقم القومي (11 رقم وأكتر)
+       لازم يفضلوا نص، وإلا Excel بياكل الصفر ويحوّل الرقم لـ1.00E+10 */
+    const zeroLead=/^0\d/.test(str);
+    const longNum=str.replace(/^-/,'').replace(/[.,]/g,'').length>=11;
+    if(isNum(v)&&!zeroLead&&!longNum)return `<c r="${ref}"><v>${numOf(v)}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(str)}</t></is></c>`;
   };
   sheetRows.push(`<row r="1">${(cols||[]).map((h,i)=>cell(0,i,h)).join('')}</row>`);
   (rows||[]).forEach((r,ri)=>{
@@ -103,7 +108,7 @@ function exportSheet(filename,cols,rows){
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
     toast(T('تم تنزيل ملف Excel','Excel file downloaded'),'ok');
   }catch(e){
-    toast(T('تعذر إنشاء الملف: ','Could not build the file: ')+e.message,'bad');
+    toast(errHuman(e,T('تعذر إنشاء الملف — جرّب تاني','Could not build the file - try again')),'bad');
   }
 }
 
@@ -456,9 +461,9 @@ pnlView=function(B,tb){
     <div class="card"><div class="card-h"><h3>${T('النتيجة','The result')}</h3></div>
       <table class="tbl compact"><tbody>
         <tr><td>${T('إجمالي الإيرادات','Total revenue')}</td><td class="num" style="text-align:end">${money2(tr)}</td></tr>
-        <tr><td>${T('ناقص تكلفة المبيعات','Less cost of sales')}</td><td class="num" style="text-align:end">${money2(-tc)}</td></tr>
+        <tr><td>${T('ناقص تكلفة المبيعات','Less cost of sales')}</td><td class="num" style="text-align:end">${money2(Math.abs(tc))}</td></tr>
         <tr style="font-weight:900"><td>${T('إجمالي الربح','Gross profit')}</td><td class="num" style="text-align:end">${money2(gross)}</td></tr>
-        <tr><td>${T('ناقص المصروفات التشغيلية','Less operating expenses')}</td><td class="num" style="text-align:end">${money2(-to)}</td></tr>
+        <tr><td>${T('ناقص المصروفات التشغيلية','Less operating expenses')}</td><td class="num" style="text-align:end">${money2(Math.abs(to))}</td></tr>
       </tbody><tfoot><tr><td>${net>=0?T('صافي الربح','Net profit'):T('صافي الخسارة','Net loss')}</td>
         <td class="num" style="text-align:end;color:${net>=0?'var(--ok)':'var(--bad)'}">${money2(net)}</td></tr></tfoot></table>
       <div style="padding:0 14px 14px">${net>=0?badge(T('ربح','Profit'),'ok'):badge(T('خسارة','Loss'),'bad')}</div></div>
@@ -475,11 +480,16 @@ installReportTabs=function(){
   __installReportTabs();
   const acc=MODS.find(m=>m.id==='acc'), rep=MODS.find(m=>m.id==='rep');
   const set=(mod,id,fn)=>{const t=mod&&mod.tabs.find(x=>x.id===id);if(t)t.custom=fn};
+  /* نقطة تقرير حقيقية على تاب المحاسبة نفسه: التقارير بتنادي نفس الدالة اللي
+     الشاشة بترسم منها، مش دالة تانية بتتفق معاها النهارده وتختلف بكره */
+  const setRep=(mod,id,fn)=>{const t=mod&&mod.tabs.find(x=>x.id===id);if(t)t.rep=fn};
   if(acc){
     set(acc,'tb',withReportActions('tb',trialBalanceView));
     set(acc,'ledger',withReportActions('ledger',glView));
+    setRep(acc,'ledger',glReport);
     set(acc,'is',withReportActions('is',pnlView));
     set(acc,'bs',withReportActions('bs',bsView));
+    setRep(acc,'bs',bsReport);
     set(acc,'cf',withReportActions('cf',B=>{
       const t=acc.tabs.find(x=>x.id==='cf');
       const R=t.rep();
@@ -803,7 +813,9 @@ function installRepReports(){
     if(have[id])return;
     rep.tabs.push({
       id, title, cat, range:!!st.range, filters:st.filters, chart:st.chart,
-      rep:()=>findTab(src).rep(),
+      /* نفس دالة التقرير بتاعة شاشة المحاسبة بالحرف. لو الشاشة عندها رسم
+         مخصص بس، بنمرر الرسم — ومابنعملش دالة تقرير وهمية بتنادي undefined. */
+      rep:(typeof st.rep==='function')?(()=>findTab(src).rep()):undefined,
       custom:(B,tb)=>{ const t=findTab(src); if(t&&t.custom)return t.custom(B,t); return repListTable(B,tb) }
     });
   });

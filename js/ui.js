@@ -173,12 +173,41 @@ function modalErr(msg){
     return true;
   }catch(e){return false}
 }
+/* ================= رسائل الخطأ =================
+   العميل ميشوفش كود ولا اسم خطأ إنجليزي. الكود الأصلي بيتسجل في سجل
+   العمليات (log) للمطور، واللي بيظهر على الشاشة جملة عربية مفهومة.
+   كل مكان بيعرض خطأ من السيرفر لازم يعدّي من هنا. */
+const ERR_TXT=[
+  [/not_owner/i,'السيرفر بيقبل الحفظ من صاحب النظام بس — التعديل اتحفظ على الجهاز ده.'],
+  [/invalid login credentials|invalid_grant|invalid_credentials|invalid password/i,'البريد أو كلمة السر مش صح.'],
+  [/email not confirmed/i,'لازم تأكد الإيميل الأول من الرسالة اللي وصلتك.'],
+  [/already registered|already exists|user_already_exists|duplicate key|duplicate/i,'البيانات دي متسجلة قبل كده.'],
+  [/password should be at least|weak.?password/i,'كلمة السر قصيرة — خليها 8 حروف على الأقل.'],
+  [/jwt expired|invalid jwt|token has expired|refresh.?token/i,'الجلسة خلصت — ادخل تاني.'],
+  [/row-level security|permission denied|42501|unauthorized|not authorized|forbidden/i,'مالكش صلاحية للحركة دي.'],
+  [/does not exist|pgrst\d+|schema cache/i,'الخدمة دي لسه مش متظبطة على السيرفر — كلّم صاحب النظام.'],
+  [/failed to fetch|networkerror|network error|load failed|timeout|timed out/i,'مش قادر أوصل للسيرفر — اتأكد من الاتصال وجرّب تاني.'],
+  [/too many requests|rate limit/i,'محاولات كتير في وقت قصير — استنى شوية وجرّب تاني.']
+];
+function errHuman(e,fallback){
+  const raw=String((e&&(e.message||e.error_description||e.code))||e||'').trim();
+  try{ if(typeof log==='function'&&raw)log('خطأ: '+raw) }catch(_){}
+  if(!raw)return fallback||T('حصل خطأ — جرّب تاني','Something went wrong - try again');
+  for(let i=0;i<ERR_TXT.length;i++){ if(ERR_TXT[i][0].test(raw))return ERR_TXT[i][1] }
+  /* رسالة عربية من عندنا بتعدي زي ما هي */
+  if(/[\u0600-\u06FF]/.test(raw))return raw;
+  return fallback||T('حصل خطأ — جرّب تاني','Something went wrong - try again');
+}
 function toast(msg,type,action){
   try{ if(/^(bad|warn)$/.test(String(type||'')))modalErr(msg) }catch(e){}
   /* مفيش رسالة نجاح بعد حفظ اترفض: الرفض نفسه بيقول للمستخدم إيه اللي حصل،
      ورسالة «اتحفظ» بعدها بتكذّب عليه. كل رسائل النجاح في البرنامج بتعدي من
      هنا، فالقاعدة واحدة — مش إصلاح لكل زرار لوحده. */
   try{ const w=window.__write; if(String(type||'')==='ok'&&w&&w.ok===false)return }catch(e){}
+  /* الديمو مايحفظش (save بيرجع من غير كتابة)، فرسالة «تمت الإضافة» لوحدها
+     كذبة: المستخدم بيعمل شغل ويرجع بعد إعادة التحميل ما يلاقيهوش. كل رسائل
+     النجاح بتعدي من هنا، فالتنبيه واحد لكل الشاشات. */
+  try{ if(typeof DEMO!=='undefined'&&DEMO&&String(type||'')==='ok'&&!/ديمو|demo/i.test(String(msg)))msg=msg+T(' — ديمو، التغيير مش محفوظ',' — demo, not saved') }catch(e){}
   const host=$1('#toasts'); if(!host)return;
   // the same message twice is one message: bump a counter instead of stacking
   /* نفس الرسالة بزرار: واحدة بس (الأحدث) — التكرار مايزحمش الشاشة */
@@ -345,7 +374,12 @@ function screenTable(el){
 function screenExport(el){
   const t=screenTable(el); if(!t)return;
   const rows=[...t.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')]
-    .map(c=>'"'+String(c.innerText||'').replace(/\s+/g,' ').trim().replace(/"/g,'""')+'"').join(','));
+    .map(c=>{
+      const v=String(c.innerText||'').replace(/\s+/g,' ').trim();
+      /* نفس حكاية الكود اللي بيبدأ بصفر: Excel بياكل الصفر لو كتبناه رقم */
+      if(/^0\d+$/.test(v))return '="'+v+'"';
+      return '"'+v.replace(/"/g,'""')+'"';
+    }).join(','));
   const blob=new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -430,9 +464,44 @@ function render(){
   const ph=B.querySelector('.page-head');
   if(ph)ph.insertAdjacentHTML('afterend',strip); else B.insertAdjacentHTML('afterbegin',strip);
   try{screenTools(B,tb)}catch(e){console.error('tools',e)}
+  /* أي شاشة فيها جدول ومفيهاش خانة بحث بتاخد الشريط الموحد، في نفس تمريرة
+     الرسم — من غير مؤقتات ولا محاولات تانية. الشريط مش مشروط بعدد الصفوف:
+     شاشة بثلاث صفوف محتاجة بحث زي شاشة بمية. */
+  try{
+    if(typeof genericTableTools==='function'&&B&&B.isConnected){
+      const hasSearch=[...B.querySelectorAll('.search input')].some(i=>i.offsetParent!==null);
+      /* الشاشة بتعرف نفسها: قايمة سجلات أو تقرير أو مستندات = محتاجة بحث،
+         حتى لو جدولها لسه مبنى. شاشات الإعدادات بس هي اللي من غير شريط. */
+      const rowsNow=[...B.querySelectorAll('table')].reduce((n,t)=>n+[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1).length,0);
+      /* قايمة أو تقرير أو مستندات = شريط دايماً. شاشة إعدادات: شريط لو جدولها
+         طويل (١٢ سطر ترقيم مثلاً)، مش لو أربع سطور مثال. */
+      /* شاشات إعدادات فيها بيانات المستخدم بيضيفها وبتكبر (أنواع المصروفات
+         والإيرادات) بتاخد بحث زي أي قايمة. المثال الحيّ وشاشات الإعدادات
+         الثابتة مابياخدوش. */
+      const SEARCH_SETTINGS=['stypes'];
+      const listScreen=!!tb&&(SEARCH_SETTINGS.indexOf(String(tb.id))>=0||
+        ((tb.coll||tb.custom||tb.rep||tb.doc)&&(!tb.settings||rowsNow>=5)));
+      /* __tools بيتشال قبل النداء: شاشات إعدادات كتير بتعلّم نفسها كده في
+         أول سطر رسم، وكانت بتطلع من غير شريط حتى لو جدولها طويل */
+      if(listScreen&&!hasSearch){ B.__tools=0; genericTableTools(B,tb) }
+    }
+  }catch(e){console.error('gt-fallback',e)}
   initCombos();
   try{ hideForbiddenWrites() }catch(e){}
+  /* جدول مالوش صفوف: سطر إجمالي بأصفار فوق جدول فاضي بيدّي انطباع إن فيه
+     حركة. بنشيل سطر الإجمالي وبنسيب الحالة الفاضية تقول الحقيقة. */
+  try{
+    B.querySelectorAll('table').forEach(t=>{
+      if(!t.tBodies.length)return;
+      const body=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1);
+      if(!body.length&&t.tFoot&&t.tFoot.rows.length)t.tFoot.style.display='none';
+    });
+  }catch(e){}
+
   try{ labelTableCells(B) }catch(e){}
+  /* أي جدول فيه صفوف: العنوان بيترتب بالنقر. الجداول اللي بترسم نفسها
+     (قيود، ميزان، سجل، حركة، أرصدة) كانت عناوينها شكلها زرار ومابتعملش حاجة */
+  try{ if(typeof makeSortable==='function')makeSortable(B) }catch(e){console.error('sort',e)}
   /* أي جدول مش جوه سكرول بيلف في .tw: على ٣٩٠ الجدول الواسع كان بيسحب الصفحة */
   try{
     B.querySelectorAll('table.tbl').forEach(t=>{

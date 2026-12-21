@@ -79,7 +79,13 @@ const XLSXW=(()=>{
   const cell=(r,c,v)=>{
     const ref=colName(c)+r;
     if(v===null||v===undefined||v==='')return '';
-    if(typeof v==='number'&&isFinite(v))return `<c r="${ref}"><v>${v}</v></c>`;
+    /* أرقام طويلة (موبايل 11 رقم، رقم قومي 14) مالهاش معنى كرقم في Excel:
+       بيتحول 1.00E+10 وبيتقرأ غلط، فبنكتبها نص */
+    if(typeof v==='number'&&isFinite(v)){
+      const s=String(v);
+      if(s.replace(/^-/,'').length>=11)return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(s)}</t></is></c>`;
+      return `<c r="${ref}"><v>${v}</v></c>`;
+    }
     if(typeof v==='boolean')return `<c r="${ref}" t="b"><v>${v?1:0}</v></c>`;
     const s=String(v);
     if(num(s)&&!/^0\d/.test(s)&&s.length<15)return `<c r="${ref}"><v>${Number(s)}</v></c>`;

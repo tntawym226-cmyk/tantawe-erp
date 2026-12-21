@@ -35,11 +35,9 @@ create table if not exists public.tenant_members (
 create index if not exists tenant_members_user_idx on public.tenant_members(user_id);
 
 -- the platform owner (us): the only accounts that may read across tenants
-create table if not exists public.platform_owners (
-  user_id    uuid primary key,
-  note       text,
-  created_at timestamptz not null default now()
-);
+/* platform_owners معرّف في setup.sql (وبيتولد منه install.sql) قبل is_owner()،
+   فالملف ده بيعتمد عليه ومابيعيدش تعريفه — إعادة التعريف كانت بتطلع الجدول
+   مرتين في install.sql المولّد. لو بتشغل الملف ده لوحده، شغّل setup.sql الأول. */
 
 -- 2) who is asking ------------------------------------------------------------
 -- both read the caller's token through auth.uid(), as the rest of the app does
@@ -151,7 +149,7 @@ create policy data_audit_read on public.data_audit
   for select using (public.is_owner() or tenant_id = public.current_tenant());
 
 create or replace function public.audit_row()
-returns trigger language plpgsql security definer as $$
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   j_new jsonb := case when TG_OP = 'DELETE' then null else to_jsonb(new) end;
   j_old jsonb := case when TG_OP = 'INSERT' then null else to_jsonb(old) end;
@@ -178,7 +176,7 @@ create trigger audit_store_products after insert or update or delete on public.s
 -- 6) what the owner console calls ---------------------------------------------
 create or replace function public.owner_list_tenants()
 returns table(tenant_id uuid, name text, slug text, status text, books bigint, last_change timestamptz)
-language sql stable security definer as $$
+language sql stable security definer set search_path = public, pg_temp as $$
   select t.id, t.name, t.slug, t.status,
          (select count(*) from public.workspaces w where w.tenant_id = t.id),
          (select max(a.at) from public.data_audit a where a.tenant_id = t.id)
@@ -188,7 +186,7 @@ language sql stable security definer as $$
 $$;
 
 create or replace function public.owner_read_book(p_tenant uuid)
-returns jsonb language plpgsql stable security definer as $$
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare d jsonb;
 begin
   if not public.is_owner() then raise exception 'not_owner'; end if;
@@ -199,7 +197,7 @@ end $$;
 -- correct one customer's data: a shallow merge of the patch, audited with the
 -- old row, the new row, who did it and the note they typed
 create or replace function public.owner_patch_book(p_tenant uuid, p_patch jsonb, p_note text default null)
-returns jsonb language plpgsql security definer as $$
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare before jsonb; after jsonb;
 begin
   if not public.is_owner() then raise exception 'not_owner'; end if;

@@ -264,7 +264,11 @@ function seedDemoAssets(){
        against capital, so the asset account and the register agree from the start */
     const gross=db.fixedAssets.reduce((s,a)=>s+(+a.val||0),0);
     if(gross>0&&!db.journals.some(j=>String(j.ref||'')==='FA-OPEN')){
-      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:'2022-01-01',ref:'FA-OPEN',
+      /* تاريخ القيد جوه السنة المالية: قيد افتتاحي بتاريخ ٢٠٢٢ في دفتر ٢٠٢٦
+         بيقع بره فترة الميزان، فالأصول الثابتة (٢٣٧٬٠٠٠) كانت بتختفي من
+         الميزان والسنة المالية تطلع ناقصة من غير ما حد يعرف ليه. */
+      const __fyFrom=(()=>{try{return (typeof lfFiscalYear==='function'?((lfFiscalYear()||{}).from||''):'')||today()}catch(e){return today()}})();
+      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:__fyFrom,ref:'FA-OPEN',
         desc:T('أصول ثابتة افتتاحية','Opening fixed assets'),
         lines:[{acc:DEP_PARENT,dr:gross,cr:0,desc:T('أصول ثابتة','Fixed assets')},
                {acc:'رأس المال',dr:0,cr:gross,desc:T('رصيد افتتاحي','Opening balance')}]});

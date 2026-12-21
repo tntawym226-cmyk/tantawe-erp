@@ -225,7 +225,9 @@ function rbXlsx(){
   const R=rbNeed();if(!R)return;
   const head=R.cols.map(c=>c.l);
   const rows=R.rows.map(r=>r.map((v,i)=>{const c=R.cols[i];
-    if(c.t==='n'||c.t==='c'){const n=Number(v);return isFinite(n)?n:String(v)}
+    /* عمود الكود يفضل نص: «0012» رقمه 12، والصفر جزء من الكود مش صفر زايد */
+    if(c.t==='c')return v==null?'':String(v);
+    if(c.t==='n'){const s=String(v==null?'':v);const n=Number(s);return (isFinite(n)&&!/^0\d/.test(s))?n:s}
     if(c.t==='b')return v?T('نعم','yes'):T('لا','no');
     return v==null?'':String(v)}));
   rbDownload(XLSXW.build(RB.name||T('تقرير','Report'),head,rows),rbFileName('xlsx'));

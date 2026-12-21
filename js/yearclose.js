@@ -429,7 +429,7 @@ function ycDraftOpen(id){ try{closeModal()}catch(e){} docOpen(id) }
 /* التأكيد من جوّه المودال: لو المستند اترفض (سطر فاضي/مخزون) الرسالة بتظهر،
    وبنعرض القايمة تاني — مش بنقفل المودال ونسيب المستخدم يدوّر */
 function ycDraftPost(id){
-  try{ confirmDoc(id) }catch(e){ toast(String((e&&e.message)||e),'bad') }
+  try{ confirmDoc(id) }catch(e){ toast(errHuman(e),'bad') }
   const d=(db.docs||[]).find(x=>x.id===id);
   /* المستند اللي محتاج اعتماد بيتحول لقايمة الاعتمادات — الرسالة طلعت خلاص،
      فبنقفل المودال بدل ما نعيد نفس القايمة اللي فيها المستند لسه */
@@ -450,7 +450,7 @@ function ycShowDrafts(){
     <div style="font-size:13px">${T('الأرقام دي ممكن تتغير، فالإقفال عليها مش صح — دوس على أي مستند تفتحه وتكمّله:','Their numbers can still change, so closing on them is wrong - tap a document to open and finish it:')}</div>
     <table class="tbl" style="margin-top:8px"><thead><tr><th>${T('المستند','Document')}</th><th>${T('النوع','Type')}</th><th>${T('التاريخ','Date')}</th><th>${T('الطرف','Party')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th><th></th></tr></thead>
     <tbody>${d.slice(0,50).map(x=>`<tr>
-      <td class="mono"><button class="btn sec sm" onclick="ycDraftOpen('${esc2(x.id)}')">${esc2(x.no||x.id)}</button></td>
+      <td class="mono"><button class="btn sec sm" onclick="ycDraftOpen('${esc2(x.id)}')">${esc2(x.no||T('مسودة','Draft'))}</button></td>
       <td>${esc2((DOCS[x.type]&&DOCS[x.type].lab&&DOCS[x.type].lab[0])||x.type)}</td>
       <td class="mono">${fmtDate(x.date)}</td><td>${esc2(x.partner||'')}</td>
       <td class="num" style="text-align:end">${tot(x)}</td>

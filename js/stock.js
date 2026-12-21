@@ -12,6 +12,42 @@ function moveValue(m){
   const c=(+m.unitCost||0)||(it?(+it.cost||+it.price||0):0);
   return Math.abs(moveSigned(m))*c;
 }
+/* رصيد كل صنف في كل مخزن، مشتق من الحركات (وارد - صادر). */
+function whStock(itemName){
+  const it=(db.items||[]).find(x=>x.name===itemName);
+  if(!it)return [];
+  const total=+it.qty||0;
+  const moves=(db.invMoves||[]).filter(m=>m.item===itemName&&m.wh);
+  if(!moves.length)return total?[{wh:it.wh||'-',qty:total}]:[];
+  const map={};
+  moves.forEach(m=>{const w=m.wh;map[w]=(map[w]||0)+moveSigned(m)});
+  const sum=Object.keys(map).reduce((s,w)=>s+map[w],0);
+  const rest=Math.round((total-sum)*100)/100;
+  if(Math.abs(rest)>0.001){const w=it.wh||'-';map[w]=(map[w]||0)+rest}
+  return Object.keys(map).filter(w=>Math.abs(map[w])>0.001).map(w=>({wh:w,qty:Math.round(map[w]*100)/100}));
+}
+/* الحارس الوحيد لخروج المخزون: كل مسار (فاتورة، إذن صرف، تحويل، أي تعديل)
+   بيسأل هنا، عشان مايبقاش كل مستند بنسخة حارسه الخاص */
+function stockOutCheck(itemName,wh,qty){
+  const need=Math.abs(+qty||0);
+  const have=(typeof whQtyOf==='function')?whQtyOf(itemName,wh):0;
+  if(need>have+0.0001){
+    return {ok:false,have,need,
+      msg:T('رصيد المخزن «'+wh+'» من '+itemName+' فيه '+have+' بس، ومطلوب '+need+'. حوّل من مخزن تاني أو زوّد الرصيد.',
+            'Warehouse «'+wh+'» holds only '+have+' of '+itemName+', '+need+' needed. Transfer in or buy more.')};
+  }
+  return {ok:true,have,need};
+}
+function stockOutRefuse(itemName,wh,qty){
+  const r=stockOutCheck(itemName,wh,qty);
+  if(r.ok)return true;
+  toast(r.msg,'bad',{label:T('افتح الأصناف','Open products'),fn:()=>{try{go('inv','it')}catch(e){}}});
+  return false;
+}
+function whQtyOf(itemName,wh){
+  const r=whStock(itemName).find(x=>x.wh===wh);
+  return r?r.qty:0;
+}
 function stockMovesFor(item,wh,from,to){
   return (db.invMoves||[]).filter(m=>(!item||m.item===item)&&(!wh||m.wh===wh)
     &&(!from||String(m.dt||'')>=from)&&(!to||String(m.dt||'')<=to))
@@ -153,8 +189,8 @@ function stockLedgerView(B){
         <th style="text-align:end">${T('داخل','In')}</th><th style="text-align:end">${T('خارج','Out')}</th>
         <th style="text-align:end">${T('قيمة الحركة','Movement value')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
         <tbody>
-          <tr><td class="mono">—</td><td><b>${T('رصيد افتتاحي','Opening balance')}</b></td><td><span class="badge">${T('افتتاحي','Opening')}</span></td><td>${esc2(it.wh||'—')}</td>
-            <td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end;color:var(--muted)">${money2(opening*(+it.cost||0))}</td><td style="text-align:end"><b>${fmtNum(opening,0)}</b></td></tr>
+          ${Math.abs(opening)>0.001?`<tr><td class="mono">—</td><td><b>${T('رصيد افتتاحي','Opening balance')}</b></td><td><span class="badge">${T('افتتاحي','Opening')}</span></td><td>${esc2(it.wh||'—')}</td>
+            <td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end">${fmtNum(0,0)}</td><td style="text-align:end;color:var(--muted)">${money2(opening*(+it.cost||0))}</td><td style="text-align:end"><b>${fmtNum(opening,0)}</b></td></tr>`:''}
           ${rows||`<tr><td colspan="8"><div class="empty"><div class="e-ic">${icon('inbox')}</div><b>${T('لا حركة على الصنف في الفترة','No movement in this period')}</b>${T('جرّب توسيع الفترة أو اختيار صنف آخر.','Try widening the dates or picking another product.')}</div></td></tr>`}
         </tbody>
         <tfoot><tr>
@@ -213,7 +249,15 @@ function stockDoTransfer(){
   if(qty<=0){toast(T('الكمية لازم تكون أكبر من صفر','Quantity must be more than zero'),'bad');return}
   const it=(db.items||[]).find(x=>x.name===item);
   if(!it){toast(T('الصنف غير موجود','Product not found'),'bad');return}
-  if((+it.qty||0)<qty){toast(T('الرصيد لا يكفي','Not enough stock'),'bad');return}
+  /* الحارس على رصيد المخزن اللي بنحوّل منه، مش على إجمالي الصنف:
+     إجمالي 10 موزّع 7/3 مايسمحش بتحويل 9 من اللي فيه 7 */
+  if(typeof stockOutRefuse==='function'&&!stockOutRefuse(item,from,qty))return;
+  /* الصنف اللي جاي من غير حركات: بنسجّل رصيده الحالي حركة افتتاحية في مخزنه
+     قبل التحويل، وإلا التحويل يبقى له طرف واحد والرصيد بالمخزن يطلع غلط */
+  if(!(db.invMoves||[]).some(m=>m.item===item&&m.wh)){
+    const have=+it.qty||0;
+    if(have>0)stockPostMove({dt,type:'رصيد افتتاحي',item,wh:from,qty:have,dir:1,ref:'OPEN-'+item,note:T('رصيد افتتاحي','Opening stock')});
+  }
   db.whTransfers=db.whTransfers||[];const id='TR-'+(db.whTransfers.length+1);
   db.whTransfers=db.whTransfers||[];db.whTransfers.push({id,dt,from,to,item,qty,note});
   stockPostMove({dt,type:'تحويل صادر',item,wh:from,qty,dir:-1,ref:id,note:note||from+' → '+to});

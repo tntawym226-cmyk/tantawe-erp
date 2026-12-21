@@ -104,7 +104,7 @@ async function recSend(id){
   const r=recRow(id); if(!r)return;
   let blob;
   try{ blob=await htmlPdfBlob(recHtml(id)) }
-  catch(e){ toast(T('تعذّر تجهيز الملف','Could not build the file')+': '+e.message,'bad'); return }
+  catch(e){ toast(errHuman(e,T('تعذّر تجهيز الملف','Could not build the file')),'bad'); return }
   const name=recNo(r)+'-'+String(r.cust||'').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,40)+'.pdf';
   const file=new File([blob],name,{type:'application/pdf'});
   try{

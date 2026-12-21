@@ -97,6 +97,8 @@ function kartView(B){
   const rows=kartMoves(st.item,st.wh,st.from,st.to);
   const inSum=rows.reduce((s,r)=>s+r.inQ,0), outSum=rows.reduce((s,r)=>s+r.outQ,0);
   const closing=rows.length?rows[rows.length-1].run:0;
+  /* رصيد الصنف موزّع على المخازن — الكارت كان بيوري حركة بمخزن واحد بس */
+  const byWh=(typeof whStock==='function')?whStock(st.item):[];
   const opt=(arr,cur)=>`<option value="">${T('الكل','All')}</option>`+arr.map(x=>`<option value="${esc2(x)}" ${x===cur?'selected':''}>${esc2(x)}</option>`).join('');
   B.innerHTML=`${pageHead(T('كارت الصنف','Item card'),
     T('حركة صنف واحد: كل دخول وكل خروج بالتاريخ، والرصيد الجاري بعده، والرصيد الختامي.',
@@ -120,6 +122,12 @@ function kartView(B){
     <div class="kpi"><small>${T('الرصيد الختامي','Closing balance')}</small><b>${fmtNum(closing,2)}</b><span class="delta">${esc2(st.item||'—')}</span></div>
     <div class="kpi"><small>${T('عدد الحركات','Movements')}</small><b>${rows.length}</b></div>
   </div>
+  <div class="card tight" data-stockbywh="1"><div class="toolbar" style="padding:10px 12px;gap:8px;flex-wrap:wrap;align-items:center">
+    <b style="font-size:12.5px">${T('الرصيد بالمخازن','Stock by warehouse')}</b>
+    ${byWh.length?byWh.map(x=>`<span class="badge" data-wh="${esc2(x.wh)}">${esc2(x.wh)}: ${fmtNum(x.qty,2)}</span>`).join(''):`<span class="cmuted">${T('مفيش رصيد','No stock')}</span>`}
+    <span class="sp"></span>
+    <span class="badge" style="background:var(--brand);color:#08150f">${T('الإجمالي','Total')}: ${fmtNum(+((db.items||[]).find(i=>i.name===st.item)||{}).qty||0,2)}</span>
+  </div></div>
   <div class="card"><div class="table-wrap"><table class="tbl"><thead><tr>
     <th>${T('التاريخ','Date')}</th><th>${T('الحركة','Movement')}</th><th>${T('المخزن','Warehouse')}</th>
     <th style="text-align:end">${T('داخل','In')}</th><th style="text-align:end">${T('خارج','Out')}</th>

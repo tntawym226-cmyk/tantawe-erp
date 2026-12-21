@@ -68,16 +68,27 @@ function demoData(){
   if(capAcc)capAcc.openBal=openStock;
   /* each box names the ledger account it posts to, so the demo shows the link
      instead of a blank column — a blank there reads as "not wired up" */
-  d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',acc:'الخزينة',balance:62500},
-              {name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',acc:'البنوك',balance:184000},
-              {name:'محفظة إلكترونية',type:'خزينة',accNo:'01001234567',acc:'الخزينة',balance:8600}];
-  /* the money already sitting in the boxes and the bank is opening too, so the
-     cash and bank accounts in the ledger are not born in the red */
+  d.channels=[{name:'الخزينة الرئيسية',type:'خزينة',accNo:'',acc:'',balance:62500},
+              {name:'بنك CIB - حساب جاري',type:'بنك',accNo:'EG38 0019 0005 0000 0002 6317',acc:'',balance:184000},
+              {name:'محفظة إلكترونية',type:'خزينة',accNo:'01001234567',acc:'',balance:8600}];
+  /* كل خزينة بتتولد بحسابها تحت 1101 أو 1102، ورصيدها الافتتاحي على حسابها هي.
+     قبل كده كانوا كلهم على الحساب الأب، والقيود بترحّل بأسماء الخزائن — فالحساب
+     الأب يحمل مجموع الفلوس وفي نفس الوقت القيود على أسماء تانية، والنتيجة إما
+     فلوس متحسبة مرتين أو رصيد بيتوزّع بالتخمين بعدين. الدفتر بيتولد صح. */
+  const mkBox=(box)=>{
+    const isBank=String(box.type||'')==='بنك';
+    const parent=d.coa.find(a=>String(a.code)===(isBank?'1102':'1101'));
+    if(!parent)return;
+    const used=new Set(d.coa.map(a=>String(a.code)));
+    let n=1,code;
+    do{ code=String(parent.code)+'-'+String(n).padStart(2,'0'); n++ }while(used.has(code)&&n<100);
+    d.coa.push({code:code,name:box.name,type:parent.type||'أصول',parent:String(parent.code),openBal:Math.round((+box.balance||0)*100)/100});
+    box.acc=box.name;                     /* القيود بترحّل باسم الخزينة = حسابها */
+  };
+  d.channels.forEach(mkBox);
   const cashOpen=d.channels.filter(c=>c.type==='خزينة').reduce((x,c)=>x+(+c.balance||0),0);
   const bankOpen=d.channels.filter(c=>c.type==='بنك').reduce((x,c)=>x+(+c.balance||0),0);
-  const cashAcc=d.coa.find(a=>a.code==='1101'),bankAcc=d.coa.find(a=>a.code==='1102');
-  if(cashAcc)cashAcc.openBal=(+cashAcc.openBal||0)+cashOpen;
-  if(bankAcc)bankAcc.openBal=(+bankAcc.openBal||0)+bankOpen;
+  /* الحساب الأب مابياخدش رصيد: الفلوس على حسابات الخزائن نفسها */
   if(capAcc)capAcc.openBal=(+capAcc.openBal||0)+cashOpen+bankOpen;
   d.reps=[{code:'REP-01',name:'منى عبد الله',region:'القاهرة الكبرى',phone:'01233334444',comm:2,status:'نشط'},{code:'REP-02',name:'أحمد سامي',region:'الجيزة والإسكندرية',phone:'01011112222',comm:1.5,status:'نشط'},{code:'REP-03',name:'كريم حسن',region:'الدلتا',phone:'01155556666',comm:1.75,status:'نشط'},{code:'REP-04',name:'هبة مصطفى',region:'الصعيد',phone:'01277778888',comm:2.5,status:'موقوف'}];
   d.employees=[
@@ -283,7 +294,173 @@ function demoPostAll(){
       postJE(dday(3),'ADJ-1','تسوية جرد عجز - '+it.name,[{acc:va,dr:-diff*cost,cr:0,desc:'فروق جرد'},{acc:ACC.inv,dr:0,cr:-diff*cost,desc:'عجز جرد'}]);
     }
   }
+  demoNormaliseStock();
   legacySync();
+}
+
+/* الديمو هو أول تقرير بيشوفه أي عميل جديد: ممنوع فيه رصيد سالب في أي مخزن.
+   الحركات اللي بتتزرع (تحويل/تسوية) بتحصل على أصناف ليها رصيد في مخزن واحد،
+   فبتسيب مخزن تاني بالسالب. هنا بنسجّل رصيد افتتاحي للمخزن اللي بالسالب،
+   وبنخلي كمية الصنف = مجموع المخازن بالظبط (فالتقرير والمجموع يتطابقوا). */
+/* ---------- تسوية الديمو ----------
+   الديمو أول حاجة العميل بيشوفها وأول حاجة أي اختبار بيقيس عليها. كان فيه
+   فرق 106,284.00 بين قيمة المخزون وحساب المخزون 1104 من أول لحظة، وده بيعلّم
+   العميل إن الأرقام مش موثوقة، وبيخلّي كل مقارنة بعد كده حمرا لسبب مش غلطته.
+   الدالة دي بتخلي الأرصدة الافتتاحية في الدليل تساوي اللي في الشاشات بالظبط:
+   المخزون = قيمة الأصناف، 1101 = مجموع الخزائن، 1102 = مجموع البنوك،
+   حساب العملاء = مجموع أرصدة العملاء، والموردون كذلك — والفرق كله بيتعاد
+   على رأس المال عشان الميزان يفضل متوازن. */
+function demoTieUp(){
+  const coa=db.coa||[];
+  const byCode=c=>coa.find(a=>String(a.code)===String(c));
+  const byName=n=>coa.find(a=>a.name===n);
+  const cap=byName('رأس المال');
+  const setOpen=(a,val)=>{
+    if(!a)return null;
+    const cur=Math.round((+a.openBal||0)*100)/100;
+    const target=Math.round((+val||0)*100)/100;
+    const d=Math.round((target-cur)*100)/100;
+    if(Math.abs(d)<0.005)return 0;
+    a.openBal=target;
+    if(cap)cap.openBal=Math.round(((+cap.openBal||0)-d)*100)/100;
+    return d;
+  };
+  const out={};
+  /* المخزون: قيمة الأصناف على التكلفة */
+  const stockVal=Math.round((db.items||[]).reduce((n,i)=>n+(+i.qty||0)*((typeof itemCost==='function')?itemCost(i.name):(+i.cost||0)),0)*100)/100;
+  const invAcc=byCode('1104')||byName('المخزون');
+  if(invAcc){
+    const led=Math.round(((typeof accTotalsRange==='function')?accTotalsRange(invAcc.name,'','').net:(+invAcc.openBal||0))*100)/100;
+    const diff=Math.round((stockVal-led)*100)/100;
+    /* الفرق بيتقيّد كقيد افتتاحي حقيقي مش بيتكتب في خانة: رصيد 1104 جاي من
+       القيود، فتعديل الخانة مابيحركوش (اتقاس: 131,984.00 قبل وبعد). */
+    if(Math.abs(diff)>0.004&&typeof postJE==='function'){
+      const dt=(typeof bsStartFor==='function'&&bsStartFor(''))?bsStartFor(''):today();
+      const capName='رأس المال';
+      const lines=diff>0
+        ?[{acc:invAcc.name,dr:diff,cr:0,desc:'رصيد افتتاحي للمخزون'},{acc:capName,dr:0,cr:diff,desc:'رصيد افتتاحي للمخزون'}]
+        :[{acc:invAcc.name,dr:0,cr:-diff,desc:'رصيد افتتاحي للمخزون'},{acc:capName,dr:-diff,cr:0,desc:'رصيد افتتاحي للمخزون'}];
+      /* بنكتب القيد في دفتر اليومية مباشرة زي باقي قيود التهيئة: postJE
+         بيرفض التواريخ اللي بره الفترة المفتوحة، والفرق هنا افتتاحي. */
+      try{
+        db.journals=db.journals||[];
+        db.journals.push({id:'JE-'+(db.journals.length+1),dt,ref:'OPEN-INV',
+          desc:'تسوية افتتاح المخزون - قيمة الأصناف',lines:lines});
+      }catch(e){ out.invErr=String(e) }
+    }
+    const after=Math.round(((typeof accTotalsRange==='function')?accTotalsRange(invAcc.name,'','').net:(+invAcc.openBal||0))*100)/100;
+    out.inv={was:led,target:stockVal,diff,after};
+  }
+  /* الخزائن والبنوك: كل نوع على حسابه */
+  const sumBy=t=>Math.round((db.channels||[]).filter(c=>String(c.type||'')===t).reduce((n,c)=>n+(+c.balance||0),0)*100)/100;
+  /* الخزائن بقت على حساباتها من أول سطر في التهيئة: مفيش رصيد بيتحط على
+     الحساب الأب، ولو حطينا هنا الفلوس تتحسب مرتين (فرع + أب). */
+  /* العملاء والموردون: حساب المراقبة = مجموع أرصدة الطرف */
+  try{
+    const cust=Math.round((db.customers||[]).reduce((n,c)=>n+((typeof lfPartyOpen==='function')?(lfPartyOpen(c.name,'sales')||0):0),0)*100)/100;
+    const vend=Math.round((db.vendors||[]).reduce((n,v)=>n+((typeof lfPartyOpen==='function')?(lfPartyOpen(v.name,'purchase')||0):0),0)*100)/100;
+    [['العملاء',cust],['الموردون',vend]].forEach(([nm,target])=>{
+      const a=byName(nm); if(!a)return;
+      const led=Math.round(((typeof accTotalsRange==='function')?accTotalsRange(a.name,'','').net:(+a.openBal||0))*100)/100;
+      /* الموردون حسابهم التزام: رصيدهم في الدفاتر بالإشارة المعاكسة لرصيد
+         الطرف، فمش بنلمسهم — التسوية دي للعملاء اللي على نفس الإشارة */
+      /* الموردون التزام: رصيد الطرف «علينا» بيطلع في الدفاتر بالسالب لأن
+         القيد مدين/دائن وبنقرا الصافي. الإشارة مختلفة والقيمة هي هي، فالفحص
+         بقى بالإشارة المعاكسة. التخطي (skipped:'sign') كان بيخلي الربط ده
+         الفحص الوحيد اللي مايقدرش يفشل أبدًا. */
+      if(nm==='الموردون'){
+        const want=Math.round((-target)*100)/100;
+        out[nm]={was:led,target:want,side:'credit',ok:Math.abs(Math.round((led-want)*100)/100)<0.005};
+        return;
+      }
+      out[nm]={was:led,target,adj:setOpen(a,(+a.openBal||0)+(target-led))};
+    });
+  }catch(e){out.partyErr=String(e)}
+  return out;
+}
+/* فحص ذاتي: الديمو مايتنشرش وهو مش متوازن */
+function demoSelfCheck(){
+  const rows=[];
+  const push=(what,val,target)=>{const d=Math.round(((val||0)-(target||0))*100)/100; rows.push({what,val:Math.round((val||0)*100)/100,target:Math.round((target||0)*100)/100,diff:d,ok:Math.abs(d)<0.005})};
+  const stockVal=(db.items||[]).reduce((n,i)=>n+(+i.qty||0)*((typeof itemCost==='function')?itemCost(i.name):(+i.cost||0)),0);
+  const inv=(db.coa||[]).find(a=>String(a.code)==='1104')||(db.coa||[]).find(a=>a.name==='المخزون');
+  push('stock vs 1104',(typeof accTotalsRange==='function'&&inv)?accTotalsRange(inv.name,'','').net:0,stockVal);
+  /* الهوية: مجموع كل حسابات الخزائن والبنوك في الدليل = النقدية في المركز
+     المالي. لو خزينة اتعدت مرتين (فرع + أب) المجموع يزيد ويبان فورًا. */
+  try{
+    let sumAcc=0;
+    (db.coa||[]).forEach(function(a){
+      if(/^1101|^1102/.test(String(a.code)))sumAcc+=((typeof accBalExact==='function')?accBalExact(a.name):0);
+    });
+    const bs=(typeof bsData==='function')?bsData():null;
+    let bsCash=0;
+    /* المقارنة بالكود مش بالاسم: المحفظة الإلكترونية حساب نقدية بكود 1101-03
+       واسمها مافيهوش «خزينة» ولا «بنك» - المقارنة بالاسم كانت بتستثنيها من
+       الطرفين فتبان الهوية صح وهي مش شايفة فلوس المحفظة */
+    if(bs)(bs.assets||[]).forEach(function(r){
+      const code=String((r.a&&r.a.code)||'');
+      if(/^1101|^1102/.test(code))bsCash+=(+r.v||+r.bal||0);
+    });
+    push('cash accounts vs balance sheet',Math.round(sumAcc*100)/100,Math.round(bsCash*100)/100);
+  }catch(e){}
+  /* كل خزينة على حسابها هي: الرصيد اللي على حسابها = رصيدها المسجل */
+  (db.channels||[]).forEach(function(c){
+    const nm=String(c.acc||'');
+    if(!nm)return;
+    push('box '+c.name,((typeof accBalExact==='function')?accBalExact(nm):0),(+c.balance||0));
+  });
+  /* حساب مراقبة الموردين = سالب مجموع أرصدة الموردين. كان متخطّى في التسوية
+     بحجة اختلاف الإشارة، فمفيش أي حاجة كانت بتقيس إن الاتنين لسه متساويين. */
+  try{
+    const va=(db.coa||[]).find(a=>a.name==='الموردون');
+    if(va){
+      const led=Math.round(((typeof accTotalsRange==='function')?accTotalsRange(va.name,'','').net:0)*100)/100;
+      const party=Math.round((db.vendors||[]).reduce((n,v)=>n+((typeof lfPartyOpen==='function')?(lfPartyOpen(v.name,'purchase')||0):0),0)*100)/100;
+      push('vendors control = -party balance',led,-party);
+    }
+  }catch(e){}
+  try{
+    const tb=(typeof tbRows==='function')?tbRows('',''):[];
+    const dr=tb.reduce((n,r)=>n+(+r.dr||0),0), cr=tb.reduce((n,r)=>n+(+r.cr||0),0);
+    push('trial balance dr vs cr',dr,cr);
+  }catch(e){}
+  const bad=rows.filter(r=>!r.ok);
+  if(bad.length){
+    console.error('DEMO NOT BALANCED',JSON.stringify(bad));
+    try{
+      let el=document.getElementById('demo-tie-warn');
+      if(!el){el=document.createElement('div');el.id='demo-tie-warn';
+        el.style.cssText='position:fixed;inset-inline:0;top:0;z-index:99999;background:#7f1d1d;color:#fff;padding:8px 14px;font:700 12px/1.7 system-ui;text-align:center';
+        document.body.appendChild(el);}
+      el.textContent='الديمو مش متوازن: '+bad.map(b=>b.what+' فرق '+b.diff).join(' · ')+' — الأرقام دي للعرض بس ومش موثوقة';
+    }catch(e){}
+  }
+  return {rows,bad};
+}
+function demoNormaliseStock(){
+  const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  (db.items||[]).forEach(it=>{
+    const moves=(db.invMoves||[]).filter(m=>m.item===it.name&&m.wh);
+    if(!moves.length)return;
+    const map={};
+    moves.forEach(m=>{
+      const d=(+m.dir<0)?-1:((m.dir)?1:(/صرف|صادر/.test(m.type||'')?-1:1));
+      map[m.wh]=(map[m.wh]||0)+d*Math.abs(+m.qty||0);
+    });
+    Object.keys(map).forEach(w=>{
+      if(map[w]<-0.001){
+        const need=Math.round(Math.abs(map[w])*100)/100;
+        stockPostMove({dt:day(40),type:'رصيد افتتاحي',item:it.name,wh:w,qty:need,dir:1,ref:'OPEN-'+it.name,note:'رصيد افتتاحي'});
+        map[w]=Math.round((map[w]+need)*100)/100;
+      }
+    });
+    const total=Math.round(Object.keys(map).reduce((s,w)=>s+map[w],0)*100)/100;
+    it.qty=total;
+    if(!it.wh||map[it.wh]===undefined)it.wh=Object.keys(map)[0]||it.wh;
+  });
+  /* صنف أو اتنين تحت حد الطلب بشكل واقعي — ده مظهر احترافي، مش سالب */
+  const cand=(db.items||[]).filter(i=>(+i.qty||0)>4).slice(0,2);
+  cand.forEach((i,k)=>{ i.min=Math.max(1,Math.round((+i.qty||0)*(k?0.9:0.6))) });
 }
 
 function seedDemoMatchChain(){

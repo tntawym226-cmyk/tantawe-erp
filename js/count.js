@@ -13,19 +13,33 @@ function scAcc(){
   return SC_ACC;
 }
 function scSheet(){
-  if(!window.__scSheet)window.__scSheet={dt:(typeof today==='function'?today():''),note:'',counted:{}};
-  return window.__scSheet;
+  if(!window.__scSheet)window.__scSheet={dt:(typeof today==='function'?today():''),note:'',
+    wh:((db.warehouses||[])[0]||{}).name||'',counted:{}};
+  const s=window.__scSheet;
+  /* الجرد بيعدّ مخزن واحد. من غير المخزن ده كان الفرق بيتحسب على إجمالي
+     الشركة ويتخصم من مخزن واحد، فالرصيد يطلع سالب والإجمالي صح */
+  if(!s.wh)s.wh=((db.warehouses||[])[0]||{}).name||'';
+  return s;
+}
+function scSetWh(v){
+  const s=scSheet();
+  if(s.wh===v)return;
+  s.wh=v; s.counted={};
+  render();
+  toast(T('الجرد بقى على مخزن «'+v+'» — ابدأ العدّ من جديد','Counting warehouse «'+v+'» - start the count again'),'warn');
 }
 function scCost(it){return +it.cost||+it.price||0}
 function scRows(){
   const s=scSheet();
+  const wh=s.wh||((db.warehouses||[])[0]||{}).name||'';
   return (db.items||[]).map(it=>{
-    const sys=+it.qty||0;
+    /* رصيد المخزن اللي بنعدّه، مش إجمالي الصنف */
+    const sys=(typeof whQtyOf==='function')?whQtyOf(it.name,wh):(+it.qty||0);
     const has=Object.prototype.hasOwnProperty.call(s.counted,it.name)&&s.counted[it.name]!=='';
     const counted=has?(+s.counted[it.name]||0):null;
     const diff=has?counted-sys:0;
     const cost=scCost(it);
-    return {it:it,sys:sys,has:has,counted:counted,diff:diff,cost:cost,val:diff*cost};
+    return {it:it,wh:wh,sys:sys,has:has,counted:counted,diff:diff,cost:cost,val:diff*cost};
   });
 }
 function scTotals(){
@@ -42,6 +56,13 @@ function scTotals(){
 function scSet(i,v){
   const it=(db.items||[])[i]; if(!it)return;
   const s=scSheet();
+  /* الكمية المعدودة هي اللي في الرف: مالهاش قيمة سالبة. السالب كان بيتحسب
+     «عجز» كبير ويترحّل، فالمخزن يبقى سالب بمستند جرد */
+  if(v!==''&&(isNaN(+v)||+v<0)){
+    toast(T('الكمية المعدودة مينفعش تكون أقل من صفر','A counted quantity cannot be below zero'),'bad');
+    render();
+    return;
+  }
   if(v==='')delete s.counted[it.name]; else s.counted[it.name]=v;
   render();
 }
@@ -53,13 +74,85 @@ function scLastPosted(){
   const done=new Set((db.journals||[]).filter(j=>j.reversalOf).map(j=>j.reversalOf));
   return js.filter(j=>!done.has(j.id)).sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||'')))[0]||null;
 }
+/* كل الجردات المرحّلة اللي لسه مااتلغتش، الأحدث الأول.
+   الترتيب قبل كده كان بالتاريخ بس — وجردين في نفس اليوم كانوا بيرجعوا
+   بترتيب المصفوفة، فالزرار كان بياخد الأقدم ويقول عليه «آخر جرد»، ويقفل
+   على جرد مرفوض إلغاؤه فباقي الجردات تبقى مستحيلة. */
+function scPostedList(){
+  const done=new Set((db.journals||[]).filter(j=>j.reversalOf).map(j=>j.reversalOf));
+  const seq=j=>{const m=String(j.ref||'').match(/(\d+)\s*$/);return m?+m[1]:0};
+  return (db.journals||[]).map((j,i)=>({j:j,i:i}))
+    .filter(x=>/^SC-/.test(String(x.j.ref||''))&&!x.j.reversalOf&&!done.has(x.j.id))
+    .sort((a,b)=>{
+      const d=String(b.j.dt||'').localeCompare(String(a.j.dt||''));
+      if(d)return d;
+      const s=seq(b.j)-seq(a.j);
+      if(s)return s;
+      return b.i-a.i;
+    })
+    .map(x=>x.j);
+}
+function scLastPosted(){return scPostedList()[0]||null}
+/* رقم الجرد وتاريخه ومخزنه — عشان اللي بيلغي يعرف بيلغي إيه بالظبط */
+function scCountInfo(j){
+  const adj=(db.adjustments||[]).filter(a=>a.countRef===j.ref&&!a.voided);
+  const whs=[...new Set(adj.map(a=>a.wh).filter(Boolean))];
+  return {ref:j.ref,dt:String(j.dt||'').slice(0,10),whs:whs,lines:adj.length,
+    val:jeLinesOf(j).reduce((s,l)=>s+(+l.dr||0),0)};
+}
+function scCountRow(j,newest){
+  const c=scCountInfo(j);
+  return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:9px 11px;margin-bottom:8px">
+    <div style="line-height:1.7">
+      <b class="mono" dir="ltr">${esc2(c.ref)}</b>${newest?` <span class="badge ok">${T('الأحدث','Newest')}</span>`:''}
+      <div class="cmuted" style="font-size:12px">${esc2(c.dt)} · ${T('مخزن','Warehouse')}: ${esc2(c.whs.join('، ')||'—')} · ${c.lines} ${T('سطر','line(s)')} · ${money2(c.val)}</div>
+    </div>
+    <button class="btn sec sm" type="button" onclick="scVoidCount('${esc2(c.ref)}')">${T('الغِ','Void')}</button>
+  </div>`;
+}
+/* قايمة كل الجردات المرحّلة: الزرار بيلغي الأحدث، والقايمة بتوصل للباقي
+   حتى لو الأحدث اترفض إلغاؤه */
+function scChooseCount(){
+  const list=scPostedList();
+  if(!list.length){toast(T('مفيش جرد مرحّل يتلغي','No posted count to void'),'warn');return}
+  openModal(`<div style="font-size:12.8px;line-height:1.8;color:var(--ink-2)">${T('اختار الجرد اللي عايز تلغيه. الأحدث فوق، وكل سطر بيقول رقم الجرد وتاريخه ومخزنه.','Pick the count to void - the newest is first, and every line shows its number, date and warehouse.')}</div>
+    <div style="margin-top:10px">${list.map((j,i)=>scCountRow(j,i===0)).join('')}</div>`,
+    {title:esc2(T('إلغاء جرد مرحّل','Void a posted count')),width:520,
+     footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>`});
+}
 function scCancelLast(){
-  const j=scLastPosted();
-  if(!j){toast(T('مفيش جرد مرحّل يتلغي','No posted count to void'),'warn');return}
+  const list=scPostedList();
+  if(!list.length){toast(T('مفيش جرد مرحّل يتلغي','No posted count to void'),'warn');return}
+  scVoidCount(list[0].ref);
+}
+function scVoidCount(ref){
+  const j=(db.journals||[]).find(x=>String(x.ref||'')===String(ref));
+  if(!j){toast(T('الجرد ده مش موجود','That count is not here'),'warn');return}
+  const ci=scCountInfo(j);
   if(typeof guardWrite==='function'&&!guardWrite('delete'))return;
   confirmDialog(T('إلغاء جرد مرحّل','Void a posted count'),
-    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بقيمة','for')} ${money2(jeLinesOf(j).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
+    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بتاريخ','dated')} <b>${esc2(ci.dt||'—')}</b> ${T('على مخزن','on warehouse')} <b>${esc2(ci.whs.join('، ')||'—')}</b> ${T('بقيمة','for')} ${money2(jeLinesOf(j).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
     ()=>{
+      /* الحارس قبل أي عكس: لو عكس الجرد هيوصّل مخزن لسالب، منلمسش القيود
+         ولا الحالة، ونقول للمستخدم السبب — قبل كده كان القيد بيتعكس
+         والكمية لأ، فالدفاتر والمخزون يختلفوا */
+      const blocked=[];
+      (db.adjustments||[]).forEach(a=>{
+        if(a.countRef!==j.ref||a.voided)return;
+        const delta=(a.delta!==undefined&&a.delta!==null)?(+a.delta||0)
+                    :Math.round(((+a.qty||0)-(+a.before||0))*100)/100;
+        if(delta<=0)return;
+        const wh=a.wh||((db.items||[]).find(x=>x.name===a.item)||{}).wh||'';
+        const have=(typeof whQtyOf==='function')?whQtyOf(a.item,wh):0;
+        if(have<Math.abs(delta)-0.0001)blocked.push({item:a.item,wh,have,delta});
+      });
+      if(blocked.length){
+        const b=blocked[0];
+        toast(T('مينفعش ألغي الجرد: مخزن «'+b.wh+'» فيه '+b.have+' بس من '+b.item+' والجرد كان زوّده '+b.delta+'. اتصرف من المخزن بعد الجرد — اعمل تسوية مخزون بترجّع الفرق، وبعدها الإلغاء يبقى ممكن.',
+                'Cannot void: warehouse «'+b.wh+'» holds only '+b.have+' of '+b.item+' and the count added '+b.delta+'. Stock moved out after the count - post a stock adjustment for the difference and then the void will work.'),'bad',
+              {label:T('اختار جرد تاني','Pick another count'),fn:()=>{try{scChooseCount()}catch(e){}}});
+        return;
+      }
       const n=reverseDocEntries(null,j.ref,j.ref);
       /* الكمية كمان: عكس الدفاتر لوحده كان بيسيب رصيد المخزون في الدفاتر صفر
          والكمية الحقيقية على الصنف — رقمين متناقضين على نفس الشاشة */
@@ -69,14 +162,20 @@ function scCancelLast(){
         const it=(db.items||[]).find(x=>x.name===a.item);
         a.voided=true;
         if(!it||a.before===undefined||a.before===null){missed++;return}
-        const diff=Math.round(((+it.qty||0)-(+a.before||0))*100)/100;
-        /* الحركة العكسية عكس اتجاه حركة الجرد: العجز اللي اتخصم يرجع بالزيادة.
-           كان الاتجاه غلط فالمخزون بيرجع صح لكن سجل الحركة بيخصم العجز تاني */
-        if(Math.abs(diff)>0.0001&&typeof stockPostMove==='function')
-          stockPostMove({dt:today(),type:T('إلغاء جرد','Count voided'),item:a.item,wh:it.wh,
-            qty:Math.abs(diff),dir:diff>0?-1:1,ref:j.ref,unitCost:scCost(it),
+        /* الإلغاء بيعكس **الفرق الأصلي اللي اتسجل وقت الترحيل** (a.delta)،
+           مش فرق جديد محسوب من الرصيد الحالي. الحساب من جديد كان بيعكس
+           ضعف الفرق لما يكون فيه حركة على المخزن بعد الجرد. */
+        const delta=(a.delta!==undefined&&a.delta!==null)?(+a.delta||0)
+                    :Math.round(((+a.qty||0)-(+a.before||0))*100)/100;
+        if(Math.abs(delta)<0.0001){q++;return}
+        const wh=a.wh||it.wh;
+        /* حارس: لو الجرد زوّد مخزن وبعدها اتصرف منه، عكس الزيادة ممكن
+           يوصّل المخزن لسالب — بنرفض ونقول للمستخدم يعمل تسوية */
+        if(typeof stockPostMove==='function')
+          stockPostMove({dt:today(),type:T('إلغاء جرد','Count voided'),item:a.item,wh:wh,
+            qty:Math.abs(delta),dir:delta>0?-1:1,ref:j.ref,unitCost:scCost(it),
             note:T('إلغاء الجرد ','Voided count ')+j.ref});
-        it.qty=+a.before||0;
+        it.qty=Math.round(((+it.qty||0)-delta)*100)/100;
         q++;
       });
       try{audit('reverse','stockCount',j.ref,[{k:'reverse',from:'',to:String(n)},{k:'qtyRestored',from:'',to:String(q)}])}catch(e){}
@@ -101,7 +200,11 @@ function scFillAll(){
     toast(T('كل السطور متسجلة بالفعل — مفيش حاجة تتغيّر. عدّل السطر اللي عايزه بإيدك.','Every line already has a count - nothing to fill. Edit the line you need by hand.'),'warn');
     return 0
   }
-  empty.forEach(it=>{s.counted[it.name]=String(+it.qty||0)});
+  /* «املا الكل» بيكتب رصيد **المخزن اللي بيتجرد**، مش إجمالي الصنف —
+     الإجمالي كان بيحطّ فرق وهمي في المخزن بمجرد الضغط */
+  const sysOf={};
+  scRows().forEach(r=>{sysOf[r.it.name]=r.sys});
+  empty.forEach(it=>{s.counted[it.name]=String(sysOf[it.name]!==undefined?sysOf[it.name]:(+it.qty||0))});
   render();
   toast(T('امتلا ','Filled ')+empty.length+T(' سطر فاضي. ',' empty line(s). ')+filled.length+T(' سطر كان متسجل وفضل زي ما هو.',' recorded line(s) left untouched.'),'ok');
   return empty.length
@@ -109,6 +212,14 @@ function scFillAll(){
 /* post the whole sheet: stock, movement trail, one variance entry */
 function scPost(){
   const s=scSheet();
+  /* الحارس على مستوى الترحيل كمان، مش الشاشة بس: أي كمية سالبة أو مش رقم
+     توقف الترحيل كله باسم الصنف */
+  const badRow=scRows().find(r=>r.has&&(!isFinite(+r.counted)||+r.counted<0));
+  if(badRow){
+    toast(T('مرفوض: كمية العدّ للصنف '+badRow.it.name+' = '+badRow.counted+' — لازم صفر أو أكتر. صحّحها قبل الترحيل.',
+            'Rejected: counted quantity for '+badRow.it.name+' is '+badRow.counted+' - it must be zero or more.'),'bad');
+    return 0;
+  }
   const rows=scRows().filter(r=>r.has&&Math.abs(r.diff)>0.0001);
   if(!rows.length){toast(T('مفيش فروق في الجرد ده','This count shows no differences'),'warn');return 0}
   if(typeof canDo==='function'&&!canDo('inv','edit')&&!canDo('acc','edit')){
@@ -125,15 +236,17 @@ function scPost(){
     adjIds.push(adjId);
     /* before = الرصيد المسجّل قبل الجرد. من غيره إلغاء الجرد بيعرف يعكس
        القيد بس مش يعرف يرجّع الكمية، وده اللي ساب المخزون صفر والكمية ٧ */
-    const rec={id:adjId,dt:dt,item:r.it.name,qty:r.counted,before:r.sys,countRef:ref,
+    const rec={id:adjId,dt:dt,item:r.it.name,wh:r.wh,qty:r.counted,before:r.sys,delta:r.diff,
+      beforeTotal:(+r.it.qty||0),countRef:ref,
       reason:s.note||T('جرد فعلي','Physical count')};
     db.adjustments.push(rec);
     if(typeof stockPostMove==='function'){
-      const mv=stockPostMove({dt:dt,type:T('تسوية جرد','Stock count'),item:r.it.name,wh:r.it.wh,
+      const mv=stockPostMove({dt:dt,type:T('تسوية جرد','Stock count'),item:r.it.name,wh:r.wh,
         qty:Math.abs(r.diff),dir:r.diff>0?1:-1,ref:ref,unitCost:r.cost,note:s.note||''});
       if(mv)rec.moveId=mv.id;
     }
-    r.it.qty=r.counted;
+    /* الكمية المعدودة هي رصيد المخزن ده؛ إجمالي الصنف بيتحرك بالفرق بس */
+    r.it.qty=Math.round(((+r.it.qty||0)+r.diff)*100)/100;
   });
   const lines=[];
   const shortVal=Math.round(t.shortVal*100)/100, overVal=Math.round(t.overVal*100)/100;
@@ -199,11 +312,13 @@ function stockCountSheetView(B){
     <div class="kpi"><small>${T('صافي فرق الجرد','Net variance')}</small><b style="color:${Math.abs(t.net)>0.5?(t.net<0?'var(--bad)':'var(--brand)'):'var(--muted)'}">${money2(t.net)}</b></div>
   </div>
   <div class="card"><div class="form-grid">
+    <div class="field"><label>${T('المخزن اللي بيتجرد','Warehouse counted')}</label>
+      <select class="select" onchange="scSetWh(this.value)">${(db.warehouses||[]).map(w=>`<option ${w.name===s.wh?'selected':''}>${esc2(w.name)}</option>`).join('')||`<option>${T('مفيش مخازن','no warehouses')}</option>`}</select></div>
     <div class="field"><label>${T('تاريخ الجرد','Count date')}</label><input class="inp date-mask" type="text" value="${esc2(s.dt)}" onchange="scSetDate(this.value)"></div>
     <div class="field"><label>${T('ملاحظة','Note')}</label><input class="inp" value="${esc2(s.note)}" placeholder="${T('تالف، فقد، خطأ تسجيل…','Damage, loss, counting error…')}" onchange="scSetNote(this.value)"></div>
     <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scFillAll()">${T('املا الكل بالرصيد المسجّل','Fill with recorded quantities')}</button></div>
     <div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scClear()">${T('شيل الجرد','Clear the sheet')}</button></div>
-    ${scLastPosted()?`<div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scCancelLast()">${icon('arrow')} ${T('إلغاء آخر جرد مرحّل','Void the last posted count')}</button></div>`:''}
+    ${scLastPosted()?`<div class="field"><label>&nbsp;</label><button class="btn sec" onclick="scCancelLast()">${icon('arrow')} ${T('إلغاء آخر جرد مرحّل','Void the last posted count')}</button>${scPostedList().length>1?` <button class="btn ghost sm" onclick="scChooseCount()">${T('جرد تاني…','Another count…')}</button>`:''}</div>`:''}
     <div class="field"><label>&nbsp;</label><button class="btn" onclick="scPost()">${icon('check')} ${T('ترحيل الجرد','Post the count')}</button></div>
   </div></div>
   <div class="card">

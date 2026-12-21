@@ -154,7 +154,8 @@ function postStock(d,sign){
     if(it&&buying&&typeof itemCostIn==='function')itemCostIn(it.name,Math.abs(qty),lineUnitPrice(l));
     if(it)it.qty=(+it.qty||0)+qty;
     const mv={id:'MV-'+(db.invMoves.length+1),dt:d.date,type:sign<0?'إذن صرف':'إذن إضافة',item:l.item,
-      wh:l.wh||d.warehouse||((db.warehouses[0]||{}).name||''),qty:Math.abs(qty),ref:d.no,doc:d.id,
+      /* مخزن المستند هو اللي بيتخصم/بيتضاف منه؛ مخزن السطر مجرد افتراضي */
+      wh:d.warehouse||l.wh||((db.warehouses[0]||{}).name||''),qty:Math.abs(qty),ref:d.no,doc:d.id,
       unitCost:it?((typeof itemCost==='function')?itemCost(it.name):(+it.cost||+it.price||0)):0};
     db.invMoves.push(mv); moves.push(mv);
   });
@@ -241,7 +242,11 @@ function confirmDoc(id){
   /* فحص المخزون قبل الترقيم: الرفض هنا كان بيحجز رقم على مستند فضل مسودة */
   if(cfg.stock){
     const need={};
-    if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item)need[l.item]=(need[l.item]||0)+(+l.qty||0)});
+    const needWh={};
+    if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item){
+      need[l.item]=(need[l.item]||0)+(+l.qty||0);
+      const w=l.wh||d.warehouse||''; if(w)needWh[l.item+'|'+w]=(needWh[l.item+'|'+w]||0)+(+l.qty||0);
+    }});
     for(const nm in need){
       const it=(db.items||[]).find(x=>x.name===nm);
       if(it&&!it.service&&(+it.qty||0)<need[nm]&&!S().allowNeg){
@@ -251,11 +256,27 @@ function confirmDoc(id){
       }
     }
   }
+  /* حارس المخزن المصدر: إجمالي الصنف ممكن يكفي والمخزن اللي بيخرج منه فاضي.
+     ممنوع بيع أو صرف يخلّي رصيد مخزن سالب إلا لو الإعداد سامح بالسالب */
+  if(cfg.stock<0&&!S().allowNeg){
+    const needWh={};
+    (d.lines||[]).forEach(l=>{if(l.item){const w=d.warehouse||l.wh||'';
+      if(w)needWh[l.item+'|'+w]=(needWh[l.item+'|'+w]||0)+(+l.qty||0)}});
+    for(const k in needWh){
+      const i=k.indexOf('|'), nm=k.slice(0,i), w=k.slice(i+1);
+      const it=(db.items||[]).find(x=>x.name===nm);
+      if(!it||it.service)continue;
+      if(typeof stockOutRefuse==='function'&&!stockOutRefuse(nm,w,needWh[k]))return;
+    }
+  }
   /* الترقيم آخر خطوة قبل الترحيل الفعلي: كل الفحوصات اللي بترفض خلصت، واللي
      جاي جوه try — لو رمى استثناء بنرجّع الرقم للمسلسل والمستند يرجع DRAFT */
   const draftNo=String(d.no||d.id||'');
   let seqBefore=null, numbered=false;
-  if(/^DRAFT-/i.test(draftNo)||!d.no){
+  /* المستند بيتنمّر لحظة الترحيل مهما كان شكل رقمه: بعد ما المسودات بقى ليها
+     رقم بشري («مسودة ١») الشرط القديم (DRAFT- بس) بقى مايمسكش، والمستند
+     المرحّل كان بيفضل برقم المسودة. الحالة هي اللي بتحكم، مش شكل الرقم. */
+  if(d.status==='draft'||/^DRAFT-/i.test(draftNo)||!d.no||/^مسودة/.test(draftNo)){
     seqBefore=+(((db.seq||{})[d.type])||0);
     const fin=nextDocNo(d.type);
     d.no=fin; d.id=fin; numbered=true;
