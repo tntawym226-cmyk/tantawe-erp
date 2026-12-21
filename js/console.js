@@ -515,16 +515,33 @@ function auditTrailView(B){
   if(OC.audit===null||!OC.audit.length){ocLoad().then(()=>{const b2=document.querySelector('#body');if(b2)auditTrailView(b2)})}
   const list=OC.audit||[];
   const nameOf=tid=>((OC.tenants||[]).find(t=>String(t.tenant_id)===String(tid))||{}).name||String(tid||'').slice(0,8);
+  /* السجل بيكبر مع كل تصحيح على أي عميل، ومفيش فيه بحث: بنبحث بالعميل أو
+     القسم أو مفتاح الصف أو السبب أو التاريخ - أي حاجة المستخدم فاكرها. */
+  const q=String(OC.aq||'').trim().toLowerCase();
+  const shown=q?list.filter(a=>[nameOf(a.tenant_id),ocCollName(a.table_name),a.row_key,a.note,
+      a.actor_kind==='owner'?T('صاحب النظام','owner'):T('العميل','customer'),String(a.at||'').slice(0,16).replace('T',' ')]
+      .some(v=>String(v==null?'':v).toLowerCase().includes(q))):list;
   B.innerHTML=`<div class="card"><h3>📜 ${T('سجل التعديلات','Audit trail')}</h3>
     <div class="ai-lim" style="margin:0 0 12px">${T('كل تصحيح على بيانات أي عميل: مين عمله، امتى، القيمة القديمة والجديدة، والسبب. السجل ده مش بيتعدل ولا بيتمسح.','Every correction to any customer\'s data: who made it, when, the old and new value, and the reason. This record is not edited or deleted.')}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <div class="search" style="min-width:260px"><span class="sic">⌕</span><input class="inp" id="oc_aq" value="${esc(OC.aq||'')}" placeholder="${T('ابحث بالعميل أو القسم أو السبب أو التاريخ','Search by customer, section, reason or date')}" oninput="ocAuditSearch(this.value)"></div>
+      ${q?`<span class="badge">${shown.length} ${T('نتيجة','match(es)')}</span><button class="btn sec" onclick="ocAuditSearch('')">${T('مسح البحث','Clear')}</button>`:''}
+    </div>
     ${OC.err?`<div class="ob-err" style="margin-bottom:10px">${esc(OC.err)}</div>`:''}
-    ${list.length?list.map(a=>`<div class="oc-audit"><div class="oc-audit-h"><b>${esc(nameOf(a.tenant_id))}</b> · ${esc(ocCollName(a.table_name))} · <span dir="ltr">${esc(a.row_key||'')}</span>
+    ${shown.length?shown.map(a=>`<div class="oc-audit"><div class="oc-audit-h"><b>${esc(nameOf(a.tenant_id))}</b> · ${esc(ocCollName(a.table_name))} · <span dir="ltr">${esc(a.row_key||'')}</span>
       <span class="cmuted"> · ${esc(String(a.at||'').slice(0,16).replace('T',' '))} · ${esc(a.actor_kind==='owner'?T('صاحب النظام','owner'):T('العميل','customer'))}</span></div>
       ${a.note?`<div class="cmuted">📝 ${esc(a.note)}</div>`:''}
       <div class="oc-diff">${(()=>{const old=a.old_row||{},nw=a.new_row||{};const keys=[...new Set([...Object.keys(old),...Object.keys(nw)])];
         const diff=keys.filter(k=>String(old[k]??'')!==String(nw[k]??'')).map(k=>({k,from:old[k],to:nw[k]}));
-        return diff.length?diff.map(d=>`<div><span>${esc(ocFieldName(a.table_name,d.k))}</span> <s>${esc(ocCell(d.from))}</s> ← <b>${esc(ocCell(d.to))}</b></div>`).join(''):`<div class="cmuted">${T('مفيش فرق مسجل','no recorded difference')}</div>`})()}</div></div>`).join(''):`<div class="cmuted">${T('مفيش تعديلات مسجلة لسه.','No corrections recorded yet.')}</div>`}
+        return diff.length?diff.map(d=>`<div><span>${esc(ocFieldName(a.table_name,d.k))}</span> <s>${esc(ocCell(d.from))}</s> ← <b>${esc(ocCell(d.to))}</b></div>`).join(''):`<div class="cmuted">${T('مفيش فرق مسجل','no recorded difference')}</div>`})()}</div></div>`).join(''):`<div class="cmuted">${list.length?T('مفيش تعديل مطابق للبحث','No correction matches that search'):T('مفيش تعديلات مسجلة لسه.','No corrections recorded yet.')}</div>`}
   </div>`;
+}
+function ocAuditSearch(v){
+  OC.aq=String(v||'');
+  const b=document.querySelector('#body'); if(b)auditTrailView(b);
+  /* إعادة الرسم بتفقد التركيز: بنرجّعه لآخر الشريط عشان الكتابة تكمل */
+  const el=document.getElementById('oc_aq');
+  if(el){ try{ el.focus(); el.setSelectionRange(el.value.length,el.value.length) }catch(e){} }
 }
 
 /* the module registers itself; app.js only knows modules that can name their

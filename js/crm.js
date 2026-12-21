@@ -21,7 +21,13 @@ function crmNextNo(){ return 'LD-'+(crmLeads().length+1) }
 
 /* ---------------- pipeline board ---------------- */
 function crmPipelineView(B){
-  const leads=crmLeads();
+  /* الخط بيكبر مع كل عميل محتمل، ومفيش فيه بحث: بنبحث بالشركة أو الاسم أو
+     التليفون أو الإيميل، والأعمدة بتعرض المطابق بس. أرقام المؤشرات فوق
+     بتفضل على الخط كله لأنها مكتوبة كده - ومكتوب عليها «على الخط». */
+  const allLeads=crmLeads();
+  const q=String(window.__crmQ||'').trim().toLowerCase();
+  const leads=q?allLeads.filter(l=>[l.company,l.name,l.phone,l.email]
+    .some(v=>String(v==null?'':v).toLowerCase().includes(q))):allLeads;
   const open=crmOpenLeads();
   const won=leads.filter(l=>l.stage==='won');
   const lost=leads.filter(l=>l.stage==='lost');
@@ -31,6 +37,8 @@ function crmPipelineView(B){
     <h1><span class="em">${icon('filter')}</span> ${T('خط المبيعات','Sales pipeline')}</h1>
     <p>${T('كل عميل محتمل بيتحرك على مراحل لحد ما يبقى عرض سعر. اضغط أي كارت تعدّل بياناته أو تحوّله لعرض سعر جاهز.','Every lead moves through the stages until it becomes a quotation. Open a card to edit it or turn it into a quotation.')}</p>
   </div><div class="ph-a">
+    <div class="search" style="min-width:220px"><span class="sic">⌕</span><input class="inp" id="crm_q" value="${esc2(window.__crmQ||'')}" placeholder="${T('ابحث بالشركة أو الاسم أو التليفون','Search by company, name or phone')}" oninput="crmSearch(this.value)"></div>
+    ${q?`<span class="badge">${leads.length} ${T('نتيجة','match(es)')}</span><button class="btn sec" onclick="crmSearch('')">${T('مسح البحث','Clear')}</button>`:''}
     <button class="btn" onclick="crmLeadForm()">${icon('plus')} ${T('عميل محتمل','New lead')}</button>
     <button class="btn sec" onclick="go('crm','leads')">${T('القائمة','List view')}</button>
   </div></div>
@@ -60,6 +68,13 @@ function crmPipelineView(B){
   </div>`;
 }
 
+function crmSearch(v){
+  window.__crmQ=String(v||'');
+  render();
+  /* إعادة الرسم بتفقد التركيز - بنرجّعه لآخر الشريط */
+  const el=document.getElementById('crm_q');
+  if(el){ try{ el.focus(); el.setSelectionRange(el.value.length,el.value.length) }catch(e){} }
+}
 /* ---------------- list view ---------------- */
 function crmLeadsView(B){
   const leads=crmLeads().slice().sort((a,b)=>String(b.dt||'').localeCompare(String(a.dt||'')));
