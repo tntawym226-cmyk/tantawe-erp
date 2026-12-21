@@ -66,6 +66,13 @@
     return Promise.resolve(weak(str));
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* يوم واحد بعد تاريخ: للحراسة بتاعة قفزة الساعة لقدام */
+  function addDaysISO(s, n) {
+    var t = Date.parse(String(s) + 'T00:00:00');
+    if (isNaN(t)) return s;
+    var d = new Date(t + n * 86400000);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
   function todayISO() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -249,9 +256,25 @@
         var rec = st.rec || { start: todayISO(), last: todayISO(), lic: '' };
         var today = todayISO();
         /* clock moved back: keep the last day seen, so no days come back */
-        var rolled = dayIndex(rec.last || today, today) < 0;
-        var last = rolled ? rec.last : today;
+        var gap = dayIndex(rec.last || today, today);
+        var rolled = gap < 0;
+        /* آخر يوم مسجّل = الأبعد بين اللي شفناه والنهارده (max)، فأي قفزة
+           بتتسجل مرة واحدة ومابتتكررش مع كل تشغيل في نفس اليوم.
+           وقفزة أكبر من يوم بتتحسب يوم واحد بس: بنزحزح بداية التجربة
+           بنفس الفرق الزيادة، فالمحصّل يزيد يوم واحد. */
+        var last = rolled ? (rec.last || today) : today;
+        var shift = (!rolled && gap > 1) ? gap - 1 : 0;
+        if (shift > 0 && rec.start) rec.start = addDaysISO(rec.start, shift);
         if (!rec.start) rec.start = today;
+        /* الساعة كانت مقدّمة وقت أول تشغيل (لسه مفيش يوم اتسجل): التجربة تبدأ من النهارده.
+           لو التجربة بدأت فعلًا (start < last) ويوم النهارده قبل start، دي ساعة رجعت
+           لورا — بتعالجها حراسة الرجوع فوق، ومفيش إعادة ضبط. */
+        else if (dayIndex(today, rec.start) > 0 && rec.start === (rec.last || rec.start)) {
+          rec.start = today;
+          rec.last = today;
+          last = today;
+          rolled = false;
+        }
 
         function finish(mode, extra) {
           var used = Math.max(0, dayIndex(rec.start, last));
