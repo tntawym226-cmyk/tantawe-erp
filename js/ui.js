@@ -209,6 +209,9 @@ function toast(msg,type,action){
      النجاح بتعدي من هنا، فالتنبيه واحد لكل الشاشات. */
   try{ if(typeof DEMO!=='undefined'&&DEMO&&String(type||'')==='ok'&&!/ديمو|demo/i.test(String(msg)))msg=msg+T(' — ديمو، التغيير مش محفوظ',' — demo, not saved') }catch(e){}
   const host=$1('#toasts'); if(!host)return;
+  /* رسالة نجاح جنب رفض قديم = رسالتين متضادتين على الشاشة. النجاح بيمسح
+     الرفض/التحذير اللي قبله، والقاعدة هنا فبتسري على كل الشاشات. */
+  try{ if(String(type||'')==='ok')[...host.querySelectorAll('.toast.bad,.toast.warn')].forEach(t=>t.remove()) }catch(e){}
   // the same message twice is one message: bump a counter instead of stacking
   /* نفس الرسالة بزرار: واحدة بس (الأحدث) — التكرار مايزحمش الشاشة */
   const dup=[...host.querySelectorAll('.toast')].find(t=>t.getAttribute('data-msg')===String(msg)&&t.querySelector('button'));
@@ -229,6 +232,19 @@ function toast(msg,type,action){
   setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .25s';setTimeout(()=>el.remove(),260)},life);
 }
 function ok(msg,action){toast(msg,'ok',action)}
+/* الرفض بيموت مع الشاشة اللي طلع عليها: رسالة عن «المندوب» واقفة على شاشة
+   الموردين بتتقري كأن الشاشة الجديدة هي اللي فشلت. بيتشال كمان لما المودال
+   يتقفل، وبيفضل النجاح (وزرار التراجع) عايش لحد وقته. */
+function toastClear(){
+  try{
+    const h=$1('#toasts');
+    /* الرفض/التحذير بيتشال دايمًا. رسالة نجاح عادية بتشال كمان (رسالة
+       «اتعمل حساب…» واقفة على شاشة تانية مالهاش معنى)، اللي بيتحفظ هو
+       النجاح اللي معاه زرار — يعني اللي ليه «تراجع». */
+    if(h)[...h.querySelectorAll('.toast')].forEach(t=>{ if(!t.querySelector('button'))t.remove() });
+    const e=document.getElementById('modal_err'); if(e){e.textContent='';e.style.display='none'}
+  }catch(e){}
+}
 
 /* ---------- modal ---------- */
 function openModal(html,opts){
@@ -247,7 +263,7 @@ function openModal(html,opts){
   if(opts.after)setTimeout(()=>opts.after(m),0);
   return m;
 }
-function closeModal(){const m=$1('#modal');if(!m)return;m.classList.add('hidden');m.innerHTML=''}
+function closeModal(){const m=$1('#modal');if(!m)return;m.classList.add('hidden');m.innerHTML='';try{toastClear()}catch(e){}}
 function confirmDialog(title,msg,onYes,yesLabel,type,cancelLabel){
   openModal(`<div style="font-size:13.2px;line-height:1.85;color:var(--ink-2)">${msg}</div>`,
    {title:esc2(title),width:460,

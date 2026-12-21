@@ -1631,6 +1631,7 @@ async function pwdGateSave(){
 function go(m,t){
   /* الشاشة المخفية مايفتحهاش استدعاء مباشر كمان، مش بس شريط التابات */
   try{ if(m==='cmp'&&t==='ug'&&localSingleOwner()){ toast(T('الصلاحيات بتتظبط في النسخة السحابية — الكتاب المحلي لصاحبه.','Permissions are for the cloud edition - a local book belongs to one owner.'),'warn'); m=null; t=null } }catch(e){}
+  try{ if(typeof toastClear==='function')toastClear() }catch(e){}
   view={m:m||null,t:t||null};render();scrollTo(0,0);
   /* الكاشير: الوصول للشاشة بيحط المؤشر في خانة البحث على طول - الكاشير
      بيدخل يكتب اسم الصنف، مش يدوّر على الخانة الأول */
