@@ -1415,6 +1415,10 @@ function genericTableTools(B,tb){
     if(ph&&ph.parentElement)ph.parentElement.insertBefore(bar,ph.nextSibling||null);
     else B.insertBefore(bar,B.firstChild);
   }
+  /* شاشة مالهاش جدول خالص (شجرة الحسابات): خانة البحث مابتلاقي حاجة تفلترها،
+     فبتفضل مكتوبة على الشاشة ومابتغيّرش حاجة. بنشيلها بعد مهلة قصيرة لو الجدول
+     لسه مجاش - الشاشات اللي بتبني جدولها بعد الرسم مش بتتأثر. */
+  setTimeout(function(){ try{ if(!allTables().length&&bar.parentElement)bar.remove() }catch(e){} },700);
   const inp=bar.querySelector('#'+id);
   /* الفلتر لازم يغيّر **كل** رقم على الشاشة، مش صفوف الجدول بس.
      الأرقام اللي بتتحسب في الرسم (كروت، رسوم) مش مربوطة بالجدول، فكانت بتفضل
