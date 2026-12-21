@@ -3674,12 +3674,28 @@ function diffDb(prev,next){
 async function pushSupport(s){
   const sup=OWN.support;
   if(!sup.updated_at)throw new Error('no-row');
-  const body={data:db,updated_at:new Date().toISOString()};
-  const rows=await sbFetch('/rest/v1/workspaces?client_id=eq.'+encodeURIComponent(sup.id)+'&updated_at=eq.'+encodeURIComponent(sup.updated_at),
-    {method:'PATCH',token:s.access_token,prefer:'return=representation',body});
-  if(!rows||!rows.length)throw new Error('conflict');
-  sup.updated_at=rows[0].updated_at;
   const changes=diffDb(JSON.parse(OWN.before||'{}'),db);
+  /* القاعدة بتسجل التعديل بنفسها: owner_patch_book بتحط الصف القديم والجديد
+     في data_audit مع الملاحظة، فالتسجيل مش بيتنسى لو الواجهة اتغيّرت. */
+  if(sup.tenant){
+    /* الشريحة بتتبني من مقارنة المجموعات كلها، مش من diffDb: diffDb بتقارن
+       الصفوف بالـ id، وصف جديد لسه ماخدش id كان بيتوه - التعديل كان بيتقال
+       إنه اتحفظ وهو ماوصلش. */
+    const prev=JSON.parse(OWN.before||'{}');
+    const patch={};
+    Object.keys(db).forEach(k=>{ if(JSON.stringify(prev[k])!==JSON.stringify(db[k]))patch[k]=db[k] });
+    if(Object.keys(patch).length){
+      const note=T('تعديل من شاشة الدعم','Edited from the support console')+' — '+Object.keys(patch).length+' '+T('قسم','section(s)')+': '+Object.keys(patch).join(', ');
+      await rpc('owner_patch_book',{p_tenant:sup.tenant,p_patch:patch,p_note:note},s.access_token);
+    }
+  }else{
+    /* قاعدة قديمة من غير الدالة: نفس المسار القديم بالحفظ المشروط */
+    const body={data:db,updated_at:new Date().toISOString()};
+    const rows=await sbFetch('/rest/v1/workspaces?client_id=eq.'+encodeURIComponent(sup.id)+'&updated_at=eq.'+encodeURIComponent(sup.updated_at),
+      {method:'PATCH',token:s.access_token,prefer:'return=representation',body});
+    if(!rows||!rows.length)throw new Error('conflict');
+    sup.updated_at=rows[0].updated_at;
+  }
   OWN.before=JSON.stringify(db);
   try{await sbFetch('/rest/v1/admin_log',{method:'POST',token:s.access_token,prefer:'return=minimal',
     body:{owner_id:s.user.id,client_id:sup.id,action:'edit',changes}})}catch(e){}
@@ -3763,26 +3779,34 @@ async function cStatus(id,status){
     OWN.msg=status=='active'?'اللينك اتفعّل':'اللينك اتوقف';OWN.err='';await ownerRefresh();clientsView(document.querySelector('#body'))}
   catch(e){OWN.err=errHuman(e,T('تعذر التغيير — جرّب تاني','Could not change it - try again'));clientsView(document.querySelector('#body'))}
 }
-/* ملاحظة للمرة الجاية (٢١ ديسمبر ٢٠٢٦): القاعدة فيها بالفعل owner_read_book()
-   و owner_patch_book() — بيتأكدوا من is_owner() بنفسهم، وبيسجلوا التعديل في
-   admin_log، وowner_patch_book بتاخد ملاحظة من صاحب النظام. الدالة دي بتقرا
-   workspaces مباشرة بالـ client_id، وده اللي خلّى سياسة على الجدول لازمة
-   (workspaces_owner_read). تحويل الشاشة للـ RPCs دي بيشيل الحاجة للسياسة
-   وبيخلي التسجيل جزء من القاعدة مش من الواجهة — أحسن، ومش شغل النهاردة. */
+/* شاشة الدعم بتقرا وتكتب من owner_read_book() و owner_patch_book(): الدالتين
+   بيتأكدوا من is_owner() بنفسهم، والقاعدة بتسجل الصف القديم والجديد في
+   data_audit مع ملاحظة صاحب النظام. مسار مباشر على الجدول بيفضل موجود كحل
+   أخير لقاعدة قديمة مافهاش عمود tenant_id أو مافهاش الدوال — بيتنادى بس لو
+   الشرط ده مش متحقق، مش كبديل صامت. */
 async function cOpen(id){
   const s=await accEnsure();if(!s)return;
   const c=(OWN.list||[]).find(x=>x.id==id);if(!c)return;
   const err=m=>{OWN.err=m;OWN.msg='';clientsView(document.querySelector('#body'))};
   try{
-    const rows=await sbFetch('/rest/v1/workspaces?select=data,updated_at&client_id=eq.'+encodeURIComponent(id),{token:s.access_token});
-    const row=rows&&rows[0];
+    /* tenant_id ممكن مايكونش موجود في قاعدة قديمة: بنطلبه ولو الطلب رفض
+       بنرجع للقراءة المباشرة، فالشاشة بتشتغل على الحالتين */
+    let row=null;
+    try{ const rows=await sbFetch('/rest/v1/workspaces?select=data,updated_at,tenant_id&client_id=eq.'+encodeURIComponent(id),{token:s.access_token}); row=rows&&rows[0] }
+    catch(e){ const rows=await sbFetch('/rest/v1/workspaces?select=data,updated_at&client_id=eq.'+encodeURIComponent(id),{token:s.access_token}); row=rows&&rows[0] }
     if(!row)return err('العميل لسه ماعملش حساب. ابعتله اللينك والكود، وأول ما يسجّل بياناته تظهر هنا.');
+    /* القراءة من owner_read_book(): الدالة بتتأكد من is_owner() بنفسها، فمش
+       محتاجة سياسة قراءة على الجدول، ولو الدالة مش موجودة بنقرا زي الأول */
+    let book=row.data;
+    if(row.tenant_id){
+      try{ const r=await rpc('owner_read_book',{p_tenant:row.tenant_id},s.access_token); if(r&&typeof r==='object'&&Object.keys(r).length)book=r }catch(e){}
+    }
     try{localStorage.setItem('tantawe_support_backup',JSON.stringify(db))}catch(e){}
     const base=seed();
     const keepSession=(db&&db.session)||'';
-    const pulled=row.data&&Object.keys(row.data).length?{...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}}:{...base};
+    const pulled=book&&Object.keys(book).length?{...base,...book,settings:{...base.settings,...(book.settings||{})}}:{...base};
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
-    OWN.support={id:c.id,name:c.name,slug:c.slug,updated_at:row.updated_at};
+    OWN.support={id:c.id,name:c.name,slug:c.slug,updated_at:row.updated_at,tenant:row.tenant_id||null};
     OWN.before=JSON.stringify(db);OWN.err='';OWN.msg='';
     document.body.classList.add('support');supportBar();
     go('sys','clients');
