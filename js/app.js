@@ -1507,13 +1507,21 @@ function localOwner(){
    والبوابة بتطلب منه يعيّن واحدة ويخش. مفيش مسار بيرميه بره كتابه. */
 function localEntry(){
   const own=localOwner();
-  if(!own){ AUTH.view='local'; AUTH.err=''; try{authRender()}catch(e){} return true }
+  if(!own){
+    AUTH.open=true; AUTH.view='local'; AUTH.err=''; AUTH.msg='';
+    if(!window.__localEntryShown){ window.__localEntryShown=true; try{boot()}catch(e){} }
+    return true;
+  }
   if(own.pwdReal!==true){
     try{ db.session=own.username; if(typeof authBind==='function')authBind(own) }catch(e){}
     try{ pwdGateShow(own,(own.passHash||own.password)?'default':'first') }catch(e){}
     return true;
   }
-  AUTH.view='local'; AUTH.err=''; AUTH.msg=''; try{authRender()}catch(e){}
+  /* الشاشة مابتبانش بـauthRender لوحدها: اللي بيوريها هو رسم boot، وبيربطها
+     بـAUTH.open. أول محاولة كانت بتعمل authRender على طول، فالصفحة كانت
+     بتطلع فاضية - الفورم في الـDOM ومش ظاهر، يعني قفل على صاحب الكتاب. */
+  AUTH.open=true; AUTH.view='local'; AUTH.err=''; AUTH.msg='';
+  if(!window.__localEntryShown){ window.__localEntryShown=true; try{boot()}catch(e){} }
   return true;
 }
 function localBookMode(){
