@@ -15,9 +15,15 @@ function grniAcc(){
 }
 const VAR_ACC='فروق أسعار الشراء';
 function varAcc(){
+  /* نفس ensureAcc بتاعت المخزون: بتدوّر بالاسم الأول، ولو الحساب مش موجود
+     بتاخد كود فاضي — 5105 محجوز لمصروف الإهلاك. الدفع المباشر هنا كان
+     بيعمل كودين 5105 في نفس الدليل. */
+  if(typeof ensureAcc==='function')return ensureAcc(VAR_ACC,'مصروفات','5','5105');
   if(!(db.coa||[]).some(a=>a.name===VAR_ACC)){
     db.coa=db.coa||[];
-    db.coa.push({code:'5105',name:VAR_ACC,type:'مصروفات',parent:'5',openBal:0});
+    const used=new Set(db.coa.map(x=>String(x.code||'')));
+    let n=1; while(used.has('51'+String(n).padStart(2,'0')))n++;
+    db.coa.push({code:'51'+String(n).padStart(2,'0'),name:VAR_ACC,type:'مصروفات',parent:'5',openBal:0});
   }
   return VAR_ACC;
 }

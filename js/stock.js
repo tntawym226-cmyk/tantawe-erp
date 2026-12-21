@@ -56,7 +56,23 @@ function stockMovesFor(item,wh,from,to){
 function ensureAcc(name,type,parent,code){
   db.coa=db.coa||[];
   let a=db.coa.find(x=>x.name===name);
-  if(!a){a={id:(typeof nextId==='function'?nextId():undefined),code:code||('9'+String(db.coa.length+1).padStart(3,'0')),name,type,parent,openBal:0};db.coa.push(a)}
+  if(!a){
+    let c=String(code||('9'+String(db.coa.length+1).padStart(3,'0')));
+    /* الكود لازم يكون فاضي: 5105 محجوز لمصروف الإهلاك، وأربع وحدات كانت
+       بتعمل حساب تاني بنفس الكود. دليل فيه كودين متساويين بيلخبط أي بحث
+       بالكود وأي تقرير بيجمع عليه، والاسم المتكرر هو اللي بيتلم. */
+    const used=new Set(db.coa.map(x=>String(x.code||'')));
+    if(used.has(c)){
+      /* كود جديد على نفس نمط إخوته: آخر كود رقمي تحت نفس الأب + ١ (5108 -> 5109) */
+      const p=String(parent||'5');
+      const kids=db.coa.filter(x=>String(x.parent||'')===p&&/^\d+$/.test(String(x.code||'')));
+      const maxK=kids.reduce((m,x)=>Math.max(m,+x.code),0);
+      c=String(maxK+1);
+      while(used.has(c))c=String(+c+1);
+    }
+    a={id:(typeof nextId==='function'?nextId():undefined),code:c,name,type,parent,openBal:0};
+    db.coa.push(a);
+  }
   return a.name;
 }
 /* doc = معرّف المستند اللي القيد بتاعه. الربط بالـref كان بيتكسر أول ما رقم
