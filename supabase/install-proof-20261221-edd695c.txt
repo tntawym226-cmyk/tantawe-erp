@@ -1,0 +1,47 @@
+Tantawe ERP - fresh install proof
+Source commit: edd695c  (supabase/install.sql rebuilt from setup.sql + multitenant.sql)
+Site build:    20261221104052
+Run: PostgreSQL 16.2, empty database. Supabase stubbed only for what the file
+     needs to exist at all: roles anon + authenticated, schema auth, auth.users,
+     auth.uid(), auth.jwt(). Nothing else of Supabase was simulated.
+
+FILE RUNS
+  install.sql on an empty database .................. exit 0, no errors
+  setup.sql on top of it ............................ exit 0, no errors
+  install.sql a second time ......................... exit 0, no errors
+  tables ............................................ 10
+  policies .......................................... 27, unchanged by the re-runs
+
+OWNER TABLE
+  public.platform_owners exists ..................... yes
+  public.owners absent .............................. yes
+  public.am_owner() absent .......................... yes
+  public.is_owner() exists .......................... yes
+  policies referencing am_owner ..................... 0
+  is_owner() for a member of platform_owners ........ true
+  is_owner() for a signed-in stranger ............... false
+  is_owner() with nobody signed in .................. false
+
+SECURITY DEFINER
+  functions without a pinned search_path ............ 0 of 14
+
+PRIVILEGES - the check that did not exist before, and the reason it does
+  On the previous commit 86921a1a the table grants were half a permission,
+  because the bigserial sequences behind the ids stayed owner-only:
+      anon insert into store_orders   -> permission denied for sequence store_orders_id_seq
+      authenticated insert admin_log  -> permission denied for sequence admin_log_id_seq
+  On edd695c, as an anonymous visitor:
+      nextval(store_orders_id_seq) .................... works
+      insert a storefront order ....................... works, row written
+      read the orders back ............................ denied, correctly: anon has insert, not select
+  As a signed-in owner:
+      insert into admin_log ........................... works, row written
+
+Policies sharing a table and command, all deliberate ORs, checked by definition:
+  store_products SELECT : public read of active products + tenant read
+  store_orders   INSERT : guest order + tenant order
+  workspaces     DELETE : own cloud copy + tenant delete
+
+Not covered here: Supabase's own auth.uid() implementation, its role set and its
+extensions. None of those changed in these commits. The first real client project
+is the place to confirm them, and the run there should repeat the two inserts above.

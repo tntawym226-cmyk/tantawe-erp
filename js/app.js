@@ -3661,6 +3661,12 @@ async function cStatus(id,status){
     OWN.msg=status=='active'?'اللينك اتفعّل':'اللينك اتوقف';OWN.err='';await ownerRefresh();clientsView(document.querySelector('#body'))}
   catch(e){OWN.err=errHuman(e,T('تعذر التغيير — جرّب تاني','Could not change it - try again'));clientsView(document.querySelector('#body'))}
 }
+/* ملاحظة للمرة الجاية (٢١ ديسمبر ٢٠٢٦): القاعدة فيها بالفعل owner_read_book()
+   و owner_patch_book() — بيتأكدوا من is_owner() بنفسهم، وبيسجلوا التعديل في
+   admin_log، وowner_patch_book بتاخد ملاحظة من صاحب النظام. الدالة دي بتقرا
+   workspaces مباشرة بالـ client_id، وده اللي خلّى سياسة على الجدول لازمة
+   (workspaces_owner_read). تحويل الشاشة للـ RPCs دي بيشيل الحاجة للسياسة
+   وبيخلي التسجيل جزء من القاعدة مش من الواجهة — أحسن، ومش شغل النهاردة. */
 async function cOpen(id){
   const s=await accEnsure();if(!s)return;
   const c=(OWN.list||[]).find(x=>x.id==id);if(!c)return;
