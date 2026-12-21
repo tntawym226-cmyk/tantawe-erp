@@ -1282,6 +1282,7 @@ function boot(){
  }catch(e){}
  try{if(typeof applyModuleOrder==='function')applyModuleOrder()}catch(e){}
  applyTabDiet();
+ try{ if(typeof applyLocalMode==='function')applyLocalMode() }catch(e){}
  try{relinkJournalRefs()}catch(e){}
  /* الأرصدة الافتتاحية تبقى قيد مرحّل: الميزان والأستاذ بيتجمّعوا من القيود بس */
  try{ if(typeof ensureOpeningEntry==='function'&&ensureOpeningEntry())save() }catch(e){}
@@ -1468,6 +1469,9 @@ function boot(){
    بس البانر بيفضل لحد ما تتغيّر. */
 async function defPwdBanner(){
   if(DEMO)return;
+  /* والبوابة مفتوحة الشريط بيتغطى نصه بيها وبيبقى تكرار: البوابة بتقول نفس
+     الكلام وبتفرض التغيير. بيرجع تاني لو لسه فيه كلمة افتراضية بعدها. */
+  try{ if(document.getElementById('pwdGate'))return }catch(e){}
   try{
     const bad=[];
     for(const u of (db.users||[])){
@@ -1505,6 +1509,23 @@ function localOwner(){
 }
 /* مدخل الدفتر المحلي: الكلمة الافتراضية = مفيش كلمة سر، فالكتاب بيفتح
    والبوابة بتطلب منه يعيّن واحدة ويخش. مفيش مسار بيرميه بره كتابه. */
+/* كتاب محلي بصاحبه الواحد: شاشة «المجموعات والصلاحيات» بتوهم بصلاحيات مش
+   موجودة، لأن مفيش مستخدمين تانيين يتوزعوا عليها. بتتشال من القائمة ومن
+   الرسم، وبتفضل موجودة لأي كتاب سحابي (فيه مستخدمين حقيقيين). */
+function localSingleOwner(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO)return false;
+    if(!localBookMode())return false;
+    if(db&&db.license&&db.license.fromCloud)return false;
+    return ((db&&db.users)||[]).length<=1;
+  }catch(e){return false}
+}
+function applyLocalMode(){
+  try{
+    if(!localSingleOwner())return;
+    (MODS||[]).forEach(m=>(m.tabs||[]).forEach(t=>{ if(t.id==='ug')t.hidden=true }));
+  }catch(e){}
+}
 function localEntry(){
   const own=localOwner();
   if(!own){
@@ -1571,6 +1592,8 @@ function pwdGateShow(u,mode){
   /* مفيش إغلاق: لا ✕ ولا ضغطة بره ولا Esc — الشاشة دي بتتحل بالحفظ بس */
   try{ const x=m.querySelector('.x'); if(x)x.remove(); m.onclick=null; }catch(e){}
   try{ m.id='pwdGate' }catch(e){}
+  /* الشريط الأحمر بيتشال مع فتح البوابة: نفس الكلام، والبوابة بتفرض التغيير */
+  try{ const bar=document.getElementById('defPwdBar'); if(bar)bar.remove() }catch(e){}
 }
 /* نسيان كلمة السر: الكتاب ملفه على جهازه ومش مشفّر، فإعادة التعيين بتحفظ
    البيانات. بنقوله ده قبل ما يعيّن، وليه «رجوع». */
@@ -1605,7 +1628,10 @@ async function pwdGateSave(){
   try{ const bar=document.getElementById('defPwdBar'); if(bar)bar.remove() }catch(e){}
   toast(T('اتغيرت، والكتاب اتفتح','Changed, the book is open'),'ok');
 }
-function go(m,t){view={m:m||null,t:t||null};render();scrollTo(0,0)}
+function go(m,t){
+  /* الشاشة المخفية مايفتحهاش استدعاء مباشر كمان، مش بس شريط التابات */
+  try{ if(m==='cmp'&&t==='ug'&&localSingleOwner()){ toast(T('الصلاحيات بتتظبط في النسخة السحابية — الكتاب المحلي لصاحبه.','Permissions are for the cloud edition - a local book belongs to one owner.'),'warn'); m=null; t=null } }catch(e){}
+  view={m:m||null,t:t||null};render();scrollTo(0,0)}
 /* جذر مشكلة «١٥ تاب بلا المزيد»: الرسم القديم ده كان بيشتغل وقت تحميل الصفحة
    قبل js/ui.js ما يحمّل، فبيرسم شريط التابات كله من غير زرار التجميع.
    دلوقتي بيستنى الـUI الجديد، والرسم الحقيقي بيحصل بعد التحميل. */
