@@ -1422,6 +1422,12 @@ function genericTableTools(B,tb){
      سطر الإجمالي جوه الجدول بيتحسب من الصفوف المعروضة ومكتوب عليه كده، وأي
      رقم بره الجدول بيتقال صريح إنه للدفتر كله. */
   const banner=()=>{
+    /* شاشة بلا جدول (شجرة الحسابات مثلًا): مفيش سطر إجمالي جوه جدول يتفلتر،
+       ومفيش عنصر يتعلّق عليه الشريط. قبل كده tbl.closest كان بيرمي استثناء
+       على كل ضغطة في خانة البحث، والمعالج العام كان بيطبع «حصلت مشكلة…
+       سجّل دخول تاني» فوق شاشة سليمة. الحارس هنا بيغطي كل شاشة من غير جدول
+       مرة واحدة، مش acc.coa بس. */
+    if(!tbl||typeof tbl.closest!=='function')return null;
     let el=document.getElementById(id+'_fb');
     const host=tbl.closest('.card')||tbl.parentElement;
     if(!el&&host&&host.parentElement){
