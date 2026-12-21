@@ -9,7 +9,7 @@
 --   * store_products / store_orders -> the online shop; absent.
 --   * workspaces.client_id          -> the column the console uses to open
 --     one customer's books; absent.
---   * four functions                -> client_brand, my_client, am_owner,
+--   * four functions                -> client_brand, my_client, is_owner,
 --     claim_client; absent.
 --   * a delete policy on workspaces -> today a customer cannot erase their
 --     own cloud copy, which is a promise we make on the signup screen.
@@ -26,14 +26,11 @@ create table if not exists public.workspaces (
 );
 
 -- 0) who is the system owner -------------------------------------------------
-create table if not exists public.owners (
-  email      text primary key,
-  created_at timestamptz not null default now()
-);
-
--- put his email here, uncommented, so the console opens for him:
--- insert into public.owners(email) values ('OWNER_EMAIL_HERE')
---   on conflict (email) do nothing;
+-- مفيش جدول مالك بالإيميل. مالك النظام في public.platform_owners(user_id)،
+-- والدالة الوحيدة اللي بتقراه هي public.is_owner()، وهي اللي ٢١ سياسة
+-- بتستخدمها. الجدول القديم owners(email) ودالة am_owner() اتشالوا من التثبيت
+-- الجديد: جدولين للمالك معناهم إن سياسة تتحط على واحد فاضي وتفضل false للأبد
+-- وهي شكلها متثبتة. مشروع قديم عنده الجدول ده بيفضل شغال زي ما هو.
 
 -- 1) customers of the system -------------------------------------------------
 create table if not exists public.clients (
@@ -94,13 +91,19 @@ create index if not exists store_products_owner_idx on public.store_products(own
 create index if not exists store_orders_owner_idx on public.store_orders(owner);
 
 -- 3) the four functions the app calls ---------------------------------------
-create or replace function public.am_owner()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1 from public.owners o
-    join auth.users u on lower(u.email) = lower(o.email)
-    where u.id = auth.uid()
-  );
+
+create table if not exists public.platform_owners (
+  user_id    uuid primary key,
+  note       text,
+  created_at timestamptz not null default now()
+);
+
+/* is_owner(): مالك النظام = صف في platform_owners بالـ user_id. الدالة دي
+   معرّفة هنا (قبل سياسات clients اللي بتستخدمها) وجسمها بيقرا الجدول اللي
+   فوق، فالترتيب في الملف مقصود. */
+create or replace function public.is_owner()
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists(select 1 from public.platform_owners o where o.user_id = auth.uid())
 $$;
 
 create or replace function public.my_client()
@@ -133,13 +136,12 @@ begin
   return c;
 end $$;
 
-grant execute on function public.am_owner() to authenticated;
+grant execute on function public.is_owner() to authenticated;
 grant execute on function public.my_client() to authenticated;
 grant execute on function public.claim_client(text) to authenticated;
 grant execute on function public.client_brand(text) to anon, authenticated;
 
 -- 4) row level security: one customer cannot see another's books ------------
-alter table public.owners         enable row level security;  /* deny-all: only am_owner() reads it */
 alter table public.clients        enable row level security;
 alter table public.admin_log      enable row level security;
 alter table public.store_products enable row level security;
@@ -148,14 +150,14 @@ alter table public.store_orders   enable row level security;
 drop policy if exists clients_owner_all on public.clients;
 create policy clients_owner_all on public.clients
   for all to authenticated
-  using (owner_id = auth.uid() or public.am_owner())
-  with check (owner_id = auth.uid() or public.am_owner());
+  using (owner_id = auth.uid() or public.is_owner())
+  with check (owner_id = auth.uid() or public.is_owner());
 
 drop policy if exists admin_log_owner on public.admin_log;
 create policy admin_log_owner on public.admin_log
   for all to authenticated
-  using (owner_id = auth.uid() or public.am_owner())
-  with check (owner_id = auth.uid() or public.am_owner());
+  using (owner_id = auth.uid() or public.is_owner())
+  with check (owner_id = auth.uid() or public.is_owner());
 
 -- the shop: anyone may read active products and place an order,
 -- only the owning business may read its own orders
@@ -186,14 +188,13 @@ create policy workspaces_own_delete on public.workspaces
 
 -- 6) self-check: every row should say ok -----------------------------------
 select 'clients'        as item, (to_regclass('public.clients')        is not null) as ok
-union all select 'owners',        (to_regclass('public.owners')         is not null)
 union all select 'admin_log',     (to_regclass('public.admin_log')      is not null)
 union all select 'store_products',(to_regclass('public.store_products') is not null)
 union all select 'store_orders',  (to_regclass('public.store_orders')   is not null)
 union all select 'workspaces.client_id',
   exists (select 1 from information_schema.columns
           where table_schema='public' and table_name='workspaces' and column_name='client_id')
-union all select 'am_owner',      exists (select 1 from pg_proc where proname='am_owner')
+union all select 'is_owner',      exists (select 1 from pg_proc where proname='is_owner')
 union all select 'my_client',     exists (select 1 from pg_proc where proname='my_client')
 union all select 'client_brand',  exists (select 1 from pg_proc where proname='client_brand')
 union all select 'claim_client',  exists (select 1 from pg_proc where proname='claim_client');
