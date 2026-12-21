@@ -11,10 +11,15 @@ const DEP_PARENT='الأصول الثابتة';
 
 function depEnsureAcc(){
   db.coa=db.coa||[];
-  if(!db.coa.some(a=>a.name===DEP_ACC))
-    db.coa.push({code:'1201',name:DEP_ACC,type:'أصول',parent:'12',openBal:0});
-  if(!db.coa.some(a=>a.name===DEP_EXP))
-    db.coa.push({code:'5106',name:DEP_EXP,type:'مصروفات',parent:'5',openBal:0});
+  /* بالاسم الأول وبكود فاضي بعد كده: 5106 و1201 كانوا بيتحطوا بالنص، فأي
+     حساب تاني خد نفس الكود (فروق جرد المخزون في الديمو) بيطلع كودين متساويين
+     في نفس الدليل. ensureAcc بتلم الاسم وبتدور على كود فاضي. */
+  const mk=(name,type,parent,code)=>{
+    if(typeof ensureAcc==='function'){ ensureAcc(name,type,parent,code); return }
+    if(!db.coa.some(a=>a.name===name))db.coa.push({code,name,type,parent,openBal:0});
+  };
+  mk(DEP_ACC,'أصول','12','1201');
+  mk(DEP_EXP,'مصروفات','5','5106');
   return {exp:DEP_EXP,acc:DEP_ACC};
 }
 
