@@ -243,10 +243,21 @@ function orderNo(){
   return 'WEB-'+String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate())+'-'+
     String(Math.floor(1000+Math.random()*9000));
 }
+/* رقم الطلب بيتولد مرة واحدة للمحاولة، ويفضل هو هو لو العميل دوس تاني أو
+   النت قطع ورجع. لو اتولد رقم جديد كل مرة، القيد اللي بيمنع تكرار الطلب
+   مابيمنعش حاجة: كل محاولة تبقى طلب جديد في نظر قاعدة البيانات. */
+let PENDING_NO='';
+function orderNoOnce(){
+  if(!PENDING_NO)PENDING_NO=CONNECTED?orderNo():nextNo();
+  return PENDING_NO;
+}
 
 /* ---------- language ---------- */
 const EN={
  'المتجر':'Store','سلة الطلب':'Your cart','السلة':'Cart','ابحث عن منتج':'Search products','تسوق الآن':'Shop now',
+ 'المتجر لسه بيجهّز — مفيش منتجات معروضة دلوقتي.':'This shop is still getting set up - no products are published yet.',
+ 'المتجر مش بيستقبل طلبات دلوقتي. طلبك لسه في السلة — جرّب تاني بعد شوية.':'This shop is not taking orders right now. Your order is still in the cart - try again in a while.',
+ 'مش قادرين نسجّل الطلب دلوقتي. طلبك لسه في السلة — جرّب تاني.':'We could not place the order right now. Your order is still in the cart - try again.',
  'الدفع عند الاستلام':'Cash on delivery','تحويل بنكي':'Bank transfer','إتمام الطلب':'Place the order','متابعة':'Continue',
  'تم استلام طلبك':'Order received','هنكلمك لتأكيد التوصيل.':'We will call you to confirm delivery.','طلب جديد':'New order',
  'الاسم':'Name','رقم الموبايل':'Phone','العنوان':'Address','ملاحظات (اختياري)':'Notes (optional)',
@@ -321,7 +332,10 @@ function paint(){
   }).join('');
   const emp=document.getElementById('empty');
   emp.style.display=items.length?'none':'block';
-  emp.textContent=items.length?'':(CONNECTED&&CLOUD_ERR?'المتجر مش جاهز دلوقتي — كلمنا وهناخد طلبك على التليفون.':T('لا يوجد منتج مطابق'));
+  const nothingPublished=CONNECTED&&!CLOUD_ERR&&!all.length;
+  emp.textContent=items.length?'':(CONNECTED&&CLOUD_ERR?'المتجر مش جاهز دلوقتي — كلمنا وهناخد طلبك على التليفون.'
+    :nothingPublished?T('المتجر لسه بيجهّز — مفيش منتجات معروضة دلوقتي.','This shop is still getting set up - no products are published yet.')
+    :T('لا يوجد منتج مطابق'));
   document.getElementById('cartN').textContent=CART.reduce((a,l)=>a+l.qty,0);
 }
 function add(name){
@@ -399,15 +413,18 @@ async function submitOrder(){
     return;
   }
   const t=totals();
-  const order={id:CONNECTED?orderNo():nextNo(),at:new Date().toISOString(),dt:new Date().toISOString().slice(0,10),
+  const order={id:orderNoOnce(),at:new Date().toISOString(),dt:new Date().toISOString().slice(0,10),
     cust:{name,phone,addr,note},pay,ship:t.ship,sub:+t.sub.toFixed(2),total:+t.total.toFixed(2),
     lines:CART.map(l=>({item:l.item,qty:l.qty,price:+l.price,unit:l.unit||''})),
     state:'جديد',source:'store'};
   const btn=document.querySelector('.dfoot .btn.go');
   if(btn){btn.disabled=true;btn.textContent='...'}
-  const ok=await persist(order);
+  const res=await persist(order);
   if(btn){btn.disabled=false;btn.textContent=T('إتمام الطلب')}
-  showDone(order,ok);
+  if(res.ok){PENDING_NO='';clearRefusal();showDone(order,true);return}
+  /* الطلب اللي اترفض مايتقالش عليه «تم استلام طلبك»: العميل يمشي وهو فاكر
+     إن طلبه وصل وهو ماوصلش. السلة بتفضل زي ما هي، والرسالة بتقول الحقيقة. */
+  showRefused(res);
 }
 async function persist(order){
   if(CONNECTED){
@@ -416,12 +433,19 @@ async function persist(order){
         owner:SHOP_ID,order_no:order.id,customer_name:order.cust.name,customer_phone:order.cust.phone,
         customer_addr:order.cust.addr,note:order.cust.note||'',pay:order.pay,ship:order.ship,
         total:order.total,lines:order.lines,status:'new'}});
-      return true;
-    }catch(e){CLOUD_ERR=e.message||'error';return false}
+      return {ok:true};
+    }catch(e){
+      CLOUD_ERR=e.message||'error';
+      /* 23505 = نفس رقم الطلب اتسجل قبل كده. المحاولة اللي فاتت وصلت فعلًا
+         (النت قطع بعد الإرسال)، فالرد الصح «طلبك عندنا»، مش رسالة خطأ. */
+      if(e&&String(e.code)==='23505')return {ok:true,dup:true};
+      const denied=(e&&(String(e.code)==='42501'||e.status===401||e.status===403));
+      return {ok:false,kind:denied?'closed':'offline',code:(e&&e.code)||'',status:(e&&e.status)||0};
+    }
   }
   if(DEMO){
     try{parent.postMessage({t:'tantawe-shop-order',order},'*')}catch(e){}
-    return false; /* demo: nothing is written, the app keeps it in memory */
+    return {ok:false,kind:'demo'}; /* demo: nothing is written, the app keeps it in memory */
   }
   try{
     const d=JSON.parse(localStorage.getItem(K)||'{}');
@@ -432,8 +456,24 @@ async function persist(order){
       d.customers.push({name:order.cust.name,phone:order.cust.phone,email:'',addr:order.cust.addr,taxNo:'',limit:0,rep:'',acc:'العملاء'});
     }
     localStorage.setItem(K,JSON.stringify(d));
-    return true;
-  }catch(e){return false}
+    return {ok:true};
+  }catch(e){return {ok:false,kind:'offline'}}
+}
+/* رسالة الرفض بتتحط في السلة نفسها، والسلة بتفضل مليانة والزرار شغال */
+function clearRefusal(){const e=document.getElementById('dmsg');if(e)e.remove()}
+function showRefused(res){
+  const msg=(res&&res.kind==='closed')
+    ? T('المتجر مش بيستقبل طلبات دلوقتي. طلبك لسه في السلة — جرّب تاني بعد شوية.','This shop is not taking orders right now. Your order is still in the cart - try again in a while.')
+    : T('مش قادرين نسجّل الطلب دلوقتي. طلبك لسه في السلة — جرّب تاني.','We could not place the order right now. Your order is still in the cart - try again.');
+  /* مش بنستخدم openCart هنا: هي بتعيد رسم السلة، وده بيمسح الاسم والموبايل
+     والعنوان اللي العميل كتبهم، فيدوس تاني فالفورم فاضي */
+  try{ document.getElementById('drawer').classList.add('on'); document.getElementById('scrim').classList.add('on'); }catch(e){}
+  const b=document.getElementById('dbody'); if(!b)return;
+  let el=document.getElementById('dmsg');
+  if(!el){el=document.createElement('div');el.id='dmsg';
+    el.style.cssText='margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(255,128,114,.12);border:1px solid rgba(255,128,114,.35);color:#ffd9d3;font-size:12.8px;font-weight:800;line-height:1.8';
+    b.insertBefore(el,b.firstChild)}
+  el.textContent=msg;
 }
 function showDone(o,ok){
   document.getElementById('doneNo').textContent=o.id;
