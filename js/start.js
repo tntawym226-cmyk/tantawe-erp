@@ -1,9 +1,33 @@
 /* start the app once every module is loaded */
 (function(){
+  /* رفض قاعدة عمل نتيجة، مش عطل: النظام بيقول «مش هعمل كده والسبب كذا».
+     المعالج العام كان بيحط فوق الرسالة الصحيحة «حصلت مشكلة... سجّل دخول تاني»،
+     فالعميل يفتكر إن الرفض الصح عطل، ويدخل يسجّل دخول من غير فايدة.
+     كل رفض بيسجّل نفسه هنا وقت ما بيتعرض، والمعالج بيسكت لو الرفض لسه طازج. */
+  window.__lastRefusal=window.__lastRefusal||null;
+  function markRefusal(m){ try{ window.__lastRefusal={m:String(m||''),at:Date.now()} }catch(e){} }
+  window.__markRefusal=markRefusal;
+  try{
+    var om=window.openModal;
+    if(typeof om==='function'&&!om.__refWrapped){
+      var ow=function(h,o){ try{ var t=(o&&o.title)||''; if(/مينفعش|مرفوض|مقفول|Cannot be|Refused|not allowed/i.test(t))markRefusal(t) }catch(e){} return om.apply(this,arguments) };
+      ow.__refWrapped=true; window.openModal=ow;
+    }
+    var tt=window.toast;
+    if(typeof tt==='function'&&!tt.__refWrapped){
+      var tw=function(m,l){ try{ if(/^\s*(مرفوض|مينفعش|مقفول)/.test(String(m||'')))markRefusal(m) }catch(e){} return tt.apply(this,arguments) };
+      tw.__refWrapped=true; window.toast=tw;
+    }
+  }catch(e){}
   window.addEventListener('error',function(e){
     try{
       var host=document.getElementById('toasts');
       if(!host)return;
+      /* الرفض اللي لسه اتعرض فوق الشاشة = مفيش عطل يستاهل بانر */
+      if(window.__lastRefusal&&(Date.now()-window.__lastRefusal.at)<2500){
+        try{console.error('[tantawe] refusal then error (banner suppressed)',window.__lastRefusal.m,e.message,e.filename,e.lineno)}catch(_){}
+        return;
+      }
       try{console.error('[tantawe] uncaught',e.message,e.filename,e.lineno)}catch(_){}
       var one=document.getElementById('__errToast');
       var where=e.filename?(' '+String(e.filename).split('/').pop()+':'+e.lineno):'';
