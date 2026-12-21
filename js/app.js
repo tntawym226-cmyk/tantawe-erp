@@ -1631,7 +1631,10 @@ async function pwdGateSave(){
 function go(m,t){
   /* الشاشة المخفية مايفتحهاش استدعاء مباشر كمان، مش بس شريط التابات */
   try{ if(m==='cmp'&&t==='ug'&&localSingleOwner()){ toast(T('الصلاحيات بتتظبط في النسخة السحابية — الكتاب المحلي لصاحبه.','Permissions are for the cloud edition - a local book belongs to one owner.'),'warn'); m=null; t=null } }catch(e){}
-  view={m:m||null,t:t||null};render();scrollTo(0,0)}
+  view={m:m||null,t:t||null};render();scrollTo(0,0);
+  /* الكاشير: الوصول للشاشة بيحط المؤشر في خانة البحث على طول - الكاشير
+     بيدخل يكتب اسم الصنف، مش يدوّر على الخانة الأول */
+  try{ if(view.m==='pos'&&view.t==='till'){ const el=document.getElementById('pos_q'); if(el&&!el.value)el.focus() } }catch(e){} }
 /* جذر مشكلة «١٥ تاب بلا المزيد»: الرسم القديم ده كان بيشتغل وقت تحميل الصفحة
    قبل js/ui.js ما يحمّل، فبيرسم شريط التابات كله من غير زرار التجميع.
    دلوقتي بيستنى الـUI الجديد، والرسم الحقيقي بيحصل بعد التحميل. */

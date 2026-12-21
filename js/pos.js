@@ -158,12 +158,24 @@ function posReceipt(id,rcId){
 }
 
 /* ---------- the till ---------- */
+function posSearch(v){
+  POS.q=String(v||'');
+  render();
+  /* إعادة الرسم بتفقد التركيز: الكاشير كان بيكتب حرف واحد والقلم يطير من
+     الخانة. بنرجّع التركيز وآخر الشريط بعد كل رسم. */
+  const el=document.getElementById('pos_q');
+  if(el){ try{ el.focus(); el.setSelectionRange(el.value.length,el.value.length) }catch(e){} }
+}
 function posTillView(B){
   const cfg=posCfg(), s=posOpen();
   const groups=[...new Set((db.items||[]).map(i=>i.grp||'عام'))];
   const q=(POS.q||'').trim().toLowerCase();
   let items=(db.items||[]).filter(i=>!i.archived&&(!POS.grp||(i.grp||'عام')===POS.grp));
-  if(q)items=items.filter(i=>JSON.stringify(i).toLowerCase().includes(q));
+  /* البحث بيطابق اللي الكاشير يعرفه: الاسم، الكود، الباركود، الوحدة، المجموعة.
+     قبل كده كان بيطابق كل الحقول (التكلفة والملاحظات كمان)، فكتابة «5» كانت
+     بتطلّع أصناف مالهاش علاقة باللي هو بيدوّر عليه. */
+  if(q)items=items.filter(i=>[i.name,i.code,i.barcode,i.unit,i.grp]
+    .some(v=>String(v==null?'':v).toLowerCase().includes(q)));
   const t=posTotals();
   B.innerHTML=`
   <div class="page-head"><div class="ph-t">
@@ -179,7 +191,7 @@ function posTillView(B){
   <div class="pos-wrap" style="display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start">
     <div class="card pos-panel">
       <div class="form-grid" style="margin-bottom:12px">
-        <div class="field"><label>${T('بحث','Search')}</label><input class="inp" value="${esc2(POS.q)}" placeholder="${T('اسم أو كود الصنف','product or code')}" oninput="POS.q=this.value;render()"></div>
+        <div class="field"><label>${T('بحث','Search')}</label><input class="inp" id="pos_q" value="${esc2(POS.q)}" placeholder="${T('اسم أو كود الصنف','product or code')}" oninput="posSearch(this.value)"></div>
       </div>
       <div class="chipset" style="margin-bottom:12px">
         <button class="chip ${!POS.grp?'on':''}" onclick="POS.grp='';render()">${T('الكل','All')}</button>
