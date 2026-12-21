@@ -1895,10 +1895,25 @@ function coaView(B){
   /* الشجرة بتفتح مقفولة: كل مستوى بيتفتح لما المستخدم يطلبه. شجرة من ٤٠
      حساب مفتوحة كلها في مرة واحدة مش شجرة، دي قايمة. */
   const open=window.__coaOpen||(window.__coaOpen={});
+  /* البحث في الشجرة مطلوب هنا تحديدًا: الحسابات بتوصل للمئات، والبحث العام
+     بتاع الشاشة بيفلتر جداول ومابيشوفش شجرة. البحث ده بيدوّر بالكود أو الاسم،
+     وبيسيب الآباء ظاهرين عشان التسلسل يفضل مفهوم، وبيفتح الفروع لوحده. */
+  const q=String(window.__coaQ||'').trim().toLowerCase();
+  const labelOf=a=>String(typeof accLabel==='function'?accLabel(a):(a&&a.name)||'');
+  let shown=null;
+  if(q){
+    shown=new Set();
+    (db.coa||[]).forEach(a=>{
+      const hit=String(a.code||'').toLowerCase().includes(q)||labelOf(a).toLowerCase().includes(q);
+      if(!hit)return;
+      let cur=a, guard=0;
+      while(cur&&guard++<40){ shown.add(String(cur.code)); cur=(db.coa||[]).find(p=>String(p.code)===String(cur.parent)) }
+    });
+  }
   const node=(a,l)=>{
     const t=accTotals(a),bal=t.dr-t.cr;
-    const ch=kids(a.code);
-    const isOpen=!!open[a.code];
+    const ch=kids(a.code).filter(k=>!shown||shown.has(String(k.code)));
+    const isOpen=shown?true:!!open[a.code];
     const arrow=ch.length
       ?`<button class="link-btn" style="width:20px" onclick="coaToggle('${esc(a.code)}')" title="${isOpen?T('اقفل','Collapse'):T('افتح','Expand')}">${isOpen?'▾':'▸'}</button>`
       :`<span style="display:inline-block;width:20px"></span>`;
@@ -1911,7 +1926,7 @@ function coaView(B){
       <em>${esc(a.type)} · ${balTxt}</em></div>`
       +(isOpen?ch.map(k=>node(k,l+1)).join(''):'');
   };
-  const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent));
+  const roots=db.coa.filter(a=>!a.parent||!db.coa.some(p=>p.code==a.parent)).filter(a=>!shown||shown.has(String(a.code)));
   const parents=db.coa.filter(a=>kids(a.code).length).length;
   B.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
     <h3 style="margin:0">🌳 ${T('شجرة الحسابات','Chart of accounts')}</h3>
@@ -1919,11 +1934,20 @@ function coaView(B){
     <span class="sp" style="flex:1"></span>
     <button class="btn sec" onclick="coaExpandAll(true)">${T('افتح الكل','Expand all')}</button>
     <button class="btn sec" onclick="coaExpandAll(false)">${T('اقفل الكل','Collapse all')}</button>
+    <div class="search" style="min-width:240px"><span class="sic">⌕</span><input class="inp" id="coa_q" value="${esc2(window.__coaQ||'')}" placeholder="${T('ابحث بكود الحساب أو اسمه','Search by account code or name')}" oninput="coaSearch(this.value)"></div>
+    ${q?`<span class="badge">${shown.size} ${T('نتيجة','match(es)')}</span><button class="btn sec" onclick="coaSearch('')">${T('مسح البحث','Clear')}</button>`:''}
     <button class="btn sec" onclick="repairPreview()">🔍 ${T('فحص الحسابات المخترعة','Check invented accounts')}</button>
     <button class="btn" onclick="coaAdd()">＋ ${T('إضافة حساب','Add an account')}</button>
   </div><div class="card tree"><h3>${T('الحسابات (مربوطة بالقيود وميزان المراجعة)','Accounts (linked to entries and the trial balance)')}</h3>
     <div class="cmuted" style="font-size:12px;margin-bottom:6px">${parents} ${T('حساب رئيسي - دوس ▸ عشان تفتح فرعه','parent account(s) - press the arrow to open one')}</div>
-    ${roots.map(a=>node(a,0)).join('')}</div>`;
+    ${roots.length?roots.map(a=>node(a,0)).join(''):`<div class="cmuted" style="padding:10px 4px">${T('مفيش حساب بالكود أو الاسم ده','No account matches that code or name')}</div>`}</div>`;
+}
+function coaSearch(v){
+  window.__coaQ=String(v||'');
+  render();
+  /* إعادة الرسم بتفقد التركيز، فبنرجّعه لآخر الشريط: الكتابة المتصلة بتكمل */
+  const el=document.getElementById('coa_q');
+  if(el){ try{ el.focus(); el.setSelectionRange(el.value.length,el.value.length) }catch(e){} }
 }
 function coaToggle(code){
   const o=window.__coaOpen||(window.__coaOpen={});
