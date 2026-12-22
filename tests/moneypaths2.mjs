@@ -149,6 +149,37 @@ const pq1 = await snap();
 check('void شراء: فاتورة عليها إشعار مدين اترفضت', pvTry === 'clicked' && /إشعارات مؤكدة|إشعار/.test(pvMsg) && Object.keys(allDelta(pq0, pq1)).length === 0, `«${pvMsg.slice(0, 70)}»`);
 await p.evaluate(() => { try { closeModal() } catch (e) {} });
 
+/* 5d) الشارة والبوابة من مصدر واحد: تجربة منتهية = الشارة تقول كده والحفظ مرفوض */
+await ensurePage();
+const origLic = await p.evaluate(() => (typeof LIC_ST !== 'undefined') ? LIC_ST : null);
+const setLic = (st) => p.evaluate((v) => { LIC_ST = v; if (typeof licPaint === 'function') licPaint(); }, st);
+const badgeText = () => p.evaluate(() => { const e = document.querySelector('#licBadge'); return e ? e.textContent.trim() : '' });
+await setLic({ mode: 'trial', daysLeft: 0, expired: true, trialStart: '2026-12-01' });
+await sleep(300);
+const expBadge = await badgeText();
+const je0 = await p.evaluate(() => (db.journals || []).length);
+const expSave = await p.evaluate(() => { try { return save() } catch (e) { return 'threw' } });
+await sleep(600);
+const expToast = await toast();
+const je1 = await p.evaluate(() => (db.journals || []).length);
+check('licence: تجربة منتهية — الشارة تقول الحفظ واقف', /الحفظ واقف|خلصت/.test(expBadge), `badge «${expBadge}»`);
+check('licence: تجربة منتهية — الحفظ مرفوض فعلاً', expSave === false && je1 === je0 && /التجربة|التفعيل/.test(expToast), `save=${expSave} journals ${je0}->${je1} «${expToast.slice(0, 50)}»`);
+await p.evaluate(() => { try { closeModal() } catch (e) {} });
+await p.evaluate(() => { try { accSyncState = ''; if (typeof accMarkUnsent === 'function') accMarkUnsent(false) } catch (e) {} });
+await setLic({ mode: 'trial', daysLeft: 1, expired: false, trialStart: '2026-12-01' });
+await sleep(300);
+const dayBadge = await badgeText();
+const je2 = await p.evaluate(() => (db.journals || []).length);
+const daySave = await p.evaluate(() => { try { return save() } catch (e) { return 'threw' } });
+await sleep(400);
+const je3 = await p.evaluate(() => (db.journals || []).length);
+check('licence: فاضل يوم — الشارة تقول يوم والحفظ شغال', /1/.test(dayBadge) && !/الحفظ واقف/.test(dayBadge) && daySave !== false, `badge «${dayBadge}» save=${daySave} journals ${je2}->${je3}`);
+await p.evaluate(() => { try { closeModal() } catch (e) {} });
+/* نرجّع حالة قابلة للكتابة لأقسام باقي السكربت، وننضّف شارة الرفع */
+await p.evaluate(() => { try { accSyncState = ''; if (typeof accMarkUnsent === 'function') accMarkUnsent(false) } catch (e) {} });
+await setLic({ mode: 'trial', daysLeft: 30, expired: false, trialStart: '2026-12-01' });
+await sleep(500);
+
 /* 6) إقفال فترة: نقفل لحد تاريخ، ونسجّل سند جوّه الفترة، ونتأكد إنه اترفض */
 await p.evaluate(() => go('acc', 'periods')); await sleep(700);
 const lockBefore = await p.evaluate(() => lockUntil());

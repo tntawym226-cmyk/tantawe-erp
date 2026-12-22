@@ -241,7 +241,9 @@ function voidDoc(id){
   if(paid>0.5){
     openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
       ${T('على المستند','On')} <b>${esc2(d.no)}</b> ${T('مبلغ محصّل','money has been collected')}: <b>${money(paid)}</b>.<br>
-      ${T('المستند اللي عليه تحصيل ميتلغيش: اعمل إشعار دائن (مرتجع) بالمبلغ ده، وهو اللي بيعكس القيود ويرجّع رصيد العميل.','A document with money against it is not voided: issue a credit note for that amount, which reverses the entries and gives the customer the balance back.')}
+      ${(DOCS[d.type]||{}).side==='purchase'
+        ? T('المستند اللي عليه دفعة ميتلغيش: اعمل إشعار مدين (مرتجع شراء) بالمبلغ ده، وهو اللي بيعكس القيود ويرجّع رصيد المورد.','A document with money against it is not voided: issue a debit note for that amount, which reverses the entries and gives the supplier the balance back.')
+        : T('المستند اللي عليه تحصيل ميتلغيش: اعمل إشعار دائن (مرتجع) بالمبلغ ده، وهو اللي بيعكس القيود ويرجّع رصيد العميل.','A document with money against it is not voided: issue a credit note for that amount, which reverses the entries and gives the customer the balance back.')}
       </div>`,
       {title:T('مينفعش يتلغي','Cannot be voided'),width:560,
        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>

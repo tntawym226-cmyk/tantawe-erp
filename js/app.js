@@ -4568,9 +4568,19 @@ function licTrialState(){
   if(!s||s.mode==='none')return {mode:'none',daysLeft:0};
   return {mode:s.mode,daysLeft:(s.daysLeft!=null?s.daysLeft:0),exp:s.lic&&s.lic.expiry?s.lic.expiry:null,start:s.trialStart||null};
 }
+/* البوابة والشارة من مصدر واحد: اللي بيقرر الحفظ (licBlocked) هو اللي بيقرر
+   نص الشارة. قبل كده الشارة كانت بتقرا حالة التجربة بس، فتقول «تجربة — ١٣ يوم»
+   والحفظ مرفوض (تجربة منتهية أو نسخة ترخيص قديمة)، والعميل يشوف رقمين متناقضين
+   على نفس الشاشة. */
+function licGateState(){
+  const s=licTrialState();
+  let stale=null; try{ stale=(typeof licStaleInfo==='function')?licStaleInfo():null }catch(e){}
+  let blocked=false; try{ blocked=(typeof licBlocked==='function')?!!licBlocked():false }catch(e){}
+  return {mode:s.mode,daysLeft:s.daysLeft,blocked,stale};
+}
 function licPaint(){
   try{if(typeof BILL!=='undefined'&&!BILL._kicked){BILL._kicked=1;BILL.loadSub().then(()=>{try{BILL.banner()}catch(e){}})}}catch(e){}
-  const s=licTrialState(),b=document.querySelector('#licBadge');
+  const g=licGateState(),s=licTrialState(),b=document.querySelector('#licBadge');
   if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 '+T('نسخة تجريبية','Demo');b.title=T('دي بيانات وهمية للعرض بس','Sample data for the tour');b.onclick=()=>go('sys','lic');return}
   if(b&&s.mode!='none'){
     /* الحالة الحقيقية: عميل دفع مايشوفش «التجربة خلصت» أبدًا */
@@ -4578,10 +4588,14 @@ function licPaint(){
       b.className='lic-badge';
       b.textContent='✅ '+T('مفعّل','Active');
       b.title=T('الترخيص مفعّل','Licence active');
-    }else if(s.mode==='trial'){
+    }else if(s.mode==='trial'&&!g.blocked){
       b.className='lic-badge'+(s.daysLeft<=3?' warn':'');
       b.textContent='⏳ '+T('تجربة','Trial')+' — '+s.daysLeft+' '+T('يوم','days');
       b.title='حالة الحساب والتجربة';
+    }else if(g.blocked&&g.stale){
+      b.className='lic-badge warn';
+      b.textContent='⚠️ '+T('نسخة قديمة — حدّث الصفحة','Old copy - refresh');
+      b.title=T('الصفحة بتحمّل نسخة قديمة من ملف الترخيص، والحفظ واقف لحد ما تحدّثها (Ctrl+F5).','This page loaded an old copy of the licence file; saving stays paused until you refresh it (Ctrl+F5).');
     }else{
       b.className='lic-badge warn';
       b.textContent='⏳ '+T('الحفظ واقف','Saving paused');
