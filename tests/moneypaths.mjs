@@ -1,0 +1,165 @@
+/* ============================================================
+   الفلوس من أولها لآخرها — سكربت واحد يتعاد على أي بناء.
+   بيمشي على المسارات الستة من الشاشة نفسها (مش من الدوال)، وبيقارن
+   أرقام القيود بأرقام متوقعة. أي رقم يختلف = FAIL والصكربت بيخرج بكود 1.
+
+     node tests/moneypaths.mjs                                  # البناء المنشور
+     node tests/moneypaths.mjs --url=http://localhost:8099/      # بناء محلي
+     node tests/moneypaths.mjs --tenant=mail@x.com:pass          # حساب تاني
+
+   بيحتاج puppeteer. الحساب لازم يكون دفتره فيه صنف مخزون وخزينة فيها فلوس.
+   ============================================================ */
+import puppeteer from 'puppeteer';
+
+const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=').slice(1).join('=');
+const URL_ = arg('url') || 'https://tantawe.pages.dev/tantawe-erp/';
+const TEN = arg('tenant') || 'qa.multi.a.1797840000@example.com:Qa!pass1797840000';
+const EMAIL = TEN.split(':')[0], PASS = TEN.split(':').slice(1).join(':');
+const ITEM = arg('item') || 'أسمنت 50 كجم';
+const TOL = 0.011;
+
+const R = [];
+const check = (name, ok, detail) => { R.push({ name, ok: !!ok, detail }); };
+const near = (a, b) => Math.abs((+a || 0) - (+b || 0)) <= TOL;
+
+const b = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1440, height: 1000 });
+
+async function boot() {
+  await p.goto(URL_, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await p.waitForFunction('typeof localEntry==="function"', { timeout: 40000 });
+  await sleep(2400);
+  const signed = await p.evaluate(() => { const a = document.querySelector('#app'); return !!(a && !a.classList.contains('hidden') && typeof db === 'object' && db && (db.users || []).length > 0 && sessGet()); });
+  if (!signed) {
+    await p.evaluate(() => { const c = [...document.querySelectorAll('button,a,.btn')].find(x => x.getBoundingClientRect().height > 0 && /الدخول/.test(x.innerText || '')); if (c) c.click(); });
+    await sleep(900);
+    await p.evaluate((em, pw) => { const a = document.getElementById('au_email'), b2 = document.getElementById('au_pass'); if (a) a.value = em; if (b2) b2.value = pw; }, EMAIL, PASS);
+    await p.evaluate(() => { const c = [...document.querySelectorAll('button,.btn')].filter(x => x.getBoundingClientRect().height > 0 && /دخول/.test(x.innerText || '')); if (c.length) c[c.length - 1].click(); });
+    await sleep(6000);
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* الأرصدة من دفتر التطبيق نفسه، مش من حسابي أنا */
+const snap = () => p.evaluate((item) => {
+  const tb = {}; let dr = 0, cr = 0;
+  ledgerFlat().forEach(l => { tb[l.acc] = +(((tb[l.acc] || 0)) + ((+l.dr || 0) - (+l.cr || 0))).toFixed(2); dr += +l.dr || 0; cr += +l.cr || 0; });
+  const it = (db.items || []).find(x => x.name === item) || {};
+  const acc = code => ((db.coa || []).find(a => String(a.code) === String(code)) || {}).name || '';
+  return { tb, dr: +dr.toFixed(2), cr: +cr.toFixed(2), qty: +it.qty || 0, cost: +it.cost || 0,
+    names: { stock: acc(1104) || 'المخزون', pay: acc(2101) || 'الموردون', ar: acc(1103) || 'العملاء', cash: acc(1101) || 'الخزينة', rev: acc(4101) || 'إيرادات المبيعات', cogs: acc(5101) || 'تكلفة المشتريات' } };
+}, ITEM);
+const d = (a, c, k) => +((((c.tb[k] || 0) - (a.tb[k] || 0))).toFixed(2));
+
+async function setv(id, v) { const h = await p.$('#' + id); await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(String(v), { delay: 20 }); await sleep(250); }
+async function mask(id, iso) { await p.evaluate((i, v) => { const e = document.getElementById(i); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (typeof dfMaskTyping === 'function') dfMaskTyping(e); }, id, iso); await sleep(350); }
+async function openDoc(m, t) {
+  await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(800);
+  await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => (x.innerText || '').trim() === 'مستند جديد'); if (btn) btn.click(); });
+  await sleep(900);
+}
+async function line(qty, price) {
+  const ih = await p.$('#docLines tbody tr:first-child input.inp[list]'); await ih.click({ clickCount: 3 }); await p.keyboard.press('Backspace');
+  await ih.type(ITEM, { delay: 25 }); await sleep(500); await p.keyboard.press('Tab'); await sleep(700);
+  const nums = await p.$$('#docLines tbody tr:first-child input[type=number]');
+  if (nums[0]) { await nums[0].click({ clickCount: 3 }); await nums[0].type(String(qty), { delay: 20 }); }
+  if (nums[1]) { await nums[1].click({ clickCount: 3 }); await nums[1].type(String(price), { delay: 20 }); }
+  await p.evaluate(() => { document.querySelectorAll('#docLines tbody tr:first-child input[type=checkbox]').forEach(x => { if (x.checked) x.click(); }); });
+  await sleep(300);
+}
+async function partner(name) { const h = await p.$('#d_partner'); await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(name, { delay: 20 }); await sleep(300); }
+const confirmDoc = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /تأكيد وترحيل/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(2500); };
+const toast = () => p.evaluate(() => { const t = [...document.querySelectorAll('.toast,.toastwrap div')].filter(x => x.getBoundingClientRect().height > 0).map(x => (x.innerText || '').trim()); return t.slice(-1)[0] || ''; });
+async function openRec(m, t) {
+  await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(800);
+  await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /إضافة/.test(x.innerText || '')); if (btn) btn.click(); });
+  await sleep(800);
+}
+const saveRec = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('button,.btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.filter(x => (x.innerText || '').trim() === 'حفظ').pop(); if (btn) btn.click(); }); await sleep(2200); };
+
+await boot();
+const stamp = await p.evaluate(() => (document.querySelector('script[src*="build.js"]')?.getAttribute('src') || '').match(/2026\d{10}/)?.[0] || null);
+const cust = await p.evaluate(() => ((db.customers || [])[0] || {}).name);
+const vnd = await p.evaluate(() => ((db.vendors || [])[0] || {}).name);
+const chan = await p.evaluate(() => ((db.channels || [])[0] || {}).name);
+const N = (await snap()).names;
+
+/* 1) شراء: 10 × 100 */
+let s0 = await snap();
+await openDoc('pur', 'pi'); await partner(vnd); await line(10, 100); await confirmDoc();
+let s1 = await snap();
+check('buy: المخزون +1,000', near(d(s0, s1, N.stock), 1000), `${d(s0, s1, N.stock)}`);
+check('buy: الموردون -1,000', near(d(s0, s1, N.pay), -1000), `${d(s0, s1, N.pay)}`);
+check('buy: الكمية +10', near(s1.qty - s0.qty, 10), `${s1.qty - s0.qty}`);
+check('buy: الميزان متوازن', near(s1.dr, s1.cr), `${s1.dr}/${s1.cr}`);
+
+/* 2) سداد: فاتورة 5 × 50 ثم دفع 100 */
+await openDoc('pur', 'pi'); await partner(vnd); await line(5, 50); await confirmDoc();
+let s2 = await snap();
+const payRowsBefore = await p.evaluate(() => (db.payments || []).length);
+await openRec('pur', 'pay'); await setv('rf_vnd', vnd); await setv('rf_chan', chan); await setv('rf_amt', '100'); await saveRec();
+let s3 = await snap();
+check('pay: الموردون +100 (مدين)', near(d(s2, s3, N.pay), 100), `${d(s2, s3, N.pay)}`);
+check('pay: الخزينة -100', near(d(s2, s3, N.cash), -100), `${d(s2, s3, N.cash)}`);
+check('pay: سند دفع واحد اتسجل', (await p.evaluate(() => (db.payments || []).length)) === payRowsBefore + 1, `payments ${payRowsBefore} -> ${await p.evaluate(() => (db.payments || []).length)}`);
+check('pay: الميزان متوازن', near(s3.dr, s3.cr), `${s3.dr}/${s3.cr}`);
+
+/* 3) بيع: 3 × 200 بالتكلفة اللي على الصنف ساعتها */
+const unit = s3.cost;
+let s4 = await snap();
+await openDoc('sales', 'si'); await partner(cust); await line(3, 200); await confirmDoc();
+let s5 = await snap();
+const inv = await p.evaluate(() => (db.docs || []).filter(x => x.type === 'invoice').slice(-1)[0] || {});
+check('sell: العملاء +600', near(d(s4, s5, N.ar), 600), `${d(s4, s5, N.ar)}`);
+check('sell: الإيرادات -600', near(d(s4, s5, N.rev), -600), `${d(s4, s5, N.rev)}`);
+check('sell: المخزون -3×التكلفة', near(d(s4, s5, N.stock), -3 * unit), `${d(s4, s5, N.stock)} vs ${(-3 * unit).toFixed(2)}`);
+check('sell: تكلفة المبيعات +3×التكلفة', near(d(s4, s5, N.cogs), 3 * unit), `${d(s4, s5, N.cogs)} vs ${(3 * unit).toFixed(2)}`);
+check('sell: الكمية -3', near(s5.qty - s4.qty, -3), `${s5.qty - s4.qty}`);
+
+/* 4) مرتجع: إشعار دائن 1 × 200 على نفس الفاتورة */
+await openDoc('sales', 'cn');
+await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /INV-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, inv.no);
+await sleep(900);
+await line(1, 200); await confirmDoc();
+let s6 = await snap();
+check('return: العملاء -200', near(d(s5, s6, N.ar), -200), `${d(s5, s6, N.ar)}`);
+check('return: الإيرادات +200', near(d(s5, s6, N.rev), 200), `${d(s5, s6, N.rev)}`);
+check('return: المخزون +1×التكلفة', near(d(s5, s6, N.stock), unit), `${d(s5, s6, N.stock)} vs ${unit.toFixed(2)}`);
+check('return: تكلفة المبيعات -1×التكلفة', near(d(s5, s6, N.cogs), -unit), `${d(s5, s6, N.cogs)} vs ${(-unit).toFixed(2)}`);
+
+/* 5) تحصيل: 150 */
+await openRec('sales', 'col'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '150'); await saveRec();
+let s7 = await snap();
+check('receive: الخزينة +150', near(d(s6, s7, N.cash), 150), `${d(s6, s7, N.cash)}`);
+check('receive: العملاء -150', near(d(s6, s7, N.ar), -150), `${d(s6, s7, N.ar)}`);
+check('receive: الميزان متوازن', near(s7.dr, s7.cr), `${s7.dr}/${s7.cr}`);
+
+/* 6) إقفال فترة: نقفل لحد تاريخ، ونسجّل سند جوّه الفترة، ونتأكد إنه اترفض */
+await p.evaluate(() => go('acc', 'periods')); await sleep(900);
+const lockBefore = await p.evaluate(() => lockUntil());
+const closeTo = '2026-11-30';
+await mask('perUntil', closeTo);
+await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /اقفل الفترة/.test(x.innerText || '')); if (btn) btn.click(); });
+await sleep(1500);
+const lockAfter = await p.evaluate(() => lockUntil());
+check('close: القفل اتظبط', lockAfter === closeTo, `${lockAfter} (كان ${lockBefore || 'مفتوح'})`);
+const jBefore = await p.evaluate(() => (db.journals || []).length);
+await openRec('sales', 'col'); await mask('rf_dt', '2026-11-15'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '50'); await saveRec();
+const msg = await toast();
+const jAfter = await p.evaluate(() => (db.journals || []).length);
+check('close: سند جوّه الفترة اترفض', /مقفول/.test(msg) && jAfter === jBefore, `«${msg.slice(0, 60)}» journals ${jBefore}->${jAfter}`);
+/* نرجّع القفل زي ما كان */
+await p.evaluate(() => go('acc', 'periods')); await sleep(800);
+if (lockBefore) { await mask('perUntil', lockBefore); await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /اقفل الفترة/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(1200); }
+else { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /فتح الفترة/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(700);
+  await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (m) { const ok = [...m.querySelectorAll('button,.btn')].find(x => /افتح|تم|موافق|نعم/.test(x.innerText || '')); if (ok) ok.click(); } }); await sleep(1200); }
+check('close: القفل رجع زي ما كان', (await p.evaluate(() => lockUntil())) === (lockBefore || ''), `${await p.evaluate(() => lockUntil())} vs ${lockBefore || 'مفتوح'}`);
+
+await sleep(2500);
+await b.close();
+const fails = R.filter(x => !x.ok);
+console.log(`\nmoney paths — build ${stamp} — ${URL_}`);
+for (const r of R) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.detail}]`);
+console.log(`\n${R.length - fails.length}/${R.length} passed`);
+process.exit(fails.length ? 1 : 0);
