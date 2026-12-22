@@ -4304,8 +4304,13 @@ async function cloudSyncOnBoot(){
     accPaint('synced');
   }catch(e){}
 }
-function accPaint(state){
-  const s=sessGet(),el=document.querySelector('#licBadge');
+/* الشارة عنصر واحد بيكتب فيه الرسامَين: حالة الحساب (licPaint) وحالة الرفع
+   (accPaint). قبل كده licPaint كان بيمسح «⏳ بيترفع» في نفس اللحظة، فاللي
+   بيقفل التاب بسرعة ماكانش بيشوف تحذير خالص. دلوقتي الحالة بتتخزن في متغير
+   وlicPaint بيعيد رسمها بعد ما يكتب حالة الترخيص. */
+let accSyncState='';
+function accPaintBadge(state){
+  const el=document.querySelector('#licBadge');
   if(el&&cloudReady()){
     if(state=='synced')el.textContent='☁️ متزامن';
     /* فشل الرفع مش ضياع: البيانات على الجهاز. الشارة تقول كده بصراحة بدل
@@ -4315,8 +4320,12 @@ function accPaint(state){
        كتابة. من غير حالة انتظار، الشارة بتفضل تقول «متزامن» والحفظ لسه على
        الجهاز بس، واللي بيقفل التاب في النافذة دي بيلاقي دفتر قديم على جهاز
        تاني ومفيش أي تحذير. */
-    else if(state=='pending')el.textContent='⏳ بيترفع';
+    else if(state=='pending'){el.textContent='⏳ بيترفع';el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';}
   }
+}
+function accPaint(state){
+  accSyncState=state||'';
+  accPaintBadge(state);
 }
 /* ---------- شاشات الدخول ---------- */
 const AUTH={view:'signin',msg:'',err:'',open:false};
@@ -4554,6 +4563,8 @@ function licPaint(){
     }
     b.onclick=()=>go('sys','lic');
   }
+  /* الرفع المعلّق أو الفاشل أهم من نص الترخيص: يفضل ظاهر بعد إعادة الرسم */
+  if(accSyncState==='pending'||accSyncState==='error'){try{accPaintBadge(accSyncState)}catch(e){}}
   const main=document.querySelector('#main');
   /* لما شريط الترخيص ظاهر فوق، مش محتاجين تنبيه تاني تحته بنفس الكلام */
   if(main&&s.mode==='trial'&&s.daysLeft<=3&&!document.getElementById('licStrip')){
