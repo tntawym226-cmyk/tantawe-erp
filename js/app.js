@@ -3650,7 +3650,14 @@ async function sbFetch(path,o){
   const h={'apikey':CLOUD.anon,'Content-Type':'application/json'};
   if(o.token)h['Authorization']='Bearer '+o.token;
   if(o.prefer)h['Prefer']=o.prefer;
-  const r=await fetch(CLOUD.url+path,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined});
+  const opt={method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined};
+  /* طلب الإغلاق لازم يعيش بعد ما التاب يتقفل: keepalive بيخلي المتصفح يكمّل
+     الرفع حتى لو الصفحة اتشالت. لو الطلب أكبر من حد المتصفح بيرمي، فبنسقط
+     للطلب العادي بدل ما الحفظ يضيع */
+  if(o.keepalive)opt.keepalive=true;
+  let r;
+  try{ r=await fetch(CLOUD.url+path,opt) }
+  catch(e){ if(o.keepalive){ delete opt.keepalive; r=await fetch(CLOUD.url+path,opt) } else throw e }
   const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j={raw:t}}
   if(!r.ok){const m=(j&&(j.error_description||j.msg||j.message||j.error))||('HTTP '+r.status);const e=new Error(m);e.status=r.status;throw e}
   return j;
@@ -4076,6 +4083,7 @@ async function cloudPush(opts){
   const s=await accEnsure();if(!s||!s.user)return false;
   if(OWN.support)return await pushSupport(s);
   const force=!!(opts&&opts.force);
+  const keep=!!(opts&&opts.keepalive);
   const uid=s.user.id;
   const tid=await myTenant(s);
   const rev=(db.license&&db.license.rev)||'';
@@ -4087,13 +4095,13 @@ async function cloudPush(opts){
   if(rev){
     const q=force?('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid))
                  :('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid)+'&updated_at=eq.'+enc(rev));
-    rows=await sbFetch(q,{method:'PATCH',token:s.access_token,prefer:'return=representation',body:payload});
+    rows=await sbFetch(q,{method:'PATCH',token:s.access_token,prefer:'return=representation',body:payload,keepalive:keep});
     if(!rows||!rows.length){
       if(!force)throw new Error('conflict');
       /* الصف نفسه اتمسح من جهاز تاني (حذف النسخة السحابية): الاختيار «اكتب
          فوق» معناها نرجّعه، مش نقف على تعارض مفيش منه مخرج */
       rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
-        prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload)});
+        prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload),keepalive:keep});
       if(!rows||!rows.length)throw new Error('conflict');
     }
   }else{
@@ -4103,10 +4111,10 @@ async function cloudPush(opts){
     const hasWork=!!(cur&&cur.data&&typeof dbHasData==='function'&&dbHasData(cur.data));
     if(hasWork&&!force)throw new Error('conflict');
     rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
-      prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload)});
+      prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload),keepalive:keep});
     if(!rows||!rows.length)throw new Error('conflict');
   }
-  if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||stamp;try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
+  if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||stamp;try{delete db.license.pendingPush;localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   return true;
 }
 /* ---------- تعارض المزامنة: قرار للمستخدم، مش رسالة عابرة ---------- */
@@ -4139,24 +4147,42 @@ async function cloudConflictKeepMine(){
     toast(errHuman(e,T('مقدرتش أرفع نسختك — جرّب تاني','Could not upload your copy - try again')),'bad');
   }
 }
+/* الرفع اللي لسه ماوصلش بيتكتب على الدفتر نفسه: لو التاب اتقفل والجهاز
+   أوفلاين، الشارة بعد كده لازم تقول «لسه على الجهاز» مش «متزامن». */
+function accUnsent(){ try{ return !!(db.license&&db.license.pendingPush) }catch(e){ return false } }
+function accMarkUnsent(on){ try{ if(!db.license)db.license={};
+  if(on)db.license.pendingPush=1; else delete db.license.pendingPush;
+  localStorage.setItem(K,JSON.stringify(db)) }catch(e){} }
+let accJSeen=-1, accFlushArmed=0;
 function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
   clearTimeout(accTimer);
-  /* الحفظ على الجهاز خلص، والرفع لسه: الشارة تقولها بصراحة من أول لحظة */
+  /* قيد جديد = فلوس اتحركت: المستند المرحّل بيترفع على طول بدل ما يستنى
+     ٢.٥ ثانية، لأن اللي بيقفل التاب بعد ثانيتين كان بيفقد فاتورة مرحّلة */
+  let urgent=false;
+  try{ const jn=(db.journals||[]).length; urgent=(accJSeen>=0&&jn!==accJSeen); accJSeen=jn }catch(e){}
   try{ accPaint('pending') }catch(e){}
-  /* cloudPush بترجع false لما مفيش جلسة صالحة: «متزامن» وقتها كذبة تانية */
-  accTimer=setTimeout(()=>{cloudPush().then(ok=>accPaint(ok===false?'error':'synced')).catch(e=>{
+  try{ accMarkUnsent(true) }catch(e){}
+  accTimer=setTimeout(()=>{cloudPush().then(ok=>{
+    if(ok===false){accPaint('error')}else{accMarkUnsent(false);accPaint('synced')}
+  }).catch(e=>{
     accPaint('error');
     /* التعارض مابيتحلش برسالة بتعدي: لازم يفضل على الشاشة لحد ما المستخدم
        يختار، وإلا تعديلاته تفضل مرفوعة لأ ويقفل البرنامج وهو مش عارف */
     if(String(e&&e.message)=='conflict')cloudConflictAsk();
-  })},2500);
+  })},urgent?250:2500);
 }
 /* إغلاق التاب أو الخروج قبل ما الرفع يتم: نحاول نرفع على طول بدل ما الحفظ
    يفضل على الجهاز بس. محاولة أخيرة، والشارة كانت بتقول «بيترفع» بالفعل. */
 try{
   window.addEventListener('pagehide',function(){
-    try{ if(accTimer){ clearTimeout(accTimer); accTimer=null; cloudPush().catch(function(){}) } }catch(e){}
+    try{
+      if(accTimer||accUnsent()){
+        clearTimeout(accTimer); accTimer=null;
+        /* keepalive: الطلب بيكمّل بعد ما التاب يتقفل بدل ما يموت معاه */
+        cloudPush({keepalive:true}).then(function(ok){ if(ok!==false)accMarkUnsent(false) }).catch(function(){});
+      }
+    }catch(e){}
   });
 }catch(e){}
 /* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
@@ -4565,6 +4591,16 @@ function licPaint(){
   }
   /* الرفع المعلّق أو الفاشل أهم من نص الترخيص: يفضل ظاهر بعد إعادة الرسم */
   if(accSyncState==='pending'||accSyncState==='error'){try{accPaintBadge(accSyncState)}catch(e){}}
+  /* فتح البرنامج على دفتر فيه رفع ماوصلش: الشارة تقول الحقيقة، ونحاول نرفع
+     تاني مرة واحدة بدل ما تفضل على الجهاز في صمت */
+  try{
+    if(accJSeen<0)accJSeen=(db.journals||[]).length;
+    if(accUnsent()&&cloudReady()&&sessGet()){
+      accSyncState='error'; accPaintBadge('error');
+      if(!accFlushArmed){ accFlushArmed=1;
+        setTimeout(function(){ cloudPush().then(function(ok){ if(ok!==false){accMarkUnsent(false);accPaint('synced')} }).catch(function(){}) },1200); }
+    }
+  }catch(e){}
   const main=document.querySelector('#main');
   /* لما شريط الترخيص ظاهر فوق، مش محتاجين تنبيه تاني تحته بنفس الكلام */
   if(main&&s.mode==='trial'&&s.daysLeft<=3&&!document.getElementById('licStrip')){
