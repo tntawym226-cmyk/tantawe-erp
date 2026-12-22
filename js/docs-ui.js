@@ -70,8 +70,8 @@ function docView(B,tb){
   const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
   let rows=docsOf(type).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   if(st.status!=='all')rows=rows.filter(d=>{
-    if(st.status==='open')return d.status!=='cancelled'&&docPaid(d)<(+d.total||0)-0.5;
-    if(st.status==='overdue')return d.status==='confirmed'&&docPaid(d)<(+d.total||0)-0.5&&d.due&&new Date(d.due)<new Date();
+    if(st.status==='open')return d.status!=='cancelled'&&docOpenAmount(d)>0.5;
+    if(st.status==='overdue')return d.status==='confirmed'&&docOpenAmount(d)>0.5&&d.due&&new Date(d.due)<new Date();
     return d.status===st.status;
   });
   if(st.from)rows=rows.filter(d=>d.date>=st.from);
@@ -82,7 +82,7 @@ function docView(B,tb){
      totals and out of what the party still owes */
   const live=d=>d.status!=='cancelled';
   const totalAll=rows.filter(live).reduce((s,d)=>s+(+d.total||0),0);
-  const openAll=rows.filter(live).reduce((s,d)=>s+Math.max(0,(+d.total||0)-docPaid(d)),0);
+  const openAll=rows.filter(live).reduce((s,d)=>s+docOpenAmount(d),0);
   /* سطر الإجمالي لازم يجمع كل عمود مالي: خانة فاضية كانت بتزحّط «المتبقي»
      تحت عنوان «المسدد» فيبان الرقم في العمود الغلط */
   const paidAll=rows.filter(live).reduce((s,d)=>s+(+docPaid(d)||0),0);
@@ -111,7 +111,7 @@ function docView(B,tb){
           <th style="text-align:end">${T('المسدد','Paid')}</th><th style="text-align:end">${T('المتبقي','Open')}</th><th></th>
         </tr></thead>
         <tbody>${rows.map(d=>{
-          const open=d.status==='cancelled'?0:Math.max(0,(+d.total||0)-docPaid(d));
+          const open=d.status==='cancelled'?0:docOpenAmount(d);
           return `<tr>
             <td class="mono"><b>${esc2(typeof docNoLabel==='function'?docNoLabel(d):d.no)}</b></td>
             <td class="mono">${fmtDate(d.date)}</td>
@@ -153,7 +153,7 @@ function docSetFilter(type,k,v,soft){
   render();
 }
 function docExport(type){
-  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,docStatusText(d),d.total,docPaid(d),Math.max(0,(+d.total||0)-docPaid(d))]);
+  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,docStatusText(d),d.total,docPaid(d),docOpenAmount(d)]);
   const tot=totalRowOf([1,1,1,1,1,1,1],rows);
   if(tot)rows.push(tot);
   exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid'),T('المتبقي','Open')],rows);
@@ -366,12 +366,12 @@ function docPreview(d){
     </table></div>${docChainLinks(d)}`,
     {title:`${docLab(d.type)} — ${esc2(d.no)}`,width:700,
      footer:`<button class="btn sec" onclick="closeModal()">${T('إغلاق','Close')}</button>
-       ${d.status==='confirmed'&&(DOCS[d.type]||{}).ledger&&docPaid(d)<(+d.total||0)-0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
+       ${d.status==='confirmed'&&(DOCS[d.type]||{}).ledger&&docOpenAmount(d)>0.5?`<button class="btn green" onclick="closeModal();docPay('${d.id}')">${icon('coins')} ${T('تسجيل دفعة','Register payment')}</button>`:''}
        <button class="btn sec" onclick="closeModal();docPrint('${d.id}')">${icon('print')} ${T('طباعة','Print')}</button>
        ${typeof slipButton==='function'?slipButton(d.id,d.type):''}
        <button class="btn sec" onclick="docSend('${d.id}')">📤 ${T('إرسال','Send')}</button>
        ${d.status==='confirmed'?docNextTypes(d.type).map(n=>`<button class="btn dark" onclick="closeModal();docFrom('${d.id}','${n.type}')">${icon('arrow')} ${n.label}</button>`).join(''):''}
-       ${d.status==='confirmed'?`<button class="btn red" onclick="closeModal();cancelDoc('${d.id}')">${T('إلغاء المستند','Cancel document')}</button>`:''}`});
+       ${d.status==='confirmed'?`<button class="btn red" onclick="closeModal();voidDoc('${d.id}')">${T('إلغاء المستند','Cancel document')}</button>`:''}`});
 }
 function docPaint(){
   const d=DOC, cfg=DOCS[d.type], side=cfg.side;

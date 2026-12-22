@@ -68,6 +68,24 @@ function legacySync(){
   db.purOrders=docsOf('po').map(d=>({id:d.no,dt:d.date,vnd:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,total:d.total,status:d.status}));
 }
 function docsOf(type){return (db.docs||[]).filter(d=>d.type===type)}
+/* الإشعار المؤكد على مستند بيرجّع جزء منه: «المتبقي» اللي المستخدم بيحصّل عليه
+   لازم ينقص بقيمته، وإلا الفاتورة تقول 114 والميزان يقول 57 والاتنين صح في
+   مكانهم — واللي بيحصّل بيمشي على رقم غلط. */
+function docCredited(d){
+  if(!d||!d.id)return 0;
+  let c=0;
+  (db.docs||[]).forEach(x=>{
+    if(!x||x.status!=='confirmed')return;
+    if(x.type!=='credit'&&x.type!=='debit')return;
+    if(String(x.source||'')!==String(d.id))return;
+    c+=+x.total||0;
+  });
+  return Math.round(c*100)/100;
+}
+function docOpenAmount(d){
+  if(!d)return 0;
+  return Math.max(0,Math.round((((+d.total||0)-(docPaid(d)||0)-(docCredited(d)||0))*100))/100);
+}
 function docPaid(d){
   let p=+d.paid||0;
   (db.collections||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)p+=+a.amt||0})});
@@ -407,7 +425,7 @@ function cancelDoc(id){
 function openDocInvoices(partner,side){
   const type=side==='sales'?'invoice':'bill';
   return docsOf(type).filter(d=>d.partner===partner&&d.status!=='cancelled'&&d.status!=='draft')
-    .map(d=>({d,open:Math.max(0,(+d.total||0)-docPaid(d))})).filter(x=>x.open>0.5);
+    .map(d=>({d,open:docOpenAmount(d)})).filter(x=>x.open>0.5);
 }
 /* ---------- توزيع التحصيل على الفواتير (reconciliation) ----------
    سند التحصيل أو الدفعة بيسجل مبلغ، لكن الفاتورة لازم تعرف اتدفع منها قد إيه.
@@ -450,7 +468,7 @@ function settlementOutstanding(){
   ['invoice','bill','openar','openap'].forEach(type=>{
     docsOf(type).forEach(d=>{
       if(d.status==='draft'||d.status==='cancelled')return;
-      const open=Math.max(0,(+d.total||0)-docPaid(d));
+      const open=docOpenAmount(d);
       if(open>0.5)rows.push({doc:d,open,days:Math.floor((new Date()-new Date(d.date))/86400000)});
     });
   });

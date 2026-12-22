@@ -20,7 +20,7 @@ function recDoc(r){
 function recBalanceAfter(r){
   const d=recDoc(r);
   if(!d)return null;
-  return Math.round(((+d.total||0)-(docPaid(d)||0))*100)/100;
+  return (typeof docOpen==='function')?docOpenAmount(d):Math.round(((+d.total||0)-(docPaid(d)||0))*100)/100;
 }
 function recMethod(r){ return (r&&r.method)||T('نقدي','Cash') }
 
