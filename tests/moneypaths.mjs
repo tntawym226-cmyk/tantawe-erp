@@ -56,8 +56,11 @@ async function setv(id, v) { const h = await p.$('#' + id); await h.click({ clic
 async function mask(id, iso) { await p.evaluate((i, v) => { const e = document.getElementById(i); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (typeof dfMaskTyping === 'function') dfMaskTyping(e); }, id, iso); await sleep(350); }
 async function openDoc(m, t) {
   await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(800);
-  await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => (x.innerText || '').trim() === 'مستند جديد'); if (btn) btn.click(); });
-  await sleep(900);
+  for (let i = 0; i < 2; i++) {
+    await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => (x.innerText || '').trim() === 'مستند جديد'); if (btn) btn.click(); });
+    try { await p.waitForSelector('#d_partner', { visible: true, timeout: 6000 }); return; } catch (e) { await sleep(1200); }
+  }
+  throw new Error('the document form did not open on ' + m + '/' + t);
 }
 async function line(qty, price) {
   const ih = await p.$('#docLines tbody tr:first-child input.inp[list]'); await ih.click({ clickCount: 3 }); await p.keyboard.press('Backspace');
