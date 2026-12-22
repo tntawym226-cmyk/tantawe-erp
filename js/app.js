@@ -4142,13 +4142,23 @@ async function cloudConflictKeepMine(){
 function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
   clearTimeout(accTimer);
-  accTimer=setTimeout(()=>{cloudPush().then(()=>accPaint('synced')).catch(e=>{
+  /* الحفظ على الجهاز خلص، والرفع لسه: الشارة تقولها بصراحة من أول لحظة */
+  try{ accPaint('pending') }catch(e){}
+  /* cloudPush بترجع false لما مفيش جلسة صالحة: «متزامن» وقتها كذبة تانية */
+  accTimer=setTimeout(()=>{cloudPush().then(ok=>accPaint(ok===false?'error':'synced')).catch(e=>{
     accPaint('error');
     /* التعارض مابيتحلش برسالة بتعدي: لازم يفضل على الشاشة لحد ما المستخدم
        يختار، وإلا تعديلاته تفضل مرفوعة لأ ويقفل البرنامج وهو مش عارف */
     if(String(e&&e.message)=='conflict')cloudConflictAsk();
   })},2500);
 }
+/* إغلاق التاب أو الخروج قبل ما الرفع يتم: نحاول نرفع على طول بدل ما الحفظ
+   يفضل على الجهاز بس. محاولة أخيرة، والشارة كانت بتقول «بيترفع» بالفعل. */
+try{
+  window.addEventListener('pagehide',function(){
+    try{ if(accTimer){ clearTimeout(accTimer); accTimer=null; cloudPush().catch(function(){}) } }catch(e){}
+  });
+}catch(e){}
 /* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
    عام، ومستخدم بنفس الإيميل بيدخل باسمه، وأي حد تاني مفيش له جلسة.
    الدالة مسمّاة ومستقلة عشان تتقاس بتيست، مش سطر مدفون جوه السحب. */
@@ -4299,6 +4309,11 @@ function accPaint(state){
   if(el&&cloudReady()){
     if(state=='synced')el.textContent='☁️ متزامن';
     else if(state=='error')el.textContent='⚠️ مزامنة';
+    /* «متزامن» مش معناها إن آخر حفظ وصل: الدفع بيستنى ٢.٥ ثانية بعد آخر
+       كتابة. من غير حالة انتظار، الشارة بتفضل تقول «متزامن» والحفظ لسه على
+       الجهاز بس، واللي بيقفل التاب في النافذة دي بيلاقي دفتر قديم على جهاز
+       تاني ومفيش أي تحذير. */
+    else if(state=='pending')el.textContent='⏳ بيترفع';
   }
 }
 /* ---------- شاشات الدخول ---------- */
