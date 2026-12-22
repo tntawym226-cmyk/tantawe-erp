@@ -577,6 +577,21 @@ function docConfirmSave(){
 function __docConfirmSave(){
   if(!DOC.partner){toast(T('اختر الطرف أولاً','Pick the party first'),'bad');return}
   if(!DOC.lines.some(l=>l.item&&l.qty)){toast(T('أضف صنفاً واحداً على الأقل','Add at least one product line'),'bad');return}
+  /* سطر باسم صنف مش في قايمة الأصناف: حركة المخزون بتتسجل باسم مش موجود،
+     وتقرير الأرصدة بيلف على الأصناف، فالبضاعة دي بتستلم وتختفي من الرصيد.
+     بنرفض بالاسم قبل الترحيل بدل ما نخسّرها في صمت. */
+  try{
+    const st=DOCS[DOC.type]&&DOCS[DOC.type].stock;
+    if(st){
+      const names=new Set((db.items||[]).map(i=>String(i.name||'')));
+      const missing=[...new Set(DOC.lines.filter(l=>l.item&&!names.has(String(l.item))).map(l=>String(l.item)))];
+      if(missing.length){
+        toast(T('الصنف «','Item «')+missing.join('، ')+T('» مش موجود في قائمة الأصناف — اختاره من القايمة أو أضفه من المخزون الأول',
+          '» is not in the item list - pick it from the list, or add it on the stock screen first'),'bad');
+        return;
+      }
+    }
+  }catch(e){}
   if(docStore()===false)return;
   const id=DOC.id, type=DOC.type;
   const stored=db.docs.find(x=>x.id===id)||null;   /* الرقم بيتغير وقت الترحيل */
