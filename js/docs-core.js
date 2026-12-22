@@ -204,21 +204,36 @@ function confirmDoc(id){
      purchase moves the item's average but never rewrites a posted sale */
   if(typeof itemCost==='function')(d.lines||[]).forEach(l=>{ if(l.item)l.cost=itemCost(l.item) });
   /* المرتجع بيرجع المخزون بالتكلفة اللي خرج بيها في الفاتورة الأصلية — مش
-     بتكلفة النهارده. من غير كده المرتجع بيغيّر تكلفة المبيع ويعمل ربح وهمي */
-  if(d.source&&(d.type==='credit'||d.type==='debit')){
-    const src=(db.docs||[]).find(x=>String(x.id)===String(d.source));
-    if(src)(d.lines||[]).forEach(l=>{
+     بتكلفة النهارده. من غير كده المرتجع بيغيّر تكلفة المبيع ويعمل ربح وهمي.
+     والحالتين اللي القاعدة كانت بتتخطى فيهم بصمت بقوا رفض بالاسم:
+     مرتجع من غير فاتورة أصلية، وسطر مش موجود في الفاتورة الأصلية أو من غير
+     تكلفة. قبل كده كان بيسيب تكلفة النهارده، فمخزون overstated والربح غلط. */
+  if(d.type==='credit'||d.type==='debit'){
+    const src=(db.docs||[]).find(x=>x&&(String(x.id)===String(d.source||'')||String(x.no)===String(d.source||'')));
+    if(!d.source||!src){
+      toast(T('المرتجع لازم يكون على فاتورة أصلية: اختار الفاتورة من «استدعاء من مستند». تكلفة المرتجع بتتاخد من سطر الفاتورة الأصلية، ومش بنستخدم تكلفة النهارده عشان الربح مايتغيّرش.',
+              'A return must be raised against its original invoice: pick it in the source-document field. The return cost comes from that invoice line, and today\'s cost is not used, so the profit does not change.'),'bad');
+      return;
+    }
+    const missingCost=[];
+    (d.lines||[]).forEach(l=>{
+      if(!String(l.item||'').trim())return;
       const sl=(src.lines||[]).find(x=>String(x.item)===String(l.item));
-      const c=sl?(+sl.cost||0):0;
-      if(c>0)l.cost=c;
+      if(!sl||!(+sl.cost>0)){missingCost.push(String(l.item));return}
+      l.cost=+sl.cost;
     });
+    if(missingCost.length){
+      toast(T('الصنف «'+missingCost.join('، ')+'» مش في '+String(src.no||'الفاتورة الأصلية')+' أو سطره من غير تكلفة — مش بنستخدم تكلفة النهارده في المرتجع.',
+              'Item «'+missingCost.join('، ')+'» is not on '+String(src.no||'the original invoice')+' or its line has no cost - today\'s cost is not used on a return.'),'bad');
+      return;
+    }
   }
   const cfg=DOCS[d.type];
   /* المستند المسحوب من مستند تاني: الكمية بتتراجع تاني وقت الترحيل مقابل
      المتبقي الحقيقي — تعديل الكمية بعد الاستدعاء كان بيطلّع إيراد وهمي
      (عرض ٣ وحدات اتحوّل لـ٥) */
   if(d.source&&typeof docRemaining==='function'){
-    const src=(db.docs||[]).find(x=>String(x.id)===String(d.source));
+    const src=(db.docs||[]).find(x=>x&&(String(x.id)===String(d.source)||String(x.no)===String(d.source)));
     if(!src){toast(T('المستند المصدر مش موجود — اعمل المستند من جديد','The source document no longer exists - start the document again'),'bad');return}
     if(src.status==='cancelled'){toast(T('المستند المصدر '+src.no+' ملغي — مفيش تحويل منه','Source document '+src.no+' is void - nothing to convert from it'),'bad');return}
     /* المتبقي بيتحسب من كل المستندات المرحّلة على نفس المصدر. الحارس القديم

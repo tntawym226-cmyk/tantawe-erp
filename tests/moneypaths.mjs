@@ -117,6 +117,13 @@ check('sell: المخزون -3×التكلفة', near(d(s4, s5, N.stock), -3 * u
 check('sell: تكلفة المبيعات +3×التكلفة', near(d(s4, s5, N.cogs), 3 * unit), `${d(s4, s5, N.cogs)} vs ${(3 * unit).toFixed(2)}`);
 check('sell: الكمية -3', near(s5.qty - s4.qty, -3), `${s5.qty - s4.qty}`);
 
+/* 4) مرتجع: التكلفة لازم تيجي من سطر الفاتورة الأصلية، مش من تكلفة الصنف
+   النهارده. بنرفع تكلفة الصنف بين الفاتورة والمرتجع عشان الرقمين يختلفوا
+   والفحص يقدر يفشل لو القاعدة اتكسرت. */
+const costAtInvoice = unit;
+await p.evaluate((it, c) => { const i = (db.items || []).find(x => x.name === it); if (i) { i.cost = c; if (typeof save === 'function') save(); } }, ITEM, +(unit + 10).toFixed(2));
+await sleep(1200);
+check('return: تكلفة الصنف اتغيّرت قبل المرتجع', near((await snap()).cost, unit + 10), `${(await snap()).cost} vs ${(unit + 10).toFixed(2)}`);
 /* 4) مرتجع: إشعار دائن 1 × 200 على نفس الفاتورة */
 await openDoc('sales', 'cn');
 await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /INV-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, inv.no);
@@ -125,8 +132,15 @@ await line(1, 200); await confirmDoc();
 let s6 = await snap();
 check('return: العملاء -200', near(d(s5, s6, N.ar), -200), `${d(s5, s6, N.ar)}`);
 check('return: الإيرادات +200', near(d(s5, s6, N.rev), 200), `${d(s5, s6, N.rev)}`);
-check('return: المخزون +1×التكلفة', near(d(s5, s6, N.stock), unit), `${d(s5, s6, N.stock)} vs ${unit.toFixed(2)}`);
-check('return: تكلفة المبيعات -1×التكلفة', near(d(s5, s6, N.cogs), -unit), `${d(s5, s6, N.cogs)} vs ${(-unit).toFixed(2)}`);
+check('return: المخزون +تكلفة الفاتورة الأصلية', near(d(s5, s6, N.stock), costAtInvoice), `${d(s5, s6, N.stock)} vs ${costAtInvoice.toFixed(2)}`);
+check('return: تكلفة المبيعات -تكلفة الفاتورة الأصلية', near(d(s5, s6, N.cogs), -costAtInvoice), `${d(s5, s6, N.cogs)} vs ${(-costAtInvoice).toFixed(2)}`);
+/* 4b) مرتجع من غير فاتورة أصلية: لازم يترفض، مش يستخدم تكلفة النهارده */
+const jBeforeNoSrc = await p.evaluate(() => (db.journals || []).length);
+await openDoc('sales', 'cn'); await partner(cust); await line(1, 200); await confirmDoc();
+const noSrcMsg = await toast();
+const jAfterNoSrc = await p.evaluate(() => (db.journals || []).length);
+check('return: مرتجع بلا فاتورة أصلية اترفض', /فاتورة أصلية|الفاتورة/.test(noSrcMsg) && jAfterNoSrc === jBeforeNoSrc, `«${noSrcMsg.slice(0, 70)}» journals ${jBeforeNoSrc}->${jAfterNoSrc}`);
+await p.evaluate((it, c) => { const i = (db.items || []).find(x => x.name === it); if (i) { i.cost = c; if (typeof save === 'function') save(); } }, ITEM, costAtInvoice);
 
 /* 5) تحصيل: 150 */
 await openRec('sales', 'col'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '150'); await saveRec();
