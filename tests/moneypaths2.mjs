@@ -111,6 +111,44 @@ check('receive: العملاء -150', near(d(s6, s7, N.ar), -150), `${d(s6, s7, 
 check('receive: الميزان متوازن', near(s7.dr, s7.cr), `${s7.dr}/${s7.cr}`);
 
 await ensurePage();
+/* 5b) إلغاء فاتورة مشتريات: القيود تتعكس، والمستند يفضل في السجل ملغي */
+await ensurePage();
+const pb0 = await snap();
+await openDoc('pur', 'pi'); await partner(vnd); await line(2, 50); await confirmDoc();
+const pBill = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'bill').slice(-1)[0] || {});
+await p.evaluate(() => go('pur', 'pi')); await sleep(700);
+const pbClicked = await p.evaluate((no) => {
+  const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
+  const btn = rows.length ? rows[0].querySelector('button[title="إلغاء المستند"]') : null;
+  if (!btn) return 'no button'; btn.click(); return 'clicked';
+}, pBill.no || '');
+await sleep(700);
+await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (m) { const ok = [...m.querySelectorAll('button,.btn')].filter(x => /إلغاء المستند|إلغاء|نعم|تم/.test(x.innerText || '')).pop(); if (ok) ok.click(); } });
+await sleep(1500);
+const pb1 = await snap();
+const pbState = await p.evaluate((no) => { const d = (db.docs || []).find(x => x.no === no) || {}; return { status: d.status, present: !!d.no }; }, pBill.no || '');
+check('void شراء: القيود اتعكست والمستند ملغي', pbClicked === 'clicked' && pbState.status === 'cancelled' && Object.keys(allDelta(pb0, pb1)).length === 0, `${pbClicked} ${JSON.stringify(pbState)} ${JSON.stringify(allDelta(pb0, pb1))}`);
+
+/* 5c) فاتورة مشتريات عليها إشعار مدين مؤكد: ميتلغيش */
+const pq0 = await snap();
+await openDoc('pur', 'pi'); await partner(vnd); await line(1, 60); await confirmDoc();
+const pBill2 = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'bill').slice(-1)[0] || {});
+await openDoc('pur', 'pan');
+await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /BILL-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, pBill2.no);
+await sleep(700);
+await line(1, 60); await confirmDoc();
+await p.evaluate(() => go('pur', 'pi')); await sleep(700);
+const pvTry = await p.evaluate((no) => {
+  const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
+  const btn = rows.length ? rows[0].querySelector('button[title="إلغاء المستند"]') : null;
+  if (!btn) return 'no button'; btn.click(); return 'clicked';
+}, pBill2.no || '');
+await sleep(800);
+const pvMsg = await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); return m ? (m.innerText || '').replace(/\s+/g, ' ') : ''; });
+const pq1 = await snap();
+check('void شراء: فاتورة عليها إشعار مدين اترفضت', pvTry === 'clicked' && /إشعارات مؤكدة|إشعار/.test(pvMsg) && Object.keys(allDelta(pq0, pq1)).length === 0, `«${pvMsg.slice(0, 70)}»`);
+await p.evaluate(() => { try { closeModal() } catch (e) {} });
+
 /* 6) إقفال فترة: نقفل لحد تاريخ، ونسجّل سند جوّه الفترة، ونتأكد إنه اترفض */
 await p.evaluate(() => go('acc', 'periods')); await sleep(700);
 const lockBefore = await p.evaluate(() => lockUntil());
