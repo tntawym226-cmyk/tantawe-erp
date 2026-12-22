@@ -592,12 +592,21 @@ function __docConfirmSave(){
       }
     }
   }catch(e){}
+  const wasThere=db.docs.some(x=>x&&x.id===DOC.id);   /* مسودة موجودة قبل الضغط */
   if(docStore()===false)return;
   const id=DOC.id, type=DOC.type;
   const stored=db.docs.find(x=>x.id===id)||null;   /* الرقم بيتغير وقت الترحيل */
   DOC=null;
   confirmDoc(id);
   const d=stored||db.docs.find(x=>x.id===id);
+  /* ترحيل اترفض: المستند اللي اتخزن للتو مش مستند حقيقي. بنشيله من القايمة
+     تاني، والفورم بيفضل مفتوح بنفس السطور (DOC تحت)، فمفيش شغل بيضيع
+     ومفيش «مسودة» بتتراكم كل مرة حد يحاول ويعتذر. مسودة كانت موجودة قبل
+     الضغط بتفضل زي ما هي — دي شغل المستخدم اللي اختار يحفظه. */
+  if(d&&d.status!=='confirmed'&&!wasThere){
+    const ix=db.docs.findIndex(x=>x&&x.id===id);
+    if(ix>=0){ db.docs.splice(ix,1); try{ save() }catch(e){} }
+  }
   /* تنبيه غير مانع: الفاتورة اتحفظت، بس ناقصة للبوابة */
   /* تنبيه البوابة بعد ترحيل ناجح بس: كان بيغطي رسالة الرفض فيبان المستند
      كأنه اتحفظ وهو لسه مسودة */

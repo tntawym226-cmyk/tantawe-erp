@@ -139,10 +139,18 @@ check('return: المخزون +تكلفة الفاتورة الأصلية', near
 check('return: تكلفة المبيعات -تكلفة الفاتورة الأصلية', near(d(s5, s6, N.cogs), -costAtInvoice), `${d(s5, s6, N.cogs)} vs ${(-costAtInvoice).toFixed(2)}`);
 /* 4b) مرتجع من غير فاتورة أصلية: لازم يترفض، مش يستخدم تكلفة النهارده */
 const jBeforeNoSrc = await p.evaluate(() => (db.journals || []).length);
+const docsBeforeNoSrc = await p.evaluate(() => (db.docs || []).map(d => d.no).join(','));
+const draftsBeforeNoSrc = await p.evaluate(() => (db.docs || []).filter(d => d.status === 'draft').length);
 await openDoc('sales', 'cn'); await partner(cust); await line(1, 200); await confirmDoc();
 const noSrcMsg = await toast();
 const jAfterNoSrc = await p.evaluate(() => (db.journals || []).length);
+const docsAfterNoSrc = await p.evaluate(() => (db.docs || []).map(d => d.no).join(','));
+const formStillOpen = await p.evaluate(() => !!(document.getElementById('d_partner') && typeof DOC !== 'undefined' && DOC && (DOC.lines || []).length));
 check('return: مرتجع بلا فاتورة أصلية اترفض', /فاتورة أصلية|الفاتورة/.test(noSrcMsg) && jAfterNoSrc === jBeforeNoSrc, `«${noSrcMsg.slice(0, 70)}» journals ${jBeforeNoSrc}->${jAfterNoSrc}`);
+check('return: الرفض مابيسيبش مستند في القايمة', docsAfterNoSrc === docsBeforeNoSrc, `docs ${docsBeforeNoSrc.split(',').filter(Boolean).length} -> ${docsAfterNoSrc.split(',').filter(Boolean).length}`);
+const draftsAfterNoSrc = await p.evaluate(() => (db.docs || []).filter(d => d.status === 'draft').length);
+check('return: الرفض مابيسيبش مسودة جديدة', draftsAfterNoSrc === draftsBeforeNoSrc, `drafts ${draftsBeforeNoSrc} -> ${draftsAfterNoSrc}`);
+check('return: الفورم فضل مفتوح بالسطور', formStillOpen, `form ${formStillOpen}`);
 await p.evaluate((it, c) => { const i = (db.items || []).find(x => x.name === it); if (i) { i.cost = c; if (typeof save === 'function') save(); } }, ITEM, costAtInvoice);
 
 /* 5) تحصيل: 150 */
