@@ -336,7 +336,8 @@ function docChainLinks(d){
   const src=d.source?(db.docs||[]).find(x=>x.id===d.source):null;
   const kids=(db.docs||[]).filter(x=>String(x.source||'')===String(d.id));
   if(!src&&!kids.length)return '';
-  const row=(x)=>`<button class="btn sec sm" onclick="closeModal();docOpen('${esc2(x.id)}')">${esc2(docLab(x.type))} · ${esc2(x.no)} · ${money2(x.total)}</button>`;
+  const row=(x)=>{const dead=x.status==='cancelled';
+    return `<button class="btn sec sm${dead?' dead':''}" style="${dead?'text-decoration:line-through;opacity:.62':''}" onclick="closeModal();docOpen('${esc2(x.id)}')">${esc2(docLab(x.type))} · ${esc2(x.no)} · ${money2(x.total)}${dead?' · '+T('ملغي','cancelled'):''}</button>`};
   return `<div class="card" style="margin-top:12px;padding:12px 14px">
     <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${T('السلسلة','Chain')}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">

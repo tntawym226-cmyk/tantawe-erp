@@ -40,6 +40,9 @@ async function boot() {
   }
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* الصفحة بتعمل reload لوحدها لما تلاقي نسخة أحدث في السحابة، والإطار بيتغير
+   تحت السكربت. أي قسم بيبدأ بتأكد إن الصفحة لسه هي، وإلا بيعيد الدخول. */
+async function ensurePage() { try { await p.evaluate(() => 1); return true } catch (e) { await boot(); return false } }
 
 /* الأرصدة من دفتر التطبيق نفسه، مش من حسابي أنا */
 const snap = () => p.evaluate((item) => {
@@ -53,7 +56,13 @@ const snap = () => p.evaluate((item) => {
 const d = (a, c, k) => +((((c.tb[k] || 0) - (a.tb[k] || 0))).toFixed(2));
 const allDelta = (a, c) => { const o = {}; for (const k of new Set([...Object.keys(a.tb), ...Object.keys(c.tb)])) { const dv = +(((c.tb[k] || 0) - (a.tb[k] || 0)).toFixed(2)); if (Math.abs(dv) > 0.001) o[k] = dv; } return o; };
 
-async function setv(id, v) { const h = await p.$('#' + id); await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(String(v), { delay: 20 }); await sleep(250); }
+async function setv(id, v) {
+  let h = null;
+  try { h = await p.waitForSelector('#' + id, { visible: true, timeout: 5000 }) } catch (e) { h = null }
+  if (!h) { await sleep(1200); try { h = await p.waitForSelector('#' + id, { visible: true, timeout: 5000 }) } catch (e) { h = null } }
+  if (!h) throw new Error('field #' + id + ' never appeared');
+  await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(String(v), { delay: 20 }); await sleep(200);
+}
 async function mask(id, iso) { await p.evaluate((i, v) => { const e = document.getElementById(i); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (typeof dfMaskTyping === 'function') dfMaskTyping(e); }, id, iso); await sleep(350); }
 async function openDoc(m, t) {
   await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(600);
@@ -76,9 +85,13 @@ async function partner(name) { const h = await p.$('#d_partner'); await h.click(
 const confirmDoc = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /تأكيد وترحيل/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(1400); };
 const toast = () => p.evaluate(() => { const t = [...document.querySelectorAll('.toast,.toastwrap div')].filter(x => x.getBoundingClientRect().height > 0).map(x => (x.innerText || '').trim()); return t.slice(-1)[0] || ''; });
 async function openRec(m, t) {
-  await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(800);
-  await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /إضافة/.test(x.innerText || '')); if (btn) btn.click(); });
-  await sleep(800);
+  await ensurePage();
+  await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(700);
+  for (let i = 0; i < 2; i++) {
+    await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /إضافة/.test(x.innerText || '')); if (btn) btn.click(); });
+    try { await p.waitForSelector('#rf_dt', { visible: true, timeout: 5000 }); return } catch (e) { await sleep(900) }
+  }
+  throw new Error('the record form did not open on ' + m + '/' + t);
 }
 const saveRec = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('button,.btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.filter(x => (x.innerText || '').trim() === 'حفظ').pop(); if (btn) btn.click(); }); await sleep(2200); };
 
@@ -262,6 +275,64 @@ check('void من شاشة المستند: ماغيّرش رصيد', Object.keys(
 await p.evaluate(() => { try { closeModal() } catch (e) {} });
 await sleep(500);
 
+await ensurePage();
+/* 4i) عكس قيد مستند من شاشة القيود: يترفض ويوجّه لإلغاء المستند */
+await openDoc('sales', 'si'); await partner(cust); await line(1, 100); await confirmDoc();
+const jInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
+const jBefore2 = await p.evaluate(() => (db.journals || []).length);
+const jRev = await p.evaluate((no) => {
+  const j = (db.journals || []).filter(x => String(x.ref || '') === no).slice(-1)[0];
+  if (!j) return 'no entry';
+  try { jeReverse(j.id); return 'called' } catch (e) { return 'threw ' + e.message }
+}, jInv.no);
+await sleep(900);
+/* على البناء القديم بيطلع تأكيد «اعكس» — بنضغطه عشان النتيجة تبان فعلًا */
+const revClicked = await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (!m) return 'no dialog'; const b = [...m.querySelectorAll('button,.btn')].find(x => /^اعكس|اعكس$/.test((x.innerText || '').trim())); if (!b) return 'no button'; b.click(); return 'clicked'; });
+await sleep(1800);
+const jAfter2 = await p.evaluate(() => (db.journals || []).length);
+const jMsg = await toast();
+check('journal: عكس قيد مستند مرحّل اترفض', jAfter2 === jBefore2 && /المستند|مابيتعكشش/.test(jMsg), `${jRev} ${revClicked} journals ${jBefore2}->${jAfter2} «${jMsg.slice(0, 60)}»`);
+
+/* 4j) إشعار مربوط بفاتورة ملغية: رصيد الطرف وكشف الحساب يفضلوا متفقين */
+const gapNow = () => p.evaluate((c) => {
+  const party = (typeof lfPartyOpen === 'function') ? +lfPartyOpen(c, 'sales') : null;
+  const st = (typeof csRows === 'function') ? (csRows().find(r => r.name === c) || {}).bal : null;
+  return { party, st, gap: (party === null || st === null) ? null : +(party - st).toFixed(2) };
+}, cust);
+const gapBefore = await gapNow();
+/* زوج جديد: فاتورة 100 وإشعار 50 مربوط بيها، وبعدين الفاتورة تتلغي زي ما كانت
+   بتتلغي قبل الحارس (بيانات قديمة) */
+await openDoc('sales', 'si'); await partner(cust); await line(1, 100); await confirmDoc();
+const pairInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
+await openDoc('sales', 'cn');
+await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /INV-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, pairInv.no);
+await sleep(700);
+await line(1, 50); await confirmDoc();
+const pairNote = await p.evaluate((no) => {
+  const inv = (db.docs || []).find(x => x.no === no) || {};
+  const note = (db.docs || []).filter(x => x.type === 'credit' && String(x.source || '') === String(inv.id)).slice(-1)[0];
+  if (!note) return null;
+  inv.status = 'cancelled'; inv.voidedAt = new Date().toISOString();   /* بيانات قديمة: قبل الحارس */
+  if (typeof save === 'function') save();
+  return { note: note.no, id: note.id };
+}, pairInv.no);
+await sleep(1200);
+const gapAfter = await gapNow();
+check('balance: رصيد الطرف وكشف الحساب يفضلوا متفقين بعد إلغاء فاتورة عليها إشعار',
+  !!pairNote && gapBefore.gap !== null && gapAfter.gap !== null && Math.abs(gapAfter.gap - gapBefore.gap) < 0.011,
+  `note ${pairNote && pairNote.note} gap ${gapBefore.gap} -> ${gapAfter.gap} (party ${gapAfter.party} / statement ${gapAfter.st})`);
+
+/* 4k) الشريحة في شاشة المستند بتوري الإشعار الملغي */
+const chainState = await p.evaluate((no) => {
+  const inv = (db.docs || []).find(x => x.no === no) || {};
+  const note = (db.docs || []).filter(x => x.type === 'credit' && String(x.source || '') === String(inv.id)).slice(-1)[0];
+  if (note && note.status !== 'cancelled') { note.status = 'cancelled'; note.voidedAt = new Date().toISOString(); if (typeof save === 'function') save(); }
+  const html = (typeof docChainLinks === 'function') ? docChainLinks(inv) : '';
+  return { text: html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), cancelled: /ملغي/.test(html) };
+}, pairInv.no);
+check('chain: الشريحة بتوري الإشعار الملغي', chainState.cancelled, (chainState.text || '').slice(0, 90));
+
+await ensurePage();
 /* 4f) الإشعار اللي بيفتح من رفض الإلغاء بيوصل بالمبلغ المتحصّل مش بكمية صفر */
 await openDoc('sales', 'si'); await partner(cust); await line(2, 50); await confirmDoc();
 const payInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
@@ -289,38 +360,21 @@ await p.evaluate(() => { try { DOC = null; go('sales', 'si'); } catch (e) {} });
 await sleep(800);
 s6 = await snap();   /* خطوات الإشعار غيّرت الدفتر: الأرصدة بتتقاس من هنا */
 
-/* 5) تحصيل: 150 */
-await openRec('sales', 'col'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '150'); await saveRec();
-let s7 = await snap();
-check('receive: الخزينة +150', near(d(s6, s7, N.cash), 150), `${d(s6, s7, N.cash)}`);
-check('receive: العملاء -150', near(d(s6, s7, N.ar), -150), `${d(s6, s7, N.ar)}`);
-check('receive: الميزان متوازن', near(s7.dr, s7.cr), `${s7.dr}/${s7.cr}`);
-
-/* 6) إقفال فترة: نقفل لحد تاريخ، ونسجّل سند جوّه الفترة، ونتأكد إنه اترفض */
-await p.evaluate(() => go('acc', 'periods')); await sleep(700);
-const lockBefore = await p.evaluate(() => lockUntil());
-const closeTo = '2026-11-30';
-await mask('perUntil', closeTo);
-await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /اقفل الفترة/.test(x.innerText || '')); if (btn) btn.click(); });
-await sleep(1500);
-const lockAfter = await p.evaluate(() => lockUntil());
-check('close: القفل اتظبط', lockAfter === closeTo, `${lockAfter} (كان ${lockBefore || 'مفتوح'})`);
-const jBefore = await p.evaluate(() => (db.journals || []).length);
-await openRec('sales', 'col'); await mask('rf_dt', '2026-11-15'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '50'); await saveRec();
-const msg = await toast();
-const jAfter = await p.evaluate(() => (db.journals || []).length);
-check('close: سند جوّه الفترة اترفض', /مقفول/.test(msg) && jAfter === jBefore, `«${msg.slice(0, 60)}» journals ${jBefore}->${jAfter}`);
-/* نرجّع القفل زي ما كان */
-await p.evaluate(() => go('acc', 'periods')); await sleep(600);
-if (lockBefore) { await mask('perUntil', lockBefore); await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /اقفل الفترة/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(1200); }
-else { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /فتح الفترة/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(700);
-  await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (m) { const ok = [...m.querySelectorAll('button,.btn')].find(x => /افتح|تم|موافق|نعم/.test(x.innerText || '')); if (ok) ok.click(); } }); await sleep(1200); }
-check('close: القفل رجع زي ما كان', (await p.evaluate(() => lockUntil())) === (lockBefore || ''), `${await p.evaluate(() => lockUntil())} vs ${lockBefore || 'مفتوح'}`);
-
-await sleep(2500);
+await ensurePage();
 await b.close();
 const fails = R.filter(x => !x.ok);
-console.log(`\nmoney paths — build ${stamp} — ${URL_}`);
+console.log(`\nmoney paths part 1 — build ${stamp} — ${URL_}`);
 for (const r of R) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.detail}]`);
 console.log(`\n${R.length - fails.length}/${R.length} passed`);
-process.exit(fails.length ? 1 : 0);
+
+/* الجزء التاني في ملف لوحده لأن السكربت كله أطول من مهلة أمر واحد.
+   هنا بنشغّله ونورّث كود الخروج: فشل أي جزء = فشل الأمر كله. */
+if (process.argv.includes('--no-part2')) { process.exit(fails.length ? 1 : 0) }
+import('child_process').then(({ spawnSync }) => {
+  const args = [new URL('./moneypaths2.mjs', import.meta.url).pathname];
+  if (URL_) args.push('--url=' + URL_);
+  if (TEN) args.push('--tenant=' + TEN);
+  if (ITEM) args.push('--item=' + ITEM);
+  const r2 = spawnSync(process.execPath, args, { stdio: 'inherit' });
+  process.exit(fails.length || r2.status !== 0 ? 1 : 0);
+});

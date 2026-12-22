@@ -272,6 +272,19 @@ function jeReverse(id){
   const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
   if(j.reversalOf){toast(T('القيد ده عكس قيد تاني','This is already a reversal'),'warn');return}
   if((db.journals||[]).some(x=>x.reversalOf===j.id)){toast(T('القيد ده اتعكس قبل كده','This entry is already reversed'),'warn');return}
+  /* قيد مستند مرحّل ميتعكشش من هنا: عكسه بيسيب المستند «مدفوع» و«متبقي صفر»
+     والدفاتر بتقول العكس، فالعميل يشوف فرق في كشفه. إلغاء المستند هو الباب
+     اللي بيعكس ويقفل المستند مع بعض، وبيعدي على كل الحراس. */
+  try{
+    const ref=String(j.ref||j.doc||'');
+    const doc=(db.docs||[]).find(x=>x&&(String(x.no)===ref||String(x.id)===ref||String(x.id)===String(j.doc||'')));
+    if(doc&&doc.status==='confirmed'){
+      toast(T('القيد ده بتاع المستند '+doc.no+' — مابيتعكشش من شاشة القيود. الغي المستند نفسه، وهو بيعكس القيد ويقفل المستند في خطوة واحدة.',
+              'This entry belongs to document '+doc.no+' - it is not reversed from the journal screen. Void the document itself; that reverses the entry and closes the document in one step.'),'bad',
+        {label:T('افتح المستند','Open the document'),fn:()=>{try{go(DOCS[doc.type].side==='sales'?'sales':'pur',DOCS[doc.type].docTab)}catch(e){};try{docOpen(doc.id)}catch(e){}}});
+      return;
+    }
+  }catch(e){}
   const L=jeLinesOf(j);
   if(!L.length){toast(T('قيد من غير سطور','The entry has no lines'),'bad');return}
   const tot=jeTotals(L);

@@ -222,9 +222,17 @@ function lfPartyOpen(partner,side){
       .reduce((s,r)=>s+r.open,0);
     /* الإشعار المرتبط بفاتورة اتخصم جوه «متبقي» الفاتورة نفسها، فخصمه تاني
        هنا كان هيخصمه مرتين. اللي بيتخصم هنا الإشعار اللي مش مربوط بمستند. */
+    /* الإشعار المربوط بفاتورة حيّة اتخصم جوه «متبقي» الفاتورة، فخصمه هنا تاني
+       كان هيخصمه مرتين. اللي بيتخصم هنا: إشعار مش مربوط، أو مربوط بمستند
+       ملغي/مسودة/مش موجود — ده مفيش فاتورة بتشيله، فلازم يتحسب على الطرف. */
     const noteType=side==='sales'?'credit':'debit';
+    const liveNoteSource=(d)=>{
+      if(!d.source)return false;
+      const src=(db.docs||[]).find(x=>x&&(String(x.id)===String(d.source)||String(x.no)===String(d.source)));
+      return !!(src&&src.status!=='draft'&&src.status!=='cancelled');
+    };
     const notes=(typeof docsOf==='function'?docsOf(noteType):[])
-      .filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled'&&!d.source)
+      .filter(d=>d.partner===partner&&d.status!=='draft'&&d.status!=='cancelled'&&!liveNoteSource(d))
       .reduce((s,d)=>s+(+d.total||0),0);
     /* not clamped at zero: a party who has paid more than they owe carries a
        debit balance, and hiding it would break the tie to the control account */
@@ -236,8 +244,9 @@ function lfTotalOpen(side){
     const open=(typeof settlementOutstanding==='function'?settlementOutstanding():[])
       .filter(r=>DOCS[r.doc.type].side===side).reduce((s,r)=>s+r.open,0);
     const noteType=side==='sales'?'credit':'debit';
+    const liveSrc=(d)=>{ if(!d.source)return false; const src=(db.docs||[]).find(x=>x&&(String(x.id)===String(d.source)||String(x.no)===String(d.source))); return !!(src&&src.status!=='draft'&&src.status!=='cancelled'); };
     const notes=(typeof docsOf==='function'?docsOf(noteType):[])
-      .filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&!d.source).reduce((s,d)=>s+(+d.total||0),0);
+      .filter(d=>d.status!=='draft'&&d.status!=='cancelled'&&!liveSrc(d)).reduce((s,d)=>s+(+d.total||0),0);
     const adv=((db.custAdvances||[]).filter(a=>side==='sales')
       .reduce((s,a)=>s+(typeof advApplied==='function'?advApplied(a):0),0));
     const key=side==='sales'?'cust':'vnd';
