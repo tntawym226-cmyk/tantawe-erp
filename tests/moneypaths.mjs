@@ -82,7 +82,7 @@ async function line(qty, price) {
   await sleep(300);
 }
 async function partner(name) { const h = await p.$('#d_partner'); await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(name, { delay: 20 }); await sleep(300); }
-const confirmDoc = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /تأكيد وترحيل/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(1400); };
+const confirmDoc = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /تأكيد وترحيل/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(1100); };
 const toast = () => p.evaluate(() => { const t = [...document.querySelectorAll('.toast,.toastwrap div')].filter(x => x.getBoundingClientRect().height > 0).map(x => (x.innerText || '').trim()); return t.slice(-1)[0] || ''; });
 async function openRec(m, t) {
   await ensurePage();
@@ -171,7 +171,7 @@ await p.evaluate((it, c) => { const i = (db.items || []).find(x => x.name === it
 const v0 = await snap();
 await openDoc('sales', 'si'); await partner(cust); await line(2, 100); await confirmDoc();
 const voidInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
-await p.evaluate(() => go('sales', 'si')); await sleep(700);
+await p.evaluate(() => go('sales', 'si')); await sleep(550);
 const voidClicked = await p.evaluate((no) => {
   const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
   if (!rows.length) return 'no row';
@@ -181,7 +181,7 @@ const voidClicked = await p.evaluate((no) => {
 }, voidInv.no || '');
 await sleep(900);
 await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (m) { const ok = [...m.querySelectorAll('button,.btn')].filter(x => /إلغاء المستند|إلغاء|نعم|تم/.test(x.innerText || '')).pop(); if (ok) ok.click(); } });
-await sleep(1800);
+await sleep(1400);
 const v1 = await snap();
 const voidDocState = await p.evaluate((no) => { const d = (db.docs || []).find(x => x.no === no) || {}; return { status: d.status, present: !!d.no, voidedAt: !!d.voidedAt }; }, voidInv.no || '');
 const vd = allDelta(v0, v1);
@@ -200,7 +200,7 @@ await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main sel
 await sleep(900);
 await line(1, 100); await confirmDoc();
 const k1 = await snap();
-await p.evaluate(() => go('sales', 'si')); await sleep(700);
+await p.evaluate(() => go('sales', 'si')); await sleep(550);
 const voidTry = await p.evaluate((no) => {
   const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
   const btn = rows.length ? rows[0].querySelector('button[title="إلغاء المستند"]') : null;
@@ -236,7 +236,7 @@ await openDoc('sales', 'cn');
 await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /INV-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, gInv.no);
 await sleep(900);
 await line(1, 50); await confirmDoc();
-await p.evaluate(() => go('sales', 'si')); await sleep(700);
+await p.evaluate(() => go('sales', 'si')); await sleep(550);
 const gBefore = { partyOpen: gParty0 };
 const gState = await p.evaluate((no) => {
   const d = (db.docs || []).find(x => x.no === no) || {};
@@ -254,7 +254,7 @@ check('credit: رصيد العميل اتحرك بالمتبقي بس', near((gS
 check('credit: العملاء في الدفاتر اتحركوا بالصح', near(d(g0, g1, N.ar), 50), `${d(g0, g1, N.ar)}`);
 
 /* 4h) الإلغاء من داخل شاشة المستند (مش من السطر) — نفس الحراس */
-await p.evaluate(() => go('sales', 'si')); await sleep(700);
+await p.evaluate(() => go('sales', 'si')); await sleep(550);
 await p.evaluate((no) => {
   const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
   const btn = rows.length ? rows[0].querySelector('button[title="تفاصيل"]') : null; if (btn) btn.click();
@@ -285,10 +285,10 @@ const jRev = await p.evaluate((no) => {
   if (!j) return 'no entry';
   try { jeReverse(j.id); return 'called' } catch (e) { return 'threw ' + e.message }
 }, jInv.no);
-await sleep(900);
+await sleep(700);
 /* على البناء القديم بيطلع تأكيد «اعكس» — بنضغطه عشان النتيجة تبان فعلًا */
 const revClicked = await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (!m) return 'no dialog'; const b = [...m.querySelectorAll('button,.btn')].find(x => /^اعكس|اعكس$/.test((x.innerText || '').trim())); if (!b) return 'no button'; b.click(); return 'clicked'; });
-await sleep(1800);
+await sleep(1200);
 const jAfter2 = await p.evaluate(() => (db.journals || []).length);
 const jMsg = await toast();
 check('journal: عكس قيد مستند مرحّل اترفض', jAfter2 === jBefore2 && /المستند|مابيتعكشش/.test(jMsg), `${jRev} ${revClicked} journals ${jBefore2}->${jAfter2} «${jMsg.slice(0, 60)}»`);
@@ -316,7 +316,7 @@ const pairNote = await p.evaluate((no) => {
   if (typeof save === 'function') save();
   return { note: note.no, id: note.id };
 }, pairInv.no);
-await sleep(1200);
+await sleep(900);
 const gapAfter = await gapNow();
 check('balance: رصيد الطرف وكشف الحساب يفضلوا متفقين بعد إلغاء فاتورة عليها إشعار',
   !!pairNote && gapBefore.gap !== null && gapAfter.gap !== null && Math.abs(gapAfter.gap - gapBefore.gap) < 0.011,
@@ -336,7 +336,7 @@ await ensurePage();
 /* 4f) الإشعار اللي بيفتح من رفض الإلغاء بيوصل بالمبلغ المتحصّل مش بكمية صفر */
 await openDoc('sales', 'si'); await partner(cust); await line(2, 50); await confirmDoc();
 const payInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
-await p.evaluate(() => go('sales', 'si')); await sleep(700);
+await p.evaluate(() => go('sales', 'si')); await sleep(550);
 await p.evaluate((no) => {
   const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
   const btn = rows.length ? rows[0].querySelector('button[title="تحصيل"]') : null; if (btn) btn.click();
@@ -345,8 +345,8 @@ await sleep(1200);
 await p.evaluate(() => { const e = document.getElementById('st_amt'); if (e) { e.value = '50'; e.dispatchEvent(new Event('input', { bubbles: true })); } const a = document.querySelector('.st-alloc'); if (a) { a.value = '50'; a.dispatchEvent(new Event('input', { bubbles: true })); } if (typeof stRecalc === 'function') stRecalc(); });
 await sleep(400);
 await p.evaluate(() => { const c = [...document.querySelectorAll('.modal button,.dlg button')].filter(x => /تسجيل/.test(x.innerText || '')); if (c.length) c[c.length - 1].click(); });
-await sleep(1800);
-await p.evaluate(() => go('sales', 'si')); await sleep(700);
+await sleep(1400);
+await p.evaluate(() => go('sales', 'si')); await sleep(550);
 await p.evaluate((no) => {
   const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
   const btn = rows.length ? rows[0].querySelector('button[title="إلغاء المستند"]') : null; if (btn) btn.click();

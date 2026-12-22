@@ -103,6 +103,7 @@ const chan = await p.evaluate(() => ((db.channels || [])[0] || {}).name);
 const N = (await snap()).names;
 
 /* 5) تحصيل: 150 */
+let s6 = await snap();
 await openRec('sales', 'col'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '150'); await saveRec();
 let s7 = await snap();
 check('receive: الخزينة +150', near(d(s6, s7, N.cash), 150), `${d(s6, s7, N.cash)}`);
