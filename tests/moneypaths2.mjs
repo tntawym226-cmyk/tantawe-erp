@@ -137,6 +137,12 @@ await openDoc('pur', 'pan');
 await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /BILL-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, pBill2.no);
 await sleep(700);
 await line(1, 60); await confirmDoc();
+const dnMade = await p.evaluate((no) => {
+  const dn = (db.docs || []).filter(x => x.type === 'debit' && x.status === 'confirmed').slice(-1)[0];
+  const bill = (db.docs || []).find(x => x.no === no) || {};
+  return { dn: dn && dn.no, source: dn && dn.source, billId: bill.id, linked: !!(dn && String(dn.source || '') === String(bill.id)) };
+}, pBill2.no);
+check('void شراء: الإشعار المدين اتسجل ومربوط بالفاتورة', dnMade.linked, JSON.stringify(dnMade));
 await p.evaluate(() => go('pur', 'pi')); await sleep(700);
 const pvTry = await p.evaluate((no) => {
   const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
@@ -154,6 +160,7 @@ await ensurePage();
 const origLic = await p.evaluate(() => (typeof LIC_ST !== 'undefined') ? LIC_ST : null);
 const setLic = (st) => p.evaluate((v) => { LIC_ST = v; if (typeof licPaint === 'function') licPaint(); }, st);
 const badgeText = () => p.evaluate(() => { const e = document.querySelector('#licBadge'); return e ? e.textContent.trim() : '' });
+await p.evaluate(() => { try { accSyncState = ''; if (typeof accMarkUnsent === 'function') accMarkUnsent(false) } catch (e) {} });
 await setLic({ mode: 'trial', daysLeft: 0, expired: true, trialStart: '2026-12-01' });
 await sleep(300);
 const expBadge = await badgeText();
