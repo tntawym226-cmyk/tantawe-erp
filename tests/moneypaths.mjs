@@ -51,6 +51,7 @@ const snap = () => p.evaluate((item) => {
     names: { stock: acc(1104) || 'المخزون', pay: acc(2101) || 'الموردون', ar: acc(1103) || 'العملاء', cash: acc(1101) || 'الخزينة', rev: acc(4101) || 'إيرادات المبيعات', cogs: acc(5101) || 'تكلفة المشتريات' } };
 }, ITEM);
 const d = (a, c, k) => +((((c.tb[k] || 0) - (a.tb[k] || 0))).toFixed(2));
+const allDelta = (a, c) => { const o = {}; for (const k of new Set([...Object.keys(a.tb), ...Object.keys(c.tb)])) { const dv = +(((c.tb[k] || 0) - (a.tb[k] || 0)).toFixed(2)); if (Math.abs(dv) > 0.001) o[k] = dv; } return o; };
 
 async function setv(id, v) { const h = await p.$('#' + id); await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(String(v), { delay: 20 }); await sleep(250); }
 async function mask(id, iso) { await p.evaluate((i, v) => { const e = document.getElementById(i); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (typeof dfMaskTyping === 'function') dfMaskTyping(e); }, id, iso); await sleep(350); }
@@ -152,6 +153,30 @@ const draftsAfterNoSrc = await p.evaluate(() => (db.docs || []).filter(d => d.st
 check('return: الرفض مابيسيبش مسودة جديدة', draftsAfterNoSrc === draftsBeforeNoSrc, `drafts ${draftsBeforeNoSrc} -> ${draftsAfterNoSrc}`);
 check('return: الفورم فضل مفتوح بالسطور', formStillOpen, `form ${formStillOpen}`);
 await p.evaluate((it, c) => { const i = (db.items || []).find(x => x.name === it); if (i) { i.cost = c; if (typeof save === 'function') save(); } }, ITEM, costAtInvoice);
+
+/* 4c) إلغاء فاتورة: القيود تتعكس بالكامل، المخزون يرجع، والمستند يفضل في السجل ملغي */
+const v0 = await snap();
+await openDoc('sales', 'si'); await partner(cust); await line(2, 100); await confirmDoc();
+const voidInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
+await p.evaluate(() => go('sales', 'si')); await sleep(1000);
+const voidClicked = await p.evaluate((no) => {
+  const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
+  if (!rows.length) return 'no row';
+  const btn = rows[0].querySelector('button[title="إلغاء المستند"]') || [...rows[0].querySelectorAll('button')].find(x => /إلغاء/.test(x.title || ''));
+  if (!btn) return 'no button';
+  btn.click(); return 'clicked';
+}, voidInv.no || '');
+await sleep(900);
+await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (m) { const ok = [...m.querySelectorAll('button,.btn')].filter(x => /إلغاء المستند|إلغاء|نعم|تم/.test(x.innerText || '')).pop(); if (ok) ok.click(); } });
+await sleep(2500);
+const v1 = await snap();
+const voidDocState = await p.evaluate((no) => { const d = (db.docs || []).find(x => x.no === no) || {}; return { status: d.status, present: !!d.no, voidedAt: !!d.voidedAt }; }, voidInv.no || '');
+const vd = allDelta(v0, v1);
+check('void: زر الإلغاء موجود في القايمة', voidClicked === 'clicked', voidClicked);
+check('void: كل الحسابات رجعت زي قبل الفاتورة', Object.keys(vd).length === 0, JSON.stringify(vd));
+check('void: المخزون رجع', near(v1.qty, v0.qty), `${v0.qty} -> ${v1.qty}`);
+check('void: المستند فضل في السجل ملغي', voidDocState.status === 'cancelled' && voidDocState.present && voidDocState.voidedAt, JSON.stringify(voidDocState));
+check('void: الميزان متوازن', near(v1.dr, v1.cr), `${v1.dr}/${v1.cr}`);
 
 /* 5) تحصيل: 150 */
 await openRec('sales', 'col'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '150'); await saveRec();
