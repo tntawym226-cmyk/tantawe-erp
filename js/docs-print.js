@@ -284,7 +284,16 @@ function docPreviewHtml(id){
 function openSettlement(kind,partner,docId){
   const side=kind==='in'?'sales':'purchase';
   let rows=openDocInvoices(partner,side);
-  if(docId)rows=rows.filter(r=>r.d.id===docId);
+  /* التحصيل اللي بيتفتح من سطر فاتورة لازم يفضل على الفاتورة دي. لو مش
+     موجودة في المفتوح (اتقفلت أو اتلغت أو السطر مالوش معرّف) بنرفض بالاسم —
+     السقوط الصامت على «كل الفواتير المفتوحة» كان بيحوّل الفلوس لأقدم فاتورة
+     والمستخدم واقف على فاتورة تانية. */
+  if(docId){
+    const hit=rows.find(r=>String(r.d.id)===String(docId));
+    if(!hit){ toast(T('المستند ده مش مفتوح للتحصيل دلوقتي (مقفول أو ملغي أو مش مرحّل) — افتح التحصيل من الفاتورة نفسها أو من قايمة سندات التحصيل.',
+      'That document is not open for collection right now (settled, cancelled or not posted) - collect from the invoice itself or from the collections screen.'),'warn'); return }
+    rows=[hit];
+  }
   if(!rows.length){toast(T('لا توجد فواتير مفتوحة لهذا الطرف','No open invoices for this party'),'warn');return}
   const total=rows.reduce((s,r)=>s+r.open,0);
   openModal(`
@@ -472,7 +481,7 @@ function docPullOptions(type){
   /* المستند اللي اتحوّل خلاص مايتعرضش في القايمة: عرضه وبعدين رفضه إحباط */
   return (db.docs||[]).filter(x=>types.indexOf(x.type)>=0&&x.status==='confirmed'&&docRemaining(x).length>0);
 }
-function docFrom(id,toType){
+function docFrom(id,toType,preset){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
   /* التحويل المزدوج بيطلع فلوس من جيب العميل: أمر بيع بـ600 اتحوّل مرتين
      طلّع فاتورتين بـ1,200. بنحسب اللي اتحوّل خلاص وبنعرض المتبقي بس، ولو
@@ -492,6 +501,20 @@ function docFrom(id,toType){
     DOC.lines=(toType==='credit'||toType==='debit')
       ? left.map(l=>Object.assign({},l,{qty:0,maxQty:l.qty}))
       : left;
+    /* الإشعار اللي بيفتح من رسالة «مينفعش يتلغي» لازم يوصل بالمبلغ اللي اتحصّل،
+       مش بكمية صفر: المستخدم كان بيتساب يعمل الحساب بنفسه. المبلغ بيتوزّع على
+       سطور الفاتورة بسعرها، ومايتعداش كمية السطر. */
+    const want=+((preset&&preset.amount)||0);
+    if(want>0&&(toType==='credit'||toType==='debit')){
+      let leftAmt=Math.round(want*100)/100;
+      (DOC.lines||[]).forEach(l=>{
+        const pr=+l.price||0;
+        if(!(pr>0)||leftAmt<=0)return;
+        const max=+l.maxQty||+l.qty||0;
+        const q=Math.min(max,Math.floor((leftAmt/pr)*1000)/1000);
+        if(q>0){ l.qty=q; leftAmt=Math.round((leftAmt-q*pr)*100)/100 }
+      });
+    }
     DOC.source=d.id; docPaint();
     return;
   }

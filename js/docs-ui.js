@@ -220,6 +220,23 @@ function voidDoc(id){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
   if(d.status==='cancelled'){toast(T('المستند ملغي بالفعل','This document is already cancelled'),'warn');return}
   if(d.status!=='confirmed'){toast(T('المسودة تتحذف، مش تتلغي','A draft is deleted, not voided'),'warn');return}
+  /* مستند عليه إشعارات مؤكدة ميتلغيش: الإشعار بيفضل مؤكد ومعلّق على مستند
+     ملغي، فرصيد الطرف يبقى داينًا ومفيش فاتورة وراه، والإيراد يفضل في الدفاتر
+     لمستند مش موجود. القيود بتتعكس، والميزان يفضل متوازن — يعني الغلط بيعدي
+     صامت. الرفض بيسمّي الإشعارات والخطوة اللي بعدها. */
+  const kids=(db.docs||[]).filter(x=>x&&String(x.source||'')===String(d.id)&&
+    (x.type==='credit'||x.type==='debit')&&x.status==='confirmed');
+  if(kids.length){
+    openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
+      ${T('المستند','Document')} <b>${esc2(d.no)}</b> ${T('عليه إشعارات مؤكدة','has confirmed notes against it')}:
+      <b>${esc2(kids.map(x=>x.no).join('، '))}</b>.<br>
+      ${T('لو اتلغى، الإشعارات تفضل مؤكدة ومعلّقة على مستند ملغي — رصيد الطرف يبقى داينًا والإيراد يفضل في الدفاتر من غير فاتورة. الغي الإشعارات الأول (أو اعمل مرتجع كامل بالمتبقي) وبعدين الغي المستند.','Voiding it would leave the notes confirmed against a cancelled document: the party keeps a credit balance and the revenue stays in the books with no invoice behind it. Void the notes first (or return the remaining quantity), then void the document.')}
+      </div>`,
+      {title:T('مينفعش يتلغي','Cannot be voided'),width:620,
+       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+               <button class="btn" onclick="closeModal();docOpen('${kids[0].id}')">${T('افتح','Open')} ${esc2(kids[0].no)}</button>`});
+    return;
+  }
   const paid=Math.round((+docPaid(d)||0)*100)/100;
   if(paid>0.5){
     openModal(`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
@@ -228,7 +245,7 @@ function voidDoc(id){
       </div>`,
       {title:T('مينفعش يتلغي','Cannot be voided'),width:560,
        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
-               <button class="btn" onclick="closeModal();docFrom('${d.id}','${(DOCS[d.type]||{}).side==='purchase'?'debit':'credit'}')">${(DOCS[d.type]||{}).side==='purchase'?T('إشعار مدين على المستند','Debit note for it'):T('إشعار دائن على المستند','Credit note for it')}</button>`});
+               <button class="btn" onclick="closeModal();docFrom('${d.id}','${(DOCS[d.type]||{}).side==='purchase'?'debit':'credit'}',{amount:${paid}})">${(DOCS[d.type]||{}).side==='purchase'?T('إشعار مدين على المستند','Debit note for it'):T('إشعار دائن على المستند','Credit note for it')}</button>`});
     return;
   }
   confirmDialog(T('إلغاء المستند','Void document'),

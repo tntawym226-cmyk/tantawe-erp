@@ -73,7 +73,7 @@ async function line(qty, price) {
   await sleep(300);
 }
 async function partner(name) { const h = await p.$('#d_partner'); await h.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await h.type(name, { delay: 20 }); await sleep(300); }
-const confirmDoc = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /تأكيد وترحيل/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(2500); };
+const confirmDoc = async () => { await p.evaluate(() => { const c = [...document.querySelectorAll('#main button,#main .btn')].filter(x => x.getBoundingClientRect().height > 0); const btn = c.find(x => /تأكيد وترحيل/.test(x.innerText || '')); if (btn) btn.click(); }); await sleep(2000); };
 const toast = () => p.evaluate(() => { const t = [...document.querySelectorAll('.toast,.toastwrap div')].filter(x => x.getBoundingClientRect().height > 0).map(x => (x.innerText || '').trim()); return t.slice(-1)[0] || ''; });
 async function openRec(m, t) {
   await p.evaluate((mm, tt) => go(mm, tt), m, t); await sleep(800);
@@ -177,6 +177,69 @@ check('void: كل الحسابات رجعت زي قبل الفاتورة', Objec
 check('void: المخزون رجع', near(v1.qty, v0.qty), `${v0.qty} -> ${v1.qty}`);
 check('void: المستند فضل في السجل ملغي', voidDocState.status === 'cancelled' && voidDocState.present && voidDocState.voidedAt, JSON.stringify(voidDocState));
 check('void: الميزان متوازن', near(v1.dr, v1.cr), `${v1.dr}/${v1.cr}`);
+
+/* 4d) مستند عليه إشعار دائن مؤكد ميتلغيش */
+const k0 = await snap();
+await openDoc('sales', 'si'); await partner(cust); await line(1, 100); await confirmDoc();
+const voidSrc = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
+await openDoc('sales', 'cn');
+await p.evaluate((no) => { const sels = [...document.querySelectorAll('#main select')]; const src = sels.find(x => [...x.options].some(o => /INV-/.test(o.text))); if (src) { const i = [...src.options].findIndex(o => o.text.includes(no)); if (i >= 0) { src.selectedIndex = i; src.dispatchEvent(new Event('change', { bubbles: true })); } } }, voidSrc.no);
+await sleep(900);
+await line(1, 100); await confirmDoc();
+const k1 = await snap();
+await p.evaluate(() => go('sales', 'si')); await sleep(1000);
+const voidTry = await p.evaluate((no) => {
+  const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
+  const btn = rows.length ? rows[0].querySelector('button[title="إلغاء المستند"]') : null;
+  if (!btn) return 'no button';
+  btn.click(); return 'clicked';
+}, voidSrc.no);
+await sleep(900);
+const voidRefusal = await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); return m ? (m.innerText || '').replace(/\s+/g, ' ') : ''; });
+await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (m) { const b = [...m.querySelectorAll('button,.btn')].find(x => /رجوع/.test(x.innerText || '')); if (b) b.click(); } });
+await sleep(600);
+const k2 = await snap();
+const stateAfterVoidTry = await p.evaluate((no) => { const d = (db.docs || []).find(x => x.no === no) || {}; return { status: d.status, notes: (db.docs || []).filter(x => String(x.source || '') === String(d.id) && x.status === 'confirmed').length }; }, voidSrc.no);
+const kd = allDelta(k1, k2);
+check('void: مستند عليه إشعار مؤكد اترفض', voidTry === 'clicked' && /إشعارات مؤكدة|إشعار/.test(voidRefusal), `«${voidRefusal.slice(0, 80)}»`);
+check('void: الرفض ماغيّرش أي رصيد', Object.keys(kd).length === 0, JSON.stringify(kd));
+check('void: المستند والإشعار فضلوا مؤكدين', stateAfterVoidTry.status === 'confirmed' && stateAfterVoidTry.notes === 1, JSON.stringify(stateAfterVoidTry));
+
+/* 4e) تحصيل من سطر مستند مش مفتوح: يترفض، مش يسقط على كل الفواتير */
+const collBefore = await p.evaluate(() => (db.collections || []).length);
+const bogus = await p.evaluate((cust) => { try { openSettlement('in', cust, 'NO-SUCH-DOC'); return 'opened' } catch (e) { return 'threw' } }, cust);
+await sleep(800);
+const bogusRows = await p.evaluate(() => document.querySelectorAll('.st-alloc').length);
+const bogusToast = await toast();
+await p.evaluate(() => { try { closeModal() } catch (e) {} });
+check('collect: سطر مش مفتوح يترفض مش يسقط على غيره', bogusRows === 0 && /مش مفتوح|مش مرحّل|ملغي/.test(bogusToast), `rows ${bogusRows} «${bogusToast.slice(0, 60)}»`);
+
+/* 4f) الإشعار اللي بيفتح من رفض الإلغاء بيوصل بالمبلغ المتحصّل مش بكمية صفر */
+await openDoc('sales', 'si'); await partner(cust); await line(2, 50); await confirmDoc();
+const payInv = await p.evaluate(() => (db.docs || []).filter(d => d.type === 'invoice').slice(-1)[0] || {});
+await p.evaluate(() => go('sales', 'si')); await sleep(1000);
+await p.evaluate((no) => {
+  const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
+  const btn = rows.length ? rows[0].querySelector('button[title="تحصيل"]') : null; if (btn) btn.click();
+}, payInv.no);
+await sleep(1200);
+await p.evaluate(() => { const e = document.getElementById('st_amt'); if (e) { e.value = '50'; e.dispatchEvent(new Event('input', { bubbles: true })); } const a = document.querySelector('.st-alloc'); if (a) { a.value = '50'; a.dispatchEvent(new Event('input', { bubbles: true })); } if (typeof stRecalc === 'function') stRecalc(); });
+await sleep(400);
+await p.evaluate(() => { const c = [...document.querySelectorAll('.modal button,.dlg button')].filter(x => /تسجيل/.test(x.innerText || '')); if (c.length) c[c.length - 1].click(); });
+await sleep(2500);
+await p.evaluate(() => go('sales', 'si')); await sleep(1000);
+await p.evaluate((no) => {
+  const rows = [...document.querySelectorAll('#main tr')].filter(r => r.innerText.includes(no));
+  const btn = rows.length ? rows[0].querySelector('button[title="إلغاء المستند"]') : null; if (btn) btn.click();
+}, payInv.no);
+await sleep(900);
+const cnOpened = await p.evaluate(() => { const m = [...document.querySelectorAll('.modal,.dlg')].filter(x => x.getBoundingClientRect().height > 0).pop(); if (!m) return 'no modal'; const b = [...m.querySelectorAll('button,.btn')].find(x => /إشعار دائن/.test(x.innerText || '')); if (!b) return 'no button'; b.click(); return 'clicked'; });
+await sleep(1500);
+const cnForm = await p.evaluate(() => ({ qty: DOC && DOC.lines && DOC.lines[0] ? +DOC.lines[0].qty : null, total: DOC ? (typeof docTotals === 'function' ? +docTotals(DOC).total : null) : null, source: DOC ? DOC.source : null }));
+check('void: الإشعار من رسالة الرفض بيوصل بالمبلغ', cnOpened === 'clicked' && cnForm.qty === 1 && near(cnForm.total, 50), `${cnOpened} qty=${cnForm.qty} total=${cnForm.total}`);
+await p.evaluate(() => { try { DOC = null; go('sales', 'si'); } catch (e) {} });
+await sleep(800);
+s6 = await snap();   /* خطوات الإشعار غيّرت الدفتر: الأرصدة بتتقاس من هنا */
 
 /* 5) تحصيل: 150 */
 await openRec('sales', 'col'); await setv('rf_cust', cust); await setv('rf_chan', chan); await setv('rf_amt', '150'); await saveRec();
