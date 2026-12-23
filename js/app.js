@@ -4273,14 +4273,14 @@ function cloudConflictPending(){const m=$1('#modal');return !!(m&&!m.classList.c
 function cloudConflictAsk(){
   if(cloudConflictPending())return;
   const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
-    <b>${T('فيه نسخة أحدث من حسابك اتحفظت من جهاز تاني.','A newer copy of your account was saved from another device.')}</b>
-    <div style="margin-top:6px">${T('تعديلاتك على الجهاز ده لسه ماترفعتش، وعشان كده محتاج تختار واحدة:','Your changes on this device have not been uploaded, so you need to pick one:')}</div>
-    <div style="margin-top:8px"><b>1.</b> ${T('تاخد النسخة الأحدث من السحابة — تعديلاتك هنا هتتستبدل، وبنحفظ نسخة منها الأول وتلاقيها في شاشة النسخ الاحتياطي.','Take the newer cloud copy - your changes here are replaced, and a copy of them is saved first and appears on the backups screen.')}</div>
-    <div style="margin-top:6px"><b>2.</b> ${T('تخلي نسختك وتكتب فوق السحابة — شغل الجهاز التاني هو اللي هيتستبدل.','Keep your copy and overwrite the cloud - the other device work is what gets replaced.')}</div>
+    <b>${T('فيه شغل اتكتب على جهاز تاني بعد ما الجهاز ده فتح.','Work was written on another device after this one opened.')}</b>
+    <div style="margin-top:6px">${T('الاختيار هنا بيمسح شغل واحد من الاتنين — مفيش دمج بينهم. اختار الخسارة اللي تقدر عليها:','This choice deletes one side - the two are not merged. Pick the loss you can live with:')}</div>
+    <div style="margin-top:8px"><b>1.</b> ${T('تخلي شغلك — شغل الجهاز التاني يتمسح من السحابة نهائي، ومش هتلاقي له نسخة.','Keep yours - the other device work is deleted from the cloud for good, with no copy kept.')}</div>
+    <div style="margin-top:6px"><b>2.</b> ${T('تاخد نسخة السحابة — اللي كتبته على الجهاز ده بيتشال من الدفتر، ونسخة منه بتتحفظ في شاشة النسخ الاحتياطي.','Take the cloud copy - what you wrote on this device is removed from the book, and a copy of it is kept on the backups screen.')}</div>
   </div>`;
   const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:600,
-    footer:`<button class="btn sec" onclick="cloudConflictKeepMine()">${T('خلي نسختي واكتب فوق','Keep mine and overwrite')}</button>
-            <button class="btn" onclick="cloudConflictTakeTheirs()">${T('خد النسخة الأحدث','Take the newer copy')}</button>`});
+    footer:`<button class="btn sec" onclick="cloudConflictKeepMine()">${T('خلي شغلي — شغل الجهاز التاني يتمسح','Keep mine - the other device work is deleted')}</button>
+            <button class="btn" onclick="cloudConflictTakeTheirs()">${T('خد نسخة السحابة — شغلي هنا يتشال','Take the cloud copy - mine here is removed')}</button>`});
   try{m.setAttribute('data-cloud','conflict')}catch(e){}
   try{accPaint('error')}catch(e){}
 }
