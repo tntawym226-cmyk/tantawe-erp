@@ -337,7 +337,7 @@ function dashHome(){
       <div class="h-kicker">${T('لوحة التحكم','Dashboard')} · ${esc2(dLabel)}</div>
       <h1>${T('أهلاً','Welcome')} ${esc2((userLabel()||'').split(' ')[0]||'')}</h1>
       <div class="h-sub">${T('مبيعات هذا الشهر','Sales this month')}</div>
-      <div class="h-num"><span class="hero-num" data-to="${Math.round(salesNow)}">${fmtNum(0)}</span><small>${curSym()}</small></div>
+      <div class="h-num"><span class="hero-num" data-to="${bookSettled()?Math.round(salesNow):''}"${bookSettled()?'':' data-pending="1"'}>${bookSettled()?fmtNum(Math.round(salesNow)):'—'}</span><small>${curSym()}</small></div>
       <div class="h-delta">${chip(dS)} ${dS==null?'':cmpLab}</div>
     </div>
     <div class="h-spark">${(()=>{
@@ -445,17 +445,34 @@ function dashHome(){
   animateHero();
 }
 
-/* ---------- hero number count-up ---------- */
+/* ---------- hero number ----------
+   رقم البطل مابيرسمش رقم ناقص: لحد ما الدفتر يبقى جاهز بتظهر شرطة، وبعدها
+   الرقم الحقيقي. والعد بيمشي من رقم حقيقي لرقم حقيقي. */
+function bookSettled(){ try{ return !!window.__bookReady }catch(e){ return false } }
 function animateHero(){
   const el=document.querySelector('.hero-num'); if(!el)return;
+  if(el.getAttribute('data-pending')==='1')return;
   const to=+el.dataset.to||0;
-  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmtNum(to);return}
-  const t0=performance.now(),dur=760;
+  const prev=(typeof window.__heroLast==='number')?window.__heroLast:null;
+  window.__heroLast=to;
+  const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(reduced||prev===null||prev===to){ el.textContent=fmtNum(to); return }
+  const t0=performance.now(),dur=600;
   function step(t){
     const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
-    el.textContent=fmtNum(Math.round(to*e));
+    const v=Math.round(prev+(to-prev)*e);
+    el.textContent=fmtNum(v);
     if(p<1)requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
+}
+function heroSettle(){
+  const el=document.querySelector('.hero-num'); if(!el)return;
+  if(el.getAttribute('data-pending')!=='1'){ animateHero(); return }
+  const to=+el.dataset.to;
+  if(!isFinite(to))return;
+  el.removeAttribute('data-pending');
+  window.__heroLast=to;
+  el.textContent=fmtNum(to);
 }
 setTimeout(animateHero,60);

@@ -1550,7 +1550,9 @@ function boot(){
      if(on2){cname.textContent=S().name;
        who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
        view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
-       render();licPaint();cloudSyncOnBoot();}
+       /* الدفتر جاهز من هنا: الشاشة ترسم الأرقام الحقيقية بدل الشرطة */
+  try{ window.__bookReady=true; if(typeof heroSettle==='function')heroSettle() }catch(e){}
+  render();licPaint();cloudSyncOnBoot();}
      return;
    }
    /* مفيش دفتر للحساب: ممنوع نعمل واحد من نفسنا — بنسأل */
