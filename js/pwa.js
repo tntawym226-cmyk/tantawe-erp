@@ -25,8 +25,20 @@
   }).catch(function(){});
   /* بنعمل reload بس لو المستخدم داس «تحديث». أول زيارة بتخلي الـworker
      يتحكم في الصفحة، ولو عملنا reload ساعتها هنقطع عليه وهو بيكتب. */
+  /* كاشات البناء القديم بتتراكم لو سيبناها: كل نسخة بتعمل كاش باسم الـstamp
+     بتاعها. بعد التحديث بنمسح كل كاش مش بتاع البناء الحالي. */
+  function dropOldCaches(){
+    try{
+      if(!window.caches||!caches.keys)return;
+      var keep='tantawe-'+(build||'');
+      caches.keys().then(function(ks){
+        ks.forEach(function(k){ if(k!==keep)caches.delete(k).catch(function(){}) });
+      }).catch(function(){});
+    }catch(e){}
+  }
+  window.__dropOldCaches=dropOldCaches;
   var reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',function(){
-    if(reloaded)return; if(!window.__swAsked)return; reloaded=true; location.reload();
+    if(reloaded)return; if(!window.__swAsked)return; reloaded=true; dropOldCaches(); location.reload();
   });
 })();
