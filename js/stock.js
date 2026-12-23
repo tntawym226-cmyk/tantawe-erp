@@ -104,7 +104,7 @@ function postJE(dt,ref,desc,lines,doc,opts){
       throw new Error(why);
     }
   });
-  const entry={id:'JE-'+((db.journals||[]).length+1),dt,ref,desc,lines:kept};
+  const entry={id:jeNextNo(),dt,ref,desc,lines:kept};
   if(doc)entry.doc=doc;
   db.journals.push(entry);
   return entry;

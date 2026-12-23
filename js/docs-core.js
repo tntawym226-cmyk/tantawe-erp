@@ -182,7 +182,7 @@ function postStock(d,sign){
 function postLedger(d){
   const t=docTotals(d),type=d.type,side=DOCS[type].side;
   const partnerAcc=side==='sales'?mapAcc('ar',ACC.ar):mapAcc('ap',ACC.ap);
-  const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
+  const entry={id:jeNextNo(),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
   /* التقريب وقت التخزين: 28.000000000000004 في القيد بيطلع في أي تصدير أو تقرير */
   const r2=n=>Math.round((+n||0)*100)/100;
   const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:r2(dr),cr:r2(cr),desc:desc||'',cc:d.cc||''});
@@ -332,7 +332,7 @@ function confirmDoc(id){
         id:'RCPT-'+((db.collections||[]).length+1)};
       db.collections.push(rec);
       ch.balance=(+ch.balance||0)+(+t.total||0);
-      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:rec.id,
+      db.journals.push({id:jeNextNo(),dt:d.date,ref:rec.id,
         desc:T('تحصيل فوري من ','Collected at once from ')+d.partner,
         lines:[{acc:ch.name,dr:+t.total||0,cr:0,desc:T('تحصيل','Receipt')},
                {acc:ACC.ar,dr:0,cr:+t.total||0,desc:T('سداد فاتورة','Invoice settled')}]});

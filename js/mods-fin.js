@@ -801,7 +801,7 @@ function finDemo(){
       if((db.journals||[]).some(j=>j.ref===c.id))return;
       const acc2=ensureAcc(c.type||'مصاريف عمومية وإدارية','مصروفات','5','5103');
       const ch2=defaultChannel();
-      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:c.dt||today(),ref:c.id,
+      db.journals.push({id:jeNextNo(),dt:c.dt||today(),ref:c.id,
         desc:T('مطالبة مصروف','Expense claim')+' - '+(c.emp||''),
         lines:[{acc:acc2,dr:+c.amt||0,cr:0,desc:c.note||c.type||''},
                {acc:ch2,dr:0,cr:+c.amt||0,desc:T('صرف من الخزينة','Paid from cash')}]});
@@ -828,7 +828,7 @@ function finDemo(){
     const ch=(db.channels||[]).find(x=>x.name===r.chan);
     if(ch)ch.balance=(+ch.balance||0)+(+r.amt||0);
     if(!(db.journals||[]).some(j=>j.ref===r.id))
-      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:r.dt,ref:r.id,
+      db.journals.push({id:jeNextNo(),dt:r.dt,ref:r.id,
         desc:T('تحصيل من ','Receipt from ')+r.cust,
         lines:[{acc:r.chan,dr:r.amt,cr:0},{acc:ACC.ar,dr:0,cr:r.amt}]});
   }
@@ -840,7 +840,7 @@ function finDemo(){
     const ch2=(db.channels||[]).find(x=>x.name===pay.chan);
     if(ch2)ch2.balance=(+ch2.balance||0)-(+pay.amt||0);
     if(!(db.journals||[]).some(j=>j.ref===pay.id))
-      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:pay.dt,ref:pay.id,
+      db.journals.push({id:jeNextNo(),dt:pay.dt,ref:pay.id,
         desc:T('دفعة إلى ','Payment to ')+pay.vnd,
         lines:[{acc:ACC.ap,dr:pay.amt,cr:0},{acc:pay.chan,dr:0,cr:pay.amt}]});
   }

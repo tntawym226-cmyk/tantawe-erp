@@ -194,6 +194,119 @@ let db=(()=>{
   }catch(e){}
   return seed();
 })();
+
+/* ---------- حارس التابات: الدفتر الواحد بيتفتح في أكتر من تاب ----------
+   كل حفظ بيسجّل رقم نسخة (revSeq) واسم التاب اللي كتبه. التاب اللي بيحاول
+   يكتب وهو شايف نسخة أحدث من اللي بدأ منها بيترفض قبل ما يكتب، مش بعده:
+   الكتابة كانت بتمسح شغل التاب التاني من غير ما حد يقول حاجة. */
+const TAB_ID=(()=>{try{return 't'+Math.random().toString(36).slice(2,9)}catch(e){return 't0'}})();
+const SESS={loadSeq:0};
+function bookSeq(b){ return +(b&&b.revSeq||0) }
+try{ SESS.loadSeq=bookSeq(db) }catch(e){}
+/* رقم متسلسل من أعلى رقم موجود، مش من عدد الصفوف: العدّاد بالعدد بيدي نفس
+   الرقم لجلستين شايفين نفس العدد. */
+function nextSeq(prefix,coll){
+  const esc=String(prefix||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp('^'+esc+'(\\d+)$');
+  let max=0;
+  (coll||[]).forEach(x=>{const m=String((x&&x.id)||'').match(re); if(m)max=Math.max(max,+m[1])});
+  const id=String(prefix||'')+(max+1);
+  if((coll||[]).some(x=>String((x&&x.id)||'')===id))throw new Error('duplicate number '+id);
+  return id;
+}
+function dupNumbers(){
+  const bad=[];
+  const scan=(coll,re)=>{const seen=Object.create(null);(db[coll]||[]).forEach(x=>{const id=String((x&&x.id)||'');if(!id)return;if(re&&!re.test(id))return;if(seen[id]){if(bad.indexOf(id)<0)bad.push(id)}seen[id]=1})};
+  scan('journals',/^JE-\d+$/); scan('docs',null);
+  return bad;
+}
+function staleResumeKey(){ return 'tantawe_resume_'+String((db&&db.tenantKey)||'local') }
+function staleSnapshot(){
+  const snap={};
+  document.querySelectorAll('input[id],select[id],textarea[id]').forEach(el=>{
+    if(el.type==='hidden'||el.disabled||el.readOnly)return;
+    if(!el.getBoundingClientRect().height)return;
+    snap[el.id]=(el.type==='checkbox'||el.type==='radio')?!!el.checked:el.value;
+  });
+  return snap;
+}
+function staleRefresh(){
+  let snap={}; try{ snap=staleSnapshot() }catch(e){}
+  /* محرر القيد مش بيحفظ حالته في خانات لها id: بنشيل القيد نفسه عشان
+     يرجع زي ما هو بعد التحديث، برقم جديد */
+  let je=null; try{ if(typeof JE!=='undefined'&&JE&&JE.lines)je=JSON.parse(JSON.stringify(JE)) }catch(e){}
+  try{ localStorage.setItem(staleResumeKey(),JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je})) }catch(e){}
+  try{ location.reload() }catch(e){}
+}
+function staleRestore(){
+  let r=null; try{ r=JSON.parse(localStorage.getItem(staleResumeKey())||'null') }catch(e){}
+  if(!r)return;
+  try{ localStorage.removeItem(staleResumeKey()) }catch(e){}
+  if(!r.at||Date.now()-r.at>10*60*1000)return;
+  setTimeout(()=>{
+    try{ if(r.m&&typeof go==='function')go(r.m,r.t) }catch(e){}
+    try{
+      if(r.je&&typeof jePaint==='function'){
+        JE=Object.assign({},r.je);
+        JE.id=jeNextNo();          /* رقم جديد بعد التحديث، مش الرقم القديم */
+        jePaint();
+      }
+    }catch(e){}
+    setTimeout(()=>{
+      let n=0;
+      Object.keys(r.snap||{}).forEach(id=>{
+        const el=document.getElementById(id); if(!el)return;
+        if(el.type==='checkbox'||el.type==='radio')el.checked=!!r.snap[id]; else el.value=r.snap[id];
+        try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+        n++;
+      });
+      if(n)try{ toast(T('الدفتر اتحدّث — اللي كتبته لسه مكانه','The book was refreshed - what you typed is still here'),'warn') }catch(e){}
+    },900);
+  },600);
+}
+try{ window.addEventListener('load',staleRestore) }catch(e){}
+/* التاب التاني بيعرف إن الدفتر اتغير من غير ما يحاول يحفظ */
+try{
+  window.addEventListener('storage',function(e){
+    try{
+      if(!e||!e.key||e.key!==storeKey(db.tenantKey)||!e.newValue)return;
+      const nb=JSON.parse(e.newValue);
+      if(bookSeq(nb)>SESS.loadSeq){ staleStrip() }
+    }catch(err){}
+  });
+}catch(e){}
+function staleStrip(){
+  try{
+    if(document.getElementById('staleStrip'))return;
+    const host=document.getElementById('main'); if(!host)return;
+    const bar=document.createElement('div');
+    bar.id='staleStrip';
+    bar.setAttribute('style','display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:rgba(248,180,113,.14);border:1px solid rgba(248,180,113,.5);font-size:12.8px');
+    bar.innerHTML='<span style="flex:1;min-width:200px;line-height:1.7">'+T('البيانات اتغيرت في مكان تاني (تاب أو جهاز). الحفظ واقف لحد ما تحدّث — اللي كتبته هيفضل مكانه.','The data changed somewhere else (another tab or device). Saving is paused until you refresh - what you typed stays.')+'</span>'+
+      '<button class="btn sm primary" type="button" onclick="staleRefresh()">'+T('حدّث','Refresh')+'</button>';
+    host.insertBefore(bar,host.firstChild);
+  }catch(e){}
+}
+function staleRefuse(){
+  try{ staleStrip() }catch(e){}
+  try{
+    const m=document.getElementById('modal');
+    if(m&&m.getAttribute('data-stale')==='1'&&!m.classList.contains('hidden'))return;
+  }catch(e){}
+  try{
+    const body='<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">'
+      +'<b>'+T('البيانات اتغيرت في مكان تاني.','The data changed somewhere else.')+'</b>'
+      +'<div style="margin-top:6px">'+T('الدفتر ده اتفتح في تاب أو جهاز تاني واتحفظ فيه شغل بعد ما الشاشة دي فتحت. الحفظ من هنا هياخد رقم مستند ويغطي على اللي اتكتب هناك، فالحفظ واقف.','This book was open in another tab or device and work was saved there after this screen opened. Saving from here would take a document number and overwrite what was written there, so saving is paused.')+'</div>'
+      +'<div style="margin-top:8px">'+T('لو حدّثت، الدفتر بيجيله اللي اتكتب في المكان التاني، واللي كتبته في الشاشة دي بيرجع زي ما هو عشان تكمل وتتحفظ برقم جديد.','If you refresh, the book picks up what was written elsewhere, and what you typed on this screen comes back as it was so you can finish and save it with a new number.')+'</div></div>';
+    const m=openModal(body,{title:T('البيانات اتغيرت في مكان تاني','The data changed somewhere else'),width:600,
+      footer:'<button class="btn sec" onclick="staleDismiss()">'+T('سيبني أشوف','Let me look')+'</button>'
+            +'<button class="btn primary" onclick="staleRefresh()">'+T('حدّث الدفتر وسيب اللي كتبته','Refresh and keep what I typed')+'</button>'});
+    try{m.setAttribute('data-stale','1')}catch(e){}
+  }catch(e){}
+}
+function staleDismiss(){
+  try{const m=document.getElementById('modal'); if(m){m.classList.add('hidden');m.removeAttribute('data-stale')}}catch(e){}
+}
 /* ============================================================
    من له حق الكتابة — نقطة واحدة
    ------------------------------------------------------------
@@ -363,6 +476,18 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
         if(hadWork&&!hasWork){saveRefuse('wipe',T('الدفتر اللي في الشاشة فاضي والدفتر المتخزن فيه شغل — الحفظ اتوقف عشان الشغل مايتمسحش. اعمل reload.','The book on screen is empty but the stored book has work - the save stopped so nothing is wiped. Reload.'));return saveMark(false)}
       }
     }
+    /* تاب تاني كتب في نفس الدفتر بعد ما التاب ده فتح؟ الكتابة من هنا هتمسح
+       شغله. بنرفض قبل الكتابة، ونقول للمستخدم بالاسم، وبنعرض عليه تحديث
+       بيسيب اللي كتبه. */
+    if(cur&&!db.__staleOk){
+      const curSeq=bookSeq(cur), curTab=String(cur.revTab||'');
+      if(curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false) }
+    }
+    /* رقم مستند مكرر = مستندان برقم واحد. الحفظ بيقف قبل ما الاتنين يتكتبوا. */
+    if(!db.__allowDup){
+      let dup=[]; try{ dup=dupNumbers() }catch(e){}
+      if(dup.length){ saveRefuse('dup',T('فيه رقم مستند مكرر ('+dup[0]+') — الحفظ اتوقف عشان مستندين مايتكتبوش بنفس الرقم.','A document number is duplicated ('+dup[0]+') - the save stopped so two documents cannot share a number.')); return saveMark(false) }
+    }
     /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
        بيترفض من نقطة الحفظ نفسها — مش من الشاشات. الباب اللي محدش افتكره
        (اعكس، تعديل، ترحيل جماعي، سكربت) بيعدّي من هنا غصب عنه.
@@ -371,6 +496,8 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
       const v=journalLockCheck(db,cur);
       if(v){ try{ journalLockRefused(v) }catch(e){}; return saveMark(false) }
     }
+    /* ختم النسخة: التابات التانية بتقرا الرقم ده وتعرف إن الدفتر اتحرك */
+    db.revSeq=Math.max(bookSeq(cur),SESS.loadSeq)+1; db.revTab=TAB_ID; SESS.loadSeq=db.revSeq;
     localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
     /* المؤشر بيفضل بعد الخروج كمان: هو اللي بيوصل الجهاز بدفتره لما الشخص
        يرجع يدخل. زمان كان بيتمسح لما الجلسة تبقى فاضية، فبعد «خروج» + reload
@@ -778,7 +905,7 @@ const jr=(desc,dr,cr,amt,ref,dt)=>{
     if(typeof toast==='function')toast(why,'bad');
     throw new Error(why);
   }
-  if(S().autoJournal)db.journals.push({id:S().docPrefix+'J'+(db.journals.length+1),dt:day,dr,cr,cc:'عام',amt,desc,ref:ref||'',doc:ref||''});
+  if(S().autoJournal)db.journals.push({id:nextSeq(S().docPrefix+'J',db.journals),dt:day,dr,cr,cc:'عام',amt,desc,ref:ref||'',doc:ref||''});
 };
 /* one-time relink: an entry that names a document number in its own text gets
    that number as its ref. Nothing is guessed - no match, no ref. */
@@ -2742,7 +2869,7 @@ function aiCreateRow(coll,values){
   if(tab.calc)row.total=+((( +row.qty||0)*(+row.price||0)*(1-(+row.disc||0)/100))*(1+(tab.tax?(+S().taxRate||0)/100:0))).toFixed(2);
   if(tab.id=='sr'||tab.id=='pr'){if(!row.total){const i=db.items.find(x=>x.name==row.item);row.total=(+row.qty||0)*(i?(i.price||0):0)}}
   if(H[coll]&&H[coll](row,tab)===false)throw new Error('النظام رفض العملية (رصيد مخزون غير كافٍ أو تجاوز حد الائتمان)');
-  if(tab.num)row.id=(S()[tab.pf]||'')+(db[coll].length+1);
+  if(tab.num)row.id=nextSeq(S()[tab.pf]||'',db[coll]);
   db[coll].push(row);
   return row;
 }
@@ -4309,6 +4436,15 @@ async function cloudSyncOnBoot(){
     if(!row||!row.data||!dbHasData(row.data))return;
     const remote=new Date(row.updated_at||0).getTime(),last=(db.license&&db.license.syncAt)||0;
     if(!(remote>last+1000))return;
+    /* السحابة أقدم من الجهاز؟ منسحبهاش. السحب بيستبدل الدفتر كله، ولو السحابة
+       عندها مستندات أقل من اللي على الجهاز فمعناها إن فيه شغل هنا لسه مارفعش
+       (نت مقطوع، أو تاب تاني كتب ورفعه فشل) — سحبها كان بيمسح الشغل ده في
+       صمت. بنسيب الجهاز زي ما هو، والرفع العادي هو اللي هيوصل السحابة. */
+    try{
+      const lc=dbCounts(db), rc=dbCounts(row.data);
+      const lw=(lc.docs||0)+(lc.journals||0), rw=(rc.docs||0)+(rc.journals||0);
+      if(rw<lw){ log('السحابة أقدم من الجهاز ('+rw+' < '+lw+') — مفيش سحب، والرفع هو اللي هيحصل'); return }
+    }catch(e){}
     try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
     const base=seed();
     const keepSession=(db&&db.session)||'';
@@ -4322,8 +4458,10 @@ async function cloudSyncOnBoot(){
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
     if(!db.license)db.license={};db.license.syncAt=remote;db.license.rev=row.updated_at||'';db.license.fromCloud=true;
     db.__bookReplace=true;
-    try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
+    /* الدفتر بيتخزن في مفتاح المستأجر، مش في المفتاح القديم الواحد */
+    try{localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db))}catch(e){}
     try{ delete db.__bookReplace }catch(e){}
+    try{ SESS.loadSeq=bookSeq(db) }catch(e){}
     log('تم تحديث بياناتك من السحابة');
     const ap=document.querySelector('#app');
     if(ap&&!ap.classList.contains('hidden')){render();licPaint()}

@@ -62,7 +62,7 @@ function linkedBills(poId){
             const diff=Math.round((billVal-grnVal)*100)/100;
             if(Math.abs(diff)>0.5){
               const acc=varAcc();
-              const entry={id:'JE-'+((db.journals||[]).length+1),dt:saved.date,ref:saved.no,doc:saved.id,
+              const entry={id:jeNextNo(),dt:saved.date,ref:saved.no,doc:saved.id,
                 desc:T('فرق سعر شراء - ','Purchase price variance - ')+saved.no,
                 lines:diff>0
                   ?[{acc:acc,dr:diff,cr:0,desc:T('فرق سعر','Price difference')},

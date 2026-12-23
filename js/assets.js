@@ -102,7 +102,7 @@ function depPost(month){
   let n=0;
   rows.forEach(r=>{
     const amt=Math.round(r.due*100)/100;
-    const entry={id:'JE-'+((db.journals||[]).length+1),dt:dt,ref:'DEP-'+month,
+    const entry={id:jeNextNo(),dt:dt,ref:'DEP-'+month,
       desc:T('إهلاك أصول - ','Depreciation - ')+r.a.name,
       lines:[{acc:accs.exp,dr:amt,cr:0,desc:T('إهلاك الشهر','Monthly depreciation')},
              {acc:accs.acc,dr:0,cr:amt,desc:T('إهلاك متراكم','Accumulated depreciation')}]};
@@ -257,7 +257,7 @@ function seedDemoAssets(){
           const amt=Math.round(byYear[y]*m*100)/100;
           if(amt<=0)return;
           acc=Math.round((acc+amt)*100)/100;
-          db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:y+'-12-31',ref:'DEP-OPEN',
+          db.journals.push({id:jeNextNo(),dt:y+'-12-31',ref:'DEP-OPEN',
             desc:T('إهلاك متراكم - ','Accumulated depreciation - ')+a.name+' '+y,
             lines:[{acc:DEP_EXP,dr:amt,cr:0,desc:T('إهلاك سنة ','Depreciation ')+y},
                    {acc:DEP_ACC,dr:0,cr:amt,desc:T('إهلاك متراكم','Accumulated depreciation')}]});
@@ -273,7 +273,7 @@ function seedDemoAssets(){
          بيقع بره فترة الميزان، فالأصول الثابتة (٢٣٧٬٠٠٠) كانت بتختفي من
          الميزان والسنة المالية تطلع ناقصة من غير ما حد يعرف ليه. */
       const __fyFrom=(()=>{try{return (typeof lfFiscalYear==='function'?((lfFiscalYear()||{}).from||''):'')||today()}catch(e){return today()}})();
-      db.journals.push({id:'JE-'+((db.journals||[]).length+1),dt:__fyFrom,ref:'FA-OPEN',
+      db.journals.push({id:jeNextNo(),dt:__fyFrom,ref:'FA-OPEN',
         desc:T('أصول ثابتة افتتاحية','Opening fixed assets'),
         lines:[{acc:DEP_PARENT,dr:gross,cr:0,desc:T('أصول ثابتة','Fixed assets')},
                {acc:'رأس المال',dr:0,cr:gross,desc:T('رصيد افتتاحي','Opening balance')}]});

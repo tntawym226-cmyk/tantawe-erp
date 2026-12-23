@@ -710,7 +710,7 @@ postLedger=function(d){
   if(!d||!d.noStock)return __postLedger(d);
   const t=docTotals(d),side=DOCS[d.type].side;
   const partnerAcc=side==='sales'?mapAcc('ar',ACC.ar):mapAcc('ap',ACC.ap);
-  const entry={id:'JE-'+((db.journals||[]).length+1),dt:d.date,ref:d.no,doc:d.id,desc:docLab(d.type)+' - '+d.partner,lines:[]};
+  const entry={id:jeNextNo(),dt:d.date,ref:d.no,doc:d.id,desc:docLab(d.type)+' - '+d.partner,lines:[]};
   const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:+dr||0,cr:+cr||0,desc:desc||''});
   if(d.type==='invoice'){
     add(partnerAcc,t.total,0,'فاتورة '+d.no);

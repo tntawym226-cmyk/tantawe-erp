@@ -62,7 +62,7 @@ function posCollect(d,amt,chan){
   /* the money that came in has to reach the ledger too, or the till and the
      books disagree by every cash sale of the day */
   db.journals=db.journals||[];
-  db.journals.push({id:'JE-'+(db.journals.length+1),dt:d.date||today(),ref:id,
+  db.journals.push({id:jeNextNo(),dt:d.date||today(),ref:id,
     desc:T('تحصيل كاشير ','POS receipt ')+d.no,
     lines:[{acc:chan,dr:+amt.toFixed(2),cr:0,desc:T('تحصيل','Receipt')},
            {acc:(typeof ACC!=='undefined'?ACC.ar:'العملاء'),dr:0,cr:+amt.toFixed(2),desc:T('سداد فاتورة','Invoice settled')}]});

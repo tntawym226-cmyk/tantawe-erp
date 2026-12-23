@@ -218,26 +218,26 @@ function demoPostAll(){
     const et=(db.expenseTypes||[]).find(x=>x.name===v.expType);
     const ch=(db.channels||[]).find(c=>c.name===v.chan);
     if(ch)ch.balance=(+ch.balance||0)-v.amt;
-    db.journals.push({id:'JE-'+(db.journals.length+1),dt:v.dt,ref:v.id||'EXP',desc:'سند صرف: '+v.desc,
+    db.journals.push({id:jeNextNo(),dt:v.dt,ref:v.id||'EXP',desc:'سند صرف: '+v.desc,
       lines:[{acc:et?et.acc:'مصاريف عمومية وإدارية',dr:v.amt,cr:0},{acc:v.chan,dr:0,cr:v.amt}]});
   });
   (db.revVouchers||[]).forEach(v=>{
     const rt=(db.revenueTypes||[]).find(x=>x.name===v.revType);
     const ch=(db.channels||[]).find(c=>c.name===v.chan);
     if(ch)ch.balance=(+ch.balance||0)+v.amt;
-    db.journals.push({id:'JE-'+(db.journals.length+1),dt:v.dt,ref:v.id||'REV',desc:'سند قبض: '+v.desc,
+    db.journals.push({id:jeNextNo(),dt:v.dt,ref:v.id||'REV',desc:'سند قبض: '+v.desc,
       lines:[{acc:v.chan,dr:v.amt,cr:0},{acc:rt?rt.acc:'إيرادات متنوعة وأرباح أخرى',dr:0,cr:v.amt}]});
   });
   (db.collections||[]).forEach(c=>{
     const ch=(db.channels||[]).find(x=>x.name===c.chan);
     if(ch)ch.balance=(+ch.balance||0)+(+c.amt||0);
-    db.journals.push({id:'JE-'+(db.journals.length+1),dt:c.dt,ref:c.id,desc:'تحصيل من '+c.cust,
+    db.journals.push({id:jeNextNo(),dt:c.dt,ref:c.id,desc:'تحصيل من '+c.cust,
       lines:[{acc:c.chan,dr:c.amt,cr:0},{acc:ACC.ar,dr:0,cr:c.amt}]});
   });
   (db.payments||[]).forEach(c=>{
     const ch=(db.channels||[]).find(x=>x.name===c.chan);
     if(ch)ch.balance=(+ch.balance||0)-(+c.amt||0);
-    db.journals.push({id:'JE-'+(db.journals.length+1),dt:c.dt,ref:c.id,desc:'دفعة إلى '+c.vnd,
+    db.journals.push({id:jeNextNo(),dt:c.dt,ref:c.id,desc:'دفعة إلى '+c.vnd,
       lines:[{acc:ACC.ap,dr:c.amt,cr:0},{acc:c.chan,dr:0,cr:c.amt}]});
   });
   /* a warehouse transfer and one stock count so the inventory screens are alive */
@@ -344,7 +344,7 @@ function demoTieUp(){
          بيرفض التواريخ اللي بره الفترة المفتوحة، والفرق هنا افتتاحي. */
       try{
         db.journals=db.journals||[];
-        db.journals.push({id:'JE-'+(db.journals.length+1),dt,ref:'OPEN-INV',
+        db.journals.push({id:jeNextNo(),dt,ref:'OPEN-INV',
           desc:'تسوية افتتاح المخزون - قيمة الأصناف',lines:lines});
       }catch(e){ out.invErr=String(e) }
     }
