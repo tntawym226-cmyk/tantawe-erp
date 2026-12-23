@@ -1,0 +1,17 @@
+{
+  "name": "TANTAWE ERP — إدارة الشركة",
+  "short_name": "TANTAWE",
+  "description": "حسابات ومبيعات ومشتريات ومخازن وموارد بشرية في نظام واحد.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./?src=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050d0c",
+  "theme_color": "#050d0c",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

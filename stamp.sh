@@ -8,4 +8,8 @@
 SHA=$(date +%Y%m%d%H%M%S)
 sed -i -E "s#(src=\"js/[a-z0-9_-]+\.js)(\?v=[0-9a-zA-Z]+)?\"#\1?v=$SHA\"#g; s#(src=\"assets/vendor/[a-z0-9_.-]+\.js)(\?v=[0-9a-zA-Z]+)?\"#\1?v=$SHA\"#g; s#(href=\"assets/[a-z0-9_-]+\.css)(\?v=[0-9a-zA-Z]+)?\"#\1?v=$SHA\"#g; s#(src=\"build\.js)(\?v=[0-9a-zA-Z]+)?\"#\1?v=$SHA\"#g" index.html
 sed -i "s/window.BUILD = '[0-9]\{14\}';/window.BUILD = '$SHA';/" build.js
-echo "stamped $SHA"
+# sw.js: نفس الـstamp جوّه الـworker. deploy.sh بيرفض ينشر لو الرقمين اختلفوا.
+sed -i "s/^const STAMP = '[0-9]\{14\}';/const STAMP = '$SHA';/" sw.js
+# manifest بيتحمّل بالـstamp كمان عشان المتصفح ما يقراهوش من كاش قديم
+sed -i -E "s#(href=\"manifest\.json)(\?v=[0-9a-zA-Z]+)?\"#\1?v=$SHA\"#g" index.html
+echo "stamped $SHA (sw.js + manifest)"
