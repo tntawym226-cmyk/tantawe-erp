@@ -11,7 +11,7 @@
     b.type='button';
     b.textContent='تحديث';
     b.setAttribute('style','position:fixed;inset-inline-start:16px;bottom:16px;z-index:9999;padding:10px 16px;border-radius:999px;border:1px solid rgba(63,224,164,.5);background:#0b2a22;color:#8bf7d2;font:600 13px/1 Cairo,system-ui,sans-serif;box-shadow:0 10px 30px -12px #000;cursor:pointer');
-    b.onclick=function(){ b.disabled=true; b.textContent='بيتحدث…'; if(reg.waiting)reg.waiting.postMessage('SKIP_WAITING'); };
+    b.onclick=function(){ window.__swAsked=1; b.disabled=true; b.textContent='بيتحدث…'; if(reg.waiting)reg.waiting.postMessage('SKIP_WAITING'); };
     document.body.appendChild(b);
   }
   navigator.serviceWorker.register('sw.js?v='+(build||'0'),{scope:'./'}).then(function(reg){
@@ -23,8 +23,10 @@
       });
     });
   }).catch(function(){});
+  /* بنعمل reload بس لو المستخدم داس «تحديث». أول زيارة بتخلي الـworker
+     يتحكم في الصفحة، ولو عملنا reload ساعتها هنقطع عليه وهو بيكتب. */
   var reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',function(){
-    if(reloaded)return; reloaded=true; location.reload();
+    if(reloaded)return; if(!window.__swAsked)return; reloaded=true; location.reload();
   });
 })();
