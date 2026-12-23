@@ -377,10 +377,12 @@ function writeAuthority(){
      كتابة النظام (خروج، بوت، استرجاع نسخة، مزامنة) عدّت فوق خلاص —
      العميل مايتقفلش عليه برنامجه ولا نسخته الاحتياطية. اللي بيقف هو
      تسجيل جديد بعد ما التجربة تخلص أو الترخيص يتلغي. */
-  try{ if(typeof licBlocked==='function'&&licBlocked())return {ok:false,why:'license'} }catch(e){}
+  /* السبب بيتبعت مع الرفض (sub) عشان الرسالة تقول السبب الحقيقي: نسخة قديمة
+     من الكاش مش زي تجربة خلصت. */
+  try{ if(typeof licBlocked==='function'&&licBlocked())return {ok:false,why:'license',sub:(typeof licWhy==='function'?licWhy():'')} }catch(e){}
   /* حارس البناء عند كل حفظ كمان، مش عند التحميل بس: لو الصفحة بتحمّل
      مدقّق أقدم من رقم البناء، الحفظ بيقف — مش بنسمح بالكتابة بمدقّق قديم */
-  try{ if(typeof licStaleInfo==='function'&&licStaleInfo())return {ok:false,why:'license'} }catch(e){}
+  try{ if(typeof licStaleInfo==='function'&&licStaleInfo())return {ok:false,why:'license',sub:'stale'} }catch(e){}
   const users=db.users||[];
   /* أول تشغيل: مفيش مستخدمين أصلًا ولسه مفيش إعداد خالص */
   if(!users.length)return db.setupDone?{ok:false,why:'no-users'}:{ok:true,why:'setup'};
@@ -417,6 +419,7 @@ function writeRefused(wa){
   const signedOut=(wa.why==='no-session'||wa.why==='not-signed-in')&&!db.session;
   /* رسالة تقول للمستخدم يعمل إيه، ومعاها زرار يوديه على شاشة الدخول على طول */
   const act=(wa.why==='no-right')?null
+    :(wa.why==='license'&&wa.sub==='stale')?{label:T('حدّث الصفحة','Refresh'),fn:()=>{try{location.reload()}catch(e){}}}
     :(wa.why==='license')?{label:T('الترخيص','Licence'),fn:()=>{try{go('sys','lic')}catch(e){}}}
     :{label:T('تسجيل الدخول','Sign in'),fn:()=>{try{AUTH.open=true;AUTH.view='local';authRender()}catch(e){}}};
   /* الترخيص مش زي «مفيش جلسة»: الرفض بيتكرر كل مرة، عشان ما يبقاش فيه

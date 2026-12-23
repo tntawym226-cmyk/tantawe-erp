@@ -85,6 +85,25 @@ function licDaysLeft(){
   return {paid:false,days:s.daysLeft||0,mode:s.mode||'none',
     startedAt:s.trialStart||null,expired:!!s.expired};
 }
+/* ليه الحفظ واقف — مصدر واحد. الشريط والتوست بيقروا من هنا، فمش ممكن
+   يقولوا سببين مختلفين لنفس الحالة. */
+function licWhy(){
+  if(licDemo())return 'demo';
+  if(licStaleInfo())return 'stale';
+  const s=LIC_ST;
+  if(!s)return 'unknown';
+  if(s.mode==='licensed')return 'licensed';
+  if(s.mode==='trial')return s.expired?'trial-ended':'trial';
+  return s.mode||'unknown';
+}
+function licWhyMsg(){
+  const w=licWhy();
+  if(w==='stale')return T('النسخة اللي فتحت قديمة — حدّث الصفحة (Ctrl+F5) عشان الترخيص يشتغل صح.','This page is running an old copy - refresh it (Ctrl+F5) so the licence works correctly.');
+  if(w==='device')return T('الكود ده متسجل لجهاز تاني — ابعتلنا كود الجهاز وهنبعتلك كود إعادة تفعيل.','This code is registered to another device - send us the device code and we will send you a re-activation code.');
+  if(w==='expired')return T('الترخيص انتهى — جدد وهنبعتلك كود جديد. البرنامج شغال والقراءة والتصدير مفتوحين.','The licence has ended - renew and we will send you a new code. The program works and reading and exporting stay open.');
+  if(w==='trial-ended')return T('التجربة خلصت — البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر، والحفظ الجديد واقف لحد التفعيل.','The trial has ended - the program opens and everything stays readable and exportable; new saving is paused until activation.');
+  return '';
+}
 function licWhyText(why){
   const core=licCore();
   if(core&&core.whyText)return core.whyText(why);
@@ -281,15 +300,8 @@ function licStrip(){
   const host=document.getElementById('main'); if(!host)return;
   const old=document.getElementById('licStrip');
   if(!licBlocked()){ if(old)old.remove(); return }
-  const stale=licStaleInfo();
-  const s=licState();
-  const why=stale
-    ? T('النسخة اللي فتحت قديمة — حدّث الصفحة (Ctrl+F5) عشان الترخيص يشتغل صح.','This page is running an old copy - refresh it (Ctrl+F5) so the licence works correctly.')
-    : s.mode==='device'
-    ? T('الكود ده متسجل لجهاز تاني — ابعتلنا كود الجهاز وهنبعتلك كود إعادة تفعيل.','This code is registered to another device - send us the device code and we will send a re-activation code.')
-    : (s.mode==='expired'
-      ? T('الترخيص انتهى — جدد وهنبعتلك كود جديد. البرنامج شغال والقراءة والتصدير مفتوحين.','The licence has ended - renew and we will send a new code. The program works and reading and exporting stay open.')
-      : T('التجربة خلصت — البرنامج بيفتح وكل حاجة بتتقرأ وتتصدّر، والحفظ الجديد واقف لحد التفعيل.','The trial has ended - the program opens and everything stays readable and exportable; new saving is paused until activation.'));
+  /* نفس كلام التوست — من licWhyMsg، مش نسخة تانية منه */
+  const why=licWhyMsg();
   const html='<span style="flex:1;min-width:200px;line-height:1.7">'+why+'</span>'+
     '<button class="btn sm primary" type="button" onclick="go(\'sys\',\'lic\')">'+T('فعّل بكود','Activate')+'</button>';
   if(old){ old.innerHTML=html; return }
