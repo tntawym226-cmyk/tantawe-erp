@@ -316,7 +316,22 @@ function dashHome(){
   const trial=(()=>{try{return licState()}catch(e){return {mode:'none'}}})();
 
   const dLabel=new Date().toLocaleDateString(LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  /* أول يوم في دفتر فاضي: سطر واحد يقول الخطوة الجاية بدل شبكة أصفار.
+     خطوة واحدة بس — مش شرح في كل شاشة. */
+  const firstStep=(()=>{
+    try{
+      const hasItems=(db.items||[]).length>0, hasCust=(db.customers||[]).length>0, hasDocs=(db.docs||[]).length>0;
+      if(hasItems&&hasCust&&hasDocs)return null;
+      if(!hasItems)return {t:T('ابدأ بصنفك الأول — كل فاتورة بتحتاج صنف','Start with your first product - every invoice needs one'),b:T('افتح الأصناف','Open products'),fn:"go('inv','it')"};
+      if(!hasCust)return {t:T('أضف عميلك الأول','Add your first customer'),b:T('افتح العملاء','Open customers'),fn:"go('sales','cu')"};
+      return {t:T('اعمل أول فاتورة','Make your first invoice'),b:T('فاتورة مبيعات','Sales invoice'),fn:"go('sales','si')"};
+    }catch(e){return null}
+  })();
   main.innerHTML=`
+  ${firstStep?`<div class="card tight" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <b style="font-size:13.5px">${esc2(firstStep.t)}</b>
+    <button class="btn" onclick="${firstStep.fn}">${esc2(firstStep.b)}</button>
+  </div>`:''}
   <div class="hero">
     <div class="h-l">
       <div class="h-kicker">${T('لوحة التحكم','Dashboard')} · ${esc2(dLabel)}</div>

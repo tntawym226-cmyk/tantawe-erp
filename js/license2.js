@@ -248,7 +248,7 @@ function licPanel(){
       <div class="lic-kv"><small>${T('كود الجهاز (ابعته لصاحب النظام)','Device code (send it to the owner)')}</small>
         <b class="mono" dir="ltr">${esc(dev||'—')}</b>
         <button class="btn sec sm" type="button" onclick="licCopyDevice()">${T('انسخ','Copy')}</button></div>
-      <div class="lic-kv"><small>${T('السعر','Price')}</small><b>${esc(price)}</b></div>
+      <div class="lic-kv"><small>${T('السعر (بيحدده صاحب النظام)','Price (set by the system owner)')}</small><b>${esc(price)}</b></div>
       ${build?`<div class="lic-kv"><small>${T('البناء','Build')}</small><b class="mono" dir="ltr">${esc(build)}</b></div>`:''}
     </div>
     ${paid?'':`<div style="margin:12px 0 4px;height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden">
