@@ -1551,7 +1551,7 @@ function boot(){
        who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
        view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
        /* الدفتر جاهز من هنا: الشاشة ترسم الأرقام الحقيقية بدل الشرطة */
-  try{ window.__bookReady=true; if(typeof heroSettle==='function')heroSettle() }catch(e){}
+       render();licPaint();cloudSyncOnBoot();
   render();licPaint();cloudSyncOnBoot();}
      return;
    }
@@ -1614,6 +1614,7 @@ function boot(){
  cname.textContent=S().name;
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
+ try{ window.__bookReady=true }catch(e){}
  render();licPaint();cloudSyncOnBoot();
  try{pwdGate()}catch(e){}
  try{defPwdBanner()}catch(e){}
