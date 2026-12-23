@@ -410,7 +410,7 @@ function writeRefused(wa){
   /* مفيش رسالة «اتحفظ» كاذبة: أي رفض بيرجّع الذاكرة للمتخزن فعلًا
      قبل أي رسم، فاللي على الشاشة هو اللي على الديسك. */
   try{ if(wa.why==='license'&&typeof licRollback==='function')licRollback() }catch(e){}
-  const msg = wa.why==='license' ? T('التجربة خلصت — الحفظ الجديد واقف لحد التفعيل. القراءة والتصدير شغالين وبياناتك موجودة زي ما هي.','The trial has ended - new saving is paused until activation. Reading and exporting still work and your data is where it was.')
+  const msg = wa.why==='license' ? ((typeof licWhyMsg==='function'&&licWhyMsg())||T('الحفظ واقف لحد ما الترخيص يتظبط. القراءة والتصدير شغالين وبياناتك موجودة زي ما هي.','Saving is paused until the licence is sorted out. Reading and exporting stay open and your data is untouched.'))
     : wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
     : wa.why==='no-context' ? T('مش قادر أحدد الشاشة اللي بتكتب فيها، فالكتابة مرفوضة.','The screen writing this is unknown, so the write is refused.')
     : T('مفيش جلسة دخول صحيحة — الكتابة مرفوضة. سجّل دخول تاني.','No valid sign-in session - the write is refused. Sign in again.');
