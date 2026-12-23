@@ -235,34 +235,55 @@ function staleRefresh(){
   /* محرر القيد مش بيحفظ حالته في خانات لها id: بنشيل القيد نفسه عشان
      يرجع زي ما هو بعد التحديث، برقم جديد */
   let je=null; try{ if(typeof JE!=='undefined'&&JE&&JE.lines)je=JSON.parse(JSON.stringify(JE)) }catch(e){}
-  try{ localStorage.setItem(staleResumeKey(),JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je})) }catch(e){}
-  try{ location.reload() }catch(e){}
+  const payload=JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je});
+  /* مفيش reload قبل ما نتأكد إن الشغل اتخزن فعلًا */
+  try{
+    localStorage.setItem(staleResumeKey(),payload);
+    if(localStorage.getItem(staleResumeKey())!==payload)throw new Error('not stored');
+  }catch(e){
+    try{ toast(T('مش قادر أحفظ اللي كتبته قبل التحديث — انسخه الأول، وبعدها اعمل تحديث الصفحة.','Could not save what you typed before refreshing - copy it first, then reload the page.'),'bad') }catch(_){}
+    return false;
+  }
+  try{ location.reload() }catch(e){ return false }
+  return true;
 }
 function staleRestore(){
   let r=null; try{ r=JSON.parse(localStorage.getItem(staleResumeKey())||'null') }catch(e){}
-  if(!r)return;
-  try{ localStorage.removeItem(staleResumeKey()) }catch(e){}
-  if(!r.at||Date.now()-r.at>10*60*1000)return;
-  setTimeout(()=>{
-    try{ if(r.m&&typeof go==='function')go(r.m,r.t) }catch(e){}
+  if(!r){ return }
+  if(!r.at||Date.now()-r.at>10*60*1000){ try{localStorage.removeItem(staleResumeKey())}catch(e){}; return }
+  /* الشغل بيرجع بس لما نتأكد إنه رجع فعلًا: بنحاول لحد ما البرنامج يبقى جاهز،
+     وبنمسح النسخة المحفوظة بعد النجاح بس — مش قبله. */
+  let tries=0;
+  const tick=()=>{
+    tries++;
+    let ok=false;
     try{
-      if(r.je&&typeof jePaint==='function'){
-        JE=Object.assign({},r.je);
-        JE.id=jeNextNo();          /* رقم جديد بعد التحديث، مش الرقم القديم */
-        jePaint();
+      const app=document.getElementById('app');
+      const ready=!!(app&&!app.classList.contains('hidden')&&typeof jePaint==='function');
+      if(ready){
+        if(r.m&&typeof go==='function')go(r.m,r.t);
+        let applied=0;
+        Object.keys(r.snap||{}).forEach(id=>{
+          const el=document.getElementById(id); if(!el)return;
+          if(el.type==='checkbox'||el.type==='radio')el.checked=!!r.snap[id]; else el.value=r.snap[id];
+          try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+          applied++;
+        });
+        if(r.je&&r.je.lines){
+          JE=Object.assign({},r.je);
+          JE.id=jeNextNo();
+          jePaint();
+          ok=!!(typeof JE!=='undefined'&&JE&&String(JE.id)!==String(r.je.id));
+        }else{
+          ok=true;
+        }
+        if(ok&&applied)try{ toast(T('الدفتر اتحدّث — اللي كتبته لسه مكانه','The book was refreshed - what you typed is still here'),'warn') }catch(e){}
       }
     }catch(e){}
-    setTimeout(()=>{
-      let n=0;
-      Object.keys(r.snap||{}).forEach(id=>{
-        const el=document.getElementById(id); if(!el)return;
-        if(el.type==='checkbox'||el.type==='radio')el.checked=!!r.snap[id]; else el.value=r.snap[id];
-        try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
-        n++;
-      });
-      if(n)try{ toast(T('الدفتر اتحدّث — اللي كتبته لسه مكانه','The book was refreshed - what you typed is still here'),'warn') }catch(e){}
-    },900);
-  },600);
+    if(ok){ try{ localStorage.removeItem(staleResumeKey()) }catch(e){}; return }
+    if(tries<25) setTimeout(tick,300);
+  };
+  setTimeout(tick,300);
 }
 try{ window.addEventListener('load',staleRestore) }catch(e){}
 /* التاب التاني بيعرف إن الدفتر اتغير من غير ما يحاول يحفظ */
