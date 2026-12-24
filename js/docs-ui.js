@@ -69,7 +69,8 @@ function docView(B,tb){
   const type=tb.docType, cfg=DOCS[type];
   const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
   let rows=docsOf(type).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  if(st.status!=='all')rows=rows.filter(d=>{
+  if(st.status==='unsent'){ const un=new Set(((typeof syncUnsentDocs==='function')?syncUnsentDocs():[]).map(x=>String(x.id))); rows=rows.filter(d=>un.has(String(d.id))) }
+  else if(st.status!=='all')rows=rows.filter(d=>{
     if(st.status==='open')return d.status!=='cancelled'&&docOpenAmount(d)>0.5;
     if(st.status==='overdue')return d.status==='confirmed'&&docOpenAmount(d)>0.5&&d.due&&new Date(d.due)<new Date();
     return d.status===st.status;
@@ -95,10 +96,11 @@ function docView(B,tb){
     <div style="padding:12px 14px 0">
       <div class="toolbar">
         <div class="chipset">
-          ${[['all',T('الكل','All')],['draft',T('مسودة','Draft')],['confirmed',T('مؤكد','Confirmed')],['open',T('غير مسدد','Open')],['overdue',T('متأخر','Overdue')],['cancelled',T('ملغي','Cancelled')]].map(([k,l])=>
+          ${[['all',T('الكل','All')],['unsent',T('لسه مرفوع','Not uploaded')],['draft',T('مسودة','Draft')],['confirmed',T('مؤكد','Confirmed')],['open',T('غير مسدد','Open')],['overdue',T('متأخر','Overdue')],['cancelled',T('ملغي','Cancelled')]].map(([k,l])=>
             `<button class="chip ${st.status===k?'on':''}" onclick="docSetFilter('${type}','status','${k}')">${l}</button>`).join('')}
         </div>
         <span class="sp"></span>
+        ${(typeof syncUnsentDocs==='function'&&syncUnsentDocs().length)?`<button class="btn sec sm" onclick="syncPushNow()">${icon('cloud')||'☁️'} ${T('ارفع دلوقتي','Upload now')} (${syncUnsentDocs().length})</button>`:''}
         <div class="search" style="max-width:230px"><span class="sic">${icon('search')}</span>
           <input class="inp" value="${esc2(st.q)}" placeholder="${T('بحث: رقم أو طرف…','Search: number or party…')}" oninput="docSetFilter('${type}','q',this.value,1)"></div>
       </div>
@@ -113,7 +115,7 @@ function docView(B,tb){
         <tbody>${rows.map(d=>{
           const open=d.status==='cancelled'?0:docOpenAmount(d);
           return `<tr>
-            <td class="mono"><b>${esc2(typeof docNoLabel==='function'?docNoLabel(d):d.no)}</b></td>
+            <td class="mono"><b>${esc2(typeof docNoLabel==='function'?docNoLabel(d):d.no)}</b>${typeof upMark==='function'?upMark(d):''}</td>
             <td class="mono">${fmtDate(d.date)}</td>
             <td>${esc2(d.partner)}</td>
             <td>${docStatusBadge(d)}</td>

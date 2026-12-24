@@ -4269,6 +4269,8 @@ async function cloudPush(opts){
     if(!rows||!rows.length)throw new Error('conflict');
   }
   if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||stamp;try{delete db.license.pendingPush;localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
+  /* الرفع نجح: كل مستند في الدفتر بقى على السحابة */
+  try{ if(typeof syncMarkPushed==='function')syncMarkPushed() }catch(e){}
   return true;
 }
 /* ---------- تعارض المزامنة: قرار للمستخدم، مش رسالة عابرة ---------- */
@@ -4506,12 +4508,12 @@ function accPaintBadge(state){
     if(state=='synced')el.textContent='☁️ متزامن';
     /* فشل الرفع مش ضياع: البيانات على الجهاز. الشارة تقول كده بصراحة بدل
        كلمة «مزامنة» اللي بتقريها كأن الشغل راح. */
-    else if(state=='error'){el.textContent='⚠️ لسه على الجهاز';el.title='بياناتك محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة';}
+    else if(state=='error'){el.textContent='⚠️ لسه على الجهاز'+((typeof syncUnsentDocs==='function')?upCountText(syncUnsentDocs().length):'');el.title='بياناتك محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة';}
     /* «متزامن» مش معناها إن آخر حفظ وصل: الدفع بيستنى ٢.٥ ثانية بعد آخر
        كتابة. من غير حالة انتظار، الشارة بتفضل تقول «متزامن» والحفظ لسه على
        الجهاز بس، واللي بيقفل التاب في النافذة دي بيلاقي دفتر قديم على جهاز
        تاني ومفيش أي تحذير. */
-    else if(state=='pending'){el.textContent='⏳ بيترفع';el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';}
+    else if(state=='pending'){el.textContent='⏳ بيترفع'+((typeof syncUnsentDocs==='function')?upCountText(syncUnsentDocs().length):'');el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';}
   }
 }
 function accPaint(state){
