@@ -20,12 +20,19 @@ function syncPushedSet(){
 function syncMarkPushed(){
   try{ localStorage.setItem(syncKey(),JSON.stringify((db.docs||[]).map(d=>String(d&&d.id)).filter(Boolean))); }catch(e){}
   try{ window.__syncConflict=0 }catch(e){}
+  /* الرفع خلص: العلامات اللي على الصفوف بقت كذب، لازم تختفي من غير ما
+     المستخدم يعمل حاجة. بنعيد رسم القائمة بس لو فيه علامة ظاهرة فعلاً. */
+  try{ if(document.querySelector('table.doclist .upmark')&&typeof render==='function')render() }catch(e){}
 }
 function syncCloudOn(){ try{ return !!(typeof cloudReady==='function'&&cloudReady()&&sessGet()) }catch(e){ return false } }
+/* العدد لازم يساوي العلامات بالظبط: العلامة بتتحط على أي مستند لسه مرفوعش،
+   حتى لو كان ملغي (الملغي جزء من الدفتر، ولازم يوصل الجهاز التاني عشان يعرف
+   إنه اتلغي). قبل كده الملغي كان بيتشال من العدد وبياخد علامة، فيطلع «١ مستند»
+   قصاد صفين معلّمين. */
 function syncUnsentDocs(){
   if(!syncCloudOn())return [];
   const s=syncPushedSet();
-  return (db.docs||[]).filter(d=>d&&d.status!=='cancelled'&&!s.has(String(d.id)));
+  return (db.docs||[]).filter(d=>d&&!s.has(String(d.id)));
 }
 function docUpState(d){
   if(!d||!syncCloudOn())return null;
