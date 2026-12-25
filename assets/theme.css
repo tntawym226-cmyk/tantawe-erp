@@ -485,7 +485,7 @@ body.demo .work{min-height:calc(100vh - 52px)}
   .modal>div{max-height:94vh;border-radius:18px}
 }
 @media(prefers-reduced-motion:reduce){ main>*{animation:none} .card,.kpi,.tile,.app,.btn{transition:none} }
-@media print{ .side,.topbar,.crumb,#aiFab,#demoBar,.demo-wa,.toolbar,.page-head .ph-a,.pager,.strip,.fab{display:none!important}
+@media print{ .side,.topbar,.crumb,#aiFab,#demoBar,#demoWa,.demo-wa,.toolbar,.page-head .ph-a,.pager,.strip,.fab{display:none!important}
   main{padding:0} .card{border:0;box-shadow:none;padding:0}
   /* الورق أبيض وأسود: صفوف الإجمالي كانت بتطبع رمادي فاتح على أبيض فمش بتتقرا */
   html,body{background:#fff!important}
