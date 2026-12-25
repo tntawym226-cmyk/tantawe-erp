@@ -743,7 +743,7 @@ const MODS=[
    const tie=(typeof lfTies==='function')?lfTies(r.from||fy.from||'',r.to||fy.to||'').cf:null;
    return{cols:['البند','المبلغ'],tie:tie,rows}}}]},
 {id:'sales',name:'المبيعات',icon:'🛒',color:'#0891b2',sub:'العملاء، الفواتير والتحصيل',tabs:[
- X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),s('ctype','نوع العميل (للبوابة)',['B شركة','P فرد','F أجنبي']),t('natId','الرقم القومي (للفرد)'),t('gov','المحافظة'),t('city','المدينة/المنطقة'),n('limit','حد الائتمان',0),{k:'_adv',l:'دفعة مقدمة',t:'n'},r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)]),
+ X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),s('ctype','نوع العميل (للبوابة)',['B شركة','P فرد','F أجنبي']),t('natId','الرقم القومي (للفرد)'),t('gov','المحافظة'),t('city','المدينة/المنطقة'),n('limit','حد الائتمان',0),{k:'_adv',l:'دفعة مقدمة',t:'n'},r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)],{importFn:'importCustomersCsv'}),
  X('sq','عروض الأسعار','📄','quotes',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1}),
  X('so','أوامر البيع','🧾','salesOrders',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1,importFrom:'quotes',importLabel:'📥 استدعاء عرض سعر'}),
  X('si','فواتير المبيعات','🧮','salesInvoices',[...docF('cust',CU),s('pay','طريقة الدفع',['آجل','نقدي','تحويل بنكي'])],{num:1,pf:'sinvPrefix',calc:1,tax:1,sale:1,feat:1,importFrom:'salesOrders',importLabel:'📥 استدعاء أمر بيع'}),
@@ -765,7 +765,7 @@ const MODS=[
  {id:'vs',title:'كشف حساب مورد',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','إشعارات مدينة','الرصيد'],
    rows:db.vendors.map(x=>{const d=lfPartyDocs(x.name,'purchase');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.balance)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
- X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1}),
+ X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1,importFn:'importItemsCsv'}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
  {id:'kart',title:'كارت الصنف',icon:'box2',custom:(B)=>{ if(typeof kartView==='function')kartView(B) }},
