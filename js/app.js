@@ -4563,6 +4563,9 @@ async function accAfterSignIn(isNew){
          الدفتر الجديد والجلسة، وإلا «ادخل النظام» بيفضل على «بنجهّز نظامك…». */
       if(isNew&&uid){ db.ownerUserId=uid; db.session=db.session||'admin'; db.setupDone=true; }
       db.license.fromCloud=true;   /* الكتاب ده جه من الحساب — مش كتاب جديد على الجهاز */
+      /* علامة «ديمو» بتتقرا هنا جوه نفس التمهيد اللي الداشبورد مستنيه، قبل أول
+         رسم: إما الزرار موجود من أول مرة أو مش موجود — مش بيظهر متأخر ثانية. */
+      try{ if(typeof demoRefreshFlag==='function')await demoRefreshFlag(true) }catch(e){}
       db.__bookReplace=true; save(); try{ delete db.__bookReplace }catch(e){}
       log('تم تحميل بيانات الحساب من السحابة');
     }else if(dbHasData(db)){
@@ -4633,6 +4636,7 @@ async function cloudSyncOnBoot(){
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
     if(!db.license)db.license={};db.license.syncAt=remote;db.license.rev=row.updated_at||'';db.license.fromCloud=true;
+    try{ if(typeof demoRefreshFlag==='function')await demoRefreshFlag(true) }catch(e){}
     try{ window.__cloudMoved=0 }catch(e){}
     db.__bookReplace=true;
     /* الدفتر بيتخزن في مفتاح المستأجر، مش في المفتاح القديم الواحد */

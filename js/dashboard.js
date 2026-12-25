@@ -320,6 +320,8 @@ function dashHome(){
      خطوة واحدة بس — مش شرح في كل شاشة. */
   const firstStep=(()=>{
     try{
+      /* دفتر ديمو فاضي: المثال هو الخطوة الأولى — مش خطوتين بيتنافسوا */
+      if(window.__demoTenant===true&&typeof demoBookEmpty==='function'&&demoBookEmpty())return null;
       const hasItems=(db.items||[]).length>0, hasCust=(db.customers||[]).length>0, hasDocs=(db.docs||[]).length>0;
       if(hasItems&&hasCust&&hasDocs)return null;
       if(!hasItems)return {t:T('ابدأ بصنفك الأول — كل فاتورة بتحتاج صنف','Start with your first product - every invoice needs one'),b:T('افتح الأصناف','Open products'),fn:"go('inv','it')"};
