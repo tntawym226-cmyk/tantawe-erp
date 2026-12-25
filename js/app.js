@@ -38,6 +38,33 @@ const K='tantawe_erp_v2',$=s=>document.querySelector(s);
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
+/* كل زائر للديمو ليه مساحة خاصة بيه على المتصفح ده: معرّف بيتولد مرة واحدة،
+   والدفتر بيتخزن في مفتاح باسمه، فزائر تاني مش بيشوف شغله. وبيعيش بعد ما
+   يقفل الصفحة، فلو رجع تاني بيلاقي اللي كتبه. */
+const DEMO_WS_KEY='tantawe_demo_ws';
+function demoWsId(){
+  try{
+    let v=localStorage.getItem(DEMO_WS_KEY);
+    if(!v||!/^d[a-z0-9]{6,}$/.test(v)){ v='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); localStorage.setItem(DEMO_WS_KEY,v) }
+    return v;
+  }catch(e){ return 'dmem' }
+}
+function demoKey(){ return storeKey('demo-'+demoWsId()) }
+function demoLoad(){
+  try{
+    const raw=localStorage.getItem(demoKey());
+    if(!raw)return null;
+    const d=JSON.parse(raw);
+    return (d&&typeof d==='object'&&((d.items||[]).length||(d.salesInvoices||[]).length||(d.journals||[]).length))?d:null;
+  }catch(e){ return null }
+}
+function demoSave(){ try{ localStorage.setItem(demoKey(),JSON.stringify(db)); return true }catch(e){ return false } }
+function demoReset(){
+  confirmDialog('ابدأ الديمو من جديد','هيتشال كل اللي كتبته في نسخة الديمو على المتصفح ده، وهترجع لبيانات المثال. مش بيأثر على أي حساب حقيقي.',()=>{
+    try{ localStorage.removeItem(demoKey()) }catch(e){}
+    location.reload();
+  },'ابدأ من جديد','danger');
+}
 const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toLowerCase();
 /* لينك العميل: ?c=slug بيقفل التطبيق على دفتر واحد بعينه. المفتاح بيبقى 'c:slug'،
    فعميلين على نفس المتصفح = دفترين منفصلين، ومفيش دفتر بيتبني على slug تاني. */
@@ -79,7 +106,7 @@ const sameCounts=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
 function allBookKeys(){
   const out=[];
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||'';
-    if(k.indexOf(TKEY)===0 && k.indexOf('::backup::')<0) out.push(k.slice(TKEY.length)); } }catch(e){}
+    if(k.indexOf(TKEY)===0 && k.indexOf('::backup::')<0 && k.indexOf(TKEY+'demo-')!==0) out.push(k.slice(TKEY.length)); } }catch(e){}
   return out;
 }
 function bookForUser(uid,email){
@@ -537,7 +564,7 @@ function saveRefuse(why,msg){
   return false;
 }
 function saveMark(ok){ try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){} return !!ok }
-const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
+const save=()=>{if(DEMO)return saveMark(demoSave());   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
   {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
@@ -1397,7 +1424,7 @@ function demoBar(){
   const waSay='https://wa.me/201028438896?text=%D8%B4%D9%81%D8%AA+%D8%A7%D9%84%D8%AF%D9%8A%D9%85%D9%88+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A7%D9%84%D8%B3%D8%B9%D8%B1';
   const waMine='https://wa.me/201028438896?text=%D8%B9%D8%A7%D9%8A%D8%B2+%D9%86%D8%B3%D8%AE%D8%A9+%D8%AE%D8%A7%D8%B5%D8%A9+%D8%A8%D8%B4%D8%B1%D9%83%D8%AA%D9%8A+%D8%B9%D9%84%D9%89+TANTAWE+ERP';
   d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '
-    +'<span class="demo-long">'+tt('دي نسخة تجريبية ببيانات وهمية. لو عايزها ببيانات شركتك، كلمني.','This is a demo with sample data. Want it with your own data? Message me.')+'</span>'
+    +'<span class="demo-long">'+tt('دي مساحة ديمو خاصة بيك على المتصفح ده — اللي بتكتبه فيها بيفضل لما ترجع، ومحدش تاني بيشوفه.','This demo workspace is private to this browser - what you write stays when you come back, and nobody else sees it.')+'</span>'
     +'<span class="demo-short">'+tt('بيانات وهمية — عايزها ببياناتك؟','Sample data. Want it with yours?')+'</span>'
     +'</span>'
     +'<a class="demo-wa" href="'+waSay+'" target="_blank" rel="noopener" data-wa="price">'
@@ -1405,6 +1432,7 @@ function demoBar(){
     +tt('اسأل عن السعر','Ask about the price')+'</a>'
     +'<a class="demo-wa demo-wa--own" href="'+waMine+'" target="_blank" rel="noopener" data-wa="own">'
     +tt('عايز نسخة خاصة بشركتي','I want a copy for my company')+'</a>'
+    +'<button onclick="demoReset()">'+tt('ابدأ الديمو من جديد','Reset the demo')+'</button>'
     +'<button onclick="demoExit()">'+tt('ابدأ بنشاطك الحقيقي','Start my real business')+'</button>';
   document.body.appendChild(d);
   /* زرار واتساب ثابت على الموبايل والكمبيوتر */

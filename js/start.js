@@ -23,15 +23,20 @@
   applyLang();
   try{
     if(DEMO){
-      db=demoData();demoPostAll();
+      const savedDemo=(typeof demoLoad==='function')?demoLoad():null;
+      window.__demoFresh=!savedDemo;
+      if(savedDemo){db=savedDemo;}
+      else{db=demoData();demoPostAll();}
       /* بعض حركات الديمو بتترحّل بعد التهيئة، فالتنضيف بيتنفذ كمان بعد ما
          الشاشة تقف — عشان مفيش صنف يفضل برصيد سالب في أول تقرير */
-      try{demoNormaliseStock()}catch(e){console.error('demoStock',e)}
+      if(window.__demoFresh){try{demoNormaliseStock()}catch(e){console.error('demoStock',e)}}
       setTimeout(function(){try{
-        demoNormaliseStock();
-        /* التسوية بعد آخر حركة، وبعدها الفحص الذاتي: ديمو مش متوازن
-           بيتعلّم على الشاشة ومش بيعدّي كأنه سليم */
-        try{if(typeof demoTieUp==='function')demoTieUp()}catch(e){console.error('demoTie',e)}
+        if(window.__demoFresh){
+          demoNormaliseStock();
+          /* التسوية بعد آخر حركة، وبعدها الفحص الذاتي: ديمو مش متوازن
+             بيتعلّم على الشاشة ومش بيعدّي كأنه سليم */
+          try{if(typeof demoTieUp==='function')demoTieUp()}catch(e){console.error('demoTie',e)}
+        }
         save();render();
         try{if(typeof demoSelfCheck==='function')window.__demoTie=demoSelfCheck()}catch(e){console.error('demoCheck',e)}
       }catch(e){console.error('demoStock2',e)}},1600);
