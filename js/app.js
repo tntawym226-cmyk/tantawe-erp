@@ -2856,6 +2856,10 @@ function docPrintHtml(tb,row){
   return plainDocHtml(tb.title+(row.id?' رقم '+row.id:''),docBody(tb,row));
 }
 function printDoc(tb,row,chainCall){
+  /* سند التحصيل والدفع ليهم مستند عميل (settleHtml): ترويسة الشركة والمبلغ
+     بالحروف. المسار العام ده بيطبع جدول حقول بعنوان القايمة، وده مش ورقة
+     حد بيسلمها لعميله */
+  if(tb&&(tb.coll==='collections'||tb.coll==='payments')&&typeof printSettle==='function'){ return printSettle(tb.coll,row,chainCall) }
   /* رقم المستند المطبوع بياخده من رقمه المعروض، مش من معرّفه الداخلي */
   printHtml(tb.title+((row.no||row.code||row.ref)?' '+String(row.no||row.code||row.ref):''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
 }

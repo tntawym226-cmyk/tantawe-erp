@@ -280,6 +280,97 @@ function docPreviewHtml(id){
              <button class="btn sec" onclick="docSend('${id}')">${T('إرسال','Send')}</button>`});
 }
 
+/* ---------------- سند تحصيل / سند دفع ----------------
+   ده المستند اللي بيتسلّم للعميل، فشكله لازم يبقى مستند مش جدول حقول.
+   قبل كده كان بيطلع بعنوان القايمة («سندات التحصيل رقم RCPT-1001») وبحقول
+   فاضية زي «طريقة التحصيل» و«مركز التكلفة» من غير قيمة — العميل بياخد ورقة
+   ناقصة. دلوقتي: ترويسة الشركة، رقم السند، الطرف، المبلغ بالأرقام وبالحروف،
+   والمستندات اللي اتخصمت منه لو فيه توزيع. */
+function settleHtml(coll,row){
+  const out=coll==='payments';
+  const st=(()=>{try{return S()||{}}catch(e){return {}}})();
+  const title=out?T('سند دفع','Payment voucher'):T('سند تحصيل','Receipt voucher');
+  const partyLab=out?T('المورد','Supplier'):T('العميل','Customer');
+  const who=out?(row.vnd||''):(row.cust||'');
+  const verb=out?T('سداد إلى','Paid to'):T('تحصيل من','Received from');
+  const no=String(row.no||row.id||'');
+  const amt=+row.amt||0;
+  const cur=st.currency||'';
+  const mg=numOr(st.marginMm,12);
+  const alloc=(Array.isArray(row.alloc)?row.alloc:[]).filter(a=>+a.amt);
+  const rows=alloc.length
+    ? alloc.map(a=>`<tr><td>${T('سداد فاتورة','Settles invoice')} <b class="mono">${esc2(a.no||a.doc||a.inv||'')}</b></td><td class="mono">${esc2(docDate(a.dt||row.dt))}</td><td class="n">${fmtNum(+a.amt||0)}</td></tr>`).join('')
+    : `<tr><td>${esc2(verb)} ${esc2(who)}${row.note?' — '+esc2(row.note):''}</td><td class="mono">${esc2(row.dt?docDate(row.dt):'')}</td><td class="n">${fmtNum(amt)}</td></tr>`;
+  const kv=(l,v)=>v?`<div class="kv"><span>${esc2(l)}</span><b>${esc2(v)}</b></div>`:'';
+  const logo=st.logo?`<img src="${st.logo}" alt="" style="height:46px;max-width:150px;object-fit:contain">`:'';
+  return `<!DOCTYPE html><html dir="${LANG==='en'?'ltr':'rtl'}" lang="${LANG}"><head><meta charset="utf-8">
+<title>${esc2(title)} ${esc2(no)}</title>
+<style>
+@page{size:A4;margin:${mg}mm}
+*{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
+body{margin:0 auto;font-size:12px;line-height:1.65;color:#0f1a2b;width:${210-2*mg}mm;max-width:${210-2*mg}mm}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:2px solid #0d1727;padding-bottom:12px}
+.co b{font-size:17px;display:block}
+.co small{color:#5b6b83;display:block;font-size:11px}
+.doc-t{flex:0 0 auto;white-space:nowrap;text-align:${LANG==='en'?'right':'left'}}
+.doc-t h1{margin:0;font-size:20px;color:#1d4ed8}
+.doc-t .no{font-size:13px;font-weight:800;letter-spacing:.02em}
+.meta{display:flex;gap:14px;margin:14px 0;flex-wrap:wrap}
+.box{flex:1;min-width:190px;border:1px solid #dbe4f0;border-radius:8px;padding:9px 11px;background:#f8fafd}
+.box h4{margin:0 0 5px;font-size:11px;color:#64748b;letter-spacing:.06em}
+.box b{font-size:12.5px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:1px 0}
+table.lines{width:100%;border-collapse:collapse;margin-top:6px;table-layout:auto}
+table.lines th{background:#0d1727;color:#fff;font-size:11px;padding:7px 8px;text-align:${LANG==='en'?'left':'right'}}
+table.lines td{border-bottom:1px solid #e6ecf5;padding:7px 8px;font-size:11.5px;white-space:nowrap}
+table.lines td:first-child{white-space:normal}
+table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:tabular-nums}
+table.lines tfoot td{border-top:2px solid #0d1727;border-bottom:0;font-weight:800;font-size:13px;padding-top:8px}
+.words{margin-top:12px;background:#f1f5fb;border:1px dashed #c7d4e8;border-radius:8px;padding:9px 11px;font-size:11.5px;font-weight:700}
+.sign{display:flex;gap:30px;margin-top:46px}
+.sign div{flex:1;border-top:1px solid #94a3b8;padding-top:6px;text-align:center;font-size:11px;color:#475569}
+.foot{margin-top:24px;border-top:1px solid #dbe4f0;padding-top:8px;font-size:10.5px;color:#64748b;display:flex;justify-content:space-between;gap:10px}
+</style></head><body>
+<div class="head">
+  <div class="co">
+    <div style="display:flex;align-items:center;gap:10px">${logo}<b>${esc2(st.name||'TANTAWE ERP')}</b></div>
+    <small>${esc2(st.legal||'')}</small>
+    <small>${esc2(st.addr||'')}${st.phone?' · '+esc2(st.phone):''}${st.email?' · '+esc2(st.email):''}</small>
+    <small>${st.taxNo?(T('الرقم الضريبي','Tax no.')+': '+esc2(st.taxNo)):''}${st.crNo?' · '+T('سجل تجاري','CR')+': '+esc2(st.crNo):''}</small>
+  </div>
+  <div class="doc-t"><h1>${esc2(title)}</h1><div class="no">${esc2(no)}</div></div>
+</div>
+<div class="meta">
+  <div class="box"><h4>${esc2(partyLab)}</h4><b>${esc2(who||'—')}</b>
+    ${(()=>{const p=(out?db.vendors:db.customers).find(x=>x.name===who)||{};
+      return (p.phone?`<div class="kv"><span>${esc2(p.phone)}</span><span>${esc2(p.addr||'')}</span></div>`:'')})()}
+  </div>
+  <div class="box"><h4>${T('بيانات السند','Voucher')}</h4>
+    ${kv(T('التاريخ','Date'),row.dt?docDate(row.dt):'')}
+    ${kv(T('الطريقة','Method'),row.method||T('نقدي','Cash'))}
+    ${kv(out?T('الخزينة / البنك','Cash / bank'):T('الخزينة / البنك','Cash / bank'),row.chan||'')}
+    ${kv(T('المرجع','Reference'),row.note||'')}
+    ${kv(T('مركز التكلفة','Cost centre'),row.cc||'')}
+  </div>
+</div>
+<table class="lines">
+  <thead><tr><th>${T('البيان','Description')}</th><th style="width:90px">${T('التاريخ','Date')}</th><th style="width:110px">${T('المبلغ','Amount')}</th></tr></thead>
+  <tbody>${rows}</tbody>
+  <tfoot><tr><td>${T('الإجمالي','Total')}</td><td></td><td class="n">${fmtNum(amt)} ${esc2(cur)}</td></tr></tfoot>
+</table>
+<div class="words">${esc2(amountWords(amt))}</div>
+<div class="sign"><div>${T('المستلم','Received by')}</div><div>${T('المحاسب','Accountant')}</div><div>${T('المدير','Manager')}</div></div>
+<div class="foot"><span>${esc2(st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${esc2(no)}</span></div>
+</body></html>`;
+}
+function printSettle(coll,row,chainCall){
+  const html=settleHtml(coll,row); if(!html)return;
+  const w=window.open('','_blank');
+  if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad',{label:T('اطبع','Print'),fn:()=>printSettle(coll,row,chainCall)});return}
+  w.document.write(html);w.document.close();
+  setTimeout(()=>{try{w.focus();w.print()}catch(e){}; if(chainCall)chainCall()},450);
+}
+
 /* ---------------- settlements (receipts & payments) ---------------- */
 function openSettlement(kind,partner,docId){
   const side=kind==='in'?'sales':'purchase';

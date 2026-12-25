@@ -172,7 +172,9 @@ function trialBalanceView(B,tb){
       <tfoot><tr><td colspan="3">${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${fmtNum(totDr)}</td>
         <td class="num" style="text-align:end">${fmtNum(totCr)}</td><td class="num" style="text-align:end">${Math.abs(totDr-totCr)<0.01?badge(T('متوازن','Balanced'),'ok'):badge(T('غير متوازن','Not balanced'),'bad')}</td></tr></tfoot>
     </table></div></div>`;
-  window.__rep={cols:[T('الكود','Code'),T('الحساب','Account'),T('مدين','Debit'),T('دائن','Credit')],rows:rows.map(r=>[r.a.code,(typeof accLabel==='function'?accLabel(r.a):r.a.name),r.dr,r.cr])};
+  window.__rep={cols:[T('الكود','Code'),T('الحساب','Account'),T('مدين','Debit'),T('دائن','Credit')],rows:rows.map(r=>[r.a.code,(typeof accLabel==='function'?accLabel(r.a):r.a.name),r.dr,r.cr]),
+    /* الإجمالي بيسافر مع التقرير للطباعة: ميزان من غير إجمالي مش ميزان */
+    totals:[T('الإجمالي','Total'),'',money0(totDr),money0(totCr)]};
 }
 function tbSet(k,v){window.__tbRange[k]=v;render()}
 

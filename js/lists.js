@@ -1293,7 +1293,7 @@ function repChartSvg(R){
       <rect x="140" y="${y+5}" width="${w}" height="14" rx="4" fill="${col}" opacity=".85"></rect>
       <text x="${140+w+8}" y="${y+16}" fill="currentColor" font-size="11" opacity=".85" text-anchor="start">${esc2(asMoney?money2(Math.abs(x.val)):fmtNum(Math.abs(x.val),0))}</text></g>`;
   }).join('');
-  return `<div class="card tight" style="margin-bottom:10px;padding:12px"><svg viewBox="0 0 ${W} ${top.length*(H+GAP)}" width="100%" style="max-height:260px;color:var(--ink-2);direction:ltr">${bars}</svg></div>`;
+  return `<div class="card tight rep-chart" style="margin-bottom:10px;padding:12px"><svg viewBox="0 0 ${W} ${top.length*(H+GAP)}" width="100%" style="max-height:260px;color:var(--ink-2);direction:ltr">${bars}</svg></div>`;
 }
 
 function repListTable(B,tb){
@@ -1351,7 +1351,20 @@ function exportReport(tbId){
 }
 function printReport(tbId){
   const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
-  printHtml(L(tb.title),`<table><tr>${R.cols.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr>${R.rows.map(r=>`<tr>${r.map(x=>`<td>${esc2(x)}</td>`).join('')}</tr>`).join('')}</table>`);
+  /* المستند اللي بيطلع من زرار الطباعة كان بيطبع القيم الخام («265875» من غير
+     فواصل ولا عملة)، ومن غير فترة (قائمة دخل من غير «من/إلى» مستند مالوش
+     معنى)، ومن غير سطر الإجمالي في ميزان المراجعة — يعني مش ميزان.
+     التقرير بيقول فترته، والأرقام اللي بتيجي كأرقام بتتنسق، والإجمالي
+     بيتطبع لو الشاشة بتوفره (window.__rep.totals). */
+  const st=(()=>{try{return repRange(tbId)||{}}catch(e){return {}}})();
+  const per=(st.from||st.to)?(T('الفترة: ','Period: ')+(st.from||'…')+' — '+(st.to||'…')):'';
+  const cell=x=>(typeof x==='number')?money2(x):esc2(x);
+  printHtml(L(tb.title),
+    (per?`<div style="font-size:12px;color:#475569;margin:0 0 8px">${esc2(per)}</div>`:'')
+    +`<table><tr>${R.cols.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr>`
+    +R.rows.map(r=>`<tr>${r.map(x=>`<td>${cell(x)}</td>`).join('')}</tr>`).join('')
+    +(Array.isArray(R.totals)?`<tr>${R.totals.map(x=>`<td><b>${cell(x)}</b></td>`).join('')}</tr>`:'')
+    +`</table>`);
 }
 
 /* ---------- طبقة موحدة للشاشات اللي بترسم نفسها ----------
