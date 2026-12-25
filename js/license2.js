@@ -69,6 +69,8 @@ function licCanWrite(){
   const s=LIC_ST;
   if(!s)return true;
   if(s.mode==='licensed')return true;
+  /* قبل التسجيل مفيش تجربة شغالة: الشاشة بتبني دفتر جديد، ولازم تكتب */
+  if(s.mode==='new')return true;
   if(s.mode==='trial')return !s.expired;
   return false;
 }

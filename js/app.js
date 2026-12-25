@@ -3969,6 +3969,9 @@ async function obSubmit(){
     if(au){ if(person)au.name=person; if(email)au.email=email; await pwdSet(au,pass); delete au.password; au.mustChange=false }
   }catch(e){}
   db.license={profile:prof,start:Date.now(),trialDays:TRIAL_DAYS};
+  /* التجربة بتبدأ من لحظة التسجيل: النواة هي اللي بتحفظ البداية، والملف
+     المحلي بياخد نفس اللحظة */
+  try{ if(window.TANTAWE_LIC&&TANTAWE_LIC.startTrial) TANTAWE_LIC.startTrial() }catch(e){}
   S().name=company;S().legal=company;S().phone=phone;S().email=email;S().addr=prof.city;
   db.session='admin';
   /* صاحب النشاط الجديد هو أول مستخدم في دفته: بنربط هويته بكلمة مروره هنا،
@@ -4698,6 +4701,7 @@ async function accAfterSignIn(isNew){
   if(!db.license.profile||isNew){
     db.license.profile={company:meta.company||(db.license.profile||{}).company||'',person:meta.person||'',phone:meta.phone||'',email:s.user.email||'',activity:meta.activity||'',city:meta.city||'',users:meta.users||'',createdAt:new Date().toISOString()};
     db.license.start=db.license.start||Date.now();db.license.trialDays=TRIAL_DAYS;
+    try{ if(window.TANTAWE_LIC&&TANTAWE_LIC.startTrial) TANTAWE_LIC.startTrial() }catch(e){}
     if(meta.company){S().name=meta.company;S().legal=meta.company;S().phone=meta.phone||S().phone;S().email=s.user.email||S().email;S().addr=meta.city||S().addr}
   }
   db.license.account={email:s.user.email,id:s.user.id,since:(db.license.account&&db.license.account.since)||new Date().toISOString()};

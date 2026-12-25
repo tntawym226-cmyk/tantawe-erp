@@ -273,8 +273,24 @@
   LIC.state = function () {
     return LIC.deviceId().then(function (dev) {
       return readState().then(function (st) {
-        var rec = st.rec || { start: todayISO(), last: todayISO(), lic: '' };
         var today = todayISO();
+        /* التجربة مابتدأش لحد ما النشاط يتعمل: العداد مربوط بإنشاء النشاط،
+           مش بأول فتح للصفحة. الزائر اللي يفتح النهاردة ويسجّل بعد أسبوعين
+           بياخد ١٥ يوم من يوم التسجيل، مش ١٥ يوم ناقص أسبوعين. */
+        if (!st.rec || (!st.rec.start && !st.rec.lic)) {
+          return writeState(st.secret, { start: '', last: today, lic: '' }).then(function () {
+            var s = {
+              mode: 'new', device: dev, trialStart: null, trialLast: today, used: 0,
+              daysLeft: CFG.trialDays, expired: false, rolled: false,
+              tampered: !!st.tampered, started: false,
+              priceMonth: CFG.priceMonth, priceLife: CFG.priceLife,
+              product: CFG.product, productName: CFG.productName
+            };
+            LIC._last = s;
+            return s;
+          });
+        }
+        var rec = st.rec;
         /* clock moved back: keep the last day seen, so no days come back */
         var gap = dayIndex(rec.last || today, today);
         var rolled = gap < 0;
@@ -336,6 +352,16 @@
           return s;
         });
       });
+    });
+  };
+
+  /* بداية التجربة: لحظة إنشاء النشاط (تسجيل جديد أو أول دخول بحساب) */
+  LIC.startTrial = function () {
+    return readState().then(function (st) {
+      var rec = st.rec || { start: '', last: todayISO(), lic: '' };
+      if (!rec.start) rec.start = todayISO();
+      rec.last = todayISO();
+      return writeState(st.secret, rec).then(function () { return LIC.state(); });
     });
   };
 
