@@ -470,8 +470,10 @@ pnlView=function(B,tb){
   </div>`;
   window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],
     rows:[...rev.map(x=>[x.a.name,x.v]),[T('إجمالي الإيرادات','Total revenue'),tr],
-          ...cogs.map(x=>[x.a.name,x.v]),[T('إجمالي الربح','Gross profit'),gross],
-          ...opex.map(x=>[x.a.name,x.v]),[T('صافي الربح','Net profit'),net]]};
+          ...cogs.map(x=>[x.a.name,x.v]),[T('إجمالي تكلفة المبيعات','Total cost of sales'),tc],
+          [T('إجمالي الربح','Gross profit'),gross],
+          ...opex.map(x=>[x.a.name,x.v]),[T('إجمالي المصروفات','Total expenses'),to],
+          [T('صافي الربح','Net profit'),net]]};
 };
 
 /* the accounting spine keeps its own screens, now with print and export */
