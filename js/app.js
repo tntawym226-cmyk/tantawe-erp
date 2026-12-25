@@ -4241,9 +4241,38 @@ async function cloudRestoreNow(){
       ()=>{
         try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
         const prev=db;
+        /* الشغل اللي على الجهاز ومش على السحابة: القيود اللي اتكتبت هنا بعد آخر
+           رفع. «خد نسخة السحابة» كان بيستبدل الدفتر كله بيها، فالشغل ده يختفي
+           من قدام المستخدم. بنشيله قبل الاستبدال ونرجّعه بعدها برقم جديد
+           معلَّم — الخسارة مش مسموحة، والرقم القديم ممكن يكون اتاخد هناك. */
+        /* المقارنة بالمحتوى مش بالرقم: رقم القيد ممكن يكون اتاخد في الجهاز
+           التاني لنفس الرقم بقيد مختلف، فالمقارنة بالرقم وحدها كانت بتعتبر
+           شغلنا «موجود على السحابة» وتسيبه يضيع. */
+        /* البصمة على اللي بيفرّق القيد فعلًا: رقمه وتاريخه وبيانه وإجمالي مدينه
+           ودائنه. مقارنة السطور كاملة كانت بتعتبر نفس القيد مختلف لمجرد اختلاف
+           حقل صغير (وصف سطر أو ترتيب)، فيتحفظ نسخة مكررة من قيد موجود. */
+        const sig=j=>{try{
+          const L=j.lines||[];
+          const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
+          const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
+          return [String(j.id||''),String(j.dt||''),String(j.desc||''),dr,cr].join('|');
+        }catch(e){return String(j&&j.id||'')}};
+        const cloudSig=new Set((((row.data||{}).journals)||[]).map(sig));
+        const mine=(((prev||{}).journals)||[]).filter(j=>j&&!cloudSig.has(sig(j)));
         const base=seed();
         db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
         db.schema=Math.max(+db.schema||0,3);
+        let recovered=0;
+        if(mine.length){
+          db.journals=db.journals||[];
+          const used=new Set(db.journals.map(x=>String(x&&x.id)));
+          mine.forEach(j=>{
+            let max=0; used.forEach(u=>{const m=String(u).match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
+            const nid='JE-'+(max+1); used.add(nid);
+            db.journals.push({...j,id:nid,recovered:1});
+            recovered++;
+          });
+        }
         let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
         /* النسخة اللي لسه اتسحبت هي المرجع الجديد: من غير السطر ده أول حفظ
            بعد الاستعادة كان بيتبعت بالرقم القديم فيتعارض مع نفسه ويفتح
@@ -4256,6 +4285,7 @@ async function cloudRestoreNow(){
         save();boot(); try{ delete db.__bookReplace }catch(e){}
         try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
         toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
+        if(recovered)setTimeout(()=>{try{toast(T('شغلك اللي كان على الجهاز ('+recovered+' قيد) فضل محفوظ برقم جديد — راجعه.','Your work from this device ('+recovered+' entr'+(recovered===1?'y':'ies')+') was kept with a new number - review it.'),'warn')}catch(e){}},900);
       },T('استعادة','Restore'),'danger');
   }catch(e){toast(errHuman(e,T('تعذر الاستعادة — جرّب تاني','Restore failed - try again')),'bad')}
 }
@@ -4326,12 +4356,12 @@ function cloudConflictAsk(){
   const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
     <b>${T('فيه شغل اتكتب على جهاز تاني بعد ما الجهاز ده فتح.','Work was written on another device after this one opened.')}</b>
     <div style="margin-top:6px">${T('الاختيار هنا بيمسح شغل واحد من الاتنين — مفيش دمج بينهم. اختار الخسارة اللي تقدر عليها:','This choice deletes one side - the two are not merged. Pick the loss you can live with:')}</div>
-    <div style="margin-top:8px"><b>1.</b> ${T('تخلي شغلك — شغل الجهاز التاني يتمسح من السحابة نهائي، ومش هتلاقي له نسخة.','Keep yours - the other device work is deleted from the cloud for good, with no copy kept.')}</div>
-    <div style="margin-top:6px"><b>2.</b> ${T('تاخد نسخة السحابة — اللي كتبته على الجهاز ده بيتشال من الدفتر، ونسخة منه بتتحفظ في شاشة النسخ الاحتياطي.','Take the cloud copy - what you wrote on this device is removed from the book, and a copy of it is kept on the backups screen.')}</div>
+    <div style="margin-top:8px"><b>1.</b> ${T('تخلي شغلك — شغل الجهاز التاني بيتشال من السحابة، وبنحفظ نسخة منه على الجهاز قبل ما يتشال.','Keep yours - the other device work is removed from the cloud, and a copy of it is saved on this device first.')}</div>
+    <div style="margin-top:6px"><b>2.</b> ${T('تاخد نسخة السحابة — الدفتر بيجيله اللي على السحابة، واللي كتبته هنا بيفضل محفوظ برقم جديد معلَّم.','Take the cloud copy - the book takes the cloud version, and what you wrote here stays saved with a new number, marked.')}</div>
   </div>`;
   const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:600,
-    footer:`<button class="btn sec" onclick="cloudConflictKeepMine()">${T('خلي شغلي — شغل الجهاز التاني يتمسح','Keep mine - the other device work is deleted')}</button>
-            <button class="btn" onclick="cloudConflictTakeTheirs()">${T('خد نسخة السحابة — شغلي هنا يتشال','Take the cloud copy - mine here is removed')}</button>`});
+    footer:`<button class="btn sec" onclick="cloudConflictKeepMine()">${T('خلي شغلي — شغل الجهاز التاني يتشال','Keep mine - the other device work is removed')}</button>
+            <button class="btn" onclick="cloudConflictTakeTheirs()">${T('خد نسخة السحابة — وشغلي هنا يتحفظ برقم جديد','Take the cloud copy - my work here is kept with a new number')}</button>`});
   try{m.setAttribute('data-cloud','conflict')}catch(e){}
   try{accPaint('error')}catch(e){}
 }
@@ -4342,6 +4372,12 @@ function cloudConflictTakeTheirs(){
 async function cloudConflictKeepMine(){
   try{$1('#modal').classList.add('hidden')}catch(e){}
   try{
+    /* الخسارة على الجهاز التاني: بنحفظ نسخة من اللي على السحابة على الجهاز ده
+       الأول، عشان «مفيش نسخة» مايبقاش صحيح. */
+    try{
+      const row=await cloudPull();
+      if(row&&row.data){ localStorage.setItem('tantawe_cloud_backup_'+Date.now(),JSON.stringify({at:Date.now(),updated_at:row.updated_at||'',data:row.data})) }
+    }catch(e){}
     await cloudPush({force:true});
     toast(T('اترفعت نسختك، وهي دلوقتي اللي على حسابك','Your copy was uploaded and is now the one on your account'),'ok');
     if(typeof accPaint==='function')accPaint('synced');
