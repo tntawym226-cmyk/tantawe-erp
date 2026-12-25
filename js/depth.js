@@ -466,7 +466,7 @@ pnlView=function(B,tb){
         <tr><td>${T('ناقص المصروفات التشغيلية','Less operating expenses')}</td><td class="num" style="text-align:end">${money2(Math.abs(to))}</td></tr>
       </tbody><tfoot><tr><td>${net>=0?T('صافي الربح','Net profit'):T('صافي الخسارة','Net loss')}</td>
         <td class="num" style="text-align:end;color:${net>=0?'var(--ok)':'var(--bad)'}">${money2(net)}</td></tr></tfoot></table>
-      <div style="padding:0 14px 14px">${net>=0?badge(T('ربح','Profit'),'ok'):badge(T('خسارة','Loss'),'bad')}</div></div>
+      <div style="padding:0 14px 14px" class="print-hide">${net>=0?badge(T('ربح','Profit'),'ok'):badge(T('خسارة','Loss'),'bad')}</div></div>
   </div>`;
   window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],
     rows:[...rev.map(x=>[x.a.name,x.v]),[T('إجمالي الإيرادات','Total revenue'),tr],

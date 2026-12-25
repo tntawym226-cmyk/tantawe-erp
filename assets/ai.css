@@ -53,6 +53,16 @@
      فالمحتوى يبقى أوسع من الورقة ويتقص من الاتجاهين. بنلغي أي min-width
      في الطباعة ونخلي العرض عرض الورقة */
   *{min-width:0!important}
+  /* الشِل مقسوم جريد (سايدبار + محتوى): إخفاء السايدبار مش بيلمّ عموده،
+     فالمحتوى كان بيقعد في تلت الورقة. في الطباعة الشِل بلوك عادي بعرض الورقة */
+  #app,.shell,.work{display:block!important;width:100%!important;max-width:100%!important;float:none!important}
+  #main{display:block!important;width:100%!important;max-width:100%!important}
+  /* min-height:100vh في الطباعة = ارتفاع صفحة كامل، فبيعمل صفحة زيادة فاضية */
+  #app,.shell,.work,#main{min-height:0!important;height:auto!important}
+  /* البادج كان بيتقص جوّه حاوية ضيقة */
+  #main .badge{display:inline-block!important;white-space:nowrap!important;overflow:visible!important;padding:1px 6px!important}
+  /* بادج زخرفي كان بيتقص على الورق ومش بيضيف رقم */
+  .print-hide{display:none!important}
   html,body{width:190mm!important;max-width:190mm!important;margin:0 auto!important;display:block!important}
   #main{width:186mm!important;max-width:186mm!important;margin:0 auto!important;padding:0 2mm!important}
   html,body{background:#fff!important;width:auto!important;max-width:100%!important;overflow:visible!important}
