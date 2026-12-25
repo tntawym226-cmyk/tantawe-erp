@@ -1628,8 +1628,8 @@ function boot(){
        who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
        view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
        /* الدفتر جاهز من هنا: الشاشة ترسم الأرقام الحقيقية بدل الشرطة */
-       render();licPaint();cloudSyncOnBoot();cloudWatchStart();
-  render();licPaint();cloudSyncOnBoot();cloudWatchStart();}
+       render();licPaint();cloudSyncOnBoot();cloudWatchStart();try{if(typeof demoRefreshFlag==='function')demoRefreshFlag()}catch(e){}
+  render();licPaint();cloudSyncOnBoot();cloudWatchStart();try{if(typeof demoRefreshFlag==='function')demoRefreshFlag()}catch(e){}}
      return;
    }
    /* مفيش دفتر للحساب: ممنوع نعمل واحد من نفسنا — بنسأل */
@@ -1692,7 +1692,7 @@ function boot(){
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
  try{ window.__bookReady=true }catch(e){}
- render();licPaint();cloudSyncOnBoot();cloudWatchStart();
+ render();licPaint();cloudSyncOnBoot();cloudWatchStart();try{if(typeof demoRefreshFlag==='function')demoRefreshFlag()}catch(e){}
  try{pwdGate()}catch(e){}
  try{defPwdBanner()}catch(e){}
 }
@@ -4606,6 +4606,7 @@ let syncBootDone=false;
 async function cloudSyncOnBoot(){
   if(syncBootDone||!cloudReady()||!sessGet())return;
   syncBootDone=true;
+  try{ if(typeof demoRefreshFlag==='function')demoRefreshFlag(true) }catch(e){}
   try{
     const row=await cloudPull();
     if(!row||!row.data||!dbHasData(row.data))return;

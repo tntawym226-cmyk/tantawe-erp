@@ -328,6 +328,7 @@ function dashHome(){
     }catch(e){return null}
   })();
   main.innerHTML=`
+  ${(typeof demoStartButton==='function')?demoStartButton():''}
   ${firstStep?`<div class="card tight" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
     <b style="font-size:13.5px">${esc2(firstStep.t)}</b>
     <button class="btn" onclick="${firstStep.fn}">${esc2(firstStep.b)}</button>
