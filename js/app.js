@@ -303,7 +303,7 @@ function staleStrip(){
     const bar=document.createElement('div');
     bar.id='staleStrip';
     bar.setAttribute('style','display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:rgba(248,180,113,.14);border:1px solid rgba(248,180,113,.5);font-size:12.8px');
-    bar.innerHTML='<span style="flex:1;min-width:200px;line-height:1.7">'+T('البيانات اتغيرت في مكان تاني (تاب أو جهاز). الحفظ واقف لحد ما تحدّث — اللي كتبته هيفضل مكانه.','The data changed somewhere else (another tab or device). Saving is paused until you refresh - what you typed stays.')+'</span>'+
+    bar.innerHTML='<span style="flex:1;min-width:200px;line-height:1.7">'+T('الدفتر اتغير من جهاز أو تاب تاني. حدّث وشوف الفرق قبل ما تكتب — الحفظ واقف لحد ما تحدّث، واللي كتبته هيفضل مكانه.','The book changed on another device or tab. Refresh and see the difference before you write - saving is paused until you refresh, and what you typed stays.')+'</span>'+
       '<button class="btn sm primary" type="button" onclick="staleRefresh()">'+T('حدّث','Refresh')+'</button>';
     host.insertBefore(bar,host.firstChild);
   }catch(e){}
@@ -316,10 +316,10 @@ function staleRefuse(){
   }catch(e){}
   try{
     const body='<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">'
-      +'<b>'+T('البيانات اتغيرت في مكان تاني.','The data changed somewhere else.')+'</b>'
+      +'<b>'+T('الدفتر اتغير من جهاز أو تاب تاني.','The book changed on another device or tab.')+'</b>'
       +'<div style="margin-top:6px">'+T('الدفتر ده اتفتح في تاب أو جهاز تاني واتحفظ فيه شغل بعد ما الشاشة دي فتحت. الحفظ من هنا هياخد رقم مستند ويغطي على اللي اتكتب هناك، فالحفظ واقف.','This book was open in another tab or device and work was saved there after this screen opened. Saving from here would take a document number and overwrite what was written there, so saving is paused.')+'</div>'
       +'<div style="margin-top:8px">'+T('لو حدّثت، الدفتر بيجيله اللي اتكتب في المكان التاني، واللي كتبته في الشاشة دي بيرجع زي ما هو عشان تكمل وتتحفظ برقم جديد.','If you refresh, the book picks up what was written elsewhere, and what you typed on this screen comes back as it was so you can finish and save it with a new number.')+'</div></div>';
-    const m=openModal(body,{title:T('البيانات اتغيرت في مكان تاني','The data changed somewhere else'),width:600,
+    const m=openModal(body,{title:T('الدفتر اتغير من مكان تاني','The book changed elsewhere'),width:600,
       footer:'<button class="btn sec" onclick="staleDismiss()">'+T('سيبني أشوف','Let me look')+'</button>'
             +'<button class="btn primary" onclick="staleRefresh()">'+T('حدّث الدفتر وسيب اللي كتبته','Refresh and keep what I typed')+'</button>'});
     try{m.setAttribute('data-stale','1')}catch(e){}
@@ -507,6 +507,8 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
       const curSeq=bookSeq(cur), curTab=String(cur.revTab||'');
       if(curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false) }
     }
+    /* جهاز تاني كتب بعد آخر قراءة للسحابة: نفس المنع، بنفس الرسالة */
+    if(window.__cloudMoved&&!db.__staleOk){ staleRefuse(); return saveMark(false) }
     /* رقم مستند مكرر = مستندان برقم واحد. الحفظ بيقف قبل ما الاتنين يتكتبوا. */
     if(!db.__allowDup){
       let dup=[]; try{ dup=dupNumbers() }catch(e){}
@@ -1551,8 +1553,8 @@ function boot(){
        who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
        view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
        /* الدفتر جاهز من هنا: الشاشة ترسم الأرقام الحقيقية بدل الشرطة */
-       render();licPaint();cloudSyncOnBoot();
-  render();licPaint();cloudSyncOnBoot();}
+       render();licPaint();cloudSyncOnBoot();cloudWatchStart();
+  render();licPaint();cloudSyncOnBoot();cloudWatchStart();}
      return;
    }
    /* مفيش دفتر للحساب: ممنوع نعمل واحد من نفسنا — بنسأل */
@@ -1615,7 +1617,7 @@ function boot(){
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
  try{ window.__bookReady=true }catch(e){}
- render();licPaint();cloudSyncOnBoot();
+ render();licPaint();cloudSyncOnBoot();cloudWatchStart();
  try{pwdGate()}catch(e){}
  try{defPwdBanner()}catch(e){}
 }
@@ -4271,6 +4273,7 @@ async function cloudPush(opts){
   if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||stamp;try{delete db.license.pendingPush;localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   /* الرفع نجح: كل مستند في الدفتر بقى على السحابة */
   try{ if(typeof syncMarkPushed==='function')syncMarkPushed() }catch(e){}
+  try{ window.__cloudMoved=0 }catch(e){}
   return true;
 }
 /* ---------- تعارض المزامنة: قرار للمستخدم، مش رسالة عابرة ---------- */
@@ -4456,6 +4459,38 @@ async function accAfterSignIn(isNew){
     }
   }catch(e){log('تعذرت المزامنة: '+e.message)}
 }
+/* ============================================================
+   جهاز تاني بيكتب — إزاي التاب ده يعرف قبل ما يكتب
+   ------------------------------------------------------------
+   حركة التابين على نفس الجهاز بيحس بيها من localStorage، لكن جهاز تاني
+   مش بيوصل خبره خالص: التاب كان يفضل ساكت لحد ما يحفظ. قراءة صغيرة
+   (updated_at لوحده، مش الدفتر) كل ٢٥ ثانية والتاب ظاهر بتخليه يعرف قبل
+   الكتابة، والحفظ بيتوقف برسالة مفهومة.
+   ============================================================ */
+let cloudWatchTimer=null;
+async function cloudFreshCheck(){
+  try{
+    if(!cloudReady()||!sessGet())return;
+    if(typeof document!=='undefined'&&document.visibilityState==='hidden')return;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+    const s=await accEnsure(); if(!s||!s.user)return;
+    const rows=await sbFetch('/rest/v1/'+CLOUD.table+'?select=updated_at&user_id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
+    const remote=(rows&&rows[0]&&rows[0].updated_at)||'';
+    const rev=(db&&db.license&&db.license.rev)||'';
+    if(rev&&remote&&remote!==rev){
+      window.__cloudMoved=1;
+      if(typeof staleStrip==='function')staleStrip();
+    }
+  }catch(e){}
+}
+function cloudWatchStart(){
+  try{
+    if(cloudWatchTimer)return;
+    cloudWatchTimer=setInterval(function(){ cloudFreshCheck() },25000);
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible')cloudFreshCheck() });
+    setTimeout(function(){ cloudFreshCheck() },3000);
+  }catch(e){}
+}
 let syncBootDone=false;
 async function cloudSyncOnBoot(){
   if(syncBootDone||!cloudReady()||!sessGet())return;
@@ -4486,6 +4521,7 @@ async function cloudSyncOnBoot(){
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
     if(!db.license)db.license={};db.license.syncAt=remote;db.license.rev=row.updated_at||'';db.license.fromCloud=true;
+    try{ window.__cloudMoved=0 }catch(e){}
     db.__bookReplace=true;
     /* الدفتر بيتخزن في مفتاح المستأجر، مش في المفتاح القديم الواحد */
     try{localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db))}catch(e){}
