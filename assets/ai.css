@@ -63,6 +63,9 @@
   #main .badge{display:inline-block!important;white-space:nowrap!important;overflow:visible!important;padding:1px 6px!important}
   /* بادج زخرفي كان بيتقص على الورق ومش بيضيف رقم */
   .print-hide{display:none!important}
+  /* أيقونة عنوان الشاشة: حاويتها ٣٨px جوّه سطر ١٥px، فعلى الورق بتطلع مقصوصة
+     (نص عمود) ومابتضيفش معلومة. بتتشال من الطباعة */
+  #main .page-head h1 .em,#main .page-head h1 .em *{display:none!important}
   html,body{width:190mm!important;max-width:190mm!important;margin:0 auto!important;display:block!important}
   #main{width:186mm!important;max-width:186mm!important;margin:0 auto!important;padding:0 2mm!important}
   html,body{background:#fff!important;width:auto!important;max-width:100%!important;overflow:visible!important}
