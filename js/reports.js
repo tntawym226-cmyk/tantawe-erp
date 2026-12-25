@@ -345,9 +345,10 @@ function bsGroupsOf(arr){
   const head=x=>{
     let cur=x.a,g=0;
     while(cur&&g++<12){
-      if(cur.code&&isParent.has(String(cur.code)))return cur;
       const p=cur.parent?byCode[String(cur.parent)]:null;
-      if(!p)return cur;
+      if(!p)return cur;                      /* الجذر نفسه */
+      if(!p.parent)                          /* الأب جذر: الباب اللي تحت الجذر */
+        return (cur.code&&isParent.has(String(cur.code)))?cur:p;
       cur=p;
     }
     return x.a;
