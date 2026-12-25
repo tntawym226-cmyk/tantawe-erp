@@ -47,6 +47,7 @@
     try{installDocTabs()}catch(e){console.error('doc',e)}
     try{installReportTabs()}catch(e){console.error('rep',e)}
     try{installAdminTabs()}catch(e){console.error('admin',e)}
+    try{installMultiUser()}catch(e){console.error('users',e)}
     try{installCrmModule()}catch(e){console.error(e)}
     try{installHrTabs()}catch(e){console.error(e)}
   try{installStockTabs()}catch(e){console.error(e)}
