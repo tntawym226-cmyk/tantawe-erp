@@ -2,6 +2,7 @@
    التصدير كان موجود والاستيراد لأ، فأي عميل عنده أصنافه أو عملاءه في إكسل كان
    بيكتبهم بإيده واحد واحد. ده نفس مسار استيراد الأصول اللي اتعمل قبل كده:
    ملف أو لصق، معاينة قبل التطبيق، ورفض الصفوف الغلط بالاسم بدل ما تدخل ناقصة. */
+let __impRows=null;
 function csvRows(text){
   const s=String(text||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
   const rows=[]; let row=[], cell='', q=false;
@@ -63,7 +64,7 @@ function importCsvDialog(kind){
   openModal(`<div style="text-align:start">
     <p style="margin:0 0 10px;color:var(--ink-2);font-size:12.6px">${T('الأعمدة بالترتيب: ','Columns in order: ')}${esc2(K.headAr.join(' · '))}</p>
     <p style="margin:0 0 10px;color:var(--muted);font-size:12px">${T('من إكسل: احفظ الشيت باسم CSV (ملف ← حفظ باسم ← CSV) وارفعه هنا. أو انسخ الصفوف والصقها تحت.','From Excel: save the sheet as CSV (File - Save as - CSV) and upload it here. Or copy the rows and paste them below.')}</p>
-    <input type="file" id="imp_file" accept=".csv,text/csv" class="inp">
+    <input type="file" id="imp_file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="inp">
     <div style="margin:10px 0 6px;color:var(--ink-2);font-size:12px">${T('أو الصق الصفوف هنا:','Or paste the rows here:')}</div>
     <textarea id="imp_paste" class="inp" rows="6" style="width:100%;direction:ltr;text-align:left;font-family:monospace;font-size:12px" placeholder="${esc2(sample)}"></textarea>
     <div id="imp_res" style="margin-top:10px;font-size:12.4px"></div>
@@ -71,14 +72,38 @@ function importCsvDialog(kind){
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
             <button class="btn sec" onclick="importCsvPreview('${kind}')">${T('راجع الأول','Check first')}</button>
             <button class="btn" onclick="importCsvApply('${kind}')">${T('استورد','Import')}</button>`,
-    after:m=>{ const f=m.querySelector('#imp_file');
-      if(f)f.onchange=()=>{ const file=f.files&&f.files[0]; if(!file)return;
-        const rd=new FileReader(); rd.onload=()=>{ m.querySelector('#imp_paste').value=String(rd.result||'') }; rd.readAsText(file,'utf-8') };
+    after:m=>{ __impRows=null; const f=m.querySelector('#imp_file');
+      if(!f)return;
+      f.onchange=()=>{
+        const file=f.files&&f.files[0]; if(!file)return;
+        const box=m.querySelector('#imp_res');
+        const name=String(file.name||'').toLowerCase();
+        /* إكسل نفسه (.xlsx) بيتقرا هنا في المتصفح بمحرك محزّم مع التطبيق —
+           مفيش طلب إنترنت وقت الاستخدام، فبيشتغل أوفلاين زي باقي الشاشات. */
+        if(/\.xlsx?$/.test(name)&&typeof XLSX!=='undefined'){
+          const rd=new FileReader();
+          rd.onload=()=>{
+            try{
+              const wb=XLSX.read(new Uint8Array(rd.result),{type:'array'});
+              const ws=wb.Sheets[wb.SheetNames[0]];
+              const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+              __impRows=rows.map(r=>r.map(x=>String(x==null?'':x).trim())).filter(r=>r.some(x=>x!==''));
+              const ta=m.querySelector('#imp_paste'); if(ta)ta.value='';
+              if(box)box.innerHTML='<div class="ai-note">'+T('اتقرا ','Read ')+__impRows.length+' '+T('صف من الورقة الأولى: ','rows from the first sheet: ')+esc2(wb.SheetNames[0]||'')+'</div>';
+            }catch(e){ if(box)box.innerHTML='<div class="ai-warn">'+T('مقدرتش أقرا الملف — اتأكد إنه ملف إكسل سليم.','Could not read the file - check it is a valid Excel file.')+'</div>' }
+          };
+          rd.readAsArrayBuffer(file);
+          return;
+        }
+        const rd=new FileReader();
+        rd.onload=()=>{ __impRows=null; const ta=m.querySelector('#imp_paste'); if(ta)ta.value=String(rd.result||'') };
+        rd.readAsText(file,'utf-8');
+      };
     }});
 }
 function importCsvParse(kind){
   const ta=document.getElementById('imp_paste');
-  const rows=csvRows(ta?ta.value:'');
+  const rows=(__impRows&&__impRows.length)?__impRows:csvRows(ta?ta.value:'');
   const K=IMP_KINDS[kind];
   const good=[], bad=[];
   let start=0;
