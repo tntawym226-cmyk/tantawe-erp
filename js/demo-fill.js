@@ -4,9 +4,14 @@
    مستحيل يوصل للمثال. الزرار نفسه مش موجود في الشاشة إلا لما السيرفر يقول
    «ديمو»، والفعل بيعيد السؤال للسيرفر قبل ما يكتب حاجة. */
 let __demoFlag=null, __demoCheckedAt=0;
+let __demoTries=0;
 async function demoRefreshFlag(force){
   try{
-    if(!cloudReady()||!sessGet())return false;
+    /* الجلسة بتترجع بعد أول رسم: بنحاول تاني بدل ما نستسلم ونسيب الزرار مش ظاهر */
+    if(!cloudReady()||!sessGet()){
+      if(__demoTries<6){ __demoTries++; setTimeout(function(){ try{ demoRefreshFlag(true) }catch(e){} },2000) }
+      return false;
+    }
     if(!force && Date.now()-__demoCheckedAt<60000)return !!__demoFlag;
     const s=await accEnsure(); if(!s||!s.user)return false;
     const tid=await myTenant(s);
