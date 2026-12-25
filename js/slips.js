@@ -41,7 +41,7 @@ function slipHtml(id){
     const it=(db.items||[]).find(i=>i.name===l.item)||{};
     const code=it.code||it.sku||'';
     const pr=+l.price||0, tot=(+l.qty||0)*pr;
-    return `<tr><td class="c">${esc2(code)}</td><td>${esc2(l.item||'')}${narrow&&code?`<div style="font-size:9px;color:#64748b">${esc2(code)}</div>`:''}</td><td>${esc2(l.unit||it.unit||'')}</td><td class="n">${fmtNum(l.qty,0)}</td>`
+    return `<tr><td class="c">${esc2(code)}</td><td>${esc2(l.item||'')}${narrow&&code?`<div style="font-size:12px;color:#64748b">${esc2(code)}</div>`:''}</td><td>${esc2(l.unit||it.unit||'')}</td><td class="n">${fmtNum(l.qty,0)}</td>`
       +(withPrice?`<td class="n">${money2(pr)}</td><td class="n">${money2(tot)}</td>`:'')+`</tr>`;
   }).join('')||`<tr><td colspan="${withPrice?6:4}">${T('لا أصناف','No lines')}</td></tr>`;
   const unitNote=T('الكميات بالأصناف الموضحة أعلاه.','Quantities as listed above.');
@@ -52,32 +52,32 @@ function slipHtml(id){
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
 body{margin:0;color:#0f1a2b;font-size:${narrow?'10.5px':'12px'};line-height:${narrow?'1.5':'1.65'}}
 .head{display:flex;${narrow?'flex-direction:column;gap:6px;':'justify-content:space-between;align-items:flex-start;gap:18px;'}border-bottom:2px solid #0d1727;padding-bottom:12px}
-.co b{font-size:17px;display:block}.co small{color:#5b6b83;display:block;font-size:10.5px}
+.co b{font-size:17px;display:block}.co small{color:#5b6b83;display:block;font-size:12px}
 .doc-t{flex:0 0 auto;white-space:nowrap;text-align:${LANG==='en'?'right':'left'}}
 .doc-t h1{margin:0;font-size:22px;color:#0d1727;letter-spacing:.02em}
 .doc-t .no{font-size:13px;font-weight:800}
 .meta{display:flex;gap:12px;margin:14px 0;flex-wrap:wrap}
 .box{flex:1;min-width:${narrow?'0':'170px'};border:1px solid #dbe4f0;border-radius:8px;padding:9px 11px;background:#f8fafd}
-.box h4{margin:0 0 4px;font-size:10px;color:#64748b;letter-spacing:.06em}
+.box h4{margin:0 0 4px;font-size:12px;color:#64748b;letter-spacing:.06em}
 .box b{font-size:12.5px}
 table.lines{width:100%;border-collapse:collapse;margin-top:6px}
-table.lines th{background:#0d1727;color:#fff;font-size:10.5px;padding:7px 8px;text-align:${LANG==='en'?'left':'right'}}
-table.lines td{border-bottom:1px solid #e6ecf5;padding:7px 8px;font-size:11.5px}
+table.lines th{background:#0d1727;color:#fff;font-size:12px;padding:7px 8px;text-align:${LANG==='en'?'left':'right'}}
+table.lines td{border-bottom:1px solid #e6ecf5;padding:7px 8px;font-size:12px}
 table.lines td.n{font-variant-numeric:tabular-nums;width:${narrow?'22%':'14%'}}
 ${narrow?`.meta{flex-direction:column;gap:6px}.box{width:100%;min-width:0;flex:1 1 auto}
 table.lines{table-layout:fixed}table.lines th:nth-child(1),table.lines td:nth-child(1){display:none}
-table.lines th,table.lines td{padding:3px 4px !important;font-size:9.5px !important;word-break:break-word}
+table.lines th,table.lines td{padding:3px 4px !important;font-size:12px !important;word-break:break-word}
 table.lines th:nth-child(2),table.lines td:nth-child(2){width:36%}
 table.lines th:nth-child(3),table.lines td:nth-child(3){width:14%}
 table.lines th:nth-child(4),table.lines td:nth-child(4){width:12%}
 table.lines th:nth-child(5),table.lines td:nth-child(5){width:19%}
 table.lines th:nth-child(6),table.lines td:nth-child(6){width:19%}
-table.lines td.n{white-space:nowrap;font-size:9px !important}
-table.lines th{font-size:9px !important;padding:3px 3px !important}`:''}
+table.lines td.n{white-space:nowrap;font-size:12px !important}
+table.lines th{font-size:12px !important;padding:3px 3px !important}`:''}
 .sign{display:flex;gap:${narrow?'10px':'30px'};margin-top:${narrow?'22px':'42px'}}
-.sign div{flex:1;border-top:1px solid #94a3b8;padding-top:6px;text-align:center;font-size:10.5px;color:#475569}
-.foot{margin-top:16px;border-top:1px solid #dbe4f0;padding-top:8px;font-size:10px;color:#64748b;display:flex;justify-content:space-between;gap:10px}
-.note{margin-top:10px;font-size:11px;color:#3c4a60}
+.sign div{flex:1;border-top:1px solid #94a3b8;padding-top:6px;text-align:center;font-size:12px;color:#475569}
+.foot{margin-top:16px;border-top:1px solid #dbe4f0;padding-top:8px;font-size:12px;color:#64748b;display:flex;justify-content:space-between;gap:10px}
+.note{margin-top:10px;font-size:12px;color:#3c4a60}
 </style></head><body>
 <div class="head">
   <div class="co">${logo}<b>${esc2(st.name||'TANTAWE ERP')}</b>

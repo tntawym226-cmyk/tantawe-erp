@@ -280,7 +280,21 @@ function pnlView(B,tb){
       <div style="font-size:26px;font-weight:900;color:${tr-te>=0?'var(--ok)':'var(--bad)'}">${money2(tr-te)}</div></div>
     <div class="badge ${tr-te>=0?'ok':'bad'}">${tr-te>=0?T('ربح','Profit'):T('خسارة','Loss')}</div>
   </div>`;
-  window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...rev.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...exp.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),['صافي الربح',tr-te]]};
+  /* الورقة لازم توري الحساب: إيرادات / تكلفة مبيعات / ربح إجمالي / مصروفات
+     / صافي ربح — مش قايمة سطور القارئ يجمعها في دماغه */
+  const nm=x=>(typeof accLabel==='function'?accLabel(x.a):x.a.name);
+  const isCogs=x=>/تكلفة|فروق جرد/.test(String((x.a&&x.a.name)||''));
+  const cogs=exp.filter(isCogs),opex=exp.filter(x=>!isCogs(x));
+  const tc=cogs.reduce((s,x)=>s+x.v,0),to=opex.reduce((s,x)=>s+x.v,0);
+  window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[
+    ...rev.map(x=>[nm(x),x.v]),
+    [T('إجمالي الإيرادات','Total revenue'),tr],
+    ...cogs.map(x=>[nm(x),x.v]),
+    [T('إجمالي تكلفة المبيعات','Total cost of sales'),tc],
+    [T('إجمالي الربح','Gross profit'),tr-tc],
+    ...opex.map(x=>[nm(x),x.v]),
+    [T('إجمالي المصروفات','Total expenses'),to],
+    [T('صافي الربح','Net profit'),tr-tc-to]]};
 }
 function pnlSet(k,v){window.__pnl[k]=v;render()}
 /* بعد إقفال سنة فيه قيد افتتاحي بيحمل أرصدة السنة اللي فاتت: لو المركز المالي
@@ -369,7 +383,7 @@ function bsSectionData(title,arr,total,extraRows){
   const clean=arr.filter(x=>Math.abs(x.v)>0.005);
   const g=bsGroupsOf(clean);
   const groups=Object.keys(g).map(k=>({name:k,rows:g[k].map(x=>({
-    n:nm(x)+(x.a&&x.a.code&&isParent.has(String(x.a.code))?' '+T('(رصيد مباشر)','(direct balance)'):''),v:x.v}))}));
+    n:nm(x),v:x.v}))}));
   /* الصفوف الإضافية (أرباح الفترة) بتدخل آخر مجموعة قبل إجماليها، عشان
      الإجمالي ييجي بعد آخر سطر في المجموعة مش قبله */
   if(extraRows&&extraRows.length){
