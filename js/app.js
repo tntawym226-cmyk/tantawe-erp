@@ -262,7 +262,11 @@ function staleRefresh(){
   let scrollY=0, focusId='', caret=null;
   try{ scrollY=window.scrollY||window.pageYOffset||0 }catch(e){}
   try{ const ae=document.activeElement; if(ae&&ae.id){ focusId=ae.id; try{ caret=(typeof ae.selectionStart==='number')?ae.selectionStart:null }catch(e){} } }catch(e){}
-  const payload=JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je,sy:scrollY,focus:focusId,caret});
+  /* المستند اللي بيتكتب دلوقتي: القيد اليدوي كان له حالة محفوظة، المستند لأ —
+     فاللي كان في نص فاتورة كان بيرجع لمكانه والفورم فاضي. بنحفظ المستند نفسه
+     بنفس الطريقة. */
+  let doc=null; try{ if(typeof DOC!=='undefined'&&DOC&&DOC.lines)doc=JSON.parse(JSON.stringify(DOC)) }catch(e){}
+  const payload=JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je,doc:doc,sy:scrollY,focus:focusId,caret});
   /* مفيش reload قبل ما نتأكد إن الشغل اتخزن فعلًا */
   try{
     localStorage.setItem(staleResumeKey(),payload);
@@ -301,6 +305,19 @@ function staleRestore(){
           JE.id=jeNextNo();
           jePaint();
           ok=!!(typeof JE!=='undefined'&&JE&&String(JE.id)!==String(r.je.id));
+        }else if(r.doc&&Array.isArray(r.doc.lines)){
+          /* المستند رجع زي ما كان: نفس السطور ونفس الطرف ونفس الأرقام. لو كان
+             مسودة اتخزنت قبل كده بيفضل بنفس المعرّف، ولو كان جديد بياخد مسودة
+             جديدة عشان مايدوسش على مستند تاني. */
+          const back=Object.assign({},r.doc);
+          const exists=(db.docs||[]).some(x=>String(x&&x.id)===String(back.id));
+          if(!exists&&String(back.status||'')==='draft'){
+            try{ back.id=nextSeq('DRAFT-',(db.docs||[])) }catch(e){}
+            try{ back.no=T('مسودة ','Draft ')+((db.docs||[]).filter(x=>x&&x.type===back.type&&x.status==='draft').length+1) }catch(e){}
+          }
+          DOC=back;
+          try{ docPaint() }catch(e){}
+          ok=!!(typeof DOC!=='undefined'&&DOC);
         }else{
           ok=true;
         }
