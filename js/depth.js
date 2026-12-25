@@ -429,8 +429,8 @@ ageSet=function(s){window.__ageSide=s;render()};
 /* profit & loss with the sections a real statement has */
 pnlView=function(B,tb){
   const fy=lfFiscalYear(); const st=window.__pnl||(window.__pnl={from:fy.from,to:fy.to});
-  const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to).net})).filter(x=>Math.abs(x.v)>0.01);
-  const allExp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to).net})).filter(x=>Math.abs(x.v)>0.01);
+  const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to,{noClose:true}).net})).filter(x=>Math.abs(x.v)>0.01);
+  const allExp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to,{noClose:true}).net})).filter(x=>Math.abs(x.v)>0.01);
   const isCogs=x=>(typeof isCogsAcc==='function'?isCogsAcc(x.a):['تكلفة المشتريات','فروق جرد المخزون'].indexOf(x.a.name)>=0);
   const cogs=allExp.filter(isCogs);
   const opex=allExp.filter(x=>!isCogs(x));
