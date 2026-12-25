@@ -1357,7 +1357,10 @@ function printReport(tbId){
      التقرير بيقول فترته، والأرقام اللي بتيجي كأرقام بتتنسق، والإجمالي
      بيتطبع لو الشاشة بتوفره (window.__rep.totals). */
   const st=(()=>{try{return repRange(tbId)||{}}catch(e){return {}}})();
-  const per=(st.from||st.to)?(T('الفترة: ','Period: ')+(st.from||'…')+' — '+(st.to||'…')):'';
+  /* التاريخ بيتكتب زي ما بيتكتب على المستندات («1 يناير 2026») مش 2026-01-01:
+     الورقة دي بتتسلّم لحد بره النظام */
+  const dd=v=>(typeof docDate==='function'?docDate(v):String(v||''));
+  const per=(st.from||st.to)?(T('الفترة: ','Period: ')+(st.from?dd(st.from):'…')+' — '+(st.to?dd(st.to):'…')):'';
   const cell=x=>(typeof x==='number')?money2(x):esc2(x);
   printHtml(L(tb.title),
     (per?`<div style="font-size:12px;color:#475569;margin:0 0 8px">${esc2(per)}</div>`:'')
