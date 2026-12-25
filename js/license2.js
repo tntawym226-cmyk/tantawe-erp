@@ -54,6 +54,15 @@ async function licSync(){
   catch(e){ LIC_ST=null; LIC_ERR=String((e&&e.message)||e) }
   return LIC_ST
 }
+/* بداية التجربة من مسار التسجيل: النواة بتحفظ البداية، والحالة المتزامنة
+   اللي الشاشات بتقراها بتتحدّث في نفس اللحظة — وإلا الشاشة تفضل تقول
+   «لسه مفيش تجربة» بعد ما العميل سجّل */
+async function licStartTrial(){
+  const core=licCore();
+  if(!core||!core.startTrial)return null;
+  try{ LIC_ST=await core.startTrial(); LIC_ERR='' }catch(e){ LIC_ERR=String((e&&e.message)||e) }
+  return LIC_ST
+}
 /* الشاشات بتقرا licState() بشكل متزامن قبل ما النواة تحمّل */
 function licState(){
   if(LIC_ST)return LIC_ST;
