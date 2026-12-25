@@ -485,7 +485,15 @@ body.demo .work{min-height:calc(100vh - 52px)}
   .modal>div{max-height:94vh;border-radius:18px}
 }
 @media(prefers-reduced-motion:reduce){ main>*{animation:none} .card,.kpi,.tile,.app,.btn{transition:none} }
-@media print{ .side,.topbar,.crumb,#aiFab,#demoBar,.toolbar,.page-head .ph-a,.pager,.strip{display:none!important} main{padding:0} .card{border:0;box-shadow:none;padding:0} }
+@media print{ .side,.topbar,.crumb,#aiFab,#demoBar,.demo-wa,.toolbar,.page-head .ph-a,.pager,.strip,.fab{display:none!important}
+  main{padding:0} .card{border:0;box-shadow:none;padding:0}
+  /* الورق أبيض وأسود: صفوف الإجمالي كانت بتطبع رمادي فاتح على أبيض فمش بتتقرا */
+  html,body{background:#fff!important}
+  #main,#main *{color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+  #main .badge,#main .pill{border:1px solid #777!important;color:#000!important}
+  #main .tbl tr{break-inside:avoid}
+  #main .tbl th{background:#eee!important}
+}
 .gsearch .gs-ic .ic-svg{width:15px;height:15px}
 
 
