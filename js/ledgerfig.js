@@ -114,8 +114,26 @@ function lfByMonth(n){
 /* the period a statement starts on: the open fiscal year, because a profit
    figure with no period means "since the beginning of time" and reads wrong the
    moment a company has more than one year behind it */
+/* السنة الافتراضية للتقرير: السنة المفتوحة لو فيها حركة. بعد إقفال سنة، السنة
+   الجديدة بتبقى مفتوحة وفاضية، وكانت التقارير بتفتح عليها وتوري أصفار —
+   والعميل يحسب إن شغله راح. لو المفتوحة فاضية بنروح لآخر سنة فيها حركة. */
+function lfYearHasMove(f){
+  try{
+    const from=String(f.from||'').slice(0,10), to=String(f.to||'').slice(0,10);
+    if(!from||!to)return false;
+    return (db.journals||[]).some(j=>{
+      if(!j||j.status==='draft')return false;
+      if(/^(REV-)?(CLOSE|OPEN)-/.test(String(j.ref||'')))return false;
+      const d=String(j.dt||'').slice(0,10);
+      return d>=from&&d<=to;
+    });
+  }catch(e){return false}
+}
 function lfFiscalYear(){
-  const fy=(db.fiscalYears||[]).find(x=>x.st==='مفتوحة')||(db.fiscalYears||[])[(db.fiscalYears||[]).length-1];
+  const list=(db.fiscalYears||[]);
+  const open=list.find(x=>x.st==='مفتوحة');
+  const withMove=list.filter(lfYearHasMove).sort((a,b)=>String(b.to||'').localeCompare(String(a.to||'')));
+  const fy=(open&&(lfYearHasMove(open)||!withMove.length))?open:(withMove[0]||open||list[list.length-1]);
   if(fy&&(fy.from||fy.to))return {from:fy.from||'',to:fy.to||'',name:fy.name||''};
   /* مفيش سنة مسجلة؟ نستخدم «بداية السنة المالية» من الإعدادات العامة */
   let start='';

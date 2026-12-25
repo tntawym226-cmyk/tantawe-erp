@@ -716,7 +716,9 @@ const MODS=[
       عليه. التقرير كان بيعدّ الفواتير بس، فضريبة سندات القبض تغيب عنه ويطلع
       رقم أقل من الحقيقي — وده إقرار ضريبي غلط. */
    const vatAcc=(db.coa||[]).find(x=>/ضريبة القيمة المضافة/.test(x.name));
-   const led=vatAcc?accTotalsRange(vatAcc.name,from,to):{dr:0,cr:0};
+   /* حركة الفترة بس: قيد الإقفال بيفرّغ حساب الضريبة على الأرباح المرحلة،
+      فلو اتحسب معاه الإقرار بيطلع صفر بعد إقفال السنة */
+   const led=vatAcc?accTotalsRange(vatAcc.name,from,to,{noClose:true}):{dr:0,cr:0};
    const ledgerOut=Math.round((+led.cr||0)*100)/100;   /* دائن = مخرجات */
    const ledgerIn=Math.round((+led.dr||0)*100)/100;    /* مدين = مدخلات */
    const due=Math.round((ledgerOut-ledgerIn)*100)/100;

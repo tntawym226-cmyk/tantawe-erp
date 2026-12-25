@@ -26,7 +26,11 @@ function accTotalsRange(accName,from,to,opts){
     if(l.acc!==accName)return;
     /* قائمة الدخل بتتحسب قبل قيد الإقفال: قيد CLOSE- بيفرّغ الإيرادات
        والمصروفات على الأرباح المرحلة، فلو اتحسب معاهم السنة المقفولة تطلع صفر */
-    if(opts&&opts.noClose&&/^(REV-)?CLOSE-/.test(String(l.ref||'')))return;
+    /* تقارير المدى (قائمة الدخل، الضريبة) بتتحسب من حركة الفترة نفسها:
+       قيد الإقفال بيفرّغ الإيرادات والمصروفات، وقيد الافتتاحي بينقل الأرصدة
+       للسنة الجديدة — الاتنين مش حركة، ولو اتحسبوا التقرير بيطلع صفر بعد
+       الإقفال. ميزان المراجعة والمركز المالي بيفضلوا على الأرصدة زي ما هما. */
+    if(opts&&opts.noClose&&/^(REV-)?(CLOSE|OPEN)-/.test(String(l.ref||'')))return;
     if(from&&l.dt<from)return;
     if(to&&l.dt>to)return;
     dr+=l.dr;cr+=l.cr;
