@@ -2,7 +2,7 @@
    القاعدة اللي بتحمي الأرقام: مفيش ملف بيتخزن قبل ما نتأكد إنه من نفس البناء
    اللي الـworker ده اتبنى له. لو الـstamp مش متطابق، التركيب بيفشل ومفيش
    نسخة قديمة بتتخدم مع نسخة جديدة. */
-const STAMP = '20261226001506';
+const STAMP = '20261226001722';
 const CACHE = 'tantawe-' + STAMP;
 const CORE = ['./index.html', './manifest.json', './assets/icons/icon-192.png', './assets/icons/icon-512.png'];
 
