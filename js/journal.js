@@ -65,7 +65,7 @@ function jeView(B,tb){
           return `<tr>
             <td class="mono">${esc2(j.id||'')}</td>
             <td class="mono">${fmtDate(j.dt)}</td>
-            <td>${esc2(j.desc||'')}</td>
+            <td>${esc2(j.desc||'')}${j.recovered?` ${badge(T('رجع من الجهاز','Kept from device'),'warn')}`:''}</td>
             <td class="mono">${esc2(j.ref||'—')}</td>
             <td style="text-align:center"><span class="badge">${L.length}</span></td>
             <td class="num" style="text-align:end">${money2(t.dr)}</td>

@@ -4710,6 +4710,72 @@ function cloudWatchStart(){
   }catch(e){}
 }
 let syncBootDone=false;
+/* ---------- قيود رجعت من الجهاز: بتفضل معلّمة وظاهرة، مش جوه نسخة ---------- */
+/* لما السحابة بتيجي بنسخة أحدث، الدفتر بيتستبدل. القيود اللي كانت على الجهاز
+   ومش على السحابة كانت بتختفي من قدام صاحبها (نسخة في التخزين ومحدش عارف).
+   هنا بنشيلها من الدفتر القديم وبنرجّعها في الجديد برقم جديد معلَّم recovered،
+   وبتفضل على الشاشة بشريط لحد ما صاحبها يقرر: يسيبها ولا يتخلص منها. */
+function carryDeviceJournals(prev,pulled){
+  try{
+    const sig=j=>{try{
+      const L=j.lines||[];
+      const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
+      const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
+      return [String(j.id||''),String(j.dt||''),String(j.desc||''),dr,cr].join('|');
+    }catch(e){return String(j&&j.id||'')}};
+    const cloudSig=new Set((((pulled||{}).journals)||[]).map(sig));
+    const mine=(((prev||{}).journals)||[]).filter(j=>j&&!cloudSig.has(sig(j)));
+    if(!mine.length)return 0;
+    pulled.journals=pulled.journals||[];
+    const used=new Set(pulled.journals.map(x=>String(x&&x.id)));
+    let n=0;
+    mine.forEach(j=>{
+      let max=0; used.forEach(u=>{const m=String(u).match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
+      const nid='JE-'+(max+1); used.add(nid);
+      pulled.journals.push({...j,id:nid,recovered:1,recoveredAt:new Date().toISOString()});
+      n++;
+    });
+    return n;
+  }catch(e){return 0}
+}
+function recoveredPending(){ try{ return (db.journals||[]).filter(j=>j&&j.recovered&&!j.recoveredAck) }catch(e){ return [] } }
+function orphanBar(){
+  try{
+    const list=recoveredPending();
+    const old=document.getElementById('orphBar');
+    if(!list.length){ if(old&&old.parentNode)old.parentNode.removeChild(old); return }
+    let el=old;
+    if(!el){
+      el=document.createElement('div'); el.id='orphBar';
+      el.style.cssText='margin:8px;border:1px solid #c9a227;border-radius:12px;background:#2a2410;color:#f5e6a8;padding:10px 12px;font-size:13px;line-height:1.8';
+      const host=document.querySelector('#main')||document.querySelector('#app')||document.body;
+      if(host.firstChild)host.insertBefore(el,host.firstChild); else host.appendChild(el);
+    }
+    el.innerHTML='<div><b>'+list.length+' قيد على الجهاز ده مش على حسابك.</b> اتكتب هنا والسحابة اتغيرت من جهاز تاني، فاتحفظ برقم جديد معلَّم. راجعه: سِيبه ولا اتخلص منه.</div>'
+      +list.slice(0,6).map(j=>'<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">'
+        +'<span class="mono">'+esc(String(j.id||''))+'</span><span>'+esc(String(j.desc||'').slice(0,40))+'</span>'
+        +'<button class="btn sec" style="padding:2px 10px" onclick="orphKeep(\''+esc(String(j.id))+'\')">سِيبه</button>'
+        +'<button class="btn sec" style="padding:2px 10px" onclick="orphDrop(\''+esc(String(j.id))+'\')">اتخلص منه</button></div>').join('')
+      +(list.length>6?'<div style="margin-top:6px">و'+(list.length-6)+' كمان — افتح شاشة القيود.</div>':'');
+  }catch(e){console.error('orphanBar',e)}
+}
+function orphKeep(id){
+  const j=(db.journals||[]).find(x=>x&&String(x.id)===String(id)); if(!j)return;
+  j.recoveredAck=1;
+  try{save()}catch(e){}
+  try{render();licPaint()}catch(e){}
+  orphanBar();
+}
+function orphDrop(id){
+  const i=(db.journals||[]).findIndex(x=>x&&String(x.id)===String(id)); if(i<0)return;
+  confirmDialog(T('اتخلص من القيد','Discard the entry'),T('هيتشال من الدفتر خالص. لو مش متأكد، سِيبه.','It will be removed from the book completely. If unsure, keep it.'),()=>{
+    db.journals.splice(i,1);
+    try{save()}catch(e){}
+    try{render();licPaint()}catch(e){}
+    orphanBar();
+    try{toast(T('اتشال','Removed'),'ok')}catch(e){}
+  },T('اتخلص','Discard'),'danger');
+}
 async function cloudSyncOnBoot(){
   if(syncBootDone||!cloudReady()||!sessGet())return;
   syncBootDone=true;
@@ -4729,6 +4795,10 @@ async function cloudSyncOnBoot(){
       if(rw<lw){ log('السحابة أقدم من الجهاز ('+rw+' < '+lw+') — مفيش سحب، والرفع هو اللي هيحصل'); return }
     }catch(e){}
     try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
+    /* الشغل اللي على الجهاز ومش على السحابة بيرجع مع النسخة الجديدة معلَّم،
+       بدل ما يختفي من قدام صاحبه (كان بيفضل جوه نسخة ومحدش يعرف) */
+    let carried=0;
+    try{ carried=carryDeviceJournals(db,row.data) }catch(e){}
     const base=seed();
     const keepSession=(db&&db.session)||'';
     /* السحب على البوت بيستبدل اللي على الجهاز: لازم نسخة محلية الأول.
@@ -4750,7 +4820,9 @@ async function cloudSyncOnBoot(){
     log('تم تحديث بياناتك من السحابة');
     const ap=document.querySelector('#app');
     if(ap&&!ap.classList.contains('hidden')){render();licPaint()}
-    accPaint('synced');
+    accPaint(carried?'devicework':'synced');
+    if(carried){ try{toast(T('رجعت '+carried+' قيد من الجهاز برقم جديد — راجعها فوق','Your work from this device ('+carried+') came back with a new number - review it at the top'),'warn')}catch(e){} }
+    try{orphanBar()}catch(e){}
   }catch(e){}
 }
 /* الشارة عنصر واحد بيكتب فيه الرسامَين: حالة الحساب (licPaint) وحالة الرفع
@@ -4761,8 +4833,7 @@ let accSyncState='';
 function accPaintBadge(state){
   const el=document.querySelector('#licBadge');
   if(el&&cloudReady()){
-    if(state=='synced')el.textContent='☁️ متزامن';
-    /* فشل الرفع مش ضياع: البيانات على الجهاز. الشارة تقول كده بصراحة بدل
+    if(state=='synced')el.textContent='☁️ متزامن';    /* فشل الرفع مش ضياع: البيانات على الجهاز. الشارة تقول كده بصراحة بدل
        كلمة «مزامنة» اللي بتقريها كأن الشغل راح. */
     else if(state=='error'){el.textContent='⚠️ لسه على الجهاز'+((typeof syncUnsentDocs==='function')?upCountText(syncUnsentDocs().length):'');el.title='بياناتك محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة';}
     /* «متزامن» مش معناها إن آخر حفظ وصل: الدفع بيستنى ٢.٥ ثانية بعد آخر
@@ -4770,6 +4841,12 @@ function accPaintBadge(state){
        الجهاز بس، واللي بيقفل التاب في النافذة دي بيلاقي دفتر قديم على جهاز
        تاني ومفيش أي تحذير. */
     else if(state=='pending'){el.textContent='⏳ بيترفع'+((typeof syncUnsentDocs==='function')?upCountText(syncUnsentDocs().length):'');el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';}
+    /* شغل على الجهاز مش على الحساب: الشارة ماتقولش «متزامن» أبدًا في الحالة دي */
+    if(state=='devicework'||(state=='synced'&&recoveredPending().length)){
+      const n=recoveredPending().length||1;
+      el.textContent='⚠️ '+n+' قيد على الجهاز';
+      el.title=T('فيه قيود اتكتبت على الجهاز ده والسحابة اتغيرت من جهاز تاني — محفوظة ومعلّمة في الدفتر، مش متزامنة.','Some entries were written on this device while the cloud moved on another device - they are kept and marked in the book, not synced.');
+    }
   }
 }
 function accPaint(state){
@@ -5036,7 +5113,7 @@ function licPaint(){
     b.onclick=()=>go('sys','lic');
   }
   /* الرفع المعلّق أو الفاشل أهم من نص الترخيص: يفضل ظاهر بعد إعادة الرسم */
-  if(accSyncState==='pending'||accSyncState==='error'){try{accPaintBadge(accSyncState)}catch(e){}}
+  if(accSyncState==='pending'||accSyncState==='error'||accSyncState==='devicework'){try{accPaintBadge(accSyncState)}catch(e){}}
   /* فتح البرنامج على دفتر فيه رفع ماوصلش: الشارة تقول الحقيقة، ونحاول نرفع
      تاني مرة واحدة بدل ما تفضل على الجهاز في صمت */
   try{
@@ -5053,6 +5130,8 @@ function licPaint(){
     const msg=s.daysLeft>0?('<b>فاضل '+s.daysLeft+' يوم</b> في تجربة نشاطك. بياناتك محفوظة على جهازك، والاشتراك هيتحدد في التحديث الجاي.'):'<b>تجربة نشاطك خلصت.</b> بياناتك كلها موجودة وشغالة زي ما هي — الاشتراك هيتحدد في التحديث الجاي.';
     main.innerHTML='<div class="lic-note">⏳ '+msg+'<button class="btn sec" style="padding:7px 14px" onclick="go(\'sys\',\'lic\')">حالة الحساب</button></div>'+main.innerHTML;
   }
+  /* شريط القيود اللي رجعت من الجهاز: ظاهر في أي شاشة، ومش جوه نسخة */
+  try{orphanBar()}catch(e){}
 }
 function dirAttr(v){return /^\d+\s*-\s*\d+$/.test(String(v||''))?' dir="ltr"':''}
 function accSettingsView(B){
