@@ -21,6 +21,9 @@ async function demoRefreshFlag(force){
     const plan=String((rows[0]&&rows[0].plan)||'').trim().toLowerCase();
     const was=window.__demoTenant===true;
     __demoFlag=(plan==='demo'||plan==='ديمو');
+    /* العلامة بتتخزن مع الدفتر عشان أول رسم بعد أي فتح يعرفها من غير ما
+       يستنى الشبكة — والقيمة اللي بتحكم على الفعل لسه بتيجي من السيرفر. */
+    try{ if(db){ if(!db.license)db.license={}; if(db.license.tenantPlan!==plan){ db.license.tenantPlan=plan; try{ save() }catch(e){} } } }catch(e){}
     __demoCheckedAt=Date.now();   /* الكاش بس بعد رد سيرفر حقيقي */
     try{ window.__demoTenant=__demoFlag }catch(e){}
     /* الداشبورد اترسم قبل ما نعرف الإجابة: بنعيد الرسم مرة واحدة بس لو اتغيرت */
@@ -33,9 +36,12 @@ function demoBookEmpty(){
 }
 /* الزرار بيظهر في الداشبورد بس، ولما السيرفر يقول ديمو والدفتر فاضي */
 function demoStartButton(){
-  /* أول رسم بيحصل قبل ما رد السيرفر يوصل: بنسأل مرة تانية بعد لحظة، والرسم
-     بيتكرر لوحده لما الإجابة تتغير. */
-  if(window.__demoTenant===undefined){ try{ setTimeout(function(){ try{ demoRefreshFlag(true) }catch(e){} },800) }catch(e){} }
+  /* أول رسم: بنستخدم العلامة المخزنة مع الدفتر (اللي جت من السيرفر في فتحة
+     سابقة)، وبنسأل السيرفر في نفس الوقت لتصحيحها لو اتغيرت. */
+  if(window.__demoTenant===undefined){
+    try{ window.__demoTenant=!!(db&&db.license&&String(db.license.tenantPlan||'').toLowerCase()==='demo') }catch(e){}
+    try{ setTimeout(function(){ try{ demoRefreshFlag(true) }catch(e){} },600) }catch(e){}
+  }
   if(!window.__demoTenant)return '';
   if(!demoBookEmpty())return '';
   return `<div class="card" style="border-inline-start:4px solid var(--brand);margin-bottom:10px">
