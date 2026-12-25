@@ -1423,7 +1423,8 @@ function demoBar(){
   /* التواصل من غير أي سيرفر: لينكات واتساب جاهزة، ومفيش أي سعر مكتوب في الصفحة */
   const waSay='https://wa.me/201028438896?text=%D8%B4%D9%81%D8%AA+%D8%A7%D9%84%D8%AF%D9%8A%D9%85%D9%88+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A7%D9%84%D8%B3%D8%B9%D8%B1';
   const waMine='https://wa.me/201028438896?text=%D8%B9%D8%A7%D9%8A%D8%B2+%D9%86%D8%B3%D8%AE%D8%A9+%D8%AE%D8%A7%D8%B5%D8%A9+%D8%A8%D8%B4%D8%B1%D9%83%D8%AA%D9%8A+%D8%B9%D9%84%D9%89+TANTAWE+ERP';
-  d.innerHTML='<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '
+  d.innerHTML='<span class="demo-mob">مساحة ديمو خاصة بيك — شغلك بيتحفظ هنا.</span>'
+    +'<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '
     +'<span class="demo-long">'+tt('دي مساحة ديمو خاصة بيك على المتصفح ده — اللي بتكتبه فيها بيفضل لما ترجع، ومحدش تاني بيشوفه.','This demo workspace is private to this browser - what you write stays when you come back, and nobody else sees it.')+'</span>'
     +'<span class="demo-short">'+tt('بيانات وهمية — عايزها ببياناتك؟','Sample data. Want it with yours?')+'</span>'
     +'</span>'
@@ -1432,8 +1433,22 @@ function demoBar(){
     +tt('اسأل عن السعر','Ask about the price')+'</a>'
     +'<a class="demo-wa demo-wa--own" href="'+waMine+'" target="_blank" rel="noopener" data-wa="own">'
     +tt('عايز نسخة خاصة بشركتي','I want a copy for my company')+'</a>'
-    +'<button onclick="demoReset()">'+tt('ابدأ الديمو من جديد','Reset the demo')+'</button>'
+    +'<button class="demo-reset" title="'+tt('ابدأ الديمو من جديد','Reset the demo')+'" onclick="demoReset()">'+tt('ابدأ من جديد','Start over')+'</button>'
     +'<button onclick="demoExit()">'+tt('ابدأ بنشاطك الحقيقي','Start my real business')+'</button>';
+  if(!document.getElementById('demoBarCss')){
+    const st=document.createElement('style'); st.id='demoBarCss';
+    st.textContent='#demoBar .demo-mob{display:none}'
+      +'@media (max-width:520px){'
+      +'#demoBar{flex-wrap:wrap;gap:6px 8px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));font-size:11.6px;line-height:1.5;text-align:center;justify-content:center}'
+      +'#demoBar .demo-mob{display:block;flex:1 1 100%;order:-1;color:#dff6ee;font-weight:700}'
+      +'#demoBar>button.demo-reset{display:inline-block;padding:5px 11px;font-size:11.4px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;color:#fff}'
+      +'#demoBar .demo-wa{padding:5px 11px;font-size:11.4px}'
+      +'body.demo{padding-bottom:76px}'
+      +'body.demo main{padding-bottom:110px}'
+      +'body.demo #aiFab{bottom:calc(80px + env(safe-area-inset-bottom,0px))}'
+      +'}';
+    document.head.appendChild(st);
+  }
   document.body.appendChild(d);
   /* زرار واتساب ثابت على الموبايل والكمبيوتر */
   if(!document.querySelector('#demoWa')){
