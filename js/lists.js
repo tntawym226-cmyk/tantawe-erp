@@ -1349,7 +1349,18 @@ function exportReport(tbId){
   const tot=totalRowOf(R.cols,R.rows);
   exportCSV(`${L(tb.title)}-${today()}.csv`,R.cols,tot?[...R.rows,tot]:R.rows);
 }
+/* ترويسة/فوتر تقرير داخلي: مفيش سطر بيع على قوائم مالية، وفيه سطر إعداد
+   ومراجعة لأن الورقة دي بتتسلّم لمحاسب أو عميل */
+function reportFooter(period){
+  let name=''; try{ name=S().name||'' }catch(e){}
+  const line=T('تقرير داخلي','Internal report')+(name?' — '+name:'')+(period?' · '+period:'');
+  return `<div style="margin-top:26px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:11px;color:#475569;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <span>${esc(line)}</span>
+    <span>${T('أُعد بواسطة','Prepared by')}: ____________ &nbsp;&nbsp;&nbsp; ${T('روجّع بواسطة','Reviewed by')}: ____________</span></div>`;
+}
 function printReport(tbId){
+  /* المركز المالي ليه مستند بمجموعات وإجماليات، مش قائمة مسطّحة */
+  if(tbId==='bs'&&typeof bsPrint==='function'){ return bsPrint() }
   const tb=findTab(tbId), R=window.__rep||{cols:[],rows:[]};
   /* المستند اللي بيطلع من زرار الطباعة كان بيطبع القيم الخام («265875» من غير
      فواصل ولا عملة)، ومن غير فترة (قائمة دخل من غير «من/إلى» مستند مالوش
@@ -1367,7 +1378,7 @@ function printReport(tbId){
     +`<table><tr>${R.cols.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr>`
     +R.rows.map(r=>`<tr>${r.map(x=>`<td>${cell(x)}</td>`).join('')}</tr>`).join('')
     +(Array.isArray(R.totals)?`<tr>${R.totals.map(x=>`<td><b>${cell(x)}</b></td>`).join('')}</tr>`:'')
-    +`</table>`);
+    +`</table>`,null,{footer:reportFooter(per?per.replace(/^[^:]*:\s*/,''):'')});
 }
 
 /* ---------- طبقة موحدة للشاشات اللي بترسم نفسها ----------

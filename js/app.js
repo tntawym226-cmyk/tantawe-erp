@@ -2836,13 +2836,18 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
   db.__allowWipe=true;save();delete db.__allowWipe;boot()}}
 
 /* ---------- الطباعة والطباعة المتتالية للإذن ---------- */
-function plainDocHtml(title,body){
-  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(numOr(S().marginMm,12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}<footer>${esc(S().invFooter||'')}</footer></body></html>`;
+/* opts.footer: التقارير ليها فوتر بتاعها. الفوتر المظبوط في الإعدادات
+   («البضاعة المباعة لا ترد إلا خلال 14 يوم») سطر بيع — على ميزان مراجعة أو
+   إقرار ضريبة بيبقى غلط، فالتقرير بيمرّر فوتره بنفسه. */
+function plainDocHtml(title,body,opts){
+  const o=opts||{};
+  const foot=(o.footer!==undefined&&o.footer!==null)?o.footer:`<footer>${esc(S().invFooter||'')}</footer>`;
+  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(numOr(S().marginMm,12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}${(o.css||'')}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}${foot}</body></html>`;
 }
-function printHtml(title,body,chainCall){
+function printHtml(title,body,chainCall,opts){
   const w=window.open('','_blank');
   if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة');return}
-  w.document.write(plainDocHtml(title,body));
+  w.document.write(plainDocHtml(title,body,opts));
   w.document.close();w.focus();
   setTimeout(()=>{
     for(let i=0;i<numOr(S().copies,1);i++)w.print();

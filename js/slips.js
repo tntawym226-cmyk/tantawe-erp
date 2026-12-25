@@ -80,7 +80,10 @@ table.lines th{font-size:9px !important;padding:3px 3px !important}`:''}
 .note{margin-top:10px;font-size:11px;color:#3c4a60}
 </style></head><body>
 <div class="head">
-  <div class="co">${logo}<b>${esc2(st.name||'TANTAWE ERP')}</b><small>${esc2(st.phone||'')}${st.taxNo?' · '+T('رقم ضريبي','Tax no.')+': '+esc2(st.taxNo):''}</small></div>
+  <div class="co">${logo}<b>${esc2(st.name||'TANTAWE ERP')}</b>
+    <small>${esc2(st.legal||'')}</small>
+    <small>${esc2(st.addr||'')}${st.phone?' · '+esc2(st.phone):''}${st.email?' · '+esc2(st.email):''}</small>
+    <small>${st.taxNo?(T('الرقم الضريبي','Tax no.')+': '+esc2(st.taxNo)):''}${st.crNo?' · '+T('سجل تجاري','CR')+': '+esc2(st.crNo):''}</small></div>
   <div class="doc-t"><h1>${esc2(k[LANG==='en'?'en':'ar'])}</h1><div class="no">${esc2(slipNo(d))}</div></div>
 </div>
 <div class="meta">

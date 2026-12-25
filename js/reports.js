@@ -331,6 +331,68 @@ function bsView(B,tb){
   window.__rep={cols:[T('البند','Item'),T('المبلغ','Amount')],rows:[...assets.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...liab.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v]),...eq.map(x=>[(typeof accLabel==='function'?accLabel(x.a):x.a.name),x.v])]};
 }
 function bsSet(k,v){window.__bsR[k]=v;render()}
+/* المركز المالي كمسستند: زرار الطباعة كان بيطبع قائمة مسطّحة فيها الحسابات
+   الأب بصفر («الأصول المتداولة 0.00»، «الخزينة 0.00») ومن غير مجموعات ولا
+   إجماليات ولا سطر مطابقة — ورقة مش بتتسلّم لحد. هنا: مجموعات بالجذر
+   (متداولة/ثابتة، التزامات، ملكية)، إجمالي لكل مجموعة، وإجمالي لكل باب،
+   وسطر «الأصول = الالتزامات + الملكية» بادج مطابق. */
+function bsGroupsOf(arr){
+  const byCode={}; (db.coa||[]).forEach(a=>{if(a.code)byCode[String(a.code)]=a});
+  const out={};
+  arr.forEach(x=>{
+    const chain=[]; let cur=x.a, g=0;
+    while(g++<10){ const p=byCode[String(cur.parent||'')]; if(!p)break; chain.push(p); cur=p }
+    /* المجموعة = الجد اللي تحت الجذر مباشرة (الأصول المتداولة/الثابتة)،
+       مش الجذر نفسه — وإلا كل الأصول بقت مجموعة واحدة اسمها «الأصول» */
+    const top=chain.length>=2?chain[chain.length-2]:(chain[0]||null);
+    const k=(top&&top.name)||T('غير مصنّف','Unclassified');
+    (out[k]=out[k]||[]).push(x);
+  });
+  return out;
+}
+function bsSection(title,arr,total,extraRows){
+  const nm=x=>(typeof accLabel==='function'?accLabel(x.a):x.a.name);
+  const amt=v=>(v<0?'('+money2(-v)+')':money2(v));
+  /* الحسابات الأب بتطلع بصفر (الرصيد في أبنائها) فمش بتتطبع، والصفري مالوش
+     لازمة على ورقة بتتسلّم */
+  const parentCodes=new Set((db.coa||[]).map(a=>String(a.parent||'')).filter(Boolean));
+  const clean=arr.filter(x=>!(x.a&&x.a.code&&parentCodes.has(String(x.a.code)))&&Math.abs(x.v)>0.005);
+  const g=bsGroupsOf(clean);
+  let rows='';
+  Object.keys(g).forEach(k=>{
+    rows+=`<tr><td colspan="2" style="background:#e8eef9;font-weight:800">${esc2(k)}</td></tr>`;
+    g[k].forEach(x=>{rows+=`<tr><td style="padding-inline-start:18px">${esc2(nm(x))}</td><td style="text-align:left">${amt(x.v)}</td></tr>`});
+    rows+=`<tr><td style="font-weight:700">${T('إجمالي','Total')} ${esc2(k)}</td><td style="text-align:left;font-weight:700">${amt(g[k].reduce((a,x)=>a+x.v,0))}</td></tr>`;
+  });
+  (extraRows||[]).forEach(r=>{rows+=`<tr><td style="padding-inline-start:18px">${esc2(r.n)}</td><td style="text-align:left">${amt(r.v)}</td></tr>`});
+  return `<h3 style="margin:16px 0 6px;color:#0b1f44">${esc2(title)}</h3><table>${rows||`<tr><td colspan="2">—</td></tr>`}
+    <tr><td style="font-weight:900;border-top:2px solid #0f172a">${T('إجمالي','Total')} ${esc2(title)}</td>
+    <td style="text-align:left;font-weight:900;border-top:2px solid #0f172a">${amt(total)}</td></tr></table>`;
+}
+function bsPrint(){
+  const to=(window.__bsR||{}).to||'';
+  const D=bsData(to);
+  const eqTotal=D.te+D.pl;
+  const right=D.tl+eqTotal;
+  const diff=Math.round((D.ta-right)*100)/100;
+  const ok=Math.abs(diff)<1;
+  const asOf=to?(T('كما في','as at')+' '+(typeof docDate==='function'?docDate(to):to)):T('حتى تاريخه','to date');
+  const body=bsSection(T('الأصول','Assets'),D.assets,D.ta)
+    +bsSection(T('الالتزامات','Liabilities'),D.liab,D.tl)
+    +bsSection(T('حقوق الملكية','Equity'),D.eq,eqTotal,[{n:T('أرباح الفترة','Period result'),v:D.pl}])
+    +`<h3 style="margin:16px 0 6px;color:#0b1f44">${T('المطابقة','Reconciliation')}</h3>
+      <table>
+        <tr><td>${T('إجمالي الأصول','Total assets')}</td><td style="text-align:left">${D.ta<0?'('+money2(-D.ta)+')':money2(D.ta)}</td></tr>
+        <tr><td>${T('الالتزامات + حقوق الملكية','Liabilities + equity')}</td><td style="text-align:left">${right<0?'('+money2(-right)+')':money2(right)}</td></tr>
+        <tr><td style="font-weight:900">${T('الفرق','Difference')}</td><td style="text-align:left;font-weight:900">${ok?T('صفر — مطابق','zero - balanced'):money2(diff)+' — '+T('غير مطابق','not balanced')}</td></tr>
+      </table>`;
+  /* المركز المالي طويل (٣ أبواب + مطابقة): بيتظبط على ورقة واحدة بمسافات
+     وخط أصغر شوية بدل ما يتقطع صفحتين */
+  const css='body{padding:14px}h2{margin:0 0 6px;font-size:18px}h3{margin:10px 0 4px!important;font-size:13.5px}'
+    +'table{margin-bottom:2px}th,td{padding:3.5px 8px;font-size:12px}td[colspan]{padding:3px 8px}';
+  printHtml(T('قائمة المركز المالي','Balance sheet')+' — '+asOf, body, null, {footer:reportFooter(asOf),css:css});
+}
+
 
 /* ---------------- aging ---------------- */
 function agingView(B,tb){
