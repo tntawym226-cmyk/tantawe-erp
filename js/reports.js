@@ -302,7 +302,7 @@ function bsData(to){
   const assets=get('أصول'),liab=get('التزامات'),eq=get('حقوق ملكية');
   const ta=assets.reduce((s,x)=>s+x.v,0),tl=liab.reduce((s,x)=>s+x.v,0),te=eq.reduce((s,x)=>s+x.v,0);
   const pl=(()=>{const rev=accByType('إيرادات').filter(a=>a.parent).reduce((s,a)=>s-accTotalsRange(a.name,from,to).net,0);
-    const exp=accByType('مصروفات').filter(a=>a.parent).reduce((s,a)=>s+accTotalsRange(a.name,'',to).net,0);return rev-exp})();
+    const exp=accByType('مصروفات').filter(a=>a.parent).reduce((s,a)=>s+accTotalsRange(a.name,from,to).net,0);return rev-exp})();
   return {from,to,assets,liab,eq,pl,ta,tl,te};
 }
 function bsReport(){
@@ -337,54 +337,112 @@ function bsSet(k,v){window.__bsR[k]=v;render()}
    (متداولة/ثابتة، التزامات، ملكية)، إجمالي لكل مجموعة، وإجمالي لكل باب،
    وسطر «الأصول = الالتزامات + الملكية» بادج مطابق. */
 function bsGroupsOf(arr){
-  const byCode={}; (db.coa||[]).forEach(a=>{if(a.code)byCode[String(a.code)]=a});
+  const coa=db.coa||[];
+  const byCode={}; coa.forEach(a=>{if(a.code)byCode[String(a.code)]=a});
+  /* رأس المجموعة = أقرب حساب (الحساب نفسه أو جدّه) عنده أبناء في الدليل.
+     الحساب اللي معلّق تحت الجذر على طول بيقع في مجموعة اسمها اسم الجذر. */
+  const isParent=new Set(coa.map(a=>String(a.parent||'')).filter(Boolean));
+  const head=x=>{
+    let cur=x.a,g=0;
+    while(cur&&g++<12){
+      if(cur.code&&isParent.has(String(cur.code)))return cur;
+      const p=cur.parent?byCode[String(cur.parent)]:null;
+      if(!p)return cur;
+      cur=p;
+    }
+    return x.a;
+  };
   const out={};
-  arr.forEach(x=>{
-    const chain=[]; let cur=x.a, g=0;
-    while(g++<10){ const p=byCode[String(cur.parent||'')]; if(!p)break; chain.push(p); cur=p }
-    /* المجموعة = الجد اللي تحت الجذر مباشرة (الأصول المتداولة/الثابتة)،
-       مش الجذر نفسه — وإلا كل الأصول بقت مجموعة واحدة اسمها «الأصول» */
-    const top=chain.length>=2?chain[chain.length-2]:(chain[0]||null);
-    const k=(top&&top.name)||T('غير مصنّف','Unclassified');
-    (out[k]=out[k]||[]).push(x);
-  });
+  arr.forEach(x=>{const h=head(x);const k=(h&&h.name)||T('غير مصنّف','Unclassified');(out[k]=out[k]||[]).push(x)});
   return out;
 }
-function bsSection(title,arr,total,extraRows){
+/* بيانات القسم قبل الرسم: نفس السطور اللي هتتطبع هي اللي بتتحسب، عشان
+   الفحص والورقة ميختلفوش */
+function bsSectionData(title,arr,total,extraRows){
   const nm=x=>(typeof accLabel==='function'?accLabel(x.a):x.a.name);
-  const amt=v=>(v<0?'('+money2(-v)+')':money2(v));
-  /* الحسابات الأب بتطلع بصفر (الرصيد في أبنائها) فمش بتتطبع، والصفري مالوش
-     لازمة على ورقة بتتسلّم */
-  const parentCodes=new Set((db.coa||[]).map(a=>String(a.parent||'')).filter(Boolean));
-  const clean=arr.filter(x=>!(x.a&&x.a.code&&parentCodes.has(String(x.a.code)))&&Math.abs(x.v)>0.005);
+  const coa=db.coa||[];
+  const isParent=new Set(coa.map(a=>String(a.parent||'')).filter(Boolean));
+  /* الحساب الأب بيتشال بس لو رصيده المباشر صفر. «الأصول الثابتة» رصيدها
+     المباشر 237,000 وفي نفس الوقت عندها ابن (مجمع الإهلاك): كانت بتتشال
+     على أساس إنها أب، والورقة كانت بتجمع 466,499.17 وإجماليها 703,499.17 */
+  const clean=arr.filter(x=>Math.abs(x.v)>0.005);
   const g=bsGroupsOf(clean);
+  const groups=Object.keys(g).map(k=>({name:k,rows:g[k].map(x=>({
+    n:nm(x)+(x.a&&x.a.code&&isParent.has(String(x.a.code))?' '+T('(رصيد مباشر)','(direct balance)'):''),v:x.v}))}));
+  /* الصفوف الإضافية (أرباح الفترة) بتدخل آخر مجموعة قبل إجماليها، عشان
+     الإجمالي ييجي بعد آخر سطر في المجموعة مش قبله */
+  if(extraRows&&extraRows.length){
+    if(!groups.length)groups.push({name:title,rows:[]});
+    groups[groups.length-1].rows.push(...extraRows);
+  }
+  return {title,groups,total,lines:groups.reduce((a,g0)=>a.concat(g0.rows),[])};
+}
+function bsSection(sec){
+  const amt=v=>(v<0?'('+money2(-v)+')':money2(v));
+  const showName=k=>k!==sec.title;
   let rows='';
-  Object.keys(g).forEach(k=>{
-    rows+=`<tr><td colspan="2" style="background:#e8eef9;font-weight:800">${esc2(k)}</td></tr>`;
-    g[k].forEach(x=>{rows+=`<tr><td style="padding-inline-start:18px">${esc2(nm(x))}</td><td style="text-align:left">${amt(x.v)}</td></tr>`});
-    rows+=`<tr><td style="font-weight:700">${T('إجمالي','Total')} ${esc2(k)}</td><td style="text-align:left;font-weight:700">${amt(g[k].reduce((a,x)=>a+x.v,0))}</td></tr>`;
+  sec.groups.forEach(g0=>{
+    if(showName(g0.name))rows+=`<tr><td colspan="2" style="background:#e8eef9;font-weight:800">${esc2(g0.name)}</td></tr>`;
+    g0.rows.forEach(r=>{rows+=`<tr><td style="padding-inline-start:18px">${esc2(r.n)}</td><td style="text-align:left">${amt(r.v)}</td></tr>`});
+    /* مجموعة واحدة في الباب: إجماليها هو إجمالي الباب، فمش بيتطبع مرتين */
+    if(sec.groups.length>1&&showName(g0.name))
+      rows+=`<tr><td style="font-weight:700">${T('إجمالي','Total')} ${esc2(g0.name)}</td><td style="text-align:left;font-weight:700">${amt(g0.rows.reduce((a,r)=>a+r.v,0))}</td></tr>`;
   });
-  (extraRows||[]).forEach(r=>{rows+=`<tr><td style="padding-inline-start:18px">${esc2(r.n)}</td><td style="text-align:left">${amt(r.v)}</td></tr>`});
-  return `<h3 style="margin:16px 0 6px;color:#0b1f44">${esc2(title)}</h3><table>${rows||`<tr><td colspan="2">—</td></tr>`}
-    <tr><td style="font-weight:900;border-top:2px solid #0f172a">${T('إجمالي','Total')} ${esc2(title)}</td>
-    <td style="text-align:left;font-weight:900;border-top:2px solid #0f172a">${amt(total)}</td></tr></table>`;
+  return `<h3 style="margin:16px 0 6px;color:#0b1f44">${esc2(sec.title)}</h3><table>${rows||`<tr><td colspan="2">—</td></tr>`}
+    <tr><td style="font-weight:900;border-top:2px solid #0f172a">${T('إجمالي','Total')} ${esc2(sec.title)}</td>
+    <td style="text-align:left;font-weight:900;border-top:2px solid #0f172a">${amt(sec.total)}</td></tr></table>`;
+}
+/* فحص أي مستند مجموعات قبل ما يطبع: مجموع سطور كل قسم = إجمالي القسم،
+   ومجموع الأقسام = الإجمالي الكبير. مش متساوي = مفيش طباعة، وبيقول الفرق. */
+function docCheck(secs,grandTotal){
+  const r2=v=>Math.round(v*100)/100;
+  const rows=secs.map(s=>({label:s.title,sum:r2(s.lines.reduce((a,x)=>a+x.v,0)),total:r2(s.total)}))
+    .map(r=>({...r,diff:r2(r.sum-r.total),ok:Math.abs(r2(r.sum-r.total))<0.01}));
+  const sumTotals=r2(secs.reduce((a,s)=>a+r2(s.total),0));
+  const grandDiff=r2(sumTotals-r2(grandTotal));
+  return {ok:rows.every(r=>r.ok)&&Math.abs(grandDiff)<0.01,rows,sumTotals,grandTotal:r2(grandTotal),grandDiff};
+}
+function docFailHtml(chk){
+  const rows=chk.rows.map(r=>`<tr><td>${esc2(r.label)}</td><td style="text-align:left">${money2(r.sum)}</td><td style="text-align:left">${money2(r.total)}</td><td style="text-align:left;font-weight:900;color:#b91c1c">${money2(r.diff)}</td></tr>`).join('');
+  return `<h3 style="margin:14px 0 6px;color:#b91c1c">${T('فحص المستند لم ينجح — الورقة لم تُطبع','Document check failed - nothing printed')}</h3>
+    <table><tr><td style="font-weight:800">${T('القسم','Section')}</td><td style="font-weight:800">${T('مجموع السطور','Lines total')}</td><td style="font-weight:800">${T('إجمالي القسم','Section total')}</td><td style="font-weight:800">${T('الفرق','Difference')}</td></tr>
+    ${rows}
+    <tr><td style="font-weight:800">${T('مجموع الأقسام مقابل الإجمالي الكبير','Section totals vs grand total')}</td><td style="text-align:left">${money2(chk.sumTotals)}</td><td style="text-align:left">${money2(chk.grandTotal)}</td><td style="text-align:left;font-weight:900;color:#b91c1c">${money2(chk.grandDiff)}</td></tr></table>
+    <p style="font-size:12px;color:#475569">${T('الأرقام مش متطابقة، فالورقة دي مش بتتسلّم لحد. راجع القيود أو الدليل.','The figures do not tie, so this sheet is not issued. Check the entries or the chart.')}</p>`;
 }
 function bsPrint(){
-  const to=(window.__bsR||{}).to||'';
+  const toRaw=(window.__bsR||{}).to||'';
+  /* «كما في» آخر يوم في السنة المالية المفتوحة بدل «حتى تاريخه»: ورقة بتتسلّم
+     لازم تقول هي عن أي يوم */
+  const fys=db.fiscalYears||[];
+  const fy=toRaw?null:(fys.find(f=>f.st==='مفتوحة')||fys.slice(-1)[0]);
+  const to=toRaw||((fy&&fy.to)||'');
   const D=bsData(to);
   const eqTotal=D.te+D.pl;
   const right=D.tl+eqTotal;
-  const diff=Math.round((D.ta-right)*100)/100;
-  const ok=Math.abs(diff)<1;
   const asOf=to?(T('كما في','as at')+' '+(typeof docDate==='function'?docDate(to):to)):T('حتى تاريخه','to date');
-  const body=bsSection(T('الأصول','Assets'),D.assets,D.ta)
-    +bsSection(T('الالتزامات','Liabilities'),D.liab,D.tl)
-    +bsSection(T('حقوق الملكية','Equity'),D.eq,eqTotal,[{n:T('أرباح الفترة','Period result'),v:D.pl}])
+  const secs=[
+    bsSectionData(T('الأصول','Assets'),D.assets,D.ta),
+    bsSectionData(T('الالتزامات','Liabilities'),D.liab,D.tl),
+    bsSectionData(T('حقوق الملكية','Equity'),D.eq,eqTotal,[{n:T('أرباح الفترة','Period result'),v:D.pl}])
+  ];
+  const chk=docCheck(secs,D.ta);
+  chk.right=Math.round(right*100)/100;
+  chk.reconcile=Math.round((D.ta-right)*100)/100;
+  if(Math.abs(chk.reconcile)>=0.01)chk.ok=false;
+  window.__bsCheck=chk;
+  if(!chk.ok){
+    const css='body{padding:14px}h2{margin:0 0 6px;font-size:18px}th,td{padding:4px 8px;font-size:12px}';
+    printHtml(T('قائمة المركز المالي','Balance sheet')+' — '+asOf, docFailHtml(chk), null, {footer:reportFooter(asOf),css:css});
+    return;
+  }
+  const amt=v=>(v<0?'('+money2(-v)+')':money2(v));
+  const body=secs.map(bsSection).join('')
     +`<h3 style="margin:16px 0 6px;color:#0b1f44">${T('المطابقة','Reconciliation')}</h3>
       <table>
-        <tr><td>${T('إجمالي الأصول','Total assets')}</td><td style="text-align:left">${D.ta<0?'('+money2(-D.ta)+')':money2(D.ta)}</td></tr>
-        <tr><td>${T('الالتزامات + حقوق الملكية','Liabilities + equity')}</td><td style="text-align:left">${right<0?'('+money2(-right)+')':money2(right)}</td></tr>
-        <tr><td style="font-weight:900">${T('الفرق','Difference')}</td><td style="text-align:left;font-weight:900">${ok?T('صفر — مطابق','zero - balanced'):money2(diff)+' — '+T('غير مطابق','not balanced')}</td></tr>
+        <tr><td>${T('إجمالي الأصول','Total assets')}</td><td style="text-align:left">${amt(D.ta)}</td></tr>
+        <tr><td>${T('الالتزامات + حقوق الملكية','Liabilities + equity')}</td><td style="text-align:left">${amt(right)}</td></tr>
+        <tr><td style="font-weight:900">${T('الفرق','Difference')}</td><td style="text-align:left;font-weight:900">${T('صفر — مطابق','zero - balanced')}</td></tr>
       </table>`;
   /* المركز المالي طويل (٣ أبواب + مطابقة): بيتظبط على ورقة واحدة بمسافات
      وخط أصغر شوية بدل ما يتقطع صفحتين */
