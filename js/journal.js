@@ -221,6 +221,20 @@ function jeWrite(status){
      القيد مش موجود على الديسك — فمفيش ترحيل ومفيش رسالة نجاح. */
   let saved=false; try{ saved=save()===true }catch(e){}
   if(!saved)return null;
+  /* الحفظ رجّع نجاح مش معناه إن القيد على الديسك: لو الدفتر اتكتب في مفتاح
+     تاني (دفتر مش مربوط بالمستأجر) أو الكتابة ضاعت، المستخدم كان بيشوف
+     «مُرحّل» على قيد مش موجود بعد الريفريش. بنقرا اللي اتخزن فعلًا ونتأكد
+     من رقم القيد نفسه قبل أي رسالة نجاح. */
+  try{
+    const raw=localStorage.getItem(storeKey(db.tenantKey))||'';
+    if(raw.indexOf('"'+String(entry.id)+'"')<0){
+      const ix=(db.journals||[]).findIndex(x=>String(x.id)===String(entry.id));
+      if(ix>=0)db.journals.splice(ix,1);
+      try{ if(typeof jePaint==='function')jePaint() }catch(e){}
+      toast(T('القيد مااتحفظش على الجهاز — مش مرحّل. جرّب تحدّث الصفحة وبعدين رحّله تاني.','The entry was not saved on this device - it is not posted. Refresh, then post it again.'),'bad');
+      return null;
+    }
+  }catch(e){}
   try{if(typeof auditLog==='function')auditLog('journal.'+status,JE.id,t.dr)}catch(e){}
   return t;
 }

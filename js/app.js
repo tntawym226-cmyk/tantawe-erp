@@ -220,6 +220,28 @@ function dupNumbers(){
   scan('journals',/^JE-\d+$/); scan('docs',null);
   return bad;
 }
+/* رقم مكرر بيسدّ الحفظ كله: الباب اللي بيحمي من مستندين برقم واحد كان بيقفل
+   على المستخدم كل حفظ تالي — مرة واحدة وبعدها مفيش كتابة خالص. بنسيب له
+   مخرج بضغطة: الأقدم بيفضل برقمه، واللي بعده بياخد رقم جديد فوق أعلى رقم. */
+function fixDupNumbers(){
+  const bad=(typeof dupNumbers==='function')?dupNumbers():[];
+  if(!bad.length)return 0;
+  let n=0;
+  const used=new Set((db.journals||[]).map(x=>String(x&&x.id)));
+  const seen=new Set();
+  (db.journals||[]).forEach(j=>{
+    if(!j)return;
+    const id=String(j.id||'');
+    if(bad.indexOf(id)<0)return;
+    /* الأقدم (أول ظهور في المصفوفة) بيفضل برقمه، والباقي بياخد رقم جديد */
+    if(!seen.has(id)){ seen.add(id); return }
+    let max=0; used.forEach(u=>{const m=u.match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
+    const nid='JE-'+(max+1);
+    used.add(nid); j.id=nid; n++;
+  });
+  try{ if(n){ save(); toast(T('اتصلّح '+n+' رقم مكرر — الأقدم فضل برقمه والباقي خد أرقام جديدة.','Fixed '+n+' duplicate number(s) - the oldest kept its number and the rest got new ones.'),'ok'); } }catch(e){}
+  return n;
+}
 function staleResumeKey(){ return 'tantawe_resume_'+String((db&&db.tenantKey)||'local') }
 function staleSnapshot(){
   const snap={};
@@ -531,7 +553,9 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
     /* رقم مستند مكرر = مستندان برقم واحد. الحفظ بيقف قبل ما الاتنين يتكتبوا. */
     if(!db.__allowDup){
       let dup=[]; try{ dup=dupNumbers() }catch(e){}
-      if(dup.length){ saveRefuse('dup',T('فيه رقم مستند مكرر ('+dup[0]+') — الحفظ اتوقف عشان مستندين مايتكتبوش بنفس الرقم.','A document number is duplicated ('+dup[0]+') - the save stopped so two documents cannot share a number.')); return saveMark(false) }
+      if(dup.length){ saveRefuse('dup',T('فيه رقم مستند مكرر ('+dup[0]+') — الحفظ اتوقف عشان مستندين مايتكتبوش بنفس الرقم.','A document number is duplicated ('+dup[0]+') - the save stopped so two documents cannot share a number.'));
+        try{ toast(T('اضغط لصلّح الأرقام المكررة في خطوة واحدة.','Tap to fix the duplicate numbers in one step.'),'warn',{label:T('صلّح الأرقام','Fix numbers'),fn:()=>{ fixDupNumbers(); try{render()}catch(e){} }}); }catch(e){}
+        return saveMark(false) }
     }
     /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
        بيترفض من نقطة الحفظ نفسها — مش من الشاشات. الباب اللي محدش افتكره
