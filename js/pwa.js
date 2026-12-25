@@ -97,3 +97,5 @@
     if(reloaded)return; if(!window.__swAsked)return; reloaded=true; dropOldCaches(); location.reload();
   });
 })();
+
+/* proof 1798226171 */
