@@ -1354,7 +1354,7 @@ function exportReport(tbId){
 function reportFooter(period){
   let name=''; try{ name=S().name||'' }catch(e){}
   const line=T('تقرير داخلي','Internal report')+(name?' — '+name:'')+(period?' · '+period:'');
-  return `<div style="margin-top:26px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:11px;color:#475569;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+  return `<div style="margin-top:26px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:12px;color:#475569;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
     <span>${esc(line)}</span>
     <span>${T('أُعد بواسطة','Prepared by')}: ____________ &nbsp;&nbsp;&nbsp; ${T('روجّع بواسطة','Reviewed by')}: ____________</span></div>`;
 }
