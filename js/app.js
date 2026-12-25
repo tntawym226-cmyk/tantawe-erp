@@ -257,7 +257,12 @@ function staleRefresh(){
   /* محرر القيد مش بيحفظ حالته في خانات لها id: بنشيل القيد نفسه عشان
      يرجع زي ما هو بعد التحديث، برقم جديد */
   let je=null; try{ if(typeof JE!=='undefined'&&JE&&JE.lines)je=JSON.parse(JSON.stringify(JE)) }catch(e){}
-  const payload=JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je});
+  /* مكان المستخدم على الشاشة واللي كان بيكتب فيه: الريفريش بيرجّع الشغل بس
+     كان بيرجّع الصفحة لأولها، فاللي كان في نص فاتورة بيفقد مكانه. */
+  let scrollY=0, focusId='', caret=null;
+  try{ scrollY=window.scrollY||window.pageYOffset||0 }catch(e){}
+  try{ const ae=document.activeElement; if(ae&&ae.id){ focusId=ae.id; try{ caret=(typeof ae.selectionStart==='number')?ae.selectionStart:null }catch(e){} } }catch(e){}
+  const payload=JSON.stringify({at:Date.now(),m:(view&&view.m)||null,t:(view&&view.t)||null,snap:snap,je:je,sy:scrollY,focus:focusId,caret});
   /* مفيش reload قبل ما نتأكد إن الشغل اتخزن فعلًا */
   try{
     localStorage.setItem(staleResumeKey(),payload);
@@ -300,6 +305,16 @@ function staleRestore(){
           ok=true;
         }
         if(ok&&applied)try{ toast(T('الدفتر اتحدّث — اللي كتبته لسه مكانه','The book was refreshed - what you typed is still here'),'warn') }catch(e){}
+        /* رجّع مكان المستخدم: نفس موضع الصفحة، ونفس الخانة، ونفس المؤشر */
+        try{ if(typeof r.sy==='number'&&r.sy>0)setTimeout(()=>{try{window.scrollTo(0,r.sy)}catch(e){}},120) }catch(e){}
+        try{
+          if(r.focus){
+            setTimeout(()=>{ try{
+              const el=document.getElementById(r.focus);
+              if(el&&el.focus){ el.focus(); if(r.caret!=null&&typeof el.setSelectionRange==='function'){ el.setSelectionRange(r.caret,r.caret) } }
+            }catch(e){} },160);
+          }
+        }catch(e){}
       }
     }catch(e){}
     if(ok){ try{ localStorage.removeItem(staleResumeKey()) }catch(e){}; return }
