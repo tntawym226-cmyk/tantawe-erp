@@ -426,7 +426,9 @@ function bsPrint(){
     bsSectionData(T('الالتزامات','Liabilities'),D.liab,D.tl),
     bsSectionData(T('حقوق الملكية','Equity'),D.eq,eqTotal,[{n:T('أرباح الفترة','Period result'),v:D.pl}])
   ];
-  const chk=docCheck(secs,D.ta);
+  /* مجموع إجماليات الأبواب التلاتة لازم يساوي الأصول + (الالتزامات + الملكية)،
+     والاتنين متساويين بس لما الورقة تكون مطابقة */
+  const chk=docCheck(secs,D.ta+right);
   chk.right=Math.round(right*100)/100;
   chk.reconcile=Math.round((D.ta-right)*100)/100;
   if(Math.abs(chk.reconcile)>=0.01)chk.ok=false;
