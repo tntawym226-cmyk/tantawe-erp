@@ -441,7 +441,7 @@ function docPaint(){
         ${d.lines.map((l,i)=>`<tr>
           <td class="mono">${i+1}</td>
           <td><input class="inp" list="dl_items" value="${esc2(l.item)}" onchange="docPickItem(${i},this.value)" style="min-width:160px">
-            <datalist id="dl_items">${(db.items||[]).filter(x=>!x.archived).map(x=>`<option value="${esc2(x.name)}"></option>`).join('')}</datalist></td>
+            <datalist id="dl_items">${(db.items||[]).filter(x=>!x.archived).map(x=>`<option value="${esc2(x.name)}"></option>`+(String(x.code||'').trim()?`<option value="${esc2(x.code)}">${esc2(x.name)}</option>`:'')).join('')}</datalist></td>
           <td><input type="number" step="any" class="inp" value="${l.qty}" oninput="docLine(${i},'qty',this.value)"></td>
           <td><input type="number" step="any" class="inp" value="${l.price}" oninput="docLine(${i},'price',this.value)"></td>
           <td><input type="number" step="any" class="inp" value="${l.disc||0}" oninput="docLine(${i},'disc',this.value)"></td>
@@ -481,9 +481,23 @@ function docTotalsRefresh(){
   (DOC.lines||[]).forEach((l,i)=>{const el=$1('#lt_'+i); if(el){const t=docTotals({lines:[l]});el.textContent=money2(t.total)}});
 }
 function docLine(i,k,v){DOC.lines[i][k]=(k==='tax')?!!v:(+v||0);docTotalsRefresh()}
-function docPickItem(i,name){
-  const it=(db.items||[]).find(x=>x.name===name);
-  DOC.lines[i].item=name;
+/* السطر بيقبل الكود أو الاسم — الكود مطبوع على كارت الصنف، فمنطقي إن اللي
+   بيكتب يكتبه. البحث هنا بنفس ترتيب بحث الأصناف: اسم مطابق، كود مطابق،
+   بعدين اسم/كود بيبدأ باللي مكتوب (حرفين على الأقل). */
+function docFindItem(v){
+  const s=String(v||'').trim(); if(!s)return null;
+  const items=(db.items||[]).filter(x=>x&&!x.archived);
+  const lc=s.toLowerCase();
+  return items.find(x=>String(x.name||'')===s)
+      || items.find(x=>String(x.code||'').toLowerCase()===lc)
+      || items.find(x=>String(x.name||'').toLowerCase()===lc)
+      || items.find(x=>String(x.code||'').toLowerCase().startsWith(lc)&&lc.length>=2)
+      || null;
+}
+function docPickItem(i,v){
+  const typed=String(v||'').trim();
+  const it=docFindItem(typed);
+  DOC.lines[i].item=it?String(it.name):typed;   /* الكود بيتحوّل لاسم الصنف */
   if(it){DOC.lines[i].price=(DOCS[DOC.type].side==='purchase')?(it.cost||it.price||0):(it.price||0);DOC.lines[i].wh=it.wh||DOC.warehouse}
   docPaint();
 }
@@ -620,10 +634,19 @@ function __docConfirmSave(){
     const st=DOCS[DOC.type]&&DOCS[DOC.type].stock;
     if(st){
       const names=new Set((db.items||[]).map(i=>String(i.name||'')));
-      const missing=[...new Set(DOC.lines.filter(l=>l.item&&!names.has(String(l.item))).map(l=>String(l.item)))];
+      /* الكود المقبول في السطر بيتحوّل لاسم الصنف قبل الفحص، فالفحص بيفضل
+         على الأسماء زي ما هو */
+      const missing=[];
+      DOC.lines.forEach(l=>{
+        if(!l||!String(l.item||'').trim())return;
+        const it=docFindItem(l.item);
+        if(it&&names.has(String(it.name))){ l.item=String(it.name); return }
+        if(names.has(String(l.item)))return;
+        missing.push(String(l.item));
+      });
       if(missing.length){
-        toast(T('الصنف «','Item «')+missing.join('، ')+T('» مش موجود في قائمة الأصناف — اختاره من القايمة أو أضفه من المخزون الأول',
-          '» is not in the item list - pick it from the list, or add it on the stock screen first'),'bad');
+        toast(T('مفيش صنف بالكود أو الاسم «','No product with the code or name «')+[...new Set(missing)].join('، ')+T('» — اختار من القايمة، أو اكتب الكود اللي على كارت الصنف، أو أضفه من المخزون الأول',
+          '» - pick it from the list, type the code on the product card, or add it on the stock screen first'),'bad');
         return;
       }
     }
