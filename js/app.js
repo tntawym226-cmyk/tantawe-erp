@@ -296,6 +296,22 @@ try{
     }catch(err){}
   });
 }catch(e){}
+/* جهاز تاني كتب: الشريط لوحده سهل يتشاف غلط، فبنطلع نافذة مرة واحدة في الجلسة
+   بتقول الحاجة بالاسم — والحفظ المحلي شغال، اللي بيتوقف هو الكتابة على السحابة. */
+let cloudMovedTold=false;
+function cloudMovedNotice(){
+  try{ staleStrip() }catch(e){}
+  if(cloudMovedTold)return;
+  cloudMovedTold=true;
+  try{
+    const body='<div style="font-size:13.4px;line-height:1.95;color:var(--ink-2)">'
+      +'<b>'+T('الدفتر اتغير من جهاز أو تاب تاني.','The book changed on another device or tab.')+'</b>'
+      +'<div style="margin-top:6px">'+T('اللي بتكتبه بيتحفظ على الجهاز ده زي العادة — مفيش شغل بيضيع. بس الرفع للسحابة هيتوقف لحد ما تحدّث وتشوف الفرق، عشان ما نغطيش على اللي اتكتب في المكان التاني.','What you write is saved on this device as usual - nothing is lost. Uploading to the cloud pauses until you refresh and see the difference, so we do not overwrite what was written elsewhere.')+'</div></div>';
+    openModal(body,{title:T('الدفتر اتغير من مكان تاني','The book changed elsewhere'),width:560,
+      footer:'<button class="btn sec" onclick="staleDismiss()">'+T('سيبني أشوف','Let me look')+'</button>'
+            +'<button class="btn primary" onclick="staleRefresh()">'+T('حدّث الدفتر وسيب اللي كتبته','Refresh and keep what I typed')+'</button>'});
+  }catch(e){}
+}
 function staleStrip(){
   try{
     if(document.getElementById('staleStrip'))return;
@@ -507,8 +523,11 @@ const save=()=>{if(DEMO)return saveMark(true);   /* الديمو مابيحفظ�
       const curSeq=bookSeq(cur), curTab=String(cur.revTab||'');
       if(curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false) }
     }
-    /* جهاز تاني كتب بعد آخر قراءة للسحابة: نفس المنع، بنفس الرسالة */
-    if(window.__cloudMoved&&!db.__staleOk){ staleRefuse(); return saveMark(false) }
+    /* الحفظ المحلي مايتوقفش أبدًا بسبب السحابة: شغل المستخدم بيتخزن على
+       الجهاز مهما كان اللي على السحابة. اللي بيترفض هو الكتابة على السحابة
+       (شرط updated_at في cloudPush) وبعدها بتظهر نافذة القرار. وقف الحفظ
+       المحلي كان بيخلي المستخدم يشوف «مُرحّل» وبعد الريفريش مفيش حاجة. */
+    if(window.__cloudMoved&&!db.__staleOk){ try{ cloudMovedNotice() }catch(e){} }
     /* رقم مستند مكرر = مستندان برقم واحد. الحفظ بيقف قبل ما الاتنين يتكتبوا. */
     if(!db.__allowDup){
       let dup=[]; try{ dup=dupNumbers() }catch(e){}
