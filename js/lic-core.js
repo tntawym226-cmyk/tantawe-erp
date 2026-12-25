@@ -227,14 +227,34 @@
       return h.slice(0, 24);
     });
   }
+  /* السر بيتولّد مرة واحدة بس في عمر الجهاز. قبل كده كل نداء متوازي وقت
+     الإقلاع كان بيولّد سر لوحده ويكتبه، فالسجل بيتوقّع بسر والتحقق بيحصل
+     بسر تاني → «الترخيص اتعبث» على جهاز نضيف مفيهوش أي أثر. */
+  var secretP = null;
+  function ensureSecret() {
+    if (secretP) return secretP;
+    secretP = idbGet('secret').then(function (have) {
+      if (have) return { secret: have, fresh: false };
+      var fresh = randHex(16);
+      return idbSet('secret', fresh).then(function () {
+        return idbGet('secret').then(function (back) {
+          return { secret: back || fresh, fresh: true };
+        });
+      });
+    }).catch(function () { return { secret: randHex(16), fresh: true } });
+    return secretP;
+  }
   function readState() {
-    return Promise.all([idbGet('secret'), idbGet('rec')]).then(function (r) {
-      var secret = r[0], rec = r[1], local = lsGet();
-      if (!secret) { secret = randHex(16); idbSet('secret', secret); }
-      if (!rec && local) rec = local;
-      if (!rec) return { secret: secret, rec: null };
-      return stamp(rec, secret).then(function (h) {
-        return { secret: secret, rec: rec, tampered: !!rec.sig && rec.sig !== h };
+    return ensureSecret().then(function (sk) {
+      return Promise.all([idbGet('rec'), Promise.resolve(lsGet())]).then(function (r) {
+        var rec = r[0] || r[1];
+        if (!rec) return { secret: sk.secret, rec: null, tampered: false };
+        return stamp(rec, sk.secret).then(function (h) {
+          /* سر اتولّد في النداء ده = جهاز جديد أو سر ضاع: السجل مش تعبث،
+             بيتعاد توقيعه بالسكوت. التعبث الحقيقي = سر موجود والسجل بتوقيع تاني */
+          var bad = !!rec.sig && rec.sig !== h;
+          return { secret: sk.secret, rec: rec, tampered: bad && !sk.fresh };
+        });
       });
     });
   }
