@@ -1497,8 +1497,108 @@ function demoSeed(){
   d.license={profile:{company:'شركة النيل للتجارة والتوريدات',person:'سالم عبد الرحمن',phone:'01001234567',email:'info@nile-trade.com',activity:'تجارة تجزئة',city:'القاهرة',users:'3 - 5',createdAt:new Date().toISOString()},start:today-2*86400000,trialDays:15};
   return d;
 }
+/* ---------- بوابة الجلسة: الدفتر مش بيتعرض كأنه حساب حد من غير حساب ---------- */
+/* QA شافها فعلًا: الجلسة تتشال (كوكيز تتمسح، أو مهلة) والبرنامج يفتح على دفتر
+   محلي قديم من غير أي تحذير. البيانات سليمة في السحابة، بس اللي شايف شغله ناقص
+   بيحسب إنه راح — وده أسوأ من رسالة دخول. القاعدة:
+   ١) فيه جلسة (أو نقدر نجدّدها بصمت) → البرنامج يفتح عادي.
+   ٢) الجهاز مربوط بحساب والجلسة مش موجودة → شاشة «مش مسجّل دخول» بزر واحد،
+      ومن غير أي رقم من الدفتر على الشاشة.
+   ٣) دفتر مش مربوط بحساب (تجربة، أو نسخة جهاز اختارها صاحبها) → بيفتح زي ما هو. */
+const GATE={done:false,running:false,signedOut:false,busy:false,err:''};
+function gateLinkedBook(){
+  try{
+    if(db&&db.ownerUserId)return true;
+    const a=(db&&db.license&&db.license.account)||{};
+    if(a&&(a.id||a.email))return true;
+    if(db&&db.license&&db.license.rev)return true;
+  }catch(e){}
+  return false;
+}
+function gateBlocked(){
+  try{
+    if(DEMO)return false;
+    if(typeof cloudReady!=='function'||!cloudReady())return false;
+    if(typeof sessGet!=='function'||sessGet())return false;
+    /* صاحب الجهاز اختار «نسخة الجهاز» بنفسه: مفيش سؤال تاني، بس الشارة لازم تقول */
+    if(db&&db.license&&db.license.localOnly)return false;
+    return gateLinkedBook();
+  }catch(e){return false}
+}
+async function gateStart(){
+  if(GATE.done||GATE.running)return;
+  GATE.running=true;
+  try{
+    if(DEMO||typeof cloudReady!=='function'||!cloudReady()){GATE.done=true;GATE.running=false;return}
+    let s=(typeof sessGet==='function')?sessGet():null;
+    /* جلسة منتهية: بتتجدّد بصمت — الحالة الشائعة ما تشوفش الشاشة خالص */
+    if(s&&s.expires_at&&Date.now()>s.expires_at-60000){ try{await accEnsure()}catch(e){} s=sessGet() }
+    if(s){GATE.done=true;GATE.running=false;return}
+    if(!gateBlocked()){GATE.done=true;GATE.running=false;return}
+    let rt='';try{rt=localStorage.getItem(RT_KEY)||''}catch(e){}
+    if(rt){
+      try{
+        const j=await Promise.race([
+          sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:rt}}),
+          new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
+        const ns=sessFrom(j); if(ns&&ns.access_token)sessSet(ns);
+      }catch(e){}
+    }
+    if(!sessGet())GATE.signedOut=true;
+  }catch(e){GATE.signedOut=!sessGet()}
+  GATE.running=false;GATE.done=true;
+}
+function renderSignedOut(){
+  try{
+    ['#login','#onboard'].forEach(q=>{const e=document.querySelector(q);if(e)e.classList.add('hidden')});
+    const ap=document.querySelector('#app');if(ap)ap.classList.add('hidden');
+    const el=document.querySelector('#auth'); if(!el)return;
+    const mail=String(((((db||{}).license||{}).account||{}).email)||((((db||{}).license||{}).profile||{}).email)||'');
+    el.dir='rtl'; el.classList.remove('hidden');
+    el.innerHTML='<div class="ob-form" style="max-width:440px;margin:28px auto">'
+      +'<h2>مش مسجّل دخول</h2>'
+      +'<p class="sub">شغلك محفوظ على حسابك. سجّل الدخول عشان الدفتر يفتح بآخر نسخة — مش بنعرض نسخة قديمة من الجهاز على إنها حسابك.</p>'
+      +(GATE.err?'<div class="ob-err">'+esc(GATE.err)+'</div>':'')
+      +'<div class="ob-field"><label>البريد الإلكتروني</label><input id="au_email" inputmode="email" autocomplete="username" value="'+esc(mail)+'"></div>'
+      +'<div class="ob-field"><label>كلمة المرور</label><input id="au_pass" type="password" autocomplete="current-password"></div>'
+      +'<button class="btn" style="padding:12px;width:100%" onclick="gateSignIn()">سجّل الدخول</button>'
+      +'<div class="ob-alt"><a onclick="gateLocal()">متابعة بنسخة الجهاز (مش محدّثة)</a></div>'
+      +'<div class="ob-alt" style="margin-top:2px"><a onclick="demoEnter()">جرّب من غير تسجيل — نظام ببيانات جاهزة</a></div>'
+      +'</div>';
+  }catch(e){console.error('signedOut',e)}
+}
+async function gateSignIn(){
+  if(GATE.busy)return;
+  const em=((document.getElementById('au_email')||{}).value||'').trim();
+  const pw=((document.getElementById('au_pass')||{}).value||'');
+  if(!em||!pw){GATE.err='اكتب البريد وكلمة المرور.';renderSignedOut();return}
+  GATE.busy=true;GATE.err='';
+  const btn=document.querySelector('#auth .btn'); if(btn){btn.disabled=true;btn.textContent='بيدخل…'}
+  try{
+    await accSignIn(em,pw);
+    GATE.signedOut=false;GATE.busy=false;GATE.done=true;
+    const a=document.querySelector('#auth'); if(a)a.classList.add('hidden');
+    boot();
+    try{toast('أهلاً بيك — الدفتر فتح على آخر نسخة من حسابك','ok')}catch(e){}
+  }catch(e){
+    GATE.busy=false;
+    GATE.err=/invalid|credentials|grant/i.test(String((e&&e.message)||''))?'البريد أو كلمة المرور مش صح.':'مش قادر أسجّل دخول دلوقتي — جرّب تاني.';
+    renderSignedOut();
+  }
+}
+function gateLocal(){
+  if(!db.license)db.license={};
+  db.license.localOnly=true;
+  GATE.signedOut=false;GATE.done=true;
+  try{save()}catch(e){}
+  boot();
+  try{toast('فتحت نسخة الجهاز — دي مش محدّثة من حسابك، والشارة فوق بتقول كده','warn')}catch(e){}
+}
 function boot(){
  try{blankGuardSoon()}catch(e){}
+ /* البوابة قبل أي رسم: ممنوع يظهر رقم من الدفتر قبل ما نعرف إحنا مين */
+ try{ if(!GATE.done){ gateStart().then(()=>{try{boot()}catch(e){console.error('boot2',e)}}); return } }catch(e){}
+ try{ if(GATE.signedOut&&!DEMO){ renderSignedOut(); return } }catch(e){}
  try{enforceSingleSession()}catch(e){}
  /* ترحيل مرة واحدة: دفتر قديم مفتوح على صاحبه من غير سجل هوية مربوط بكلمة مروره.
    بندبّته مرة واحدة، وبعد كده السجل ثابت — تغيير db.session بعدها مش بيفتح كتابة. */
@@ -3874,7 +3974,11 @@ async function obSubmit(){
 /* ---------- الجلسة ---------- */
 const SESS_KEY='tantawe_session';
 function sessGet(){try{return JSON.parse(localStorage.getItem(SESS_KEY)||'null')}catch(e){return null}}
-function sessSet(s){try{s?localStorage.setItem(SESS_KEY,JSON.stringify(s)):localStorage.removeItem(SESS_KEY)}catch(e){}}
+/* refresh token محفوظ لوحده: لو الجلسة اتشالت من المتصفح (تنضيف كوكيز،
+   أو تاب قديم قفل الجلسة) الجهاز يقدر يرجعها بصمت من غير ما يسأل صاحبه،
+   بدل ما يفتح دفتر قديم من غير تحذير. */
+const RT_KEY='tantawe_rt';
+function sessSet(s){try{s?localStorage.setItem(SESS_KEY,JSON.stringify(s)):localStorage.removeItem(SESS_KEY);if(s&&s.refresh_token)localStorage.setItem(RT_KEY,s.refresh_token)}catch(e){}}
 function sessFrom(j){return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+((j.expires_in||3600)*1000),user:j.user||(j.session&&j.session.user)||null}}
 async function sbFetch(path,o){
   o=o||{};
@@ -4226,7 +4330,7 @@ async function accSignOut(){
      وبنقفل الدفتر — أول reload بيفتح شاشة دخول مش البرنامج. الكتابة دي
      بتعدي من مسار كتابة النظام (accSignOut في SYS_WRITERS) عشان تتخزن فعلًا:
      من غير كده الحارس بيرفض الحفظ والدفتر بيرجع مفتوح بعد الـreload. */
-  sessSet(null);db.session=null;db.lock=true;AUTH.open=true;AUTH.view='signin';AUTH.err='';save();boot();
+  sessSet(null);try{localStorage.removeItem(RT_KEY)}catch(e){}db.session=null;db.lock=true;AUTH.open=true;AUTH.view='signin';AUTH.err='';save();boot();
 }
 async function accRecover(email){
   /* من غير redirect_to الإيميل بيرجع على localhost — اللينك لازم يرجع للموقع */
@@ -4901,6 +5005,15 @@ function licPaint(){
   try{if(typeof BILL!=='undefined'&&!BILL._kicked){BILL._kicked=1;BILL.loadSub().then(()=>{try{BILL.banner()}catch(e){}})}}catch(e){}
   const g=licGateState(),s=licTrialState(),b=document.querySelector('#licBadge');
   if(DEMO&&b){b.className='lic-badge';b.textContent='🔎 '+T('نسخة تجريبية','Demo');b.title=T('دي بيانات وهمية للعرض بس','Sample data for the tour');b.onclick=()=>go('sys','lic');return}
+  /* نسخة جهاز من غير حساب: الشارة لازم تقول دايمًا إنها مش محدّثة،
+     وإلا اللي شايف رقم قديم بيحسب إنه الرقم الصح */
+  if(b&&db&&db.license&&db.license.localOnly&&!(typeof sessGet==='function'&&sessGet())){
+    b.className='lic-badge warn';
+    b.textContent='⚠️ '+T('نسخة الجهاز — مش متزامنة','Device copy - not synced');
+    b.title=T('الدفتر ده على الجهاز بس ومش محدّث من حسابك. سجّل دخول عشان تشوف آخر نسخة.','This book lives on this device only and is not up to date with your account. Sign in to see the latest copy.');
+    b.onclick=()=>{GATE.done=true;GATE.signedOut=true;renderSignedOut()};
+    return;
+  }
   if(b&&s.mode!='none'){
     /* الحالة الحقيقية: عميل دفع مايشوفش «التجربة خلصت» أبدًا */
     if(s.mode==='licensed'){
