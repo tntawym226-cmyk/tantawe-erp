@@ -565,8 +565,22 @@ function docStore(){
   const t=docTotals(DOC);
   DOC.untaxed=t.untaxed;DOC.taxTotal=t.tax;DOC.total=t.total;
   const ix=db.docs.findIndex(x=>x.id===DOC.id);
+  const before=ix>=0?JSON.parse(JSON.stringify(db.docs[ix])):null;
   if(ix>=0)db.docs[ix]=JSON.parse(JSON.stringify(DOC)); else db.docs.push(JSON.parse(JSON.stringify(DOC)));
-  legacySync();save();
+  legacySync();
+  /* نفس قاعدة القيد: المستند مينفعش يبان مرحّل وهو مش على الديسك. لو الحفظ
+     اترفض (رقم مكرر، ترخيص، فترة مقفولة) بنرجّع الدفتر زي ما كان وبنقول
+     للمستخدم صريح — مش رسالة نجاح على مستند مش موجود. */
+  let ok=false; try{ ok=(save()===true) }catch(e){ ok=false }
+  if(!ok){
+    try{
+      if(before){ const j=db.docs.findIndex(x=>x.id===DOC.id); if(j>=0)db.docs[j]=before }
+      else { const j=db.docs.findIndex(x=>x.id===DOC.id); if(j>=0)db.docs.splice(j,1) }
+    }catch(e){}
+    toast(T('المستند مااتحفظش على الجهاز — مش مرحّل. جرّب تحدّث الصفحة وبعدين جرّب تاني.','The document was not saved on this device - it is not posted. Refresh, then try again.'),'bad');
+    return false;
+  }
+  return true;
 }
 /* تعديل مسودة: نفس الفورم بنفس رقم المستند. المسودة كانت طريق مسدود —
    تتفرج عليها أو تطبعها أو تمسحها، ومش تقدر تكمّلها. */

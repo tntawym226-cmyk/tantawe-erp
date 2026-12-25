@@ -695,7 +695,8 @@ function saveRecordForm(tbId,index){
     Object.assign(rec,row);
     audit('edit',tb.coll,rec.id||('#'+(index+1)),changes);
     log(T('تعديل في ','Edit in ')+L(tb.title)+(rec.id?' '+rec.id:''));
-    save();closeModal();render();
+    if(save()!==true){ toast(T('التعديل مااتحفظش على الجهاز. جرّب تحدّث الصفحة وبعدين جرّب تاني.','The change was not saved on this device. Refresh, then try again.'),'bad'); return }
+    closeModal();render();
     toast(T('تم حفظ التعديلات','Changes saved'),'ok');
     return;
   }
@@ -804,7 +805,8 @@ function channelOpeningSave(name){
       {acc:off,dr:0,cr:amt,desc:T('رصيد افتتاحي','Opening balance')}],'OB-'+name);
     if(typeof chan==='function')chan(name,0);   /* الرصيد المحسوب هو المصدر */
     audit('create','channels',name,[{k:'opening',from:'',to:String(amt)}]);
-    save();closeModal();render();
+    if(save()!==true){ toast(T('السجل مااتحفظش على الجهاز. جرّب تحدّث الصفحة وبعدين جرّب تاني.','The record was not saved on this device. Refresh, then try again.'),'bad'); return }
+    closeModal();render();
     toast(T('اترحّل الرصيد الافتتاحي ','Opening balance posted ')+money2(amt),'ok');
   }catch(e){toast(errHuman(e),'bad')}
 }
