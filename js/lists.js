@@ -1424,6 +1424,10 @@ function genericTableTools(B,tb){
     <button class="btn sec" onclick="gtPrint(this)">🖨️ ${T('طباعة','Print')}</button>
     <span class="badge" id="${id}_c">${totalRows()}</span>
   </div>`;
+  /* هوية الشاشة على الشريط: زرار الطباعة بيلاقيها ويعرف يطبع القايمة كلها من
+     الدفتر، مش الصفحة اللي على الشاشة (الشاشة بتعرض ٥٠ صف والإجمالي بيقول
+     ٩٣٦ — ورقة بتطبع ٥٠ وتقول ٩٣٦ ورقة غلط) */
+  try{ bar.setAttribute('data-tb',String((tb&&tb.id)||'')) }catch(e){}
   /* رسم بياني بسيط من أعمدة الجدول نفسه — بس للشاشة اللي بتعلن إنه مفيد (tb.chart===true).
      الشاشات اللي جدولها هو القايمة نفسها (شيكات، أرصدة، مستخدمين…) مابترسمش. */
   const tbl=tables[0];
@@ -1786,6 +1790,13 @@ function gtPrint(btn){
   const B=btn.closest('#body')||btn.closest('main')||window.__gtHost;
   const ts=(B&&B.__gtTables)||[]; if(!ts.length)return;
   const title=(document.querySelector('.page-head h1')||{}).innerText||T('شاشة','Screen');
+  /* القايمة كاملة من الدفتر: الصفحة اللي على الشاشة جزء من القايمة، والورقة
+     لازم تطلع كلها بإجماليها */
+  try{
+    const host=btn.closest('[data-tb]');
+    const tbid=host&&host.getAttribute('data-tb');
+    if(tbid&&typeof printList==='function')return printList(tbid);
+  }catch(e){}
   const visRows=t=>[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1&&r.style.display!=='none');
   let main=null,best=-1;
   ts.forEach(t=>{const n=visRows(t).length; if(n>best){best=n;main=t}});
