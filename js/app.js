@@ -2031,6 +2031,9 @@ async function storeHydrate(){
     const b=JSON.parse(rec.json);
     if(b&&typeof b==='object'){
       db=b; db.tenantKey=tk;
+      /* صفوف فترات مكررة من قبل الإصلاح: بتتلم عند التحميل، والأحدث (at)
+         هو اللي بيفضل — وإلا المستخدم القديم يفضل شايف حالة غلط للأبد */
+      try{ if(typeof periodsDedupe==='function'){ const n=periodsDedupe(db); if(n){ log('تنضيف صفوف فترات مكررة: '+n) } } }catch(e){}
       try{ window.__idbBook=String(tk); if(typeof markMoved==='function')markMoved(tk) }catch(e){}
     }
   }catch(e){ try{console.error('hydrate',e)}catch(e2){} }
