@@ -1782,8 +1782,17 @@ const TABLOCK={id:Math.random().toString(36).slice(2),other:null,ch:null};
    ممكن يكتبوا في نفس الجزء من الثانية. فبنعتبر الحالة «للقراءة» لحد ما القفل
    يستقر (بعد جولة رسائل)، مش بنسمح بالكتابة على أمل إن التاني خلاص ساب. */
 function tabLockReadOnly(){
-  try{ if(TABLOCK.settling&&Date.now()<TABLOCK.settling)return true }catch(e){}
-  return !!TABLOCK.other;
+  /* نافذة التحويل **مش** رفض: الرفض وقت الإقلاع كان بيمنع أول حفظ في الصفحة
+     (وبيرجّع الذاكرة لنسخة أقدم) — يعني فقد شغل عند كل تحديث صفحة. اللي
+     بيحصل في النافذة إننا بنستنى نتأكد مين التاني قبل ما نعتبره مالك. */
+  try{
+    if(TABLOCK.other){
+      const n=+TABLOCK.heard||0;
+      if(TABLOCK.settling&&Date.now()<TABLOCK.settling&&n<2)return false;
+      return true;
+    }
+  }catch(e){}
+  return false;
 }
 function tabLockBanner(){
   try{
@@ -1819,15 +1828,15 @@ function tabLockStart(){
        فتح تاب بالغلط. */
     TABLOCK.since=TABLOCK.since||Date.now();
     TABLOCK.settling=Date.now()+1200;   /* تاب جديد: مش بنكتب قبل ما نعرف مين موجود */
-    const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.lastSeen=Date.now(); tabLockBanner(); try{render()}catch(e){} };
+    const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.heard=1; TABLOCK.lastSeen=Date.now(); tabLockBanner(); try{render()}catch(e){} };
     TABLOCK.ch.onmessage=ev=>{
       const d=ev.data||{};
       if(!d.id||d.id===TABLOCK.id)return;
       if(d.type==='bye'){ if(d.id===TABLOCK.other){ TABLOCK.other=null; tabLockBanner(); try{render()}catch(e){} } return }
-      if(d.type==='takeover'){ yieldTo(d.id); return }
+      if(d.type==='takeover'){ yieldTo(d.id); TABLOCK.heard=2; return }
       if(d.type==='hello'){ if(!TABLOCK.other){ try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id,since:TABLOCK.since})}catch(e){} } return }
       if(d.type==='here'){
-        if(TABLOCK.other){ if(d.id===TABLOCK.other)TABLOCK.lastSeen=Date.now(); return }
+        if(TABLOCK.other){ if(d.id===TABLOCK.other){ TABLOCK.lastSeen=Date.now(); TABLOCK.heard=(+TABLOCK.heard||0)+1 } return }
         /* أنا ماسك القفل: أتنازل بس لو اللي بيبعت أقدم مني (أو نفس اللحظة
            ومعرّفه أصغر). غير كده أفضّل بيكتب — أنا اللي كنت شغال. */
         const mine=TABLOCK.since||0, theirs=+d.since||0;
