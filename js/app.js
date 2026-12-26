@@ -410,10 +410,11 @@ function cloudMovedNotice(){
   try{
     const body='<div style="font-size:13.4px;line-height:1.95;color:var(--ink-2)">'
       +'<b>'+T('الدفتر اتغير من جهاز أو تاب تاني.','The book changed on another device or tab.')+'</b>'
-      +'<div style="margin-top:6px">'+T('اللي بتكتبه بيتحفظ على الجهاز ده زي العادة — مفيش شغل بيضيع. بس الرفع للسحابة هيتوقف لحد ما تحدّث وتشوف الفرق، عشان ما نغطيش على اللي اتكتب في المكان التاني.','What you write is saved on this device as usual - nothing is lost. Uploading to the cloud pauses until you refresh and see the difference, so we do not overwrite what was written elsewhere.')+'</div></div>';
-    openModal(body,{title:T('الدفتر اتغير من مكان تاني','The book changed elsewhere'),width:560,
+      +'<div style="margin-top:6px">'+T('اللي بتكتبه بيتحفظ على الجهاز ده زي العادة. اضغط «ادمج دلوقتي» وهنجيب اللي اتكتب هناك ونضمه للي هنا — القيود بتتضاف، ومفيش قيد بيتمسح من ناحية التانية.','What you write is saved on this device as usual. Press “merge now” and we bring in what was written there and add it to what is here - entries are added, and nothing is removed on either side.')+'</div></div>';
+    const m=openModal(body,{title:T('الدفتر اتغير من مكان تاني','The book changed elsewhere'),width:560,
       footer:'<button class="btn sec" onclick="staleDismiss()">'+T('سيبني أشوف','Let me look')+'</button>'
-            +'<button class="btn primary" onclick="staleRefresh()">'+T('حدّث الدفتر وسيب اللي كتبته','Refresh and keep what I typed')+'</button>'});
+            +'<button class="btn primary" onclick="cloudMergeUI()">'+T('ادمج دلوقتي','Merge now')+'</button>'});
+    try{ m.setAttribute('data-cloud','moved') }catch(e){}
   }catch(e){}
 }
 function staleStrip(){
@@ -4908,17 +4909,12 @@ async function cloudBackupNow(){
   try{
     if(typeof cloudReady!=='function'||!cloudReady()||!sessGet()){toast(T('سجّل دخول الأول عشان ترفع نسخة على حسابك','Sign in first to upload a backup to your account'),'warn');return}
     let ok=false;
-    try{ ok=await cloudPush(); }
-    catch(e){
-      if(String(e&&e.message)=='conflict'){
-        /* مفيش كتابة حصلت: نقولها للمستخدم بدل ما الشاشة تسكت */
-        toast(T('مفيش رفع — فيه نسخة أحدث على السحابة. اختار من نافذة التعارض.','Nothing was uploaded - the cloud has a newer copy. Choose in the conflict dialog.'),'warn');
-        cloudConflictAsk(true);return;
-      }
-      throw e;
-    }
-    toast(ok?T('اترفعت نسخة على حسابك','A copy was uploaded to your account'):T('مقدرتش أرفع النسخة','Upload failed'),ok?'ok':'bad');
+    ok=await cloudPush();
+    const rep=window.__lastMerge||null;
+    const added=rep?((rep.journalsAdded||0)+(rep.docsAdded||0)):0;
+    toast(ok?(added?T('اترفعت نسختك، وضميت '+added+' مستند/قيد كان على حسابك','Uploaded - and merged '+added+' documents/entries that were on your account'):T('اترفعت نسخة على حسابك','A copy was uploaded to your account')):T('مقدرتش أرفع النسخة','Upload failed'),ok?'ok':'bad');
     if(ok&&typeof render==='function')render();
+    if(ok&&rep)cloudMergeReport(rep);
   }catch(e){toast(errHuman(e,T('تعذر الرفع — جرّب تاني','Upload failed - try again')),'bad')}
 }
 async function cloudRestoreNow(alreadyConfirmed){
@@ -5005,6 +5001,202 @@ async function myTenant(s){
   return null;
 }
 function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
+
+/* ============================================================
+   الدمج بالقيد، مش بالكتاب
+   ------------------------------------------------------------
+   المزامنة كانت بتستبدل الدفتر كله كبلوك واحد: آخر واحد بيحفظ بيكسب.
+   لدفتر محاسبة ده غلط، لأن القيد بيتضاف وما بيتعدّلش. هنا الاتحاد هو
+   القاعدة — اللي على الجهاز واللي على السحابة يفضلوا الاتنين، والرقم
+   اللي اتاخد بمحتوى مختلف بياخد رقم جديد بدل ما يمسح التاني.
+   ============================================================ */
+function jeBody(j){
+  try{
+    const L=(j&&j.lines)||[];
+    const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
+    const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
+    const lines=L.map(l=>[String((l&&l.acc)||''),(+(l&&l.dr)||0),(+(l&&l.cr)||0),String((l&&l.desc)||'')].join('~')).join(';');
+    return [String((j&&j.dt)||''),String((j&&j.ref)||''),String((j&&j.desc)||''),dr,cr,lines].join('|');
+  }catch(e){ return String((j&&j.id)||'') }
+}
+function nextJeId(used){
+  let max=0; used.forEach(u=>{const m=String(u).match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
+  return 'JE-'+(max+1);
+}
+function mergeJournals(local,cloud){
+  const out=(local||[]).filter(Boolean).map(j=>j);
+  const seen=new Set(out.map(jeBody));
+  const used=new Set(out.map(j=>String((j&&j.id)||'')));
+  const rep={added:0,renumbered:[]};
+  (cloud||[]).filter(Boolean).forEach(j=>{
+    const body=jeBody(j);
+    if(seen.has(body))return;                 /* نفس القيد على الطرفين */
+    seen.add(body);
+    let copy=Object.assign({},j);
+    if(!copy.id||used.has(String(copy.id))){
+      const nid=nextJeId(used);
+      rep.renumbered.push({from:String((j&&j.id)||''),to:nid,desc:String((j&&j.desc)||''),dt:String((j&&j.dt)||'')});
+      copy=Object.assign({},copy,{id:nid,recovered:1,recoveredAt:new Date().toISOString(),conflictOf:String((j&&j.id)||'')});
+    }
+    used.add(String(copy.id));
+    out.push(copy); rep.added++;
+  });
+  return {list:out,rep:rep};
+}
+function docKeyOf(d){ return String((d&&(d.id||d.no))||'') }
+function docBody(d){
+  try{
+    return [String((d&&d.type)||''),String((d&&d.no)||''),String((d&&d.date)||''),String((d&&d.partner)||''),String((d&&d.status)||''),(+((d&&d.total)||0)).toFixed(2),JSON.stringify((d&&d.lines)||[])].join('|');
+  }catch(e){ return String((d&&d.id)||'') }
+}
+function nextFreeDocNo(type,used){
+  let max=0; used.forEach(u=>{const m=String(u).match(/(\d+)\s*$/); if(m)max=Math.max(max,+m[1])});
+  const pre=(typeof docPrefixOf==='function')?docPrefixOf(type):'';
+  let n=max+1; while(used.has(pre+n))n++;
+  return pre+n;
+}
+function mergeDocs(local,cloud){
+  const out=(local||[]).filter(Boolean).map(d=>d);
+  const seen=new Set(out.map(docBody));
+  const used=new Set(out.map(docKeyOf));
+  const rep={added:0,renumbered:[]};
+  (cloud||[]).filter(Boolean).forEach(d=>{
+    const body=docBody(d);
+    if(seen.has(body))return;
+    seen.add(body);
+    let copy=Object.assign({},d);
+    if(!docKeyOf(copy)||used.has(docKeyOf(copy))){
+      const nid=nextFreeDocNo(String((d&&d.type)||''),used);
+      rep.renumbered.push({from:docKeyOf(d),to:nid,no:String((d&&d.no)||''),type:String((d&&d.type)||'')});
+      copy=Object.assign({},copy,{id:nid,no:nid,conflictOf:docKeyOf(d)});
+    }
+    used.add(docKeyOf(copy));
+    out.push(copy); rep.added++;
+  });
+  return {list:out,rep:rep};
+}
+function collKeyOf(x){
+  if(x==null)return '';
+  if(Array.isArray(x))return (x.length&&x[0]!=null)?('C:'+String(x[0])):'';
+  const k=(x.id!=null&&x.id!=='')?x.id:((x.no!=null&&x.no!=='')?x.no:((x.code!=null&&x.code!=='')?x.code:((x.name!=null&&x.name!=='')?x.name:'')));
+  return (k===''||k==null)?'':('K:'+String(k));
+}
+function mergeList(local,cloud,keyOf){
+  const out=(local||[]).slice();
+  const idx=new Map();
+  out.forEach((x,i)=>{const k=keyOf(x); if(k&&!idx.has(k))idx.set(k,i)});
+  const rep={added:0,keptLocal:0};
+  (cloud||[]).forEach(x=>{
+    const k=keyOf(x);
+    if(!k){ if(!out.some(y=>JSON.stringify(y)===JSON.stringify(x))){out.push(x);rep.added++} return }
+    if(!idx.has(k)){ idx.set(k,out.length); out.push(x); rep.added++; return }
+    const i=idx.get(k), mine=out[i];
+    if(JSON.stringify(mine)===JSON.stringify(x))return;
+    rep.keptLocal++;
+    /* نفس السجل بشكل مختلف: اللي على الشاشة بيفضل، والناقص من السحابة بيتكمّل.
+       الحذف مش بيحصل — والفرق بيتقال في التقرير. */
+    if(!Array.isArray(mine)&&!Array.isArray(x))out[i]=Object.assign({},x,mine);
+  });
+  return {list:out,rep:rep};
+}
+/* دمج نسخة السحابة في الدفتر اللي على الشاشة. بيعدّل target ويرجّع تقرير
+   باللي اتضم واللي اتغيّر رقمه — التقرير ده اللي بيتقال للمستخدم. */
+function bookMergeInto(target,cloud){
+  const t=target||{}, c=cloud||{};
+  const emptyBefore=!dbHasData(t);
+  const rep={journalsAdded:0,jeRenumbered:[],docsAdded:0,docRenumbered:[],recordsAdded:0,recordsKept:0};
+  const jm=mergeJournals(t.journals||[],c.journals||[]);
+  t.journals=jm.list; rep.journalsAdded=jm.rep.added; rep.jeRenumbered=jm.rep.renumbered;
+  const dm=mergeDocs(t.docs||[],c.docs||[]);
+  t.docs=dm.list; rep.docsAdded=dm.rep.added; rep.docRenumbered=dm.rep.renumbered;
+  COLL.forEach(name=>{
+    if(name==='journals')return;
+    const lm=mergeList(Array.isArray(t[name])?t[name]:[],Array.isArray(c[name])?c[name]:[],collKeyOf);
+    t[name]=lm.list; rep.recordsAdded+=lm.rep.added; rep.recordsKept+=lm.rep.keptLocal;
+  });
+  /* الإعدادات: الناقص بيتكمّل من السحابة، واللي المستخدم ظابطه هنا بيفضل.
+     كتاب فاضي بياخد إعدادات الحساب كلها بدل إعدادات المصنع. */
+  const bs=(typeof seed==='function')?seed().settings:{};
+  t.settings=emptyBefore?Object.assign({},bs,(c.settings||{})):Object.assign({},(c.settings||{}),bs,(t.settings||{}));
+  return rep;
+}
+/* بصمة محتوى الدفتر من غير أرقام القيود: بتقول «الاتنين شايلين نفس الشغل؟»
+   من غير ما تفرق معاها الأرقام اللي اتغيّرت عند الدمج. */
+function bookBodySig(d){
+  try{
+    const j=((d&&d.journals)||[]).filter(Boolean).map(jeBody).sort().join(';');
+    const docs=((d&&d.docs)||[]).filter(Boolean).map(docBody).sort().join(';');
+    let rest='';
+    COLL.forEach(n=>{ if(n==='journals')return; const a=Array.isArray(d[n])?d[n]:[]; rest+=n+':'+a.length+':'+hashOf(a.map(collKeyOf).sort().join(','))+';' });
+    return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest);
+  }catch(e){ return '' }
+}
+let mergeBusy=false;
+/* سحب + دمج + حفظ محلي. مفيش استبدال، ومفيش حاجة بتتمسح. */
+async function cloudMergeNow(){
+  if(mergeBusy)return null;
+  if(typeof cloudReady!=='function'||!cloudReady()||!sessGet())return null;
+  mergeBusy=true;
+  try{
+    const row=await cloudPull();
+    if(!row||!row.data)return null;
+    const before=bookBodySig(db);
+    const rep=bookMergeInto(db,row.data);
+    if(!db.license)db.license={};
+    db.license.rev=row.updated_at||db.license.rev||'';
+    db.license.syncAt=Math.max(+db.license.syncAt||0,new Date(row.updated_at||0).getTime());
+    rep.changed=(bookBodySig(db)!==before);
+    if(rep.changed){
+      window.__mergeWrite=1;
+      try{ db.__bookReplace=true; save() }catch(e){}
+      try{ delete db.__bookReplace }catch(e){}
+      window.__mergeWrite=0;
+    }
+    try{ window.__cloudMoved=0 }catch(e){}
+    try{ window.__lastMerge=rep }catch(e){}
+    return rep;
+  }catch(e){ return null }
+  finally{ mergeBusy=false }
+}
+/* نافذة الدمج: بتقول بالاسم إيه اللي اتضم وإيه اللي خد رقم جديد. */
+function cloudMergeReport(rep){
+  if(!rep)return;
+  const added=(rep.journalsAdded||0)+(rep.docsAdded||0);
+  const ren=(rep.jeRenumbered||[]).concat(rep.docRenumbered||[]);
+  if(!added&&!ren.length){
+    try{ toast(T('الدفتر محدَّث — مفيش حاجة جديدة على حسابك','The book is up to date - nothing new on your account'),'ok') }catch(e){}
+    return;
+  }
+  const lines=[];
+  if(rep.journalsAdded)lines.push(T('ضميت '+rep.journalsAdded+' قيد كان على حسابك ومش على الجهاز ده.','Merged '+rep.journalsAdded+' entries that were on your account and not on this device.'));
+  if(rep.docsAdded)lines.push(T('ضميت '+rep.docsAdded+' مستند كان على حسابك ومش على الجهاز ده.','Merged '+rep.docsAdded+' documents that were on your account and not on this device.'));
+  if(ren.length){
+    lines.push(T('الأرقام دي كانت مستخدمة على الجهازين بمحتوى مختلف، فالنسخة الجديدة خدت رقم جديد بدل ما تمسح التانية:','These numbers were used on both devices with different content, so the incoming copy took a new number instead of replacing the other:'));
+    lines.push(ren.slice(0,8).map(r=>esc(String(r.from))+' → '+esc(String(r.to))).join(' · ')+(ren.length>8?' · …':''));
+  }
+  const body='<div style="font-size:13.4px;line-height:1.95;color:var(--ink-2)">'
+    +'<b>'+T('الدمج خلص — مفيش حاجة اتمسحت.','The merge is done - nothing was removed.')+'</b>'
+    +lines.map(x=>'<div style="margin-top:7px">'+x+'</div>').join('')
+    +'</div>';
+  try{
+    openModal(body,{title:T('دمج نسخة الحساب','Merge your account copy'),width:620,
+      footer:'<button class="btn primary" onclick="staleStripHide();try{document.getElementById(\'modal\').classList.add(\'hidden\')}catch(e){}">'+T('تمام','OK')+'</button>'});
+  }catch(e){}
+}
+function staleStripHide(){ try{ const el=document.getElementById('staleStrip'); if(el&&el.parentNode)el.parentNode.removeChild(el) }catch(e){} }
+async function cloudMergeUI(){
+  try{ const m=document.getElementById('modal'); if(m&&m.getAttribute('data-cloud')==='moved')m.classList.add('hidden') }catch(e){}
+  try{ toast(T('بضم اللي على حسابك…','Merging what is on your account…'),'ok') }catch(e){}
+  const rep=await cloudMergeNow();
+  if(!rep){ try{ toast(T('مقدرتش أوصل للسحابة — جرّب تاني','Could not reach the cloud - try again'),'warn') }catch(e){} return }
+  try{ staleStripHide() }catch(e){}
+  try{ render() }catch(e){}
+  cloudMergeReport(rep);
+  /* اللي على الجهاز ومش على السحابة بيترفع بعد الدمج: الدمج بيجمّع، والرفع
+     بيوصّل. من غير السطر ده القيد اللي اتكتب هنا بيفضل هنا بس. */
+  try{ cloudPush() }catch(e){}
+}
+
 /* الرفع بقى «قارن واكتب»: بنبعت رقم النسخة اللي بدأنا منه (updated_at)، ولو
    الصف اتحرك من ساعتها السيرفر بيرجع صفر صفوف — يعني جهاز تاني حفظ بعدنا.
    ساعتها بنرفض الرفع ونقول للمستخدم بالعربي، بدل ما نكتب فوق شغله أو يكتب
@@ -5012,47 +5204,47 @@ function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
 async function cloudPush(opts){
   const s=await accEnsure();if(!s||!s.user)return false;
   if(OWN.support)return await pushSupport(s);
-  const force=!!(opts&&opts.force);
   const keep=!!(opts&&opts.keepalive);
   const uid=s.user.id;
   const tid=await myTenant(s);
+  /* الدمج قبل الرفع: اللي على السحابة بيتضم للدفتر مش بيتمسح، والرفع بيكتب
+     الاتحاد. «آخر واحد يكتب بيكسب» كانت بتضيّع شغل التاني في صمت. */
+  let row=null;
+  if(!keep){
+    try{ row=await cloudPull() }catch(e){ row=null }
+    if(row&&row.data){
+      const rep=bookMergeInto(db,row.data);
+      try{ window.__lastMerge=rep }catch(e){}
+      if(!db.license)db.license={};
+      db.license.rev=row.updated_at||db.license.rev||'';
+      db.license.syncAt=Math.max(+db.license.syncAt||0,new Date(row.updated_at||0).getTime());
+      window.__mergeWrite=1;
+      try{ db.__bookReplace=true; save() }catch(e){}
+      try{ delete db.__bookReplace }catch(e){}
+      window.__mergeWrite=0;
+      /* الاتنين بقوا نفس الشغل: مفيش حاجة تتكتب على السحابة */
+      if(bookBodySig(db)===bookBodySig(row.data)){ try{ window.__cloudMoved=0 }catch(e){}; return true }
+    }
+  }
   const rev=(db.license&&db.license.rev)||'';
-  const stamp=new Date().toISOString();
-  const payload={data:db,updated_at:stamp};
-  if(tid)payload.tenant_id=tid;
   const enc=encodeURIComponent;
+  const body=()=>{ const p={data:db,updated_at:new Date().toISOString()}; if(tid)p.tenant_id=tid; return p };
   let rows=null;
   if(rev){
-    const q=force?('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid))
-                 :('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid)+'&updated_at=eq.'+enc(rev));
-    rows=await sbFetch(q,{method:'PATCH',token:s.access_token,prefer:'return=representation',body:payload,keepalive:keep});
-    if(!rows||!rows.length){
-      if(!force)throw new Error('conflict');
-      /* الصف نفسه اتمسح من جهاز تاني (حذف النسخة السحابية): الاختيار «اكتب
-         فوق» معناها نرجّعه، مش نقف على تعارض مفيش منه مخرج */
-      rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
-        prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload),keepalive:keep});
-      if(!rows||!rows.length)throw new Error('conflict');
-    }
-  }else{
-    /* أول رفع من الجهاز ده: لو فيه صف فيه شغل بالفعل يبقى جهاز تاني سبقنا،
-       ومش من حقنا نكتب فوقه من غير ما نسأل */
-    const cur=await cloudPull().catch(()=>null);
-    const hasWork=!!(cur&&cur.data&&typeof dbHasData==='function'&&dbHasData(cur.data));
-    if(hasWork&&!force){
-      /* نفس الشغل بالظبط؟ مش تعارض: بناخد رقم النسخة من السحابة ونمشي.
-         الشاشة كانت بتظهر كل جلسة على نسختين متطابقتين */
-      if(bookSameAs(cur.data,db)){
-        try{ if(!db.license)db.license={}; db.license.rev=cur.updated_at||db.license.rev; save() }catch(e){}
-        return true;
-      }
-      throw new Error('conflict');
+    rows=await sbFetch('/rest/v1/'+CLOUD.table+'?user_id=eq.'+enc(uid)+'&updated_at=eq.'+enc(rev),
+      {method:'PATCH',token:s.access_token,prefer:'return=representation',body:body(),keepalive:keep});
+  }
+  if(!rows||!rows.length){
+    /* حد كتب بين الدمج والرفع، أو مفيش صف لسه: ندمج اللي وصل وبعدها نكتب
+       الاتحاد كامل — الاتحاد مش بيضيّع حاجة، فالكتابة فوقه آمنة. */
+    if(!keep){
+      try{ const again=await cloudPull(); if(again&&again.data){ const r2=bookMergeInto(db,again.data); try{ window.__lastMerge=r2 }catch(e){} } }catch(e){}
     }
     rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
-      prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload),keepalive:keep});
-    if(!rows||!rows.length)throw new Error('conflict');
+      prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},body()),keepalive:keep});
+    if(!rows||!rows.length)return false;
   }
-  if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||stamp;try{delete db.license.pendingPush;localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
+  if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||new Date().toISOString();try{delete db.license.pendingPush;localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   /* الرفع نجح: كل مستند في الدفتر بقى على السحابة */
   try{ if(typeof syncMarkPushed==='function')syncMarkPushed() }catch(e){}
   try{ window.__cloudMoved=0 }catch(e){}
@@ -5238,6 +5430,8 @@ function accMarkUnsent(on){ try{ if(!db.license)db.license={};
 let accJSeen=-1, accFlushArmed=0;
 function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
+  /* الدمج بيكتب على الدفتر: كتابته مش تغيير من المستخدم، فمش بتفتح رفع */
+  if(window.__mergeWrite)return;
   clearTimeout(accTimer);
   /* قيد جديد = فلوس اتحركت: المستند المرحّل بيترفع على طول بدل ما يستنى
      ٢.٥ ثانية، لأن اللي بيقفل التاب بعد ثانيتين كان بيفقد فاتورة مرحّلة */
@@ -5360,37 +5554,28 @@ async function accAfterSignIn(isNew){
   try{
     const row=await cloudPull();
     if(row&&row.data&&dbHasData(row.data)){
-      /* نفس حمايتين البوت، وهما اللي كانوا ناقصين هنا: السحب ده بيستبدل الدفتر
-         كله، وكان بيمسح أي قيد على الجهاز مش على السحابة في صمت. */
-      try{
-        const lc=dbCounts(db), rc=dbCounts(row.data);
-        const lw=(lc.docs||0)+(lc.journals||0), rw=(rc.docs||0)+(rc.journals||0);
-        if(rw<lw){ log('السحابة أقدم من الجهاز ('+rw+' < '+lw+') — مفيش سحب'); return }
-      }catch(e){}
-      try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-signin') }catch(e){}
-      let carriedSignin=0;
-      try{ carriedSignin=carryDeviceJournals(db,row.data) }catch(e){}
-      const base=seed();
+      /* مفيش استبدال للدفتر: نسخة الحساب بتتضم. القيود اللي على الجهاز مش
+         على السحابة كانت بتتمسح هنا في صمت لما الدفتر كله يتبدّل. */
+      try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-merge-signin') }catch(e){}
       const keepSession=db.session;
-      db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:null};
+      const rep=bookMergeInto(db,row.data);
+      try{ window.__lastMerge=rep }catch(e){}
       try{ db.session=sessionForPulledBook(keepSession) }catch(e){ db.session=null }
-      db.schema=Math.max(+db.schema||0,+base.schema||0,3);
-      if(!db.license)db.license={};db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
-      /* المرجع اللي الرفع بيعتمد عليه: رقم النسخة اللي السيرفر كان عليها لما
-         سحبنا. من غيره كل رفع كان بيكتب فوق أي حاجة من غير ما يعرف إن في
-         جهاز تاني عدّل — وده اللي كان بيضيع شغل اليوم كله في صمت */
+      db.schema=Math.max(+db.schema||0,3);
+      if(!db.license)db.license={};
+      db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
+      /* المرجع اللي الرفع بيعتمد عليه: رقم النسخة اللي السيرفر كان عليها */
       db.license.rev=row.updated_at||'';
-      /* الدفتر اللي لسه اتسجل: السحابة بترجّع صف فاضي فبيستبدل الدفتر المحلي
-         ويمسح الجلسة — فالعميل بيسجّل ومابيدخلش. بعد السحب بنثبّت صاحب
-         الدفتر الجديد والجلسة، وإلا «ادخل النظام» بيفضل على «بنجهّز نظامك…». */
+      /* الدفتر اللي لسه اتسجل: من غير التثبيت ده «ادخل النظام» بيفضل واقف */
       if(isNew&&uid){ db.ownerUserId=uid; db.session=db.session||'admin'; db.setupDone=true; }
-      db.license.fromCloud=true;   /* الكتاب ده جه من الحساب — مش كتاب جديد على الجهاز */
-      /* علامة «ديمو» بتتقرا هنا جوه نفس التمهيد اللي الداشبورد مستنيه، قبل أول
-         رسم: إما الزرار موجود من أول مرة أو مش موجود — مش بيظهر متأخر ثانية. */
+      db.license.fromCloud=true;
       try{ if(typeof demoRefreshFlag==='function')await demoRefreshFlag(true) }catch(e){}
+      window.__mergeWrite=1;
       db.__bookReplace=true; save(); try{ delete db.__bookReplace }catch(e){}
-      log('تم تحميل بيانات الحساب من السحابة');
-      if(carriedSignin){ try{toast(T('شغلك اللي كان على الجهاز ('+carriedSignin+' قيد) فضل محفوظ برقم جديد — راجعه.','Your work from this device ('+carriedSignin+') was kept with a new number - review it.'),'warn')}catch(e){} }
+      window.__mergeWrite=0;
+      log('تم دمج بيانات الحساب من السحابة');
+      const addedSignin=(rep.journalsAdded||0)+(rep.docsAdded||0);
+      if(addedSignin){ try{toast(T('ضميت '+addedSignin+' مستند/قيد من حسابك — مفيش حاجة على الجهاز اتمسحت','Merged '+addedSignin+' documents/entries from your account - nothing on this device was removed'),'ok')}catch(e){} }
     }else if(dbHasData(db)){
       await cloudPush();log('تم رفع بيانات الجهاز لحسابك (ترحيل أول مرة)');
     }
@@ -5505,47 +5690,37 @@ async function cloudSyncOnBoot(){
     if(!row||!row.data||!dbHasData(row.data))return;
     const remote=new Date(row.updated_at||0).getTime(),last=(db.license&&db.license.syncAt)||0;
     if(!(remote>last+1000))return;
-    /* السحابة أقدم من الجهاز؟ منسحبهاش. السحب بيستبدل الدفتر كله، ولو السحابة
-       عندها مستندات أقل من اللي على الجهاز فمعناها إن فيه شغل هنا لسه مارفعش
-       (نت مقطوع، أو تاب تاني كتب ورفعه فشل) — سحبها كان بيمسح الشغل ده في
-       صمت. بنسيب الجهاز زي ما هو، والرفع العادي هو اللي هيوصل السحابة. */
-    try{
-      const lc=dbCounts(db), rc=dbCounts(row.data);
-      const lw=(lc.docs||0)+(lc.journals||0), rw=(rc.docs||0)+(rc.journals||0);
-      if(rw<lw){ log('السحابة أقدم من الجهاز ('+rw+' < '+lw+') — مفيش سحب، والرفع هو اللي هيحصل'); return }
-    }catch(e){}
-    try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-boot') }catch(e){}
-    /* الشغل اللي على الجهاز ومش على السحابة بيرجع مع النسخة الجديدة معلَّم،
-       بدل ما يختفي من قدام صاحبه (كان بيفضل جوه نسخة ومحدش يعرف) */
-    let carried=0;
-    try{ carried=carryDeviceJournals(db,row.data) }catch(e){}
-    const base=seed();
+    /* مفيش استبدال هنا: نسخة الحساب بتتضم للدفتر اللي على الجهاز. القيد
+       بيتضاف، فشغل الجهازين بيفضل موجود — ده اللي كان بيضيع عند الريفريش. */
+    try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-merge-boot') }catch(e){}
     const keepSession=(db&&db.session)||'';
-    /* السحب على البوت بيستبدل اللي على الجهاز: لازم نسخة محلية الأول.
-       من غير السطر ده، تعديل محلي ماترفعش (نت مقطوع مثلًا) كان بيتمسح
-       بلا رجعة أول ما السحابة يبقى عندها نسخة أحدث. نفس اللي بيعمله
-       accAfterSignIn قبل ما يستبدل. */
-    try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-watch') }catch(e){}
-    const pulled={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
-    db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
-    db.schema=Math.max(+db.schema||0,+base.schema||0,3);
-    if(!db.license)db.license={};db.license.syncAt=remote;db.license.rev=row.updated_at||'';db.license.fromCloud=true;
+    const rep=bookMergeInto(db,row.data);
+    try{ window.__lastMerge=rep }catch(e){}
+    db.schema=Math.max(+db.schema||0,3);
+    if(!db.license)db.license={};
+    db.license.syncAt=Math.max(+db.license.syncAt||0,remote);
+    db.license.rev=row.updated_at||'';
+    db.license.fromCloud=true;
+    try{ db.session=keepSession||db.session }catch(e){}
     try{ if(typeof demoRefreshFlag==='function')await demoRefreshFlag(true) }catch(e){}
     try{ window.__cloudMoved=0 }catch(e){}
     db.__bookReplace=true;
-    /* الدفتر بيتخزن في مفتاح المستأجر، وبيتحفظ كمان عن طريق save(): الكتابة
-       على localStorage لوحدها كانت بتسيب IndexedDB (المصدر) على الدفتر
-       القديم، فأول reload يرجّع اللي قبل السحب. */
+    window.__mergeWrite=1;
     try{localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db))}catch(e){}
     try{ save() }catch(e){}
+    window.__mergeWrite=0;
     try{ delete db.__bookReplace }catch(e){}
     try{ SESS.loadSeq=bookSeq(db) }catch(e){}
-    log('تم تحديث بياناتك من السحابة');
+    log('تم دمج بياناتك من السحابة');
     const ap=document.querySelector('#app');
     if(ap&&!ap.classList.contains('hidden')){render();licPaint()}
-    accPaint(carried?'devicework':'synced');
-    if(carried){ try{toast(T('رجعت '+carried+' قيد من الجهاز برقم جديد — راجعها فوق','Your work from this device ('+carried+') came back with a new number - review it at the top'),'warn')}catch(e){} }
+    const added=(rep.journalsAdded||0)+(rep.docsAdded||0);
+    accPaint(added?'devicework':'synced');
+    if(added){ try{toast(T('ضميت '+added+' مستند/قيد كان على حسابك — مفيش حاجة على الجهاز اتمسحت','Merged '+added+' documents/entries that were on your account - nothing on this device was removed'),'ok')}catch(e){} }
+    if((rep.jeRenumbered||[]).length||(rep.docRenumbered||[]).length){ try{cloudMergeReport(rep)}catch(e){} }
     try{orphanBar()}catch(e){}
+    /* اللي على الجهاز ومش على السحابة بيترفع بعد الدمج */
+    if(bookBodySig(db)!==bookBodySig(row.data)){ try{ await cloudPush() }catch(e){} }
   }catch(e){}
 }
 /* الشارة عنصر واحد بيكتب فيه الرسامَين: حالة الحساب (licPaint) وحالة الرفع
