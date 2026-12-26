@@ -2091,6 +2091,8 @@ function boot(){
  who.textContent='👤 '+((((db.license||{}).profile||{}).person)||db.session);
  view={m:null,t:null};clearTimeout(sessTimer);sessTimer=setTimeout(logout,numOr(S().sessionMin,60)*60000);
  try{ window.__bookReady=true }catch(e){}
+ /* صورة الدفتر عند الإقلاع: أول كتابة في الجلسة كمان لازم تلاقي حالة ترجع لها */
+ try{ if(!window.__lastGoodBook&&typeof db!=='undefined'&&db)window.__lastGoodBook=JSON.stringify(db) }catch(e){}
  render();licPaint();cloudSyncOnBoot();cloudWatchStart();try{if(typeof demoRefreshFlag==='function')demoRefreshFlag()}catch(e){}
  try{pwdGate()}catch(e){}
  try{defPwdBanner()}catch(e){}
