@@ -512,6 +512,10 @@ function installDocTabs(){
   const byId=(m,id)=>m.tabs.find(t=>t.id===id);
   if(sales){
     const cu=byId(sales,'cu'), col=byId(sales,'col'), pl=byId(sales,'pl'), rp=byId(sales,'rp'), cs=byId(sales,'cs');
+    /* شاشة رد النقدي جنب سندات التحصيل: القايمة دي هي اللي بتبني تابات المبيعات
+       فعليًا، فأي تاب مضاف في app.js بيتشال هنا. عشان كده الشاشة كانت موجودة
+       في الكود ومش موجودة في الواجهة */
+    const crf=byId(sales,'crf');
     sales.tabs=[
       cu,
       docTab('quote'),
@@ -519,6 +523,7 @@ function installDocTabs(){
       docTab('invoice'),
       docTab('credit'),
       col,
+      crf,
       pl,
       rp,
       cs

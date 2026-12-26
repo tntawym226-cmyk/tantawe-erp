@@ -28,6 +28,11 @@ function shopShipItem(){
 function shopConvert(id,silent){
   const o=shopOrders().find(x=>x.id===id);
   if(!o)return {err:'not found'};
+  /* الحارس هنا مش في الواجهة بس: الطلب الملغي كان لسه بيتحوّل لفاتورة وقيد */
+  if(shopOrderState(o)==='ملغي'||o.state==='ملغي'){
+    if(!silent)toast(T('الطلب ملغي — مفيش تحويل لفاتورة','This order is cancelled - nothing to invoice'),'bad');
+    return {err:'cancelled'};
+  }
   if(o.invoice)return {err:'already',no:o.invoice};
   if(typeof guardWrite==='function'&&!guardWrite('create'))return {err:'guard'};
   const cfg=shopCfg();
@@ -292,9 +297,13 @@ function shopOrdersView(B){
       <td>${(o.lines||[]).length} <span style="color:var(--muted)">· ${fmtNum((o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0),0)}</span></td>
       <td class="num" style="text-align:end">${money2(o.total)}</td>
       <td><span class="badge ${/تحويل/.test(o.pay||'')?'info':'ok'}">${esc2(o.pay||'')}</span></td>
-      <td>${o.invoice?`<b class="mono" style="color:var(--brand)">${esc2(o.invoice)}</b><div style="font-size:11px;color:var(--muted)">${esc2(shopOrderState(o))}</div>`:`<span class="badge warn dot">${T('جديد','new')}</span>`}</td>
+      <td>${(()=>{const st=shopOrderState(o);
+        if(o.invoice)return `<b class="mono" style="color:var(--brand)">${esc2(o.invoice)}</b><div style="font-size:11px;color:var(--muted)">${esc2(st)}</div>`;
+        if(st==='ملغي')return `<span class="badge bad dot">${T('ملغي','cancelled')}</span>`;
+        return `<span class="badge warn dot">${esc2(st||T('جديد','new'))}</span>`})()}</td>
       <td class="act">${o.invoice?`<button title="${T('عرض','View')}" onclick="docOpen('${esc2(o.invoice)}')">${icon('eye')}</button>`
-        :`<button title="${T('تحويل لفاتورة','Make the invoice')}" onclick="shopConvert('${esc2(o.id)}')">${icon('check')}</button>`}
+        :(shopOrderState(o)==='ملغي'?`<span class="cmuted" style="font-size:11px">${T('ملغي','cancelled')}</span>`
+          :`<button title="${T('تحويل لفاتورة','Make the invoice')}" onclick="shopConvert('${esc2(o.id)}')">${icon('check')}</button>`)}
         ${shopOrderState(o)==='ملغي'?'':`<button title="${T('إلغاء','Cancel')}" onclick="shopCancel('${esc2(o.id)}')">${icon('close')}</button>`}</td>
     </tr>`).join('')||`<tr><td colspan="9" class="empty">${T('لا طلبات لسه','No store orders yet')}</td></tr>`}</tbody></table></div></div>`;
 }
