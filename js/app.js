@@ -599,7 +599,7 @@ function rollbackToLastGood(why){
     try{
       if(why==='quota'){ try{ quotaRefused() }catch(e){} }
       else if(why==='other-tab'){ toast(T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. الكتابة اترفضت والشاشة رجعت لآخر حالة محفوظة.','The program is open in another tab - this tab is read-only. The write was refused and the screen went back to the last saved state.'),'bad') }
-      else if(why!=='refused'){ toast(T('الكتابة اترفضت — الشاشة رجعت لآخر حالة محفوظة.','The write was refused - the screen went back to the last saved state.'),'bad') }
+      else if(['refused','owner','email','wipe','stale','dup','lock'].indexOf(why)<0){ toast(T('الكتابة اترفضت — الشاشة رجعت لآخر حالة محفوظة.','The write was refused - the screen went back to the last saved state.'),'bad') }
     }catch(e){}
     return true;
   }catch(e){ return false }
@@ -608,7 +608,8 @@ function rollbackToLastGood(why){
 function saveMark(ok,why){
   try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){}
   /* صفر نسخ إضافي: الصورة بتتخزن من نفس الـstring اللي اتكتب فعلًا (شوف save) */
-  if(!ok){ try{ rollbackToLastGood(why) }catch(e){} }
+  if(!ok){ try{ console.warn('[save-mark] refused, why=',String(why||'unknown')) }catch(e){}
+    try{ rollbackToLastGood(why) }catch(e){} }
   return !!ok
 }
 const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
@@ -643,8 +644,8 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        book that names a different account, even if it has no owner field yet */
     /* رفض الحفظ لازم يتقال: كان بيرجع false في صمت، والشاشة بتقفل والزرار
        بيبان كأنه نجح والمستخدم مش عارف إن مفيش حاجة اتخزنت */
-    if(suid&&db.ownerUserId&&db.ownerUserId!==suid){saveRefuse('owner',T('الدفتر ده تابع لحساب تاني — مفيش حاجة اتخزنت. سجّل دخول بالحساب اللي الدفتر بتاعه.','This book belongs to another account - nothing was saved. Sign in with the account that owns it.'));return saveMark(false)}
-    if(suid&&bem&&semail&&bem!==semail){saveRefuse('email',T('إيميل الترخيص مختلف عن إيميل الجلسة — مفيش حاجة اتخزنت.','The licence email differs from the session email - nothing was saved.'));return saveMark(false)}
+    if(suid&&db.ownerUserId&&db.ownerUserId!==suid){saveRefuse('owner',T('الدفتر ده تابع لحساب تاني — مفيش حاجة اتخزنت. سجّل دخول بالحساب اللي الدفتر بتاعه.','This book belongs to another account - nothing was saved. Sign in with the account that owns it.'));return saveMark(false,'owner')}
+    if(suid&&bem&&semail&&bem!==semail){saveRefuse('email',T('إيميل الترخيص مختلف عن إيميل الجلسة — مفيش حاجة اتخزنت.','The licence email differs from the session email - nothing was saved.'));return saveMark(false,'email')}
     /* الختم بالـuid بس لو الدفتر مالوش إيميل مختلف — ده اللي كان بيختم دفتر
        حساب تاني بجلسة كانت شغالة ساعتها */
     if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
@@ -656,7 +657,7 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
         const before=dbCounts(cur), now=dbCounts(db);
         const hadWork=(before.docs+before.customers+before.vendors+before.items+before.journals)>0;
         const hasWork=(now.docs+now.customers+now.vendors+now.items+now.journals)>0;
-        if(hadWork&&!hasWork){saveRefuse('wipe',T('الدفتر اللي في الشاشة فاضي والدفتر المتخزن فيه شغل — الحفظ اتوقف عشان الشغل مايتمسحش. اعمل reload.','The book on screen is empty but the stored book has work - the save stopped so nothing is wiped. Reload.'));return saveMark(false)}
+        if(hadWork&&!hasWork){saveRefuse('wipe',T('الدفتر اللي في الشاشة فاضي والدفتر المتخزن فيه شغل — الحفظ اتوقف عشان الشغل مايتمسحش. اعمل reload.','The book on screen is empty but the stored book has work - the save stopped so nothing is wiped. Reload.'));return saveMark(false,'wipe')}
       }
     }
     /* تاب تاني كتب في نفس الدفتر بعد ما التاب ده فتح؟ الكتابة من هنا هتمسح
@@ -664,7 +665,7 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        بيسيب اللي كتبه. */
     if(cur&&!db.__staleOk){
       const curSeq=bookSeq(cur), curTab=String(cur.revTab||'');
-      if(curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false) }
+      if(curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false,'stale') }
     }
     /* الحفظ المحلي مايتوقفش أبدًا بسبب السحابة: شغل المستخدم بيتخزن على
        الجهاز مهما كان اللي على السحابة. اللي بيترفض هو الكتابة على السحابة
@@ -676,7 +677,7 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
       let dup=[]; try{ dup=dupNumbers() }catch(e){}
       if(dup.length){ saveRefuse('dup',T('فيه رقم مستند مكرر ('+dup[0]+') — الحفظ اتوقف عشان مستندين مايتكتبوش بنفس الرقم.','A document number is duplicated ('+dup[0]+') - the save stopped so two documents cannot share a number.'));
         try{ toast(T('اضغط لصلّح الأرقام المكررة في خطوة واحدة.','Tap to fix the duplicate numbers in one step.'),'warn',{label:T('صلّح الأرقام','Fix numbers'),fn:()=>{ fixDupNumbers(); try{render()}catch(e){} }}); }catch(e){}
-        return saveMark(false) }
+        return saveMark(false,'dup') }
     }
     /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
        بيترفض من نقطة الحفظ نفسها — مش من الشاشات. الباب اللي محدش افتكره
@@ -684,7 +685,7 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        استبدال الدفتر بالكامل (استيراد/استعادة) مش كتابة قيد جديد: بيتخطّى. */
     if(!db.__bookReplace&&typeof journalLockCheck==='function'){
       const v=journalLockCheck(db,cur);
-      if(v){ try{ journalLockRefused(v) }catch(e){}; return saveMark(false) }
+      if(v){ try{ journalLockRefused(v) }catch(e){}; return saveMark(false,'lock') }
     }
     /* ختم النسخة: التابات التانية بتقرا الرقم ده وتعرف إن الدفتر اتحرك */
     db.revSeq=Math.max(bookSeq(cur),SESS.loadSeq)+1; db.revTab=TAB_ID; SESS.loadSeq=db.revSeq;
