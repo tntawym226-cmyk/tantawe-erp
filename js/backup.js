@@ -232,6 +232,26 @@ async function snapDownload(key){
   }catch(e){return false}
 }
 /* زرار واحد واضح: نسخة كاملة على جهاز العميل دلوقتي */
+/* «اعمل نسخة دلوقتي»: كان بينادي snapTake(true)&&render() — لو snapTake
+   رجعت false مفيش أي رسالة، ولو نجحت القايمة بتترسم قبل ما الجسم يوصل.
+   الزرار بقى يقول بالظبط حصل إيه. */
+async function snapTakeNow(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO){
+      toast(T('النسخ المحفوظة بتشتغل على نسخة مدفوعة — الديمو بياناته تجريبية. نزّل نسخة كاملة (JSON) لو عايز تحتفظ بشيء.','Saved snapshots work on a paid copy - the demo data is sample data. Download a full copy (JSON) to keep something.'),'warn');
+      return false;
+    }
+    const ok=snapTake(true);
+    if(!ok){ toast(T('النسخة ماحصلتش — جرّب تاني','The snapshot did not happen - try again'),'bad'); return false }
+    await new Promise(r=>setTimeout(r,1200));
+    try{ render() }catch(e){}
+    const day=snapDay();
+    const row=(typeof snapList==='function'?snapList():[]).find(x=>String(x.key||'').indexOf(day)>=0);
+    if(row)toast(T('اتعملت نسخة النهارده وحفظت','Today snapshot was taken and saved'),'ok');
+    else toast(T('اتعملت نسخة — لو مش ظاهرة في القايمة اعمل reload','The snapshot was taken - reload if it is not in the list'),'warn');
+    return true;
+  }catch(e){ try{ toast(T('النسخة فشلت','The snapshot failed'),'bad') }catch(e2){} return false }
+}
 async function snapDownloadNow(){
   try{
     if(typeof DEMO!=='undefined'&&DEMO){ toast(T('النسخة بتتنزّل على نسخة مدفوعة — الديمو بياناته تجريبية','Copies are downloaded on a paid copy - the demo is sample data'),'warn'); return false }
@@ -428,7 +448,7 @@ function bkView(B){
   </div>
   <div class="card">
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button class="btn green" onclick="snapTake(true)&&render()">${icon('check')} ${T('اعمل نسخة دلوقتي','Take a snapshot now')}</button>
+      <button class="btn green" onclick="snapTakeNow()">${icon('check')} ${T('اعمل نسخة دلوقتي','Take a snapshot now')}</button>
       <button class="btn sec" onclick="exportBk()">${T('نزّل نسخة كاملة (JSON)','Download a full copy (JSON)')}</button>
       <label class="btn sec" style="cursor:pointer">${T('استورد نسخة','Import a copy')}<input type="file" accept=".json" hidden onchange="importBk(this)"></label>
     </div>
