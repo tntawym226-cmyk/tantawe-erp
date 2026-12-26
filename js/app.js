@@ -5321,7 +5321,16 @@ async function accAfterSignIn(isNew){
   try{
     const row=await cloudPull();
     if(row&&row.data&&dbHasData(row.data)){
+      /* نفس حمايتين البوت، وهما اللي كانوا ناقصين هنا: السحب ده بيستبدل الدفتر
+         كله، وكان بيمسح أي قيد على الجهاز مش على السحابة في صمت. */
+      try{
+        const lc=dbCounts(db), rc=dbCounts(row.data);
+        const lw=(lc.docs||0)+(lc.journals||0), rw=(rc.docs||0)+(rc.journals||0);
+        if(rw<lw){ log('السحابة أقدم من الجهاز ('+rw+' < '+lw+') — مفيش سحب'); return }
+      }catch(e){}
       try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-signin') }catch(e){}
+      let carriedSignin=0;
+      try{ carriedSignin=carryDeviceJournals(db,row.data) }catch(e){}
       const base=seed();
       const keepSession=db.session;
       db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:null};
@@ -5342,6 +5351,7 @@ async function accAfterSignIn(isNew){
       try{ if(typeof demoRefreshFlag==='function')await demoRefreshFlag(true) }catch(e){}
       db.__bookReplace=true; save(); try{ delete db.__bookReplace }catch(e){}
       log('تم تحميل بيانات الحساب من السحابة');
+      if(carriedSignin){ try{toast(T('شغلك اللي كان على الجهاز ('+carriedSignin+' قيد) فضل محفوظ برقم جديد — راجعه.','Your work from this device ('+carriedSignin+') was kept with a new number - review it.'),'warn')}catch(e){} }
     }else if(dbHasData(db)){
       await cloudPush();log('تم رفع بيانات الجهاز لحسابك (ترحيل أول مرة)');
     }
