@@ -4585,8 +4585,11 @@ function bookDiffOf(cloud,local){
     docsOnlyLocal:dL.filter(x=>!dc.has(dSig(x))).map(x=>({no:x.no,date:x.date,total:x.total}))
   };
 }
+function hashOf(str){ let h=5381; const t=String(str||''); for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0; return h.toString(36) }
 function conflictFp(cloud){
-  try{ return (bookSigOf(db)+'@'+String((cloud&&cloud.updated_at)||'')).slice(0,400) }catch(e){ return '' }
+  /* بصمة قصيرة للطرفين + رقم النسخة: البصمة الخام أطول من أي قص، فكانت
+     بتتقص قبل ما توصل لرقم النسخة وتفضل ثابتة لأي اختلاف جديد */
+  try{ return hashOf(bookSigOf(db))+'@'+hashOf(bookSigOf(cloud&&cloud.data))+'@'+String((cloud&&cloud.updated_at)||'') }catch(e){ return '' }
 }
 function conflictDismissed(fp){
   try{ return !!(fp&&db.license&&db.license.conflictDismissed===fp) }catch(e){ return false }
