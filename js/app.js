@@ -1874,7 +1874,7 @@ function saveQueued(key,json,onOk){
       try{ quotaRefused() }catch(e3){}
       try{ saveMark(false,'quota') }catch(e4){}
     });
-  }catch(e){ SAVEQ.pending=Math.max(0,SAVEQ.pending-1); SAVEQ.failed=true; saveState('failed'); try{quotaRefused()}catch(e2){}; try{saveMark(false)}catch(e3){} }
+  }catch(e){ SAVEQ.pending=Math.max(0,SAVEQ.pending-1); SAVEQ.failed=true; saveState('failed'); try{quotaRefused()}catch(e2){}; try{saveMark(false,'quota')}catch(e3){} }
 }
 async function storeHydrate(){
   try{
