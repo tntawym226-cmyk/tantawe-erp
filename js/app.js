@@ -624,7 +624,7 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     catch(e){
       const msg=String((e&&(e.name||''))+' '+(e&&(e.message||'')));
       if(/quota|exceed|storage/i.test(msg)){ try{ quotaRefused() }catch(e2){}; return saveMark(false,'quota') }
-      try{ console.error('[save-demo]',e) }catch(e2){}
+      try{ console.warn('[save-demo-throw]',msg) }catch(e2){}
       return saveMark(false,'refused');
     }
     if(ok){ try{ window.__lastGoodBook=JSON.stringify(db) }catch(e){} }
@@ -714,8 +714,8 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        ينزّل نسخة كاملة قبل ما يقفل. */
     const msg=String((e&&(e.name||''))+' '+(e&&(e.message||'')));
     if(/quota|exceed|storage/i.test(msg)){ try{ quotaRefused() }catch(e2){} return saveMark(false,'quota') }
-    try{ console.error('[save]',e) }catch(e3){}
-    return saveMark(false);
+    try{ console.warn('[save-throw]',msg) }catch(e3){}
+    return saveMark(false,'error');
   }
   if(typeof accAfterSave==='function')accAfterSave();return saveMark(true)},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
