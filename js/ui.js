@@ -132,7 +132,7 @@ function guardWrite(action,mid){
           <div style="margin-top:8px">${T('التاب ده للقراءة بس، فمفيش كتابة من هنا. تقدر تنقل الكتابة للتاب ده بزرار واحد — التاب التاني بيبقى للقراءة.','This tab is read-only, so nothing is written from here. You can move writing to this tab with one button - the other tab becomes read-only.')}</div>
         </div>`,{title:T('التاب ده للقراءة','This tab is read-only'),width:540,
         footer:`<button class="btn sec" onclick="closeModal()">${T('سيبني أشوف','Let me look')}</button>
-                <button class="btn primary" onclick="closeModal();tabLockTakeover()">${T('استخدم التاب ده','Use this tab')}</button>`});
+                <button class="btn primary" onclick="closeModal();tabLockTakeover()">${T('خد الدفتر هنا','Take the book here')}</button>`});
       }catch(e){ try{ toast(T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس.','The program is open in another tab - this tab is read-only.'),'bad') }catch(e2){} }
       return false;
     }

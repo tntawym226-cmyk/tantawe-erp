@@ -90,6 +90,21 @@ function lockFromPeriods(list){
   return max;
 }
 function lockUntil(){ try{return lockFromPeriods(db.periods)}catch(e){return ''} }
+/* حالة الصف لازم تقول الحقيقة. الصف اللي نهايته جوّه القفل محجوب فعلًا حتى لو
+   مكتوب عليه «مفتوحة» — ده بالظبط اللي خلّى ٢٠٢٦ تبان مفتوحة وهي محجوبة بقفل
+   ٢٠٢٧، والشريط يقول رقم مختلف عن الجدول. */
+function periodsStatusSync(){
+  try{
+    const L=String(lockFromPeriods(db.periods)||'').slice(0,10);
+    (db.periods||[]).forEach(p=>{
+      if(!p)return;
+      const to=String(p.to||'').slice(0,10);
+      const should=(L&&to&&to<=L)?'مغلقة':'مفتوحة';
+      if(String(p.st||'')!==should){ p.st=should; p.at=Date.now() }
+    });
+  }catch(e){}
+}
+
 function lockNextDay(d){
   try{const x=new Date(String(d).slice(0,10)+'T12:00:00');x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)}catch(e){return String(d).slice(0,10)}
 }
@@ -105,9 +120,10 @@ function lockTo(v){
      (واحد مفتوح وواحد مقفول) كانوا بيتلموا في الدمج وياخدوا الحالة القديمة —
      والقفل يختفي والسجل يقول إنه اتحفظ. */
   const same=db.periods.find(x=>x&&String(x.from||'')===String((cur?lockNextDay(cur):(v.slice(0,4)+'-01-01')))&&String(x.to||'')===String(v));
-  if(same){ same.st='مغلقة'; same.at=Date.now(); return lockUntil() }
+  if(same){ same.st='مغلقة'; same.at=Date.now(); try{periodsStatusSync()}catch(e){}; return lockUntil() }
   db.periods.push({name:T('فترة مقفولة لحد ','Closed through ')+fmtDate(v),
     from:(cur?lockNextDay(cur):(v.slice(0,4)+'-01-01')),to:v,st:'مغلقة',at:Date.now()});
+  try{periodsStatusSync()}catch(e){}
   return lockUntil();
 }
 /* ضبط القفل على تاريخ بالظبط: الأقدم بيفضل مقفول، واللي بعده بيتقص */
@@ -124,6 +140,7 @@ function lockSetExact(v){
     p.st='مفتوحة';p.at=Date.now();
   });
   if(v&&lockUntil()<v)lockTo(v);
+  try{periodsStatusSync()}catch(e){}
   return lockUntil();
 }
 function lockOpenAll(){

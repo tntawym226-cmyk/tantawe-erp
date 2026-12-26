@@ -560,7 +560,7 @@ function writeRefused(wa){
   const msg = wa.why==='license' ? ((typeof licWhyMsg==='function'&&licWhyMsg())||T('الحفظ واقف لحد ما الترخيص يتظبط. القراءة والتصدير شغالين وبياناتك موجودة زي ما هي.','Saving is paused until the licence is sorted out. Reading and exporting stay open and your data is untouched.'))
     : wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
     : wa.why==='no-context' ? T('مش قادر أحدد الشاشة اللي بتكتب فيها، فالكتابة مرفوضة.','The screen writing this is unknown, so the write is refused.')
-    : wa.why==='other-tab' ? T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. اقفل التاني أو دوس «استخدم التاب ده» فوق.','The program is open in another tab - this one is read-only. Close the other one, or press Use this tab at the top.')
+    : wa.why==='other-tab' ? T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. اقفل التاني أو دوس «خد الدفتر هنا» فوق.','The program is open in another tab - this one is read-only. Close the other one, or press Use this tab at the top.')
     : T('مفيش جلسة دخول صحيحة — الكتابة مرفوضة. سجّل دخول تاني.','No valid sign-in session - the write is refused. Sign in again.');
   /* مفيش جلسة أصلاً = المستخدم خارج (بعد الخروج أو قبل الدخول): ده مش كتابة منه،
      فمفيش توست أحمر. الرفض نفسه بيفضل. */
@@ -5157,8 +5157,9 @@ function periodsDedupe(b){
       seen.set(k,x);
     }
   });
-  if(dropped){ book.periods=out; return dropped }
-  return 0;
+  if(dropped){ book.periods=out }
+  try{ if(typeof periodsStatusSync==='function')periodsStatusSync() }catch(e){}
+  return dropped;
 }
 function journalLinesSum(b){
   let d=0,c=0;

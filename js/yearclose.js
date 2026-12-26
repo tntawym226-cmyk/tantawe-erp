@@ -298,7 +298,7 @@ function closingView(B){
     <b style="color:var(--bad)">${T('قبل الإقفال لازم نحل','Fix before closing')}:</b>
     <ol style="margin:8px 0 0;padding-inline-start:20px">${ycBlkLabels(blk).map(l=>`<li>${esc2(l)}</li>`).join('')}</ol>
     <div style="display:flex;gap:8px;margin-top:10px">
-      ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="ycLockPeriods()">${T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end')}</button>`:''}
+      ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="ycLockPeriods()">${ycLockLabel()}</button>${ycLockWarn()}`:''}
       ${blk.some(b=>b.k==='retained')?`<button class="btn sec" onclick="go('acc','periods')">${T('إعدادات الحسابات','Account settings')}</button>`:''}
     </div></div>`:''}
   <div style="display:flex;gap:8px;margin:10px 0">
@@ -356,7 +356,7 @@ function ycReview(){
       ${ycBlkLabels(blk).map(l=>`<li>${esc2(l)}</li>`).join('')}
     </ol>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
-      ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="closeModal();ycLockPeriods()">${T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end')}</button>`:''}
+      ${blk.some(b=>b.k==='periods')?`<button class="btn sec" onclick="closeModal();ycLockPeriods()">${ycLockLabel()}</button>`:''}
       ${blk.some(b=>b.k==='drafts')?`<button class="btn sec" onclick="closeModal();ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>`:''}
       ${blk.some(b=>b.k==='retained')?`<button class="btn sec" onclick="closeModal();go('acc','periods')">${T('إعدادات الحسابات','Account settings')}</button>`:''}
       <button class="btn" onclick="closeModal()">${T('تمام','OK')}</button>
@@ -387,8 +387,36 @@ function ycConfirm(){
     </div>`,{title:T('تأكيد إقفال السنة ','Confirm closing ')+esc2(p.fy.name),width:620});
 }
 
+function ycTodayIso(){
+  try{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') }catch(e){ return '' }
+}
+/* «نهاية السنة» بالنسبة لمين؟ الزرار كان بياخد أعلى سنة مفتوحة (ycOpenFy)،
+   فاللي في ٢٠٢٦ على دفتر فيه ٢٠٢٦ و٢٠٢٧ مفتوحتين كان بيقفل ٢٠٢٧ ويسيب ٢٠٢٦
+   مفتوحة: سنة غلط، وحالة كدابة في الجدول، وقنبلة موقوتة على ٢٠٢٧ كلها.
+   الصح: السنة اللي النهارده جوّاها. اللي بعدها يتقفل من شاشة الفترات المالية. */
+function ycTodayFy(){
+  try{
+    const iso=ycTodayIso(); if(!iso)return null;
+    return ycFys().find(f=>{const a=String((f&&f.from)||'').slice(0,10),b=String((f&&f.to)||'').slice(0,10);return a&&b&&iso>=a&&iso<=b})||null;
+  }catch(e){ return null }
+}
+function ycOpenAbove(){
+  try{ const t=ycTodayFy(); if(!t)return []; const te=String(t.to||'').slice(0,10);
+    return ycFys().filter(f=>f&&f.st!==YC_ST_CLOSED&&String(f.from||'').slice(0,10)>te) }catch(e){ return [] }
+}
+function ycLockLabel(){
+  const f=ycTodayFy();
+  return f?T('اقفل الفترات لحد '+fmtDate(f.to),'Lock periods through '+fmtDate(f.to)):T('اقفل الفترات لحد نهاية السنة','Lock periods to the year end');
+}
+function ycLockWarn(){
+  const above=ycOpenAbove(); if(!above.length)return '';
+  const names=above.map(f=>esc2(String(f.name||''))).join('، ');
+  return `<div class="cmuted" style="font-size:12px;margin-top:6px">${T('سنة '+names+' هتفضل مفتوحة — تقفلها من شاشة الفترات المالية.','Year(s) '+names+' stay open - lock them from the periods screen.')}</div>`;
+}
 function ycLockPeriods(){
-  const p=ycPlan(); if(!p)return;
+  const fy=ycTodayFy();
+  if(!fy){ try{toast(T('مفيش سنة مالية فيها تاريخ النهارده — ضيفها من السنوات المالية الأول','No fiscal year contains today - add it in fiscal years first'),'bad')}catch(e){} return }
+  const p={fy,from:String(fy.from||'').slice(0,10),to:String(fy.to||'').slice(0,10)};
   if(typeof canDo==='function'&&!canDo('acc','edit')){toast(T('مش عندك صلاحية','Not allowed'),'bad');return}
   /* ممنوع نقفل فترة فيها مسودة: بعد القفل مفيش ترحيل بتاريخ جوّه الفترة،
      فالمسودة تبقى طريق مسدود — العميل يقفل الفترات ومايقدرش يحل المسودات */
@@ -439,7 +467,11 @@ function ycLockPeriods(){
     return;
   }
   render();
-  toast(T('الفترات اتقفلت لحد '+fmtDate(p.to)+T(' — واتأكدت من التخزين',' - confirmed in storage'),'Periods locked through '+fmtDate(p.to)),'ok');
+  /* الرقم من القفل اللي اتحفظ فعلًا، مش من اللي الكود افتكره */
+  const got=String(lockUntil()||'').slice(0,10)||p.to;
+  const above=ycOpenAbove().map(f=>String(f.name||'')).join('، ');
+  toast(T('اتقفلت سنة '+p.fy.name+' لحد '+fmtDate(got)+T(' — واتأكدت من التخزين',' - confirmed in storage'),'Year '+p.fy.name+' locked through '+fmtDate(got))
+    +(above?T(' · سنة '+above+' لسه مفتوحة',' - year '+above+' stays open'):''),'ok');
 }
 /* تأكيد الكتابة: بنقرا اللي اتكتب فعلًا ونقارنه بالقفل المطلوب */
 function saveProved(lockDate){
