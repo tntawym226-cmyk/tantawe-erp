@@ -4962,15 +4962,25 @@ function conflictDismiss(fp){
    أي قرار في التعارض بيحفظ الطرف اللي مش هيتمشي عليه، بتاريخ وأرقام، ويرجع
    بزرار من «النسخ الاحتياطي». القرار بيوقف شغل، ومش من حقنا نضيّعه. */
 function restoreList(){ try{ const a=JSON.parse(localStorage.getItem('tantawe_restore_index')||'[]'); return Array.isArray(a)?a:[] }catch(e){ return [] } }
-function restoreSave(label,data){
+/* نسخ الاسترجاع كانت بتتحفظ في localStorage — ودفتر واحد ٢ ميجا، فالمخزن
+   بيمتلئ بعد صفين-تلاتة، وكل كتابة بعدها بتفشل في صمت: القايمة بتفضل بنفس
+   العدد و«قبل الاسترجاع» مايظهرش. بقت في IndexedDB زي النسخ اليومية، والفشل
+   بيتقال مش بيتبلع. */
+async function restoreSave(label,data){
   try{
     const at=Date.now(),key='tantawe_restore_'+at;
-    localStorage.setItem(key,JSON.stringify({at,label,data}));
+    const json=JSON.stringify({at,label,data});
+    await snPut({key,at,label,json,bytes:json.length});
+    const back=await snGet(key);
+    if(!back||!back.json)throw new Error('readback');
     const list=restoreList().filter(x=>x&&x.key!==key);
     list.unshift({at,key,label});
     localStorage.setItem('tantawe_restore_index',JSON.stringify(list.slice(0,12)));
     return key;
-  }catch(e){ return '' }
+  }catch(e){
+    try{ toast(T('مقدرتش أحفظ نسخة الاسترجاع — النسخة الحالية لسه على الشاشة، نزّلها قبل أي حاجة.','Could not save the restore copy - your current book is still on screen, download it before anything else.'),'bad') }catch(e2){}
+    return '';
+  }
 }
 function restoreStats(data){
   const j=((data&&data.journals)||[]).filter(Boolean);
@@ -4993,7 +5003,9 @@ function restoreAsk(){
     ${rows}</div>`,{title:T('نسخ الاسترجاع','Saved copies'),width:620});
 }
 async function restoreApply(key){
-  const raw=(()=>{try{return localStorage.getItem(key)}catch(e){return null}})();
+  let raw=null;
+  try{ const rec=await snGet(key); if(rec&&rec.json)raw=rec.json }catch(e){}
+  if(!raw){ try{ raw=localStorage.getItem(key) }catch(e){ raw=null } }
   const pack=(()=>{try{return raw?JSON.parse(raw):null}catch(e){return null}})();
   if(!pack||!pack.data){toast(T('النسخة دي مش موجودة على الجهاز','That copy is not on this device'),'bad');return}
   const st=restoreStats(pack.data);
