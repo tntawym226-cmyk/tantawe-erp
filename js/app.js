@@ -615,7 +615,8 @@ function saveMark(ok,why){
 const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا — والديمو كمان،
      عشان قفل التابات يرفض الكتابة فعلًا مش يعرض تحذير بس. */
-  {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false,__wa.why==='other-tab'?'other-tab':'refused') }}
+  {const __wa=writeAuthority(); if(!__wa.ok){ try{ console.warn('[save-authority]',__wa.why,__wa.sub||'') }catch(e){}
+    writeRefused(__wa); return saveMark(false,__wa.why==='other-tab'?'other-tab':'refused') }}
   if(DEMO){
     /* الديمو كان بيحفظ بره معالج الأخطاء، ففشل مساحة فيه كان بيعدّي من غير
        مودال ولا رسالة — والمستخدم يشوف «تم الحفظ» على كتابة ضاعت. */
