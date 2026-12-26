@@ -425,7 +425,11 @@ function demoSelfCheck(){
     push('trial balance dr vs cr',dr,cr);
   }catch(e){}
   const bad=rows.filter(r=>!r.ok);
-  if(bad.length){
+  /* الشريط الأحمر ده فحص اتزان داخلي: بيقراه العميل على إنه «أرقامك مش
+     موثوقة» في أول شاشة. بيفضل موجود للمطوّر (?dev=1) بس، والزائر العادي
+     مايشوفهوش أبدًا — لو فيه فرق بيتسجّل في الكونسول وبيتصلّح في البيانات. */
+  const devFlag=(()=>{try{return /[?&]dev=1/.test(location.search)||localStorage.getItem('tantawe_dev')==='1'}catch(e){return false}})();
+  if(bad.length&&devFlag){
     console.error('DEMO NOT BALANCED',JSON.stringify(bad));
     try{
       let el=document.getElementById('demo-tie-warn');

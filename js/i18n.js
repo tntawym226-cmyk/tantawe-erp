@@ -1,7 +1,17 @@
 /* ============================================================
    i18n — Arabic (RTL) first, English toggle
    ============================================================ */
-let LANG=(()=>{try{return localStorage.getItem('tantawe_lang')||'ar'}catch(e){return 'ar'}})();
+/* الديمو أول حاجة أي عميل بيشوفها، وصاحبه عربي: بيفتح عربي مهما كانت اللغة
+   اللي محفوظة من زيارة قديمة، والإنجليزي بيفضل اختيار من الزرار في نفس
+   الجلسة (العلامة في sessionStorage هي اللي بتقول إنه اختار بنفسه). */
+let LANG=(()=>{
+  try{
+    const demo=/[?&]demo=1/.test(location.search);
+    const touched=(()=>{try{return sessionStorage.getItem('tantawe_lang_touched')==='1'}catch(e){return false}})();
+    if(demo&&!touched)return 'ar';
+    return localStorage.getItem('tantawe_lang')||'ar';
+  }catch(e){return 'ar'}
+})();
 const T=(ar,en)=>LANG==='en'?en:ar;
 /* T معرّفة بـconst فمش على window، وأي دالة بتحط متغير محلي اسمه T (زي
    obRender اللي T جواها قاموس التسجيل) بتخفيها. tr نسخة على window للنداء
@@ -48,6 +58,7 @@ function applyLang(){
 function setLang(l){
   LANG=l==='en'?'en':'ar';
   try{localStorage.setItem('tantawe_lang',LANG)}catch(e){}
+  try{sessionStorage.setItem('tantawe_lang_touched','1')}catch(e){}
   applyLang();
   if(typeof paintNav==='function')paintNav();
   if(typeof render==='function')render();
