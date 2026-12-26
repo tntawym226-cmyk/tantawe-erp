@@ -9,6 +9,22 @@ function custLimit(name){
 }
 /* the same balance the statement and the ledger show: open documents, less
    notes, less advances already applied and receipts nobody tied to an invoice */
+/* الرصيد الدائن للعميل: اللي دفعه أكتر من المفوتر ناقص الإشعارات، من نفس
+   مستندات كشف الحساب. مش من lfPartyOpen لأنها بتحسب «المتبقي على المستندات»
+   وبتقصّه عند صفر، فالفاتورة المدفوعة اللي اترجعت بكاملها بتطلع صفر وهي
+   في الحقيقة رصيد دائن للعميل. */
+function custCreditOf(name){
+  try{
+    const docs=(db.docs||[]).filter(d=>d&&d.status==='confirmed'&&d.partner===name);
+    const inv=docs.filter(d=>d.type==='invoice'||d.type==='openar').reduce((s,d)=>s+(+d.total||0),0);
+    const cn=docs.filter(d=>d.type==='credit').reduce((s,d)=>s+(+d.total||0),0);
+    const col=(db.collections||[]).filter(c=>c&&c.cust===name).reduce((s,c)=>s+(+c.amt||0),0);
+    const adv=(typeof lfAdvancesApplied==='function')?lfAdvancesApplied(name):0;
+    const ref=(db.custRefunds||[]).filter(x=>x&&x.cust===name).reduce((s,x)=>s+(+x.amt||0),0);
+    const bal=Math.round((inv-cn-col-adv+ref)*100)/100;
+    return bal<0?Math.round(-bal*100)/100:0;
+  }catch(e){ return 0 }
+}
 function custOutstanding(name){
   const b=lfPartyOpen(name,'sales');
   return b==null?0:b;

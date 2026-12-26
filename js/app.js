@@ -1326,7 +1326,7 @@ const H={
    if(!r.cust){ toast(T('اختار العميل','Pick the customer'),'bad'); return false }
    if(!r.chan){ toast(T('اختار الخزينة أو البنك اللي هيترد منه','Pick the cash box or bank the refund comes out of'),'bad'); return false }
    let credit=0;
-   try{ credit=Math.round((-(typeof lfPartyOpen==='function'?lfPartyOpen(r.cust,'sales'):0))*100)/100 }catch(e){ credit=0 }
+   try{ credit=(typeof custCreditOf==='function')?custCreditOf(r.cust):0 }catch(e){ credit=0 }
    if(credit<=0.004){
      toast(T('العميل «','Customer "')+r.cust+T('» ملوش رصيد دائن عندنا — مفيش فلوس تترد','" has no credit balance with us - nothing to refund'),'bad');
      return false;
