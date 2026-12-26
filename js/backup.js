@@ -339,7 +339,7 @@ async function snapDelete(key){
   const idxRow=snapIndexRead().find(x=>x.key===key)||null;
   return new Promise(res=>{
     confirmDialog(T('حذف نسخة','Delete a snapshot'),
-      T('النسخة دي هتتشال من الجهاز نهائي. مش هتقدر ترجعها بعد كده.','This copy will be removed from the device for good. You cannot bring it back after that.'),
+      T('النسخة دي هتتشال من الجهاز. تقدر ترجعها بزرار «تراجع» خلال ٧ ثواني، وبعدها مش هتكون موجودة.','This copy will be removed from the device. You can bring it back with Undo for 7 seconds; after that it is gone.'),
       async()=>{
         try{await snDel(key)}catch(e){}
         snapIndexWrite(snapIndexRead().filter(x=>x.key!==key));
@@ -490,7 +490,7 @@ function lbDownload(key){
 function lbDelete(key){
   let raw=''; try{ raw=localStorage.getItem(key)||'' }catch(e){}
   confirmDialog(T('حذف نسخة الجهاز','Delete a device copy'),
-    T('هتتشال من المتصفح نهائي.','It is removed from the browser for good.'),
+    T('هتتشال من المتصفح. تقدر ترجعها بزرار «تراجع» خلال ٧ ثواني، وبعدها مش هتكون موجودة.','It is removed from the browser. You can bring it back with Undo for 7 seconds; after that it is gone.'),
     ()=>{
       try{localStorage.removeItem(key)}catch(e){}
       render();
