@@ -5,7 +5,9 @@
 
 const SNAP_PRE='tantawe_snap_';
 const SNAP_IDX='tantawe_snap_index';
-const SNAP_DAILY=7, SNAP_WEEKLY=8, SNAP_MAX=16;
+/* سقف صريح: ١٠ نسخ محلية بالكتير (٧ يومية + ٣ أسبوعية للأقدم). النسخ نفسها
+   بتاخد مساحة، والسقف ده هو اللي بيمنع النسخ إنها هي اللي توقف الحفظ. */
+const SNAP_DAILY=7, SNAP_WEEKLY=3, SNAP_MAX=10;
 const SNAP_DB='tantawe-backups', SNAP_STORE='snapshots';
 
 /* The copies live in IndexedDB, not localStorage: a shop with a year of
@@ -71,7 +73,7 @@ function snapTake(force){
     if(typeof DEMO!=='undefined'&&DEMO)return false;
     if(typeof db==='undefined'||!db)return false;
     const day=snapDay();
-    if(!force&&snapHas(day))return false;
+    if(!force&&snapHas(day)){ snapPrune(); return false; }
     const body=JSON.stringify(db);
     const rec={key:SNAP_PRE+day,day,at:new Date().toISOString(),bytes:body.length,json:body,
       customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length};
@@ -85,24 +87,32 @@ function snapTake(force){
     return true;
   }catch(e){return false}
 }
-function snapPrune(){
+/* التقليم بيقرا الـIndexedDB نفسه، مش الفهرس: الفهرس بيتقص عند ٦٠ سطر، وأي
+   نسخة تسقط من الفهرس كان جسمها بيفضل في القاعدة للأبد. وكمان كان بيترشح
+   للنسخ اليومية بس — نسخ «قبل الاسترجاع» كانت بتتراكم من غير سقف. */
+async function snapPrune(){
   try{
-    const list=snapList();
-    if(!list.length)return;
+    const all=await snAll();
+    const copies=all.filter(r=>snapIsCopy(r.key)).sort((a,b)=>a.key<b.key?1:-1);
+    if(!copies.length)return 0;
     const keep=new Set();
-    list.slice(0,SNAP_DAILY).forEach(x=>keep.add(x.key));
+    copies.slice(0,SNAP_DAILY).forEach(x=>keep.add(x.key));
     const weeks=new Set();
-    list.forEach(x=>{
-      const dt=new Date(x.date+'T00:00:00');
+    copies.forEach(x=>{
+      const day=String(x.day||'').slice(0,10);
+      if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day))return;
+      const dt=new Date(day+'T00:00:00');
       const wk=Math.floor((dt.getTime()-new Date(dt.getFullYear(),0,1).getTime())/604800000)+'-'+dt.getFullYear();
       if(!weeks.has(wk)&&weeks.size<SNAP_WEEKLY){weeks.add(wk);keep.add(x.key)}
     });
-    list.forEach((x,i)=>{ if(i>=SNAP_MAX)keep.delete(x.key) });
-    const drop=list.filter(x=>!keep.has(x.key));
-    if(!drop.length)return;
-    snapIndexWrite(list.filter(x=>keep.has(x.key)));
-    drop.forEach(x=>snDel(x.key).catch(()=>{}));
-  }catch(e){}
+    copies.forEach((x,i)=>{ if(i>=SNAP_MAX)keep.delete(x.key) });
+    const kept=copies.filter(x=>keep.has(x.key));
+    const drop=copies.filter(x=>!keep.has(x.key));
+    for(const x of drop){ try{ await snDel(x.key) }catch(e){} }
+    snapIndexWrite(kept.map(r=>({key:r.key,date:r.day,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
+      customers:r.customers||0,invoices:r.invoices||0,journals:r.journals||0,items:r.items||0})));
+    return drop.length;
+  }catch(e){return 0}
 }
 /* استرجاع نسخة: ممنوع يمسح دفاتر بدوسة واحدة. بنعرض محتوى النسخة والأرقام
    الحالية ونسأل، وبنرفض نسخة فاضية فوق كتاب فيه شغل، وبنصوّر الوضع الحالي
@@ -149,6 +159,7 @@ async function snapRestoreDo(key,rec,d){
       idx.unshift({key:preKey,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round(body.length/1024)),
         customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
       snapIndexWrite(idx);
+      await snapPrune();   /* نسخة «قبل الاسترجاع» بتتحسب في السقف زي أي نسخة */
     }catch(e){ preKey='' }
     /* keep the account and session we are in: only the books come back */
     const keepLic=db&&db.license, keepSess=db&&db.session;
