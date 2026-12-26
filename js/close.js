@@ -101,8 +101,13 @@ function lockTo(v){
   const cur=lockUntil();
   if(cur>=v)return cur;
   db.periods=db.periods||[];
+  /* لو فيه صف بنفس المدى، بنغيّر حالته بدل ما نضيف صف تاني: صفين بنفس المدى
+     (واحد مفتوح وواحد مقفول) كانوا بيتلموا في الدمج وياخدوا الحالة القديمة —
+     والقفل يختفي والسجل يقول إنه اتحفظ. */
+  const same=db.periods.find(x=>x&&String(x.from||'')===String((cur?lockNextDay(cur):(v.slice(0,4)+'-01-01')))&&String(x.to||'')===String(v));
+  if(same){ same.st='مغلقة'; same.at=Date.now(); return lockUntil() }
   db.periods.push({name:T('فترة مقفولة لحد ','Closed through ')+fmtDate(v),
-    from:(cur?lockNextDay(cur):(v.slice(0,4)+'-01-01')),to:v,st:'مغلقة'});
+    from:(cur?lockNextDay(cur):(v.slice(0,4)+'-01-01')),to:v,st:'مغلقة',at:Date.now()});
   return lockUntil();
 }
 /* ضبط القفل على تاريخ بالظبط: الأقدم بيفضل مقفول، واللي بعده بيتقص */
@@ -112,17 +117,17 @@ function lockSetExact(v){
   db.periods=db.periods||[];
   db.periods.forEach(p=>{
     if(String((p&&p.st)||'')!=='مغلقة')return;
-    if(!v){p.st='مفتوحة';return}
+    if(!v){p.st='مفتوحة';p.at=Date.now();return}
     const to=String(p.to||'').slice(0,10),from=String(p.from||'').slice(0,10);
     if(to<=v)return;
-    if(from<=v){p.to=v;return}
-    p.st='مفتوحة';
+    if(from<=v){p.to=v;p.at=Date.now();return}
+    p.st='مفتوحة';p.at=Date.now();
   });
   if(v&&lockUntil()<v)lockTo(v);
   return lockUntil();
 }
 function lockOpenAll(){
-  (db.periods||[]).forEach(p=>{ if(String((p&&p.st)||'')==='مغلقة')p.st='مفتوحة' });
+  (db.periods||[]).forEach(p=>{ if(String((p&&p.st)||'')==='مغلقة'){ p.st='مفتوحة'; p.at=Date.now() } });
   return lockUntil();
 }
 /* ترحيل مرة واحدة: القفل القديم المتخزن في الإعدادات بيتحول لصف فترة حقيقي

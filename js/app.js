@@ -5144,6 +5144,12 @@ function periodsDedupe(b){
     const k=String(x.from||'')+'|'+String(x.to||'');
     if(!seen.has(k)){ seen.set(k,x); out.push(x); return }
     dropped++;
+    /* نفس المدى مرتين: الأحدث (at) هو الحالة الصح — الأقدم بيسقط */
+    const prev=seen.get(k);
+    if(+((x||{}).at||0)>+((prev||{}).at||0)){
+      const idx=out.indexOf(prev); if(idx>=0)out[idx]=x;
+      seen.set(k,x);
+    }
   });
   if(dropped){ book.periods=out; return dropped }
   return 0;
@@ -5286,9 +5292,13 @@ function mergeList(local,cloud,keyOf){
     const i=idx.get(k), mine=out[i];
     if(JSON.stringify(mine)===JSON.stringify(x))return;
     rep.keptLocal++;
-    /* نفس السجل بشكل مختلف: اللي على الشاشة بيفضل، والناقص من السحابة بيتكمّل.
-       الحذف مش بيحصل — والفرق بيتقال في التقرير. */
-    if(!Array.isArray(mine)&&!Array.isArray(x))out[i]=Object.assign({},x,mine);
+    /* صفوف الفترات ليها وقت تعديل (at): الأحدث بيكسب، لأن «فتحت الفترة» و
+       «قفلت الفترة» الاتنين لازم يعدّوا. غير كده اللي على الشاشة بيفضل
+       والناقص من السحابة بيتكمّل. */
+    if(!Array.isArray(mine)&&!Array.isArray(x)){
+      const am=+((mine||{}).at||0), ax=+((x||{}).at||0);
+      out[i]=(ax>am)?Object.assign({},mine,x):Object.assign({},x,mine);
+    }
   });
   return {list:out,rep:rep};
 }
