@@ -513,7 +513,10 @@ function reconcileSettlements(){
   if(fixed){ try{save()}catch(e){} }
   return {records:fixed, amount:Math.round(moved*100)/100};
 }
+let __soCache=null;
+function soCacheClear(){ __soCache=null }
 function settlementOutstanding(){
+  if(__soCache)return __soCache;
   const rows=[];
   ['invoice','bill','openar','openap'].forEach(type=>{
     docsOf(type).forEach(d=>{
@@ -522,6 +525,7 @@ function settlementOutstanding(){
       if(open>0.5)rows.push({doc:d,open,days:Math.floor((new Date()-new Date(d.date))/86400000)});
     });
   });
+  __soCache=rows;
   return rows;
 }
 

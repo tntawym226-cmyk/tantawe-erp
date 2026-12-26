@@ -442,6 +442,8 @@ function emptyListNotes(B){
   }catch(e){}
 }
 function render(){
+  /* الكاش عمره رسمة واحدة: بيتفضّى هنا قبل أي حساب */
+  try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
   try{document.body.classList.toggle('dense',!!(S()&&S().denseRows))}catch(e){}
   const m=MODS.find(x=>x.id==view.m), tb=m&&m.tabs.find(x=>x.id==view.t);
   try{ if(m&&tb&&tb.id)repTouch(m.id,tb) }catch(e){}

@@ -564,7 +564,8 @@ function saveRefuse(why,msg){
   return false;
 }
 function saveMark(ok){ try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){} return !!ok }
-const save=()=>{if(DEMO)return saveMark(demoSave());   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
+const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
+  if(DEMO)return saveMark(demoSave());   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
   {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
@@ -2794,7 +2795,9 @@ function importBk(el){
            ⚠ ${T('النسخة دي فيها ','This copy has ')}<b>${neg.length}</b> ${T('رصيد مخزون سالب','negative stock balance(s)')}:
            ${esc2(neg.slice(0,6).map(x=>x.item+' · '+x.wh+' · '+x.qty).join(' | '))}${neg.length>6?' …':''}
            <br>${T('الاستيراد مش هيصلّحهم. بعد الاستيراد ظبّطهم بـ«الجرد وتسوية المخزون».','Importing will not fix them. After importing, correct them with Stock count & adjustment.')}</div>`})()}
-       <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}</div></div>`,
+       <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}</div>
+       <div class="ai-warn" style="margin-top:10px;border-color:var(--warn)">
+         ⚠ ${T('كلمات السر مش بترجع مع النسخة. بعد الاستيراد هتعيّن كلمة سر جديدة لكل مستخدم من شاشة المستخدمين — وقبل كده محدش هيدخل بحسابه القديم.','Passwords do not come back with the copy. After importing you will set a new password for each user from the Users screen - until then nobody signs in with their old password.')}</div></div>`,
       ()=>doImport(data), T('استيراد','Import'), 'danger');
   }).catch(()=>toast(T('مقدرتش أقرا الملف','Could not read the file'),'bad'));
 }

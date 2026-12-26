@@ -8,7 +8,13 @@ function jeLines(j){
   if(j.cr)out.push({acc:j.cr,dr:0,cr:+j.amt||0,desc:j.desc||''});
   return out;
 }
+/* كاش لدفتر الحركات في الرسم الواحد: الشاشة الواحدة بتنده ledgerFlat عشرات
+   المرات (كل حساب مرة، وكل مؤشر مرة) والنتيجة نفسها. الكاش بيتفضّى عند كل
+   رسم وعند كل حفظ، فعمره رسمة واحدة — مفيش رقم قديم بيتعرض. */
+let __lfCache=null;
+function lfCacheClear(){ __lfCache=null; if(typeof soCacheClear==='function')soCacheClear() }
 function ledgerFlat(){
+  if(__lfCache)return __lfCache;
   const out=[];
   (db.journals||[]).forEach(j=>{
     /* المسودة مش في الدفاتر: قيد لسه بيتكتب مينفعش يغيّر ميزان المراجعة */
@@ -17,6 +23,7 @@ function ledgerFlat(){
       out.push({dt:j.dt,ref:j.ref||j.id||'',desc:l.desc||j.desc||'',acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,entry:j.id,cc:l.cc||j.cc||'',br:l.br||j.br||''});
     });
   });
+  __lfCache=out;
   return out;
 }
 function accByType(t){return (db.coa||[]).filter(a=>a.type===t)}
