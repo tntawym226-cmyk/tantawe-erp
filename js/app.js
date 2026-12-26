@@ -4796,8 +4796,13 @@ async function cloudRestoreNow(){
     if(!row||!row.data){toast(T('مفيش نسخة على حسابك لسه','There is no cloud copy on your account yet'),'warn');return}
     confirmDialog(T('استعادة من السحابة','Restore from the cloud'),
       T('هيتم استبدال بيانات الجهاز بالنسخة اللي على حسابك. نسخة الجهاز هتتحفظ قبل الاستبدال.','The device data will be replaced by the copy on your account. The device copy is saved first.'),
-      ()=>{
-        try{ restoreSave(T('نسخة الجهاز ','device copy ')+restoreWhen(Date.now()),db) }catch(e){}
+      async ()=>{
+        /* الوعد «نسخة الجهاز هتتحفظ قبل الاستبدال» لازم يتحقق **قبل** الاستبدال:
+           النسخة بقت في IndexedDB وكتابتها غير متزامنة، فمن غير await كان
+           الاستبدال بيسبق الحفظ ولو فشل الحفظ يبقى ضاع بعد ما اتبدّل. */
+        let copied='';
+        try{ copied=await restoreSave(T('نسخة الجهاز ','device copy ')+restoreWhen(Date.now()),db) }catch(e){}
+        if(!copied){ return }
         const prev=db;
         /* الشغل اللي على الجهاز ومش على السحابة: القيود اللي اتكتبت هنا بعد آخر
            رفع. «خد نسخة السحابة» كان بيستبدل الدفتر كله بيها، فالشغل ده يختفي
