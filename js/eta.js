@@ -575,7 +575,9 @@ function etaDocIssues(doc){
   if(!lines.length) add('err','LINES','الفاتورة مفيهاش سطور','doc');
   lines.forEach((l,i)=>{
     const it=(db.items||[]).find(x=>x.name===l.item)||{};
-    const code=String(it.code||'').trim(), ct=String(it.codeType||'').trim(), un=etaUnitCode(it.etaUnit);
+    /* الوحدة: كود البوابة لو متسجل، وإلا اسم الوحدة اللي المستخدم كتبها
+       («قطعة») — احتياطي لو الصنف اتضاف بعد الإقلاع. */
+    const code=String(it.code||'').trim(), ct=String(it.codeType||'').trim(), un=etaUnitCode(it.etaUnit)||etaUnitAuto(it.unit);
     const nm=l.item||'—';
     if(!code) add('err','ITEM_CODE','الصنف «'+nm+'» من غير كود — اكتب كود الصنف اللي بتستخدمه (SKU) في شاشة الأصناف، وهو اللي هيتكتب في الفاتورة الضريبية','line');
     if(code&&!ct) add('err','ITEM_TYPE','الصنف «'+nm+'» ليه كود بس نوعه مش محدد (EGS/GS1)','line');
