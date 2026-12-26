@@ -5407,10 +5407,40 @@ async function restoreApply(key){
   confirmDialog(T('استرجاع نسخة','Restore a copy'),
     T('هيتم استبدال الدفتر الحالي بالنسخة «','The current book will be replaced by the copy "')+String(pack.label||'')+T('» (','" (')+restoreStatsLine(st)+T('). الدفتر الحالي هيتحفظ كنسخة استرجاع الأول.','). The current book is saved as a copy first.'),
     ()=>{
+      const prev=db;
       restoreSave(T('قبل الاسترجاع ','before restore ')+restoreWhen(Date.now()),db);
       const base=seed();
+      const keepTk=(prev&&prev.tenantKey)||'', keepOwner=(prev&&prev.ownerUserId)||'';
       db={...base,...pack.data,settings:{...base.settings,...(pack.data.settings||{})}};
-      try{save()}catch(e){}
+      if(keepTk)db.tenantKey=keepTk;
+      if(keepOwner)db.ownerUserId=keepOwner;
+      /* «تم» مش بتتقال غير لما الحفظ ينجح فعلًا: سنة مقفولة بتخلي الحفظ
+         يترفض، وكانت الشاشة تقول «تم استرجاع النسخة» والدفتر زي ما هو. */
+      let refused='';
+      try{ window.__lastSaveRefuse=null }catch(e){}
+      db.__bookReplace=true;
+      let saved=false; try{ saved=save()!==false }catch(e){ saved=false }
+      try{ delete db.__bookReplace }catch(e){}
+      try{ refused=String(window.__lastSaveRefuse||'') }catch(e){}
+      const sameNow=(()=>{ try{ return ((db.journals||[]).length===((pack.data.journals||[]).length)) }catch(e){ return false } })();
+      if(!saved||refused||!sameNow){
+        db=prev;
+        try{ render() }catch(e){}
+        const why=/^lock\|/.test(refused)?T('السنة المالية أو الفترة المحاسبية مقفولة — الاسترجاع مش هيفتحها.','The fiscal year or period is closed - restoring does not reopen it.')
+          :/^dup\|/.test(refused)?T('النسخة فيها رقم مستند مكرر.','The copy has a duplicate document number.')
+          :/^stale\|/.test(refused)?T('تاب تاني كتب في الدفتر بعد ما الصفحة دي فتحت.','Another tab wrote to the book after this page opened.')
+          :/^quota\|/.test(refused)?T('مساحة تخزين المتصفح خلصت.','The browser storage is full.')
+          :T('الحفظ اترفض، والسبب مسجّل في سجل العمليات.','The save was refused; the reason is in the activity log.');
+        try{
+          openModal(`<div style="font-size:13.4px;line-height:1.95">
+            <b>${T('النسخة ماترجعتش — والدفتر زي ما هو.','The copy was not restored - the book is unchanged.')}</b>
+            <div style="margin-top:9px">${T('السبب: ','Reason: ')}<b>${esc2(why)}</b></div>
+            <div style="margin-top:9px">${T('لو السبب إن السنة مقفولة: افتح السنة من شاشة «إقفال السنة المالية» (إعادة فتح السنة بتعمل قيد عكسي)، وبعدها ارجع للنسخة دي.','If the year is closed: reopen it from the Year-end closing screen (reopening posts a reversing entry), then come back to this copy.')}</div>
+          </div>`,{title:T('الاسترجاع اترفض','Restore refused'),width:580,
+          footer:`<button class="btn sec" onclick="closeModal()">${T('تمام','OK')}</button>`});
+        }catch(e){ toast(T('النسخة ماترجعتش — الدفتر زي ما هو','The copy was not restored - the book is unchanged'),'bad') }
+        return;
+      }
       toast(T('تم استرجاع النسخة — الدفتر بقى زي ما كان وقت الحفظ','Restored - the book is back to what it was when that copy was saved'),'ok');
       try{render()}catch(e){}
       try{ if(cloudReady()&&sessGet())cloudPush() }catch(e){}
