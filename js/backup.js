@@ -235,19 +235,41 @@ async function snapDownload(key){
 /* «اعمل نسخة دلوقتي»: كان بينادي snapTake(true)&&render() — لو snapTake
    رجعت false مفيش أي رسالة، ولو نجحت القايمة بتترسم قبل ما الجسم يوصل.
    الزرار بقى يقول بالظبط حصل إيه. */
+/* نسخة يدوية بمفتاح فريد: مش بتستبدل نسخة اليوم */
+function snapTakeManual(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO)return false;
+    if(typeof db==='undefined'||!db)return false;
+    const day=snapDay();
+    const stamp=new Date().toISOString().slice(11,19).replace(/:/g,'');
+    const key=SNAP_PRE+day+'-'+stamp+'-'+Math.random().toString(36).slice(2,6);
+    const body=JSON.stringify(db);
+    const rec={key,day,at:new Date().toISOString(),bytes:body.length,json:body,
+      customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,
+      journals:(db.journals||[]).length,items:(db.items||[]).length};
+    const idx=snapIndexRead().filter(x=>x.key!==key);
+    idx.unshift({key,date:day,kb:Math.max(1,Math.round(body.length/1024)),
+      customers:rec.customers,invoices:rec.invoices,journals:rec.journals,items:rec.items});
+    snapIndexWrite(idx);
+    snPut(rec).then(()=>snapPrune()).catch(()=>{});
+    return true;
+  }catch(e){ return false }
+}
 async function snapTakeNow(){
   try{
     if(typeof DEMO!=='undefined'&&DEMO){
       toast(T('النسخ المحفوظة بتشتغل على نسخة مدفوعة — الديمو بياناته تجريبية. نزّل نسخة كاملة (JSON) لو عايز تحتفظ بشيء.','Saved snapshots work on a paid copy - the demo data is sample data. Download a full copy (JSON) to keep something.'),'warn');
       return false;
     }
-    const ok=snapTake(true);
+    /* ضغطة يدوية = صف جديد في كل مرة: المستخدم ضغط بنفسه، ولو ضغط تلات
+       مرات لازم يلاقي التلاتة. النسخ التلقائية تفضل نسخة واحدة في اليوم. */
+    const ok=snapTakeManual();
     if(!ok){ toast(T('النسخة ماحصلتش — جرّب تاني','The snapshot did not happen - try again'),'bad'); return false }
     await new Promise(r=>setTimeout(r,1200));
     try{ render() }catch(e){}
-    const day=snapDay();
-    const row=(typeof snapList==='function'?snapList():[]).find(x=>String(x.key||'').indexOf(day)>=0);
-    if(row)toast(T('اتعملت نسخة النهارده وحفظت','Today snapshot was taken and saved'),'ok');
+    const rows=(typeof snapList==='function'?snapList():[]);
+    const row=rows.find(x=>String(x.key||'').indexOf(snapDay())>=0);
+    if(row)toast(T('اتعملت نسخة جديدة وحفظت — النسخ المحفوظة: ','A new snapshot was saved - saved copies: ')+rows.length,'ok');
     else toast(T('اتعملت نسخة — لو مش ظاهرة في القايمة اعمل reload','The snapshot was taken - reload if it is not in the list'),'warn');
     return true;
   }catch(e){ try{ toast(T('النسخة فشلت','The snapshot failed'),'bad') }catch(e2){} return false }
