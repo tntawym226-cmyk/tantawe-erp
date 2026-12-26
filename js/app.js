@@ -689,7 +689,16 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     if(suid&&!db.ownerUserId&&(!bem||bem===semail))db.ownerUserId=suid;
     /* حارس أخير: دفتر فاضي في الذاكرة مينفعش يكتب فوق دفتر فيه شغل.
        أي مسار (خروج، بوت، مزامنة) بيحاول يعمل كده بيترفض إلا لو طلب صريح. */
-    let cur=null; try{cur=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
+    /* الصورة السابقة اللي الحمايات بتقارن بيها: الدفتر عايش في IndexedDB،
+       وlocalStorage ممكن يكون فاضي أو قديم. القراءة من localStorage وحدها
+       كانت بتخلي كل قيد يبان «جديد» قدام حارس القفل، فقفل فترة كان بيرفض
+       الحفظ نفسه ويقول «مفيش ترحيل قيد بتاريخ 01/01/2026» من غير سبب
+       مفهوم. المصدر الصحيح: آخر صورة محفوظة في الذاكرة لو الدفتر اتنقل. */
+    let cur=null;
+    try{
+      if(typeof bookMoved==='function'&&bookMoved(db.tenantKey)&&window.__lastGoodBook)cur=JSON.parse(window.__lastGoodBook);
+    }catch(e){cur=null}
+    if(!cur){ try{cur=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){} }
     if(!db.__allowWipe){
       if(cur){
         const before=dbCounts(cur), now=dbCounts(db);
