@@ -3125,7 +3125,19 @@ function importBk(el){
          ${T(' وهيتاخد نسخة «قبل استيراد» الأول.',' A "before import" copy is taken first.')}</div>
        <div class="ai-warn" style="margin-top:10px;border-color:var(--warn)">
          ⚠ ${T('كلمات السر مش بترجع مع النسخة. بعد الاستيراد هتعيّن كلمة سر جديدة لكل مستخدم من شاشة المستخدمين — وقبل كده محدش هيدخل بحسابه القديم.','Passwords do not come back with the copy. After importing you will set a new password for each user from the Users screen - until then nobody signs in with their old password.')}</div></div>`,
-      async()=>{ try{ await bkBeforeImport() }catch(e){} ; return doImport(data) },
+      async()=>{
+        /* الترتيب: النسخة الاحتياطية بتتاخد قبل الاستبدال (لازم)، لكن لو
+           الاستيراد اترفض مفيش استبدال حصل — فالصف بيفضل في القايمة ويوهم
+           المستخدم إن فيه نسخة من حاجة اتعملت. بيتشال لو الاستيراد ماعملش. */
+        let preKey='';
+        try{ preKey=await bkBeforeImport() }catch(e){}
+        const ok=await doImport(data);
+        if(ok===false&&preKey){
+          try{ await snDel(preKey) }catch(e){}
+          try{ snapIndexWrite(snapIndexRead().filter(x=>x.key!==preKey)) }catch(e){}
+        }
+        return ok;
+      },
       v.empty?T('امسح واستورد','Wipe and import'):T('استيراد','Import'), 'danger');
   }).catch(()=>toast(T('مقدرتش أقرا الملف','Could not read the file'),'bad'));
 }
@@ -3235,7 +3247,25 @@ async function doImport(data){
       toast(T('الاستيراد بيشتغل على نشاطك الحقيقي، مش في التجربة. اعمل حساب وابدأ نشاطك، وبعدها استورد الملف.',
               'Importing works on your real business, not in the demo. Create an account, then import the file.'),'warn');
     }else{
-      toast(T('الاستيراد ماتمّش — البيانات زي ما هي','The import did not happen - your data is unchanged'),'bad');
+      /* «ماتمّش» لوحدها مش سبب: الحفظ بيقول ليه اترفض في __lastSaveRefuse،
+         والنافذة اللي بتعدّي في ٣ ثواني كان المستخدم بيفوتها فيفضل مش فاهم
+         ليه الاستيراد ماعملش حاجة. النافذة دي بتفضل لحد ما يتقفل. */
+      const why=String((typeof __lastSaveRefuse!=='undefined'&&__lastSaveRefuse)||'');
+      const reason=/^lock\|/.test(why)?T('السنة المالية أو الفترة المحاسبية مقفولة، والحفظ بيرفض أي كتابة جوّاها.','The fiscal year or period is closed, and saving refuses anything inside it.')
+        :/^dup\|/.test(why)?T('النسخة فيها رقم مستند مكرر، والحفظ بيرفض مستندين بنفس الرقم.','The copy has a duplicate document number, and saving refuses two documents with one number.')
+        :/^stale\|/.test(why)?T('تاب تاني كتب في الدفتر بعد ما الصفحة دي فتحت.','Another tab wrote to the book after this page opened.')
+        :/^quota\|/.test(why)?T('مساحة تخزين المتصفح خلصت.','The browser storage is full.')
+        :/^(owner|email)\|/.test(why)?T('الملف بتاع حساب تاني.','The file belongs to another account.')
+        :T('الحفظ اترفض، والسبب مسجّل في سجل العمليات.','The save was refused; the reason is in the activity log.');
+      try{
+        openModal(`<div style="font-size:13.4px;line-height:1.95">
+          <b>${T('الاستيراد ماتمّش — والبيانات زي ما هي.','The import did not happen - your data is unchanged.')}</b>
+          <div style="margin-top:9px">${T('السبب: ','Reason: ')}<b>${esc2(reason)}</b></div>
+          <div style="margin-top:9px">${T('لو السبب إن السنة مقفولة: افتحها من شاشة «إقفال السنة المالية» وبعدها استورد.','If the year is closed: reopen it from the Year-end closing screen, then import.')}</div>
+          <div style="margin-top:9px;color:var(--muted)">${T('مفيش أي حاجة اتغيّرت في دفترك.','Nothing in your book was changed.')}</div>
+        </div>`,{title:T('الاستيراد اترفض','Import refused'),width:560,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('تمام','OK')}</button>`});
+      }catch(e){ toast(T('الاستيراد ماتمّش — البيانات زي ما هي','The import did not happen - your data is unchanged'),'bad') }
     }
     return false;
   }
