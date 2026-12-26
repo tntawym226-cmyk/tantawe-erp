@@ -658,7 +658,20 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
      بالرقم المعروض ويلاقي أول قيد مطابق — وده اللي عكس قيد أصل تاني */
   try{ if(typeof ensureRecordIds==='function')ensureRecordIds(false) }catch(e){}
   if(typeof OWN!=='undefined'&&OWN.support){if(typeof accAfterSave==='function')accAfterSave();return saveMark(true)}
-  try{if(SLUG_TK)db.tenantKey=SLUG_TK;else if(!db.tenantKey)db.tenantKey='local';
+  /* هوية الدفتر: أي مسار بيستبدل الدفتر كله (استعادة، استيراد، سحب من
+     السحابة) ممكن يفوّت tenantKey. زمان كان بيتم اختراع 'local' وبالحفظ
+     يروح لمفتاح تاني في صمت — الشاشة تتغيّر والبيانات تروح مكان مش متوقع.
+     دلوقتي الحفظ بيرفض بصوت عالي، وبيسجّل الـstack، والبيانات بتفضل على
+     الشاشة. الدفتر الجديد بياخد هويته قبل أول حفظ (newTenantKey). */
+  try{
+    const tkRaw=(db&&db.tenantKey);
+    if(!tkRaw||String(tkRaw)==='undefined'||String(tkRaw)==='null'){
+      const st=(()=>{try{return (new Error()).stack.split('\n').slice(1,7).map(x=>x.trim()).join(' | ')}catch(e){return ''}})();
+      try{ console.error('[save-no-tenant]',st) }catch(e){}
+      try{ if(typeof saveRefuse==='function')saveRefuse('no-tenant',T('الدفتر فاقد هويته — الحفظ اتوقف عشان البيانات ماتضيعش. اعمل reload.','The book lost its identity - the save stopped so nothing is lost. Reload.')) }catch(e){}
+      return saveMark(false,'no-tenant');
+    }
+    if(SLUG_TK)db.tenantKey=SLUG_TK;
     const su=(typeof sessGet==='function')?sessGet():null;
     const suid=(su&&su.user&&su.user.id)||'';
     const semail=String((su&&su.user&&su.user.email)||'').trim().toLowerCase();
