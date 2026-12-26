@@ -1778,7 +1778,13 @@ function gateLocal(){
    التاب الأول شغال، والتاني للقراءة بس ويقول للمستخدم. القفل مبني على سؤال
    «إنت عايش؟» — تاب اتقفل بالغلط (كراش) مش بيرد، فمش بيقفل غيره. */
 const TABLOCK={id:Math.random().toString(36).slice(2),other:null,ch:null};
-function tabLockReadOnly(){ return !!TABLOCK.other }
+/* نافذة التحويل: اللحظة اللي القفل بيتغيّر فيها مالهاش مالك مؤكد — التابين
+   ممكن يكتبوا في نفس الجزء من الثانية. فبنعتبر الحالة «للقراءة» لحد ما القفل
+   يستقر (بعد جولة رسائل)، مش بنسمح بالكتابة على أمل إن التاني خلاص ساب. */
+function tabLockReadOnly(){
+  try{ if(TABLOCK.settling&&Date.now()<TABLOCK.settling)return true }catch(e){}
+  return !!TABLOCK.other;
+}
 function tabLockBanner(){
   try{
     let el=document.getElementById('tabLockBar');
@@ -1793,6 +1799,7 @@ function tabLockBanner(){
 }
 function tabLockTakeover(){
   try{ TABLOCK.ch&&TABLOCK.ch.postMessage({type:'takeover',id:TABLOCK.id}) }catch(e){}
+  TABLOCK.settling=Date.now()+1500;   /* القفل بيستقر بعد جولة رسائل */
   TABLOCK.other=null; tabLockBanner();
   try{ toast(T('التاب ده بقى هو اللي بيكتب. التاني بقى للقراءة.','This tab writes now. The other is read-only.'),'ok') }catch(e){}
   try{ render() }catch(e){}
@@ -1811,6 +1818,7 @@ function tabLockStart(){
        الترتيب بمعرّف عشوائي كان بيوقّف العميل عن الكتابة في نص شغله لمجرد إنه
        فتح تاب بالغلط. */
     TABLOCK.since=TABLOCK.since||Date.now();
+    TABLOCK.settling=Date.now()+1200;   /* تاب جديد: مش بنكتب قبل ما نعرف مين موجود */
     const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.lastSeen=Date.now(); tabLockBanner(); try{render()}catch(e){} };
     TABLOCK.ch.onmessage=ev=>{
       const d=ev.data||{};
