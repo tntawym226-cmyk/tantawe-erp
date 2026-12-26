@@ -221,7 +221,9 @@ function postLedger(d){
   const entry={id:jeNextNo(),dt:d.date,ref:d.no,doc:d.id,desc:docLab(type)+' - '+d.partner,lines:[]};
   /* التقريب وقت التخزين: 28.000000000000004 في القيد بيطلع في أي تصدير أو تقرير */
   const r2=n=>Math.round((+n||0)*100)/100;
-  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:r2(dr),cr:r2(cr),desc:desc||'',cc:d.cc||''});
+  /* الفرع بيتنقل مع كل سطر زي مركز التكلفة: من غير كده شاشة الفروع بتقرا
+     أسماء فروع مفيش دفاتر وراها. */
+  const add=(acc,dr,cr,desc)=>entry.lines.push({acc,dr:r2(dr),cr:r2(cr),desc:desc||'',cc:d.cc||'',br:d.branch||''});
   if(type==='invoice'){
     add(partnerAcc,t.total,0,'فاتورة '+d.no);
     add(mapAcc('sales',ACC.rev),0,t.untaxed,'مبيعات');
@@ -413,7 +415,7 @@ function confirmDoc(id){
 function reverseLinesOf(je){
   if(!je)return null;
   if(Array.isArray(je.lines)&&je.lines.length)
-    return je.lines.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||''}));
+    return je.lines.map(l=>({acc:l.acc,dr:+l.cr||0,cr:+l.dr||0,desc:(l.desc||'')+' — '+T('عكس إلغاء','void reversal'),cc:l.cc||'',br:l.br||''}));
   const amt=+je.amt||0;
   if(je.dr&&je.cr&&amt)
     return [{acc:je.dr,dr:0,cr:amt,desc:T('عكس إلغاء','void reversal')},{acc:je.cr,dr:amt,cr:0,desc:T('عكس إلغاء','void reversal')}];

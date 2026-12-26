@@ -219,6 +219,17 @@ function docRemove(id){
     toast(T('المستند ملغي، وبيبقى في السجل برقمه','This document is cancelled and stays in the register with its number'),'warn');
     return;
   }
+  /* مسودة ملهاش رقم مستند (مسودة ٣ / DRAFT-) تتشال خلاص: مفيش رقم بيتاكل.
+     لكن مسودة **برقم مستند حقيقي** (مستوردة أو راجعة من نسخة قديمة) رقمها
+     اتشاف، فمسحها بيسيب فجوة في المسلسل من غير أثر — دي بتتلغي وبتفضل في
+     السجل برقمها، زي أي مستند اتلغى. */
+  if(docLastNo(d.no)>0){
+    confirmDialog(T('حذف مسودة برقم','Delete a numbered draft'),
+      `${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟ ${T('المسودة لم تُرحّل فمفيش قيود تتعكس، لكن رقمها اتشاف — فهيتسجّل ملغي في السجل برقمه، مش يتمسح، عشان مسلسل الأرقام مايفضلش فيه فجوة من غير سبب.','A draft was never posted, so no entries are reversed - but its number has been seen, so it is recorded as cancelled and stays in the register with that number instead of leaving an unexplained gap in the series.')}`,
+      ()=>{ cancelDoc(id); toast(T('المسودة اتلغت ورقمها فضل في السجل','The draft is cancelled and its number stays in the register'),'ok'); },
+      T('إلغاء المسودة','Cancel the draft'),'danger');
+    return;
+  }
   confirmDialog(T('حذف مسودة','Delete draft'),`${T('حذف','Delete')} <b>${esc2(d.no)}</b>؟ ${T('المسودة لم تُرحّل، فمفيش قيود تتعكس.','A draft was never posted, so no entries are reversed.')}`,()=>{
     db.docs=db.docs.filter(x=>x.id!==id);legacySync();save();render();toast(T('تم الحذف','Deleted'),'ok');
   },T('حذف','Delete'),'danger');
@@ -438,6 +449,8 @@ function docPaint(){
       <div class="field"><label>${T('المرجع','Reference')}</label><input class="inp" value="${esc2(d.ref||'')}" placeholder="${T('أمر شراء العميل…','Customer PO…')}" oninput="DOC.ref=this.value"></div>
       <div class="field"><label>${T('مركز التكلفة','Cost centre')}</label>
         <select class="select" onchange="DOC.cc=this.value"><option value="">${T('بدون','None')}</option>${(typeof ccList==='function'?ccList():[]).map(n=>`<option ${n===d.cc?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>
+      <div class="field"><label>${T('الفرع','Branch')}</label>
+        <select class="select" onchange="DOC.branch=this.value"><option value="">${T('بدون','None')}</option>${(typeof brList==='function'?brList():[]).map(n=>`<option ${n===(d.branch||'')?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>
       ${side==='sales'?`<div class="field"><label>${T('طريقة الدفع','Payment method')}</label>
         <select class="select" onchange="DOC.pay=this.value">${['آجل','نقدي','تحويل بنكي'].map(o=>`<option value="${o}" ${o===d.pay?'selected':''}>${L(o)}</option>`).join('')}</select></div>`:''}
     </div>
