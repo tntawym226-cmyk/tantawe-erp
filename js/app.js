@@ -4883,60 +4883,65 @@ async function cloudRestoreNow(){
     if(!row||!row.data){toast(T('مفيش نسخة على حسابك لسه','There is no cloud copy on your account yet'),'warn');return}
     confirmDialog(T('استعادة من السحابة','Restore from the cloud'),
       T('هيتم استبدال بيانات الجهاز بالنسخة اللي على حسابك. نسخة الجهاز هتتحفظ قبل الاستبدال.','The device data will be replaced by the copy on your account. The device copy is saved first.'),
-      async ()=>{
-        /* الوعد «نسخة الجهاز هتتحفظ قبل الاستبدال» لازم يتحقق **قبل** الاستبدال:
-           النسخة بقت في IndexedDB وكتابتها غير متزامنة، فمن غير await كان
-           الاستبدال بيسبق الحفظ ولو فشل الحفظ يبقى ضاع بعد ما اتبدّل. */
-        let copied='';
-        try{ copied=await restoreSave(T('نسخة الجهاز ','device copy ')+restoreWhen(Date.now()),db) }catch(e){}
-        if(!copied){ return }
-        const prev=db;
-        /* الشغل اللي على الجهاز ومش على السحابة: القيود اللي اتكتبت هنا بعد آخر
-           رفع. «خد نسخة السحابة» كان بيستبدل الدفتر كله بيها، فالشغل ده يختفي
-           من قدام المستخدم. بنشيله قبل الاستبدال ونرجّعه بعدها برقم جديد
-           معلَّم — الخسارة مش مسموحة، والرقم القديم ممكن يكون اتاخد هناك. */
-        /* المقارنة بالمحتوى مش بالرقم: رقم القيد ممكن يكون اتاخد في الجهاز
-           التاني لنفس الرقم بقيد مختلف، فالمقارنة بالرقم وحدها كانت بتعتبر
-           شغلنا «موجود على السحابة» وتسيبه يضيع. */
-        /* البصمة على اللي بيفرّق القيد فعلًا: رقمه وتاريخه وبيانه وإجمالي مدينه
-           ودائنه. مقارنة السطور كاملة كانت بتعتبر نفس القيد مختلف لمجرد اختلاف
-           حقل صغير (وصف سطر أو ترتيب)، فيتحفظ نسخة مكررة من قيد موجود. */
-        const sig=j=>{try{
-          const L=j.lines||[];
-          const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
-          const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
-          return [String(j.id||''),String(j.dt||''),String(j.desc||''),dr,cr].join('|');
-        }catch(e){return String(j&&j.id||'')}};
-        const cloudSig=new Set((((row.data||{}).journals)||[]).map(sig));
-        const mine=(((prev||{}).journals)||[]).filter(j=>j&&!cloudSig.has(sig(j)));
-        const base=seed();
-        db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
-        db.schema=Math.max(+db.schema||0,3);
-        let recovered=0;
-        if(mine.length){
-          db.journals=db.journals||[];
-          const used=new Set(db.journals.map(x=>String(x&&x.id)));
-          mine.forEach(j=>{
-            let max=0; used.forEach(u=>{const m=String(u).match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
-            const nid='JE-'+(max+1); used.add(nid);
-            db.journals.push({...j,id:nid,recovered:1});
-            recovered++;
-          });
-        }
-        let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
-        /* النسخة اللي لسه اتسحبت هي المرجع الجديد: من غير السطر ده أول حفظ
-           بعد الاستعادة كان بيتبعت بالرقم القديم فيتعارض مع نفسه ويفتح
-           نافذة تعارض على شغل المستخدم اللي لسه استعاده */
-        if(!db.license)db.license={};
-        db.license.rev=row.updated_at||'';
-        db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
-        db.license.fromCloud=true;
-        db.__bookReplace=true;
-        save();boot(); try{ delete db.__bookReplace }catch(e){}
-        try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
-        toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
-        if(recovered)setTimeout(()=>{try{toast(T('شغلك اللي كان على الجهاز ('+recovered+' قيد) فضل محفوظ برقم جديد — راجعه.','Your work from this device ('+recovered+' entr'+(recovered===1?'y':'ies')+') was kept with a new number - review it.'),'warn')}catch(e){}},900);
-      },T('استعادة','Restore'),'danger');
+      ()=>cloudRestoreApply(row),T('استعادة','Restore'),'danger');
+  }catch(e){toast(errHuman(e,T('تعذر الاستعادة — جرّب تاني','Restore failed - try again')),'bad')}
+}
+/* تنفيذ الاستعادة من السحابة، مفصولة عشان «كمّل بنسخة السحابة» تنفّذ نفس
+   الشغل على طول بدل ما تفتح تأكيد تاني. */
+async function cloudRestoreApply(row){
+  try{
+      /* الوعد «نسخة الجهاز هتتحفظ قبل الاستبدال» لازم يتحقق **قبل** الاستبدال:
+         النسخة بقت في IndexedDB وكتابتها غير متزامنة، فمن غير await كان
+         الاستبدال بيسبق الحفظ ولو فشل الحفظ يبقى ضاع بعد ما اتبدّل. */
+      let copied='';
+      try{ copied=await restoreSave(T('نسخة الجهاز ','device copy ')+restoreWhen(Date.now()),db) }catch(e){}
+      if(!copied){ return }
+      const prev=db;
+      /* الشغل اللي على الجهاز ومش على السحابة: القيود اللي اتكتبت هنا بعد آخر
+         رفع. «خد نسخة السحابة» كان بيستبدل الدفتر كله بيها، فالشغل ده يختفي
+         من قدام المستخدم. بنشيله قبل الاستبدال ونرجّعه بعدها برقم جديد
+         معلَّم — الخسارة مش مسموحة، والرقم القديم ممكن يكون اتاخد هناك. */
+      /* المقارنة بالمحتوى مش بالرقم: رقم القيد ممكن يكون اتاخد في الجهاز
+         التاني لنفس الرقم بقيد مختلف، فالمقارنة بالرقم وحدها كانت بتعتبر
+         شغلنا «موجود على السحابة» وتسيبه يضيع. */
+      /* البصمة على اللي بيفرّق القيد فعلًا: رقمه وتاريخه وبيانه وإجمالي مدينه
+         ودائنه. مقارنة السطور كاملة كانت بتعتبر نفس القيد مختلف لمجرد اختلاف
+         حقل صغير (وصف سطر أو ترتيب)، فيتحفظ نسخة مكررة من قيد موجود. */
+      const sig=j=>{try{
+        const L=j.lines||[];
+        const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
+        const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
+        return [String(j.id||''),String(j.dt||''),String(j.desc||''),dr,cr].join('|');
+      }catch(e){return String(j&&j.id||'')}};
+      const cloudSig=new Set((((row.data||{}).journals)||[]).map(sig));
+      const mine=(((prev||{}).journals)||[]).filter(j=>j&&!cloudSig.has(sig(j)));
+      const base=seed();
+      db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
+      db.schema=Math.max(+db.schema||0,3);
+      let recovered=0;
+      if(mine.length){
+        db.journals=db.journals||[];
+        const used=new Set(db.journals.map(x=>String(x&&x.id)));
+        mine.forEach(j=>{
+          let max=0; used.forEach(u=>{const m=String(u).match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
+          const nid='JE-'+(max+1); used.add(nid);
+          db.journals.push({...j,id:nid,recovered:1});
+          recovered++;
+        });
+      }
+      let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
+      /* النسخة اللي لسه اتسحبت هي المرجع الجديد: من غير السطر ده أول حفظ
+         بعد الاستعادة كان بيتبعت بالرقم القديم فيتعارض مع نفسه ويفتح
+         نافذة تعارض على شغل المستخدم اللي لسه استعاده */
+      if(!db.license)db.license={};
+      db.license.rev=row.updated_at||'';
+      db.license.syncAt=new Date(row.updated_at||Date.now()).getTime();
+      db.license.fromCloud=true;
+      db.__bookReplace=true;
+      save();boot(); try{ delete db.__bookReplace }catch(e){}
+      try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
+      toast(T('رجعت النسخة السحابية','Restored from the cloud'),'ok');
+      if(recovered)setTimeout(()=>{try{toast(T('شغلك اللي كان على الجهاز ('+recovered+' قيد) فضل محفوظ برقم جديد — راجعه.','Your work from this device ('+recovered+' entr'+(recovered===1?'y':'ies')+') was kept with a new number - review it.'),'warn')}catch(e){}},900);
   }catch(e){toast(errHuman(e,T('تعذر الاستعادة — جرّب تاني','Restore failed - try again')),'bad')}
 }
 /* المستأجر بتاع الحساب: بنجيبه مرة واحدة من السيرفر (ensure_my_tenant) وبنبعته
