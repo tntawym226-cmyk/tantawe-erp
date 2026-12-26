@@ -1832,11 +1832,17 @@ function tabLockBanner(){
     let el=document.getElementById('tabLockBar');
     if(!TABLOCK.other){ if(el)el.remove(); return }
     if(el)return;
+    /* بانر واحد للحالة دي: التاب المقفول مايعرضش بانر تاني — staleStrip هو
+       اللي بيقول للمستخدم يعمل إيه. كان فيه اتنين، واحد بيقول «للقراءة بس»
+       وده غلط (بعد التحديث بيكتب). */
     el=document.createElement('div'); el.id='tabLockBar';
-    el.style.cssText='position:fixed;inset-inline:0;top:0;z-index:9999;background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;font:800 12.5px/1.6 system-ui;padding:9px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap';
-    el.innerHTML='<span>'+T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس عشان شغل التاني ما يتمسحش.','The program is open in another tab - this tab is read-only so the other tab work is not wiped.')+'</span>'
-      +'<button class="btn sm" onclick="tabLockTakeover()">'+T('استخدم التاب ده','Use this tab')+'</button>';
-    document.body.appendChild(el);
+    el.style.cssText='background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:12px;font:800 12.5px/1.6 system-ui;padding:8px 12px;margin:0 0 10px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap';
+    el.innerHTML='<span>'+T('الدفتر مفتوح على تاب تاني. اضغط «خد الدفتر هنا» عشان تكتب من التاب ده — اللي التاني كتبه هيفضل محفوظ.','The book is open in another tab. Press “take the book here” to write from this tab - what the other tab wrote stays saved.')+'</span>'
+      +'<button class="btn sm" onclick="staleRefresh()">'+T('خد الدفتر هنا','Take the book here')+'</button>';
+    /* في مسار الصفحة فوق المحتوى، مش فوق الهيدر: position:fixed + z-index
+       9999 كان بيغطي زر القايمة على الموبايل فمايتلمسش. */
+    const host=document.getElementById('main')||document.body;
+    host.insertBefore(el,host.firstChild);
   }catch(e){}
 }
 function tabLockTakeover(){
