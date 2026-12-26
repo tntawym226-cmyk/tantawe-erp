@@ -5700,6 +5700,14 @@ function bindBookToAccount(authUser){
       if(!owner&&bem&&bem===mail&&!found){ found=b; foundKey=tk }
     }
   }catch(e){}
+  /* الدفتر اللي في الذاكرة هو الدفتر: البحث فوق بيلف على localStorage بس،
+     والدفتر عايش في IndexedDB — فكل جلسة كانت بتعمل دفتر جديد بمفتاح جديد،
+     والكتابة تروح لمفتاح تاني والصف القديم يفضل زي ما هو (وده اللي خلى
+     «اقفل الفترات» يبان كأنه اتقفل ومااتقفلش، ومفتاح المستأجر يتغير بين
+     الجلستين). لو فيه دفتر محمّل وصاحبه هو الحساب، بنستخدمه هو. */
+  if(!found&&db&&db.tenantKey&&db.tenantKey!=='pending'&&(!db.ownerUserId||String(db.ownerUserId)===uid)&&dbHasData(db)){
+    found=db; foundKey=db.tenantKey;
+  }
   /* دفتر جديد: مفتاح عشوائي — مش مشتق من الـuid. المفتاح بيدخل في authKey
      كملح لكلمات السر، وملح معروف (u:<uid>) بيلغي فايدة الملح. البحث عن
      الدفتر بيحصل بـownerUserId، فمش محتاجين مفتاح متوقّع. */
