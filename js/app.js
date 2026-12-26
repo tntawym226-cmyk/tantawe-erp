@@ -5688,8 +5688,9 @@ async function cloudSyncOnBoot(){
   try{
     const row=await cloudPull();
     if(!row||!row.data||!dbHasData(row.data))return;
-    const remote=new Date(row.updated_at||0).getTime(),last=(db.license&&db.license.syncAt)||0;
-    if(!(remote>last+1000))return;
+    /* مفيش حارس هنا: «السحابة أحدث من آخر رفع؟» حارس للاستبدال مش للدمج.
+       الدمج بيضيف ومابيمسحش، فحتى لو السحابة مافيهاش جديد هو آمن — وقراءة
+       صف واحد أرخص من قيد يضيع لأن الجهاز كان لسه رافع بنفسه. */
     /* مفيش استبدال هنا: نسخة الحساب بتتضم للدفتر اللي على الجهاز. القيد
        بيتضاف، فشغل الجهازين بيفضل موجود — ده اللي كان بيضيع عند الريفريش. */
     try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-merge-boot') }catch(e){}
