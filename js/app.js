@@ -5408,13 +5408,14 @@ function carryDeviceJournals(prev,pulled){
     if(!mine.length)return 0;
     pulled.journals=pulled.journals||[];
     const used=new Set(pulled.journals.map(x=>String(x&&x.id)));
-    let n=0;
+    let n=0; const newIds=[];
     mine.forEach(j=>{
       let max=0; used.forEach(u=>{const m=String(u).match(/^JE-(\d+)$/); if(m)max=Math.max(max,+m[1])});
       const nid='JE-'+(max+1); used.add(nid);
       pulled.journals.push({...j,id:nid,recovered:1,recoveredAt:new Date().toISOString()});
-      n++;
+      newIds.push(nid); n++;
     });
+    try{ window.__lastCarried=newIds }catch(e){}
     return n;
   }catch(e){return 0}
 }
