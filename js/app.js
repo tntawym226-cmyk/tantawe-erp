@@ -1901,6 +1901,15 @@ function saveState(st){
 /* الحفظ في IndexedDB غير متزامن: آخر كتابة تكسب (الدفتر كله بيتكتب كل مرة)،
    والفشل بيظهر على المؤشر وبالمودال — مش بيتبلع */
 function saveQueued(key,json,onOk){
+  /* ممنوع أي كتابة على القاعدة قبل ما القراءة تخلص.
+     الدفتر بيتقرا من localStorage بشكل متزامن أول ما الملف يتحمّل، وأي حفظ
+     بيحصل قبل ما IndexedDB يترد (accEnBackfill وchanRepair بيشتغلوا مع تحميل
+     الملف) كان بيكتب النسخة القديمة فوق الأحدث — وده اللي كان بيرجّع ٣١ كل
+     فتحة صفحة. الحفظ في أول ثانية مش من المستخدم: الشاشة لسه مرسمتش. */
+  if(!window.__storeReady){
+    try{ console.log('[save-blocked-boot] waiting for IndexedDB read') }catch(e){}
+    return false;
+  }
   SAVEQ.pending++; saveState('saving');
   const mine=++SAVEQ.seq;
   try{
@@ -1936,7 +1945,7 @@ async function storeHydrate(){
 }
 function boot(){
  /* لو الدفتر متنقل لـIndexedDB، بنقراه قبل أي رسم */
- if(!window.__hydrated){ window.__hydrated=1; try{ primeIdbCache().then(()=>storeHydrate()).then(()=>{ try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e) } }
+ if(!window.__hydrated){ window.__hydrated=1; try{ primeIdbCache().then(()=>storeHydrate()).then(()=>{ window.__storeReady=true; try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e); window.__storeReady=true } }
  /* ترحيل الدفتر لـIndexedDB: نسخة → قراءة تانية → بصمة → بعدها العلامة.
    لو فشل، الدفتر بيفضل على localStorage زي ما هو، ومفيش حاجة بتتغيّر. */
  try{
