@@ -500,49 +500,61 @@ function bkView(B){
         'These copies live on this device. With a synced cloud account your books are also on the server, and these snapshots are what bring you back if a day goes wrong.')}
     </div>
   </div>
-  ${lbList().length?`<div class="card tight" style="margin-bottom:12px">
-    <div class="card-h" style="padding:14px 18px 0"><h3>${T('نسخ الجهاز قبل المزامنة','Device copies taken before a sync')}</h3><span class="sp"></span><span class="badge">${fmtNum(lbList().length,0)}</span></div>
-    <p class="sub" style="padding:2px 18px 0">${T('لما نسخة أحدث من حسابك تستبدل اللي على الجهاز، بنحفظ اللي كان على الجهاز هنا الأول. لو حسّيت إن شغلك ضاع، دور هنا.','When a newer copy from your account replaces what is on the device, what was on the device is kept here first. If work looks lost, look here.')}</p>
-    <div class="table-wrap mtbl-wrap" style="border:0;border-radius:0">
-      <table class="tbl mtbl"><thead><tr>
-        <th>${T('الوقت','When')}</th><th style="text-align:end">${T('العملاء','Customers')}</th>
-        <th style="text-align:end">${T('الفواتير','Invoices')}</th><th style="text-align:end">${T('القيود','Entries')}</th>
-        <th style="text-align:end">${T('الحجم','Size')}</th><th style="text-align:center">${T('تنفيذ','Action')}</th></tr></thead>
-      <tbody>${lbList().map(b=>`<tr>
-        <td class="mono"><b>${esc2(b.at?b.at.toLocaleString('ar-EG'):String(b.ts))}</b></td>
-        <td class="num" style="text-align:end">${fmtNum(b.customers,0)}</td>
-        <td class="num" style="text-align:end">${fmtNum(b.invoices,0)}</td>
-        <td class="num" style="text-align:end">${fmtNum(b.journals,0)}</td>
-        <td class="num" style="text-align:end">${fmtNum(b.kb,0)} KB</td>
-        <td style="text-align:center;white-space:nowrap">
-          <button class="btn sec" style="padding:4px 10px" onclick="lbRestore('${esc2(b.key)}')">${T('رجّع','Restore')}</button>
-          <button class="btn sec" style="padding:4px 10px" onclick="lbDownload('${esc2(b.key)}')">${T('نزّل','Download')}</button>
-          <button class="btn sec" style="padding:4px 10px" onclick="lbDelete('${esc2(b.key)}')">${T('احذف','Delete')}</button>
-        </td></tr>`).join('')}</tbody></table></div>
-  </div>`:''}
   <div class="card tight">
-    <div class="card-h" style="padding:14px 18px 0"><h3>${T('النسخ المحفوظة','Saved snapshots')}</h3><span class="sp"></span><span class="badge">${fmtNum(list.length,0)}</span></div>
+    <div class="card-h" style="padding:14px 18px 0"><h3>${T('النسخ','Copies')}</h3><span class="sp"></span><span class="badge">${fmtNum(bkAllCopies().length,0)}</span></div>
+    <p class="sub" style="padding:2px 18px 0">${T('كل النسخ في مكان واحد: اليدوية اللي عملتها، والتلقائية اللي بتتعمل لوحدها، واللي بتتحفظ قبل أي استعادة، ونسخ الجهاز اللي بتتحفظ قبل ما نسخة السحابة تستبدلها.','Every copy in one place: the ones you took, the automatic ones, the copy saved before a restore, and device copies kept before a cloud copy replaced them.')}</p>
     <div class="table-wrap mtbl-wrap" style="border:0;border-radius:0">
       <table class="tbl mtbl"><thead><tr>
-        <th>${T('التاريخ','Date')}</th><th style="text-align:end">${T('العملاء','Customers')}</th>
+        <th>${T('الوقت','When')}</th><th>${T('النوع','Kind')}</th><th style="text-align:end">${T('العملاء','Customers')}</th>
         <th style="text-align:end">${T('الفواتير','Invoices')}</th><th style="text-align:end">${T('القيود','Entries')}</th>
         <th style="text-align:end">${T('الحجم','Size')}</th><th style="text-align:center">${T('تنفيذ','Action')}</th></tr></thead>
-      <tbody>${list.map(s=>`<tr>
-        <td class="mono"><b>${esc2(s.date)}</b>${/before-restore/.test(String(s.key))?` <span class="badge" style="background:var(--warn,#d08a00);color:#fff">${T('قبل الاسترجاع','before restore')}</span>`:''}</td>
-        <td class="num" style="text-align:end">${fmtNum(s.customers,0)}</td>
-        <td class="num" style="text-align:end">${fmtNum(s.invoices,0)}</td>
-        <td class="num" style="text-align:end">${((+s.journals||0)+(+s.customers||0)+(+s.invoices||0))===0?`<span class="badge" style="background:var(--bad,#c33);color:#fff">${T('فاضية','empty')}</span>`:fmtNum(s.journals,0)}</td>
-        <td class="num" style="text-align:end">${fmtNum(s.kb,0)} KB</td>
+      <tbody>${bkAllCopies().map(r=>`<tr>
+        <td class="mono"><b>${esc2(r.when)}</b></td>
+        <td><span class="badge" style="background:${r.tone};color:#fff">${esc2(r.label)}</span></td>
+        <td class="num" style="text-align:end">${fmtNum(r.customers,0)}</td>
+        <td class="num" style="text-align:end">${fmtNum(r.invoices,0)}</td>
+        <td class="num" style="text-align:end">${r.empty?`<span class="badge" style="background:var(--bad,#c33);color:#fff">${T('فاضية','empty')}</span>`:fmtNum(r.journals,0)}</td>
+        <td class="num" style="text-align:end">${fmtNum(r.kb,0)} KB</td>
         <td style="text-align:center;white-space:nowrap">
-          <button class="btn sec" style="padding:4px 10px" onclick="snapRestore('${s.key}')">${T('رجّع','Restore')}</button>
-          <button class="btn sec" style="padding:4px 10px" onclick="snapDownload('${s.key}')">${T('نزّل','Download')}</button>
-          <button class="btn sec" style="padding:4px 10px" onclick="snapDelete('${s.key}')">${T('احذف','Delete')}</button>
+          <button class="btn sec" style="padding:4px 10px" onclick="bkRestoreRow('${r.kind}','${esc2(r.key)}')">${T('رجّع','Restore')}</button>
+          <button class="btn sec" style="padding:4px 10px" onclick="bkDownloadRow('${r.kind}','${esc2(r.key)}')">${T('نزّل','Download')}</button>
+          <button class="btn sec" style="padding:4px 10px" onclick="bkDeleteRow('${r.kind}','${esc2(r.key)}')">${T('احذف','Delete')}</button>
         </td></tr>`).join('')
-        ||`<tr><td colspan="6">${emptyState(T('لسه مفيش نسخ','No snapshots yet'),T('اضغط «اعمل نسخة دلوقتي»','Press take a snapshot now'),'')}</td></tr>`}
+        ||`<tr><td colspan="7">${emptyState(T('لسه مفيش نسخ','No copies yet'),T('اضغط «اعمل نسخة دلوقتي»','Press take a snapshot now'),'')}</td></tr>`}
       </tbody></table></div>
     <div class="mtbl-hint">⇠ ${T('اسحب الجدول تشوف الحجم وأزرار الرجوع','Swipe the table for size and restore buttons')}</div>
   </div>`;
 }
+
+/* قايمة واحدة لكل النسخ: المستخدم كان بيبص على قايمة والنسخة بتتكتب في
+   قايمة تانية، فيحس إن الزرار مش شغال. كل صف بيقول نوعه، والزرار بينفّذ
+   على النوع الصح. */
+function bkAllCopies(){
+  const out=[];
+  try{
+    (typeof snapList==='function'?snapList():[]).forEach(s=>{
+      const key=String(s.key||'');
+      const kind=/before-restore/.test(key)?'before':(/manual|-[0-9]{6}-/.test(key)?'manual':'auto');
+      const tone=kind==='before'?'var(--warn,#d08a00)':(kind==='manual'?'var(--brand)':'#6b7280');
+      const label=kind==='before'?T('قبل استعادة','before a restore'):(kind==='manual'?T('يدوي','manual'):T('تلقائي','automatic'));
+      out.push({kind:'snap',key,at:Date.parse(String(s.date)+'T00:00:00')||0,when:String(s.date||''),label,tone,
+        customers:+s.customers||0,invoices:+s.invoices||0,journals:+s.journals||0,kb:+s.kb||0,
+        empty:((+s.journals||0)+(+s.customers||0)+(+s.invoices||0))===0});
+    });
+  }catch(e){}
+  try{
+    (typeof lbList==='function'?lbList():[]).forEach(b=>{
+      out.push({kind:'lb',key:String(b.key||''),at:(b.at&&b.at.getTime)?b.at.getTime():+b.ts||0,
+        when:(b.at?b.at.toLocaleString('ar-EG'):String(b.ts||'')),label:T('قبل المزامنة','before a sync'),
+        tone:'#8b5cf6',customers:+b.customers||0,invoices:+b.invoices||0,journals:+b.journals||0,kb:+b.kb||0,
+        empty:false});
+    });
+  }catch(e){}
+  return out.sort((a,b)=>b.at-a.at);
+}
+function bkRestoreRow(kind,key){ return kind==='lb'?lbRestore(key):snapRestore(key) }
+function bkDownloadRow(kind,key){ return kind==='lb'?lbDownload(key):snapDownload(key) }
+function bkDeleteRow(kind,key){ return kind==='lb'?lbDelete(key):snapDelete(key) }
 
 (function(){
   if(typeof installReportTabs!=='function'&&typeof MODS==='undefined')return;
