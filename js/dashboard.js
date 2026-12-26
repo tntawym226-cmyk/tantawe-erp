@@ -315,7 +315,14 @@ function dashHome(){
   const topMax=Math.max(1,...topCust.map(x=>x.v));
   const trial=(()=>{try{return licState()}catch(e){return {mode:'none'}}})();
 
-  const dLabel=new Date().toLocaleDateString(LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  /* تاريخ واحد بلاتيني زي الورقة: «٢٦ ديسمبر ٢٠٢٦» كان بيخلي الشاشة والطباعة
+     بشكلين مختلفين لنفس اليوم. */
+  const dLabel=(()=>{ try{ const d=new Date();
+    const wd=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][d.getDay()];
+    const mo=(typeof MONTHS_AR!=='undefined')?MONTHS_AR[d.getMonth()]:String(d.getMonth()+1);
+    return LANG==='en'?d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
+      :(wd+'، '+d.getDate()+' '+mo+' '+d.getFullYear());
+  }catch(e){ return '' } })();
   /* أول يوم في دفتر فاضي: سطر واحد يقول الخطوة الجاية بدل شبكة أصفار.
      خطوة واحدة بس — مش شرح في كل شاشة. */
   const firstStep=(()=>{
@@ -345,7 +352,7 @@ function dashHome(){
       const days=Math.floor((Date.now()-new Date(newest+'T00:00:00').getTime())/86400000);
       const warn=days>=7;
       return `<div class="card tight" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;${warn?'border-color:var(--warn)':''}">
-        <span style="font-size:12.8px;${warn?'color:var(--warn);font-weight:800':'color:var(--ink-2)'}">${warn?'⚠ ':''}${T('آخر نسخة على جهازك','Last copy on your device')}: <b>${esc2(newest)}</b>${days>0?' · '+T('بقالها ','after ')+days+' '+T('يوم','day(s)'):' · '+T('النهاردة','today')}</span>
+        <span style="font-size:12.8px;${warn?'color:var(--warn);font-weight:800':'color:var(--ink-2)'}">${warn?'⚠ ':''}${T('آخر نسخة على جهازك','Last copy on your device')}: <b>${esc2(typeof fmtDate==='function'?fmtDate(newest):newest)}</b>${days>0?' · '+T('بقالها ','after ')+days+' '+T('يوم','day(s)'):' · '+T('النهاردة','today')}</span>
         <button class="btn sec sm" onclick="snapDownloadNow()">${T('نزّل نسخة','Download a copy')}</button></div>`;
     }catch(e){ return '' }
   })();

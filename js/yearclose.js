@@ -31,8 +31,16 @@ function ycDrafts(){
 }
 
 /* كل حساب نتيجة وحركته في السنة — ده اللي بيتقفل، سطر سطر */
+/* سنة الشغل: السنة اللي النهارده جوّاها لو مفتوحة، وإلا أعلى سنة مفتوحة.
+   الشاشة كانت بتشتغل على أعلى سنة مفتوحة، فالمستخدم في ٢٠٢٦ يلاقي الشاشة
+   بتتكلم عن ٢٠٢٧ وسطر الشرط يقول ٣١/١٢/٢٠٢٧ والزرار يقفل ٢٠٢٦ — رقمين
+   متضادين على شاشة واحدة. */
+function ycWorkFy(){
+  try{ const t=ycTodayFy(); if(t&&t.st!==YC_ST_CLOSED)return t }catch(e){}
+  return ycOpenFy();
+}
 function ycPlan(fy){
-  fy=fy||ycOpenFy();
+  fy=fy||ycWorkFy();
   if(!fy)return null;
   const from=String(fy.from||'').slice(0,10), to=String(fy.to||'').slice(0,10);
   const rev=[],exp=[];
@@ -276,7 +284,9 @@ function closingView(B){
        جوابين مختلفين عن نفس الحقيقة على شاشتين. دلوقتي الشاشة بتقرا نفس
        الدالة اللي الحارس بيقراها، وبتقول الرقم نفسه، ومعاها زرار فتح. */
     const lu=(typeof lockUntil==='function')?lockUntil():'';
-    const yrs=ycFys().filter(f=>f.st===YC_ST_CLOSED).map(f=>f.name);
+    /* السنة اللي نهايتها جوّه القفل ماحدش يقدر يرحّل فيها، فقول «مفتوحة»
+       وهي محجوبة كدب على القارئ. بنحسبها مقفولة بالحقيقة الفعلية. */
+    const yrs=ycFys().filter(f=>f.st===YC_ST_CLOSED||(lu&&String(f.to||'').slice(0,10)<=lu)).map(f=>f.name);
     return `<div class="card" style="border-color:${lu?'var(--warn)':'var(--line)'}">
       <h3>${T('حالة القفل','Lock status')}</h3>
       <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;line-height:1.9">
