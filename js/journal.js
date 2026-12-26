@@ -222,7 +222,7 @@ function jeRepaintTotals(){
   const foot=document.querySelector('#main tfoot tr');
   if(foot){ const cells=foot.querySelectorAll('td'); if(cells[3])cells[3].innerHTML=ok?badge(T('متوازن','Balanced'),'ok'):badge(T('فرق: ','Diff: ')+money2(Math.abs(t.diff)),'bad') }
 }
-function jeWrite(status){
+async function jeWrite(status){
   /* الإقفال بيمنع القيود اليدوية كمان، مش المستندات بس: قيد يومية جوّه فترة
      مقفولة بيخلي الإقفال بلا معنى. قيود إقفال السنة وعكسها بتتعمل بـpostJE
      من شاشة إقفال السنة، مش من هنا — فمفيش باب بيتقفل على نفسه. */
@@ -242,8 +242,8 @@ function jeWrite(status){
      «مُرحّل» على قيد مش موجود بعد الريفريش. بنقرا اللي اتخزن فعلًا ونتأكد
      من رقم القيد نفسه قبل أي رسالة نجاح. */
   try{
-    const raw=localStorage.getItem(storeKey(db.tenantKey))||'';
-    if(raw.indexOf('"'+String(entry.id)+'"')<0){
+    const found=(typeof storedHasId==='function')?await storedHasId(entry.id):true;
+    if(!found){
       const ix=(db.journals||[]).findIndex(x=>String(x.id)===String(entry.id));
       if(ix>=0)db.journals.splice(ix,1);
       try{ if(typeof jePaint==='function')jePaint() }catch(e){}
@@ -255,21 +255,21 @@ function jeWrite(status){
   return t;
 }
 /* مسودة: أي حالة، ومش بتلمس الدفاتر. ترحيل: لازم متوازن. */
-function jeSaveDraft(){
+async function jeSaveDraft(){
   if(!JE.lines.some(l=>l.acc)){ JE_ERR=T('اكتب سطر واحد على الأقل قبل الحفظ.','Add at least one line first.'); jePaint(); return }
-  const t=jeWrite('draft'); if(!t)return;
+  const t=await jeWrite('draft'); if(!t)return;
   toast(T('اتحفظت مسودة ','Draft saved ')+JE.id+' — '+money2(t.dr),'ok');
   JE=null; go('acc','je');
 }
-function jeSave(){
+async function jeSave(){
   const L=JE.lines.filter(l=>l.acc&&((+l.dr||0)!==0||(+l.cr||0)!==0));
   if(L.length<2){ JE_ERR=T('القيد محتاج سطرين على الأقل بحساب ومبلغ.','At least two lines with an account and an amount.'); jePaint(); return }
   if(!jeBalanced(JE.lines)){ JE_ERR=T('المجموع مش متساوي — احفظه كمسودة لحد ما يوزن.','Totals do not balance — save it as a draft until they do.'); jePaint(); return }
-  const t=jeWrite('posted'); if(!t)return;
+  const t=await jeWrite('posted'); if(!t)return;
   toast(T('اترحّل القيد ','Posted ')+JE.id+' — '+money2(t.dr),'ok');
   JE=null; go('acc','je');
 }
-function jePost(id){
+async function jePost(id){
   const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
   if(typeof periodGuard==='function'&&periodGuard(j.dt,T('ترحيل قيد','post an entry')))return;
   const L=jeLinesOf(j), t=jeTotals(L);
@@ -277,6 +277,7 @@ function jePost(id){
   j.status='posted'; j.lines=L;
   let saved=false; try{ saved=save()===true }catch(e){}
   if(!saved)return;
+  if(typeof storedHasId==='function'&&!(await storedHasId(j.id))){ j.status='draft'; return }
   toast(T('اترحّل ','Posted ')+j.id,'ok');
   go('acc','je');
 }

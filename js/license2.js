@@ -208,6 +208,9 @@ function licRollback(){
   }catch(e){}
   try{ window.__licRolling=true }catch(e){}
   try{
+    /* الدفتر اتنقل لـIndexedDB: نسخة localStorage بقت قديمة، والرجوع منها
+       بيمسح اللي اتكتب بعد الانتقال. مانرجعش خالص بدل مانرجع لكتاب قديم. */
+    if(typeof bookMoved==='function'&&db&&db.tenantKey&&bookMoved(db.tenantKey))return false;
     const raw=localStorage.getItem(storeKey(db.tenantKey));
     if(!raw)return false;
     const disk=JSON.parse(raw);

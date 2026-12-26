@@ -2948,6 +2948,22 @@ function negStockIn(data){
 /* انتظار الكتابة المتزامنة اللي في الطابور قبل التحقق: بعد ما الدفتر اتنقل
    لـIndexedDB، الحفظ غير متزامن، فالتحقق من localStorage كان بيقرا النسخة
    القديمة (الفاضية) ويرجّع الاستيراد — الاستعادة كانت بتفشل في صمت. */
+/* «الحفظ رجّع true» مش دليل إن السجل على الديسك. التحقق كان بيقرا
+   localStorage، ولما الدفتر اتنقل لـIndexedDB بقى بيقرا كتاب قديم فبيرفض
+   قيود اتحفظت فعلًا («القيد مااتحفظش على الجهاز — مش مرحّل»). بنقرا من
+   المكان اللي الدفتر فيه فعلًا، وبنقبل لو الرقم موجود في أي من الاتنين. */
+async function storedHasId(id){
+  const needle='"'+String(id)+'"';
+  try{ if((localStorage.getItem(storeKey(db.tenantKey))||'').indexOf(needle)>=0)return true }catch(e){}
+  try{
+    if(typeof idbGet==='function'&&db&&db.tenantKey){
+      if(typeof savedSettled==='function')await savedSettled(5000);
+      const rec=await idbGet(db.tenantKey);
+      if(rec&&String(rec.json||'').indexOf(needle)>=0)return true;
+    }
+  }catch(e){}
+  return false;
+}
 async function savedSettled(ms){
   const until=Date.now()+(ms||3000);
   while((typeof SAVEQ!=='undefined'&&SAVEQ.pending>0)&&Date.now()<until){

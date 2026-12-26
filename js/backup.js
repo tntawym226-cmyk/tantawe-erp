@@ -93,7 +93,12 @@ function snapTake(force){
 async function snapPrune(){
   try{
     const all=await snAll();
-    const copies=all.filter(r=>snapIsCopy(r.key)).sort((a,b)=>a.key<b.key?1:-1);
+    const sig=r=>[r.bytes||0,r.customers||0,r.invoices||0,r.journals||0,r.items||0].join('|');
+    const seen=new Set();
+    const copies=all.filter(r=>snapIsCopy(r.key)).sort((a,b)=>a.key<b.key?1:-1)
+      /* نسختين بنفس الحجم ونفس الأعداد = نفس الدفتر: واحدة بتكفي. التكرار كان
+         بياكل المساحة ويخبّي النسخ الحقيقية في قايمة طويلة */
+      .filter(r=>{ const k=sig(r); if(seen.has(k))return false; seen.add(k); return true });
     if(!copies.length)return 0;
     const keep=new Set();
     copies.slice(0,SNAP_DAILY).forEach(x=>keep.add(x.key));
@@ -107,7 +112,7 @@ async function snapPrune(){
     });
     copies.forEach((x,i)=>{ if(i>=SNAP_MAX)keep.delete(x.key) });
     const kept=copies.filter(x=>keep.has(x.key));
-    const drop=copies.filter(x=>!keep.has(x.key));
+    const drop=all.filter(r=>snapIsCopy(r.key)&&!keep.has(r.key));
     for(const x of drop){ try{ await snDel(x.key) }catch(e){} }
     snapIndexWrite(kept.map(r=>({key:r.key,date:r.day,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
       customers:r.customers||0,invoices:r.invoices||0,journals:r.journals||0,items:r.items||0})));
@@ -161,6 +166,19 @@ async function snapRestoreDo(key,rec,d){
       snapIndexWrite(idx);
       await snapPrune();   /* نسخة «قبل الاسترجاع» بتتحسب في السقف زي أي نسخة */
     }catch(e){ preKey='' }
+    /* الوعد على الشاشة «النسخة الحالية هتتحفظ الأول» لازم يتحقق فعلًا:
+       لو النسخة مش موجودة ومقروءة، الاستعادة مابتدأش. */
+    if(preKey){
+      const back=await snGet(preKey);
+      if(!back||!back.json){
+        toast(T('النسخة الاحتياطية قبل الاسترجاع ماحصلتش — الاسترجاع اتوقف. جرّب تاني.','The copy taken before the restore could not be read - the restore stopped. Try again.'),'bad');
+        return false;
+      }
+      if(!snapIndexRead().some(x=>x.key===preKey)){
+        snapIndexWrite([{key:preKey,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round((back.bytes||0)/1024)),
+          customers:back.customers||0,invoices:back.invoices||0,journals:back.journals||0,items:back.items||0}].concat(snapIndexRead()));
+      }
+    }
     /* keep the account and session we are in: only the books come back */
     const keepLic=db&&db.license, keepSess=db&&db.session;
     const prev=db;
@@ -335,6 +353,10 @@ function bkView(B){
     <div class="kpi"><small>${T('عدد النسخ','Snapshots kept')}</small><b>${fmtNum(list.length,0)}</b></div>
     <div class="kpi"><small>${T('المساحة المستخدمة','Space used')}</small><b style="font-size:20px">${fmtNum(totalKb,0)} KB</b></div>
     <div class="kpi"><small>${T('الحفظ التلقائي','Automatic')}</small><b style="font-size:18px;color:var(--brand)">${T('كل يوم','Daily')}</b></div>
+  </div>
+  <div class="card tight" style="margin-bottom:12px;font-size:12.3px;color:var(--ink-2);line-height:1.9">
+    ${T('بنسيب آخر ','We keep the last ')}<b>${fmtNum(SNAP_MAX,0)}</b>${T(' نسخ على الجهاز (٧ يومية + ٣ أسبوعية للأقدم)، والأقدم بيتشال تلقائيًا — عشان النسخ نفسها ماتاكلش مساحة الحفظ. المساحة اللي واخداها ظاهرة فوق.',
+      ' copies on this device (7 daily + 3 weekly for older dates), and the oldest is dropped automatically so the copies cannot fill the storage. The space they take is shown above.')}
   </div>
   <div class="card">
     <div style="display:flex;gap:10px;flex-wrap:wrap">
