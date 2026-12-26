@@ -1907,7 +1907,7 @@ async function defPwdBanner(){
     for(const u of (db.users||[])){
       if(!u)continue;
       if(u.password!=null&&String(u.password)==='1234'){bad.push(u.username);continue}
-      if(u.passHash){ try{ if(await pwdHash('1234',u.salt)===u.passHash)bad.push(u.username) }catch(e){} }
+      if(u.passHash){ try{ if(await pwdVerify(u,'1234'))bad.push(u.username) }catch(e){} }
     }
     const el=document.getElementById('defPwdBar');
     if(!bad.length){ if(el)el.remove(); return }
@@ -1928,7 +1928,7 @@ const DEF_PWDS=['1234','0000','1111','1234 ','admin','password','12345678','1234
 async function pwdIsDefault(u){
   if(!u)return false;
   for(const p of DEF_PWDS){
-    if(u.passHash){ try{ if(await pwdHash(p,u.salt)===u.passHash)return true }catch(e){} }
+    if(u.passHash){ try{ if(await pwdVerify(u,p))return true }catch(e){} }
     else if(u.password!=null&&String(u.password)===p)return true;
   }
   return false;
@@ -4326,12 +4326,35 @@ async function migratePasswords(){
   if(n){ try{save()}catch(e){} }
   return n;
 }
+/* PBKDF2-SHA256 بعدد لفات كبير: SHA-256 لوحدها (اللي كانت مستخدمة) بتتخمّن
+   بسرعة رهيبة على كروت الجرافيكس، والـsalt بيمنع الجداول الجاهزة بس مش
+   التخمين. التنسيق: pbkdf2$<لفات>$<salt>$<hash> — والهاش القديم (٦٤ حرف hex
+   من غير بادئة) لسه بيتحقق ويتطوّر تلقائيًا عند أول دخول ناجح. */
+const PWD_ITER=210000;
 async function pwdHash(pass,salt){
-  const data=new TextEncoder().encode(String(salt||'')+'|'+String(pass||''));
+  const enc=new TextEncoder();
   try{
-    const buf=await crypto.subtle.digest('SHA-256',data);
-    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-  }catch(e){ return 'plain:'+String(pass||'') }   /* متصفح قديم: بنرجع للنص بدل ما نقع */
+    const key=await crypto.subtle.importKey('raw',enc.encode(String(pass||'')),{name:'PBKDF2'},false,['deriveBits']);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(String(salt||'')),iterations:PWD_ITER,hash:'SHA-256'},key,256);
+    const hex=Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    return 'pbkdf2$'+PWD_ITER+'$'+String(salt||'')+'$'+hex;
+  }catch(e){ return 'plain:'+String(pass||'') }
+}
+/* التحقق: بيفرّق بين الهاش القديم والجديد، وبيطوّر القديم بعد دخول ناجح */
+async function pwdVerify(user,pass){
+  if(!user)return false;
+  const h=String(user.passHash||'');
+  if(!h)return false;
+  if(h.indexOf('pbkdf2$')===0) return h===(await pwdHash(pass,user.salt));
+  if(h.indexOf('plain:')===0) return h.slice(6)===String(pass||'');
+  try{
+    const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(user.salt||'')+'|'+String(pass||'')));
+    const old=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    if(old!==h)return false;
+    await pwdSet(user,pass);
+    try{save()}catch(e){}
+    return true;
+  }catch(e){ return false }
 }
 function newSalt(){try{return crypto.randomUUID().replace(/-/g,'').slice(0,16)}catch(e){return String(Date.now())}}
 async function pwdSet(user,pass){
@@ -4343,7 +4366,7 @@ async function pwdSet(user,pass){
 }
 async function pwdCheck(user,pass){
   if(!user)return false;
-  if(user.passHash)return (await pwdHash(pass,user.salt))===user.passHash;
+  if(user.passHash)return await pwdVerify(user,pass);
   /* كلمة سر قديمة مكتوبة نص: بنقبلها مرة واحدة وبعدها بقت هاش */
   if(user.password!=null&&String(user.password)!==''){
     if(String(user.password)===String(pass)){await pwdSet(user,pass);try{save()}catch(e){};return true}
