@@ -87,10 +87,14 @@ function docOpenAmount(d){
   return Math.max(0,Math.round((((+d.total||0)-(docPaid(d)||0)-(docCredited(d)||0))*100))/100);
 }
 function docPaid(d){
-  let p=+d.paid||0;
-  (db.collections||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)p+=+a.amt||0})});
-  (db.payments||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)p+=+a.amt||0})});
-  return p;
+  /* المدفوع بيتحسب من سندات التحصيل/الدفع المخصصة على المستند. الخانة d.paid
+     بتتحط وقت الترحيل للدفع الفوري، ونفس المبلغ بيتسجّل تخصيص في سند التحصيل
+     التلقائي — فجمعهم مع بعض كان بيضاعف المسدد (فاتورة 300 كانت بتقول 600) */
+  let alloc=0;
+  (db.collections||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)alloc+=+a.amt||0})});
+  (db.payments||[]).forEach(c=>{(c.alloc||[]).forEach(a=>{if(a.doc===d.id)alloc+=+a.amt||0})});
+  if(alloc>0.004)return Math.round(alloc*100)/100;
+  return Math.round((+d.paid||0)*100)/100;
 }
 /* وحدة المستند: نفس التاب اللي المستند بيظهر فيها */
 function midForType(type){
@@ -237,12 +241,18 @@ function confirmDoc(id){
     (d.lines||[]).forEach(l=>{
       if(!String(l.item||'').trim())return;
       const sl=(src.lines||[]).find(x=>String(x.item)===String(l.item));
-      if(!sl||!(+sl.cost>0)){missingCost.push(String(l.item));return}
+      const it=(db.items||[]).find(x=>String(x.name)===String(l.item));
+      /* خدمة أو سطر حر (زي «خدمة التوصيل») مالوش مخزون يتحرك، فبيرجع بإيراده
+         وضريته بس من غير تكلفة — قبل كده كان بيترفض لأنه مالوش تكلفة، وأي
+         فاتورة متجر فيها سطر توصيل ماكانتش تترجع خالص */
+      if(!sl){missingCost.push(String(l.item));return}
+      if(!it||it.service){ l.cost=0; return }
+      if(!(+sl.cost>0)){missingCost.push(String(l.item));return}
       l.cost=+sl.cost;
     });
     if(missingCost.length){
-      toast(T('الصنف «'+missingCost.join('، ')+'» مش في '+String(src.no||'الفاتورة الأصلية')+' أو سطره من غير تكلفة — مش بنستخدم تكلفة النهارده في المرتجع.',
-              'Item «'+missingCost.join('، ')+'» is not on '+String(src.no||'the original invoice')+' or its line has no cost - today\'s cost is not used on a return.'),'bad');
+      toast(T('الصنف «'+missingCost.join('، ')+'» على '+String(src.no||'الفاتورة الأصلية')+' من غير تكلفة مسجّلة، ومش بنستخدم تكلفة النهارده في المرتجع — سجّل تكلفته أو استخدم صنف خدمة.',
+              'Item «'+missingCost.join('، ')+'» is on '+String(src.no||'the original invoice')+' with no cost recorded, and today\'s cost is not used on a return - record its cost or use a service item.'),'bad');
       return;
     }
   }
