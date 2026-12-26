@@ -164,11 +164,26 @@ function docSeqLast(type){
 /* للعرض بس: الرقم اللي هيتولد كمان، من غير ما يحجز */
 function peekDocNo(type){ return docPrefixOf(type)+(docSeqLast(type)+1) }
 function nextDocNo(type){
-  if(!db.seq||typeof db.seq!=='object')db.seq={};
+  /* الرقم بيتولّد من المستندات نفسها (أعلى رقم موجود + ١) ومش بيتحفظ كعداد
+     منفصل. العداد اللي كان بيسبق المستندات كان بياكل أرقام: المستند بيتحفظ
+     INV-1015 والعداد يبقى 1016، فالفاتورة الجديدة تطلع INV-1017 وفجوة في
+     المسلسل — وده بيفشل في الفحص الضريبي. المستند الملغي بيفضل في السجل
+     برقمه، فالرقم بيفضل محجوز من غير ما نحتاج عداد بيسبق المستندات. */
   const n=docSeqLast(type)+1;
-  db.seq[type]=n;                 /* محجوز من دلوقتي: مسح المستند مبيرجّعش الرقم */
-  try{if(typeof save==='function')save()}catch(e){}
   return docPrefixOf(type)+n;
+}
+/* العداد (لو موجود من نسخة قديمة أو من بذرة ديمو) بيتسوّى على آخر مستند
+   فعلي: قدام المستندات = فجوة، ورا المستندات = رقم مكرر. */
+function seqRepair(){
+  if(!db.seq||typeof db.seq!=='object')db.seq={};
+  let changed=false;
+  Object.keys(DOCS||{}).forEach(t=>{
+    const mx=(db.docs||[]).filter(d=>d&&d.type===t).reduce((m,d)=>Math.max(m,docLastNo(d.no)),0);
+    const cur=+db.seq[t]||0;
+    if(cur!==mx){ db.seq[t]=mx; changed=true }
+  });
+  if(changed){try{if(typeof save==='function')save()}catch(e){}}
+  return changed;
 }
 /* ---------- posting ---------- */
 function postStock(d,sign){
@@ -336,7 +351,10 @@ function confirmDoc(id){
   /* المستند بيتنمّر لحظة الترحيل مهما كان شكل رقمه: بعد ما المسودات بقى ليها
      رقم بشري («مسودة ١») الشرط القديم (DRAFT- بس) بقى مايمسكش، والمستند
      المرحّل كان بيفضل برقم المسودة. الحالة هي اللي بتحكم، مش شكل الرقم. */
-  if(d.status==='draft'||/^DRAFT-/i.test(draftNo)||!d.no||/^مسودة/.test(draftNo)){
+  /* الترقيم للمسودة اللي ملهاش رقم مستند حقيقي. المسودة اللي جاية برقمها
+     (مستند مستورد، أو بذرة ديمو، أو مستند رجع مسودة) بتفضل برقمها — إعادة
+     ترقيمها كانت بتاكل أرقام وتعمل فجوات (BILL-1006 و PO-1002…1004). */
+  if(!d.no||/^DRAFT-/i.test(draftNo)||/^مسودة/.test(draftNo)){
     seqBefore=+(((db.seq||{})[d.type])||0);
     const fin=nextDocNo(d.type);
     d.no=fin; d.id=fin; numbered=true;

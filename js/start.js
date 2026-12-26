@@ -37,11 +37,12 @@
              بيتعلّم على الشاشة ومش بيعدّي كأنه سليم */
           try{if(typeof demoTieUp==='function')demoTieUp()}catch(e){console.error('demoTie',e)}
         }
+        try{if(typeof seqRepair==='function')seqRepair()}catch(e){console.error('seq',e)}
         save();render();
         try{if(typeof demoSelfCheck==='function')window.__demoTie=demoSelfCheck()}catch(e){console.error('demoCheck',e)}
       }catch(e){console.error('demoStock2',e)}},1600);
     }
-    else{migrateDocs();legacySync()}
+    else{migrateDocs();try{seqRepair()}catch(e){console.error('seq',e)}legacySync()}
     /* كل installer معزول: واحد بيرمي استثناء ميكسرش اللي بعده
        (ده اللي كان بيوقّف applyTabDiet فيظهر الشريط كله بلا «المزيد») */
     try{installDocTabs()}catch(e){console.error('doc',e)}
