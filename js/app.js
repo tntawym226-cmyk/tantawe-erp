@@ -3289,7 +3289,28 @@ function printDoc(tb,row,chainCall){
   printHtml(tb.title+((row.no||row.code||row.ref)?' '+String(row.no||row.code||row.ref):''),`<table>${tb.fields.concat(cfAllFields(tb.coll)).map(f=>`<tr><th style="width:35%">${f.l}</th><td>${f.custom?cfCell(f,row[f.k]):(f.t=='n'||f.t=='c'?(/qty|days|rate|comm|min|disc|lifeYears/.test(f.k)?row[f.k]:money(row[f.k])):esc(row[f.k]))}</td></tr>`).join('')}</table>`,chainCall);
 }
 function printRow(id,i){const tb=findTab(id);printDoc(tb,db[tb.coll][i])}
-function printList(id){const tb=findTab(id),pf=tb.fields.concat(cfAllFields(tb.coll));printHtml(tb.title,`<table><tr>${pf.map(f=>`<th>${L(f.l)}</th>`).join('')}</tr>${db[tb.coll].map(r=>`<tr>${pf.map(f=>`<td>${f.custom?cfCell(f,r[f.k]):esc(r[f.k])}</td>`).join('')}</tr>`).join('')}</table>`)}
+function printList(id){
+  const tb=findTab(id), pf=tb.fields.concat(cfAllFields(tb.coll));
+  const list=db[tb.coll]||[];
+  const money2=(v)=>{const n=+v||0;return n?fmtNum(n,2):''};
+  const cellOf=(f,r)=>f.custom?cfCell(f,r[f.k]):(f.t==='n'||f.t==='c'?money2(r[f.k]):esc(r[f.k]));
+  /* مسار واحد للطباعة: نفس A4 ونفس الترويسة والفوتر اللي الفاتورة بتمشي عليه */
+  if(typeof printTableA4==='function'){
+    const rows=list.map(r=>pf.map(f=>cellOf(f,r)));
+    let totals=[];
+    if(tb.coll==='journals'){
+      const dr=list.reduce((a,r)=>a+((r.lines||[]).reduce((x,l)=>x+(+l.dr||0),0)),0);
+      const cr=list.reduce((a,r)=>a+((r.lines||[]).reduce((x,l)=>x+(+l.cr||0),0)),0);
+      totals=[{label:T('عدد القيود','Entries'),value:fmtNum(list.length,0)},
+              {label:T('إجمالي مدين','Total debit'),value:fmtNum(dr,2)},
+              {label:T('إجمالي دائن','Total credit'),value:fmtNum(cr,2)}];
+    }else{
+      totals=[{label:T('عدد الصفوف','Rows'),value:fmtNum(list.length,0)}];
+    }
+    return printTableA4({title:tb.title,subtitle:(S().name||'')+' · '+today(),
+      columns:pf.map(f=>({label:L(f.l),num:f.t==='n'||f.t==='c'})),rows,totals});
+  }
+  printHtml(tb.title,`<table><tr>${pf.map(f=>`<th>${L(f.l)}</th>`).join('')}</tr>${list.map(r=>`<tr>${pf.map(f=>`<td>${cellOf(f,r)}</td>`).join('')}</tr>`).join('')}</table>`)}
 
 function askPrint(tb,row){
   const m=$('#modal');

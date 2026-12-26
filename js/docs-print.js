@@ -619,3 +619,65 @@ function docFrom(id,toType,preset){
   }
   docNew(toType,d);
 }
+
+/* ---------- طباعة جدول على A4 (القيود، أي قايمة، كشف حساب) ----------
+   المسار القديم (printHtml) كان بيطبع جدول من غير @page ولا table-layout،
+   فجدول القيود طلع ١٢٠١px على ورقة ٧٩٤px والعمود الأول اتقص. المسار ده واحد
+   لكل الجداول: A4، رأس ثابت، جدول جوّه الورقة، وإجماليات في الفوتر. */
+function printTableA4(o){
+  o=o||{};
+  const st=(typeof S==='function')?S():{};
+  let cols=o.columns||[]; const rows=o.rows||[];
+  /* الأعمدة اللي كلها شرطات أو فاضية بتتشال: بتاخد عرض من الورقة من غير فايدة */
+  try{
+    const empty=v=>{const t=String(v==null?'':v).replace(/<[^>]*>/g,'').trim();return t===''||t==='—'||t==='-'};
+    const keep=cols.map((c,i)=>i).filter(i=>rows.some(r=>!empty(r[i])));
+    if(keep.length&&keep.length<cols.length){
+      cols=keep.map(i=>cols[i]);
+      for(let k=0;k<rows.length;k++) rows[k]=keep.map(i=>rows[k][i]);
+    }
+  }catch(e){}
+  const foot=(o.totals||[]).length?o.totals:[];
+  const css=`
+@page{size:A4;margin:12mm}
+*{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
+body{margin:0;font-size:11.5px;color:#0f1a2b;line-height:1.5;display:flex;flex-direction:column;min-height:273mm}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #0d1727;padding-bottom:8px;margin-bottom:10px}
+.co b{font-size:16px;display:block}
+.co small{color:#5b6b83;display:block;font-size:11px}
+h1{margin:0;font-size:17px;color:#1d4ed8}
+.sub{color:#64748b;font-size:11px;margin:2px 0 0}
+table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:6px}
+thead{display:table-header-group}
+th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:right;word-break:break-word;overflow-wrap:anywhere}
+th{background:#e8eef9;font-size:11px}
+td.n,th.n{text-align:left;white-space:nowrap}
+tr{page-break-inside:avoid}
+.foot{margin-top:auto;padding-top:8px;border-top:1px solid #dbe4f0;font-size:11px;color:#475569;display:flex;justify-content:space-between;gap:10px}
+.tot{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:12px}
+.tot b{color:#0d1727}
+`;
+  const head=`
+<div class="head">
+  <div class="co">
+    <b>${esc2(st.name||'')}</b>
+    ${(st.legal&&String(st.legal).trim()!==String(st.name||'').trim())?`<small>${esc2(st.legal)}</small>`:''}
+    <small>${esc2(st.addr||'')}${st.phone?' · '+esc2(st.phone):''}${st.email?' · '+esc2(st.email):''}</small>
+  </div>
+  <div style="text-align:left">
+    <h1>${esc2(o.title||'')}</h1>
+    <div class="sub">${esc2(o.subtitle||'')}</div>
+  </div>
+</div>`;
+  const table=`<table><colgroup>${cols.map(c=>`<col style="width:${c.width||(100/cols.length)}%">`).join('')}</colgroup>
+<thead><tr>${cols.map(c=>`<th class="${c.num?'n':''}">${esc2(c.label)}</th>`).join('')}</tr></thead>
+<tbody>${rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${cols[i]&&cols[i].num?'n':''}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const totals=foot.length?`<div class="tot">${foot.map(t=>`<span>${esc2(t.label)}: <b>${t.value}</b></span>`).join('')}</div>`:'';
+  const fnote=`<div class="foot"><span>${esc2(o.footer||st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${new Date().toLocaleDateString('ar-EG')}</span></div>`;
+  const html=`<!DOCTYPE html><html dir="${(typeof LANG!=='undefined'&&LANG==='en')?'ltr':'rtl'}" lang="${(typeof LANG!=='undefined'&&LANG)||'ar'}"><head><meta charset="utf-8"><title>${esc2(o.title||'')}</title><style>${css}</style></head><body>${head}${table}${totals}${fnote}</body></html>`;
+  const w=window.open('','_blank');
+  if(!w){ try{alert(T('اسمح بالنوافذ المنبثقة للطباعة','Allow pop-ups to print'))}catch(e){}; return false }
+  w.document.write(html); w.document.close(); w.focus();
+  setTimeout(()=>{ try{ w.print() }catch(e){} },400);
+  return true;
+}
