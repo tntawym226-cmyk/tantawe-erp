@@ -419,6 +419,7 @@ function cloudMovedNotice(){
 function staleStrip(){
   try{
     if(document.getElementById('staleStrip'))return;
+    try{ const tb=document.getElementById('tabLockBar'); if(tb)tb.remove() }catch(e){}
     const host=document.getElementById('main'); if(!host)return;
     const bar=document.createElement('div');
     bar.id='staleStrip';
@@ -1832,6 +1833,8 @@ function tabLockBanner(){
     let el=document.getElementById('tabLockBar');
     if(!TABLOCK.other){ if(el)el.remove(); return }
     if(el)return;
+    /* بانر واحد بس: لو بانر «الدفتر اتغيّر» ظاهر، هو اللي بيقول الخطوة */
+    if(document.getElementById('staleStrip'))return;
     /* بانر واحد للحالة دي: التاب المقفول مايعرضش بانر تاني — staleStrip هو
        اللي بيقول للمستخدم يعمل إيه. كان فيه اتنين، واحد بيقول «للقراءة بس»
        وده غلط (بعد التحديث بيكتب). */
