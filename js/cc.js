@@ -168,19 +168,40 @@ function brView(B,tb){
     rows:rows.map(r=>[r.name,r.docs,r.rev,r.cost,r.gross,r.exp,r.net])};
 }
 
+/* التقرير بيظهر لما يبقى فيه حاجة تتقارن: مراكز تكلفة فعلية، وأكتر من فرع
+   واحد. صاحب محل بفرع واحد مش عايز يشوف «ربحية الفروع» بسطرين («الرئيسي»
+   و«بدون فرع») — ده بيوهمه إن البرنامج بايظ.
+   الحساب بيتعمل **وقت الرسم** مش وقت الإقلاع: العميل بيفتح فرعه التاني مرة
+   واحدة في عمره، ولو ما ظهرش حاجة ساعتها هو مش هيعمل تحديث — هيقول البرنامج
+   مش فيه فروع ويقفله. */
+function syncConditionalTabs(){
+  try{
+    const acc=(typeof MODS!=='undefined'&&MODS.find)?MODS.find(m=>m.id==='acc'):null;
+    if(!acc||!Array.isArray(acc.tabs))return;
+    const wantCC=(db.costCenters||[]).length>0;
+    const wantBR=(db.branches||[]).length>1;
+    const hadCC=acc.tabs.some(t=>t.id==='ccp'), hadBR=acc.tabs.some(t=>t.id==='brp');
+    if(wantCC===hadCC&&wantBR===hadBR)return;
+    acc.tabs=acc.tabs.filter(t=>t.id!=='ccp'&&t.id!=='brp');
+    const at=Math.max(0,acc.tabs.findIndex(t=>t.id==='is'));
+    let i=at;
+    if(wantCC)acc.tabs.splice(++i,0,{id:'ccp',title:'ربحية مراكز التكلفة',icon:'coins',custom:ccView});
+    if(wantBR)acc.tabs.splice(++i,0,{id:'brp',title:'ربحية الفروع',icon:'building',custom:brView});
+  }catch(e){}
+}
+(function(){
+  /* التبويبات بتتظبط قبل كل رسم، فمفيش حاجة مستنية إعادة تحميل */
+  const __pn=(typeof paintNav==='function')?paintNav:window.paintNav;
+  if(__pn&&!window.__pnWrapped){
+    window.__pnWrapped=1;
+    window.paintNav=function(){ syncConditionalTabs(); return __pn.apply(this,arguments) };
+  }
+})();
 (function(){
   const __irt=installReportTabs;
   installReportTabs=function(){
     __irt();
-    const acc=MODS.find(m=>m.id==='acc'); if(!acc)return;
-    /* التقرير بيظهر لما يبقى فيه حاجة تتقارن: مراكز تكلفة فعلية، وأكتر من
-       فرع واحد. صاحب محل بفرع واحد مش عايز يشوف «ربحية الفروع» بسطرين
-       («الرئيسي» و«بدون فرع») — ده بيوهمه إن البرنامج بايظ. */
-    acc.tabs=acc.tabs.filter(t=>t.id!=='ccp'&&t.id!=='brp');
-    const at=Math.max(0,acc.tabs.findIndex(t=>t.id==='is'));
-    let at2=at;
-    if((db.costCenters||[]).length){ acc.tabs.splice(at+1,0,{id:'ccp',title:'ربحية مراكز التكلفة',icon:'coins',custom:ccView}); at2=at+1 }
-    if((db.branches||[]).length>1){ acc.tabs.splice(at2+1,0,{id:'brp',title:'ربحية الفروع',icon:'building',custom:brView}); }
+    syncConditionalTabs();
   };
 })();
 
