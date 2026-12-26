@@ -343,6 +343,20 @@ function bkView(B){
   <div class="card" style="margin-bottom:12px">
     <div class="card-h"><h3>${T('نسخة على حسابك','A copy on your account')}</h3></div>
     <p class="sub" style="margin:0 0 10px">${typeof cloudStateText==='function'?esc2(cloudStateText()):''}</p>
+    ${(()=>{
+      try{
+        const on=(typeof syncCloudOn==='function')&&syncCloudOn();
+        if(!on)return `<div style="font-size:12.4px;color:var(--muted);margin:0 0 10px">${T('الدفتر ده مش مربوط بحساب سحابي — النسخ اللي تحت على الجهاز بس.','This book is not linked to a cloud account - the copies below are on this device only.')}</div>`;
+        const at=(typeof syncLastPush==='function')?syncLastPush():0;
+        const unsent=(typeof syncUnsentDocs==='function')?syncUnsentDocs().length:0;
+        const when=at?new Date(at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}):'';
+        const state=at
+          ? `<span style="color:var(--ok,#0f7a4d);font-weight:800">${T('آخر رفع نجح: ','Last upload succeeded: ')}${esc2(when)}</span>`
+          : `<span style="color:var(--warn,#d08a00);font-weight:800">${T('لسه مفيش رفع ناجح على الحساب ده','No successful upload yet on this account')}</span>`;
+        const pend=unsent?` · <span style="color:var(--warn,#d08a00)">${fmtNum(unsent,0)}${T(' مستند لسه ما اترفعش',' document(s) not uploaded yet')}</span>`:'';
+        return `<div style="font-size:12.4px;margin:0 0 10px">${state}${pend}</div>`;
+      }catch(e){ return '' }
+    })()}
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn" onclick="cloudBackupNow()">${icon('cloud')} ${T('ارفع نسخة دلوقتي','Upload a copy now')}</button>
       <button class="btn sec" onclick="cloudRestoreNow()">${T('استعادة من السحابة','Restore from the cloud')}</button>

@@ -17,8 +17,15 @@ function syncPushedSet(){
     const a=JSON.parse(raw||'[]'); return new Set(Array.isArray(a)?a:[]);
   }catch(e){ return new Set() }
 }
+function syncPushAtKey(){ try{ return 'tantawe_pushed_at_'+String((db&&db.tenantKey)||'local') }catch(e){ return 'tantawe_pushed_at_local' } }
+/* وقت آخر رفع ناجح: الشاشة بتقراه وتعرض «آخر رفع نجح: …» بدل ما تقول
+   «متزامن» وهي مش متزامنة. عرض بس — مفيش كتابة في الدفتر. */
+function syncLastPush(){
+  try{ const v=+localStorage.getItem(syncPushAtKey())||0; return v||0 }catch(e){ return 0 }
+}
 function syncMarkPushed(){
   try{ localStorage.setItem(syncKey(),JSON.stringify((db.docs||[]).map(d=>String(d&&d.id)).filter(Boolean))); }catch(e){}
+  try{ localStorage.setItem(syncPushAtKey(),String(Date.now())) }catch(e){}
   try{ window.__syncConflict=0 }catch(e){}
   /* الرفع خلص: العلامات اللي على الصفوف بقت كذب، لازم تختفي من غير ما
      المستخدم يعمل حاجة. بنعيد رسم القائمة بس لو فيه علامة ظاهرة فعلاً. */
