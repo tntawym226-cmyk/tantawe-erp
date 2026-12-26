@@ -386,10 +386,19 @@ function ycLockPeriods(){
   const fromD=String(p.from||'').slice(0,10), toD=String(p.to||'').slice(0,10);
   const inPer=ycDrafts().filter(d=>{const dt=String(d.date||'').slice(0,10);return dt>=fromD&&dt<=toD});
   if(inPer.length){
-    toast(T('فيه '+inPer.length+' مستند مسودة بتاريخ الفترة — اقفلهم أو امسحهم الأول: ',
-            'There are '+inPer.length+' draft documents dated inside the period - post or delete them first: ')
-          +inPer.slice(0,6).map(d=>d.no||d.id).join('، '),'bad',
-          {label:T('اعرض المسودات','Show the drafts'),fn:()=>{try{ycShowDrafts()}catch(e){}}});
+    /* الرفض هنا بيوقف خطوة كاملة في الإقفال، فمايصحّش يكون توست بيعدّي في
+       ٣ ثواني: الزرار كان بيبان «ميت» لأن الرسالة بتختفي قبل ما تتقري.
+       النافذة بتفضل لحد ما المستخدم يقراها ويعمل حاجة. */
+    const list=inPer.slice(0,8).map(d=>esc2(String(d.no||d.id||''))+' · '+fmtDate(d.date)).join('<br>');
+    try{
+      openModal(`<div style="font-size:13.4px;line-height:1.95">
+        <b>${T('مش هنقفل الفترات وفيه مسودات جوّاها.','Periods are not being locked while drafts sit inside them.')}</b>
+        <div style="margin-top:8px">${T('فيه ','There are ')}<b>${inPer.length}</b> ${T('مستند مسودة بتاريخ الفترة. بعد القفل مفيش ترحيل في التواريخ دي، فالمسودة تبقى طريق مسدود — رحّلهم أو امسحهم الأول.','draft document(s) dated inside the period. After locking, nothing can be posted in those dates, so a draft becomes a dead end - post or delete them first.')}</div>
+        <div style="margin-top:8px;color:var(--muted)">${list}${inPer.length>8?'<br>…':''}</div>
+      </div>`,{title:T('قفل الفترات اتوقف','Locking stopped'),width:560,
+      footer:`<button class="btn sec" onclick="closeModal()">${T('تمام','OK')}</button>
+              <button class="btn" onclick="closeModal();ycShowDrafts()">${T('اعرض المسودات','Show the drafts')}</button>`});
+    }catch(e){ toast(T('فيه '+inPer.length+' مستند مسودة بتاريخ الفترة','There are '+inPer.length+' drafts inside the period'),'bad') }
     return;
   }
   /* القفل الأصلي بيتسجل هنا — قبل أي حركة للقفل، مش وقت الإقفال نفسه.
