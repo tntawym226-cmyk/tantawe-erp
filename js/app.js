@@ -4976,7 +4976,7 @@ async function cloudRestoreApply(row){
          ودائنه. مقارنة السطور كاملة كانت بتعتبر نفس القيد مختلف لمجرد اختلاف
          حقل صغير (وصف سطر أو ترتيب)، فيتحفظ نسخة مكررة من قيد موجود. */
       const sig=j=>{try{
-        const L=j.lines||[];
+        const L=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
         const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
         const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
         return [String(j.id||''),String(j.dt||''),String(j.desc||''),dr,cr].join('|');
@@ -5652,7 +5652,7 @@ let syncBootDone=false;
 function carryDeviceJournals(prev,pulled){
   try{
     const sig=j=>{try{
-      const L=j.lines||[];
+      const L=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
       const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
       const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
       return [String(j.id||''),String(j.dt||''),String(j.desc||''),dr,cr].join('|');
