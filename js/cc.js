@@ -115,10 +115,16 @@ function brReport(){
 function brView(B,tb){
   const rows=brReport();
   const tot=rows.reduce((s,r)=>({rev:s.rev+r.rev,cost:s.cost+r.cost,exp:s.exp+r.exp,net:s.net+r.net}),{rev:0,cost:0,exp:0,net:0});
-  const pl=(typeof pnlNet==='function')?pnlNet():null;
-  const tie=pl===null?'':(Math.abs(tot.net-pl)<1
-    ? badge(T('مطابق لقائمة الدخل','Ties to the profit and loss'),'ok')
-    : badge(T('فرق عن قائمة الدخل: ','Diff vs the profit and loss: ')+money2(tot.net-pl),'warn'));
+  /* المطابقة بنفس دالة قائمة الدخل اللي شاشة المراكز بتستخدمها */
+  let tie='';
+  try{
+    const fy=(typeof lfFiscalYear==='function')?lfFiscalYear():{from:'',to:''};
+    const pnl=Math.round(lfPnl(fy.from,fy.to).net*100)/100;
+    const sum=Math.round(tot.net*100)/100;
+    const d=Math.round((sum-pnl)*100)/100;
+    tie=Math.abs(d)<1?badge(T('مطابق لصافي الربح في قائمة الدخل','Ties to the P&L net'),'ok')
+      :badge(T('فرق عن قائمة الدخل: ','Diff vs P&L: ')+money2(d),'warn');
+  }catch(e){}
   B.innerHTML=`${pageHead(L(tb.title),T('إيراد وتكلفة ومصروف وصافي لكل فرع، من القيود المرحّلة نفسها.','Revenue, cost, expenses and net per branch, read from the posted entries.'),
     `<button class="btn sec" onclick="exportReport('brp')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>`,'building')}
   <div class="card tight"><div class="table-wrap" style="border:0">
@@ -171,6 +177,16 @@ function seedDemoCC(){
         const j=(db.journals||[]).find(x=>x.id===d.entry);
         if(j)jeLinesOf(j).forEach(l=>{ if(!l.cc)l.cc=d.cc });
       });
+    /* والفرع زي المركز: المستند بياخد فرع مركزه، والمركز اللي ملهاش فرع
+       بياخد الفرع الرئيسي — عشان تقرير الفروع يبقى فيه أرقام مش «بدون فرع» بس */
+    const brs=(db.branches||[]).map(b=>b.name).filter(Boolean);
+    const ccBr={}; (db.costCenters||[]).forEach(c=>{ccBr[c.name]=c.br||brs[0]||''});
+    let bi=0;
+    (db.docs||[]).filter(d=>d.status==='confirmed').forEach(d=>{
+      if(!d.branch)d.branch=ccBr[d.cc]||brs[(bi++)%Math.max(1,brs.length)]||'';
+      const j=(db.journals||[]).find(x=>x.id===d.entry);
+      if(j&&d.branch)jeLinesOf(j).forEach(l=>{ if(!l.br)l.br=d.branch });
+    });
     /* expense postings get a centre too, so the budget bars mean something */
     let k=0;
     (db.journals||[]).forEach(j=>{
