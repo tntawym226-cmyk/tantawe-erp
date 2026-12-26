@@ -3304,6 +3304,32 @@ function printList(id){
   const list=db[tb.coll]||[];
   const money2=(v)=>{const n=+v||0;return n?fmtNum(n,2):''};
   const cellOf=(f,r)=>f.custom?cfCell(f,r[f.k]):(f.t==='n'||f.t==='c'?money2(r[f.k]):esc(r[f.k]));
+  /* القيود بتتطبع سطر لكل حساب مش صف لكل قيد: القيد اللي جاي من فاتورة مالوش
+     lines في الدفتر (سطوره بتتولّد من dr/cr/amt)، فكان بيطلع على الورقة بمدين
+     ودائن فاضيين — ورقة قيد من غير أرقام. والإجمالي بقى من نفس السطور اللي
+     الشاشة بتجمعها، فالرقمين ما يختلفوش تاني. */
+  if(tb.coll==='journals'&&typeof printTableA4==='function'){
+    const rowsOut=[]; let dr=0,cr=0;
+    list.forEach(j=>{
+      const L=(typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[]);
+      (L.length?L:[{acc:'',dr:0,cr:0,desc:''}]).forEach((l,k)=>{
+        rowsOut.push([esc2(j.id||''),
+          esc2((typeof fmtDate==='function')?fmtDate(j.dt):String(j.dt||'')),
+          esc2(k===0?String(j.desc||''):''),
+          esc2(l.acc||''),
+          (+l.dr?fmtNum(+l.dr,2):''),
+          (+l.cr?fmtNum(+l.cr,2):'')]);
+        dr+=+l.dr||0; cr+=+l.cr||0;
+      });
+    });
+    return printTableA4({title:tb.title,subtitle:(S().name||'')+' · '+today(),
+      columns:[{label:T('الرقم','No.')},{label:T('التاريخ','Date')},{label:T('البيان','Description')},
+               {label:T('الحساب','Account')},{label:T('مدين','Debit'),num:true},{label:T('دائن','Credit'),num:true}],
+      rows:rowsOut,
+      totals:[{label:T('عدد القيود','Entries'),value:fmtNum(list.length,0)},
+              {label:T('إجمالي مدين','Total debit'),value:fmtNum(Math.round(dr*100)/100,2)},
+              {label:T('إجمالي دائن','Total credit'),value:fmtNum(Math.round(cr*100)/100,2)}]});
+  }
   /* مسار واحد للطباعة: نفس A4 ونفس الترويسة والفوتر اللي الفاتورة بتمشي عليه */
   if(typeof printTableA4==='function'){
     const rows=list.map(r=>pf.map(f=>cellOf(f,r)));
