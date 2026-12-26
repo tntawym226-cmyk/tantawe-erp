@@ -674,7 +674,7 @@ tr{page-break-inside:avoid}
   const table=`<table><colgroup>${cols.map(c=>`<col style="width:${c.width||(100/cols.length)}%">`).join('')}</colgroup>
 <thead><tr>${cols.map(c=>`<th class="${c.num?'n':''}">${esc2(c.label)}</th>`).join('')}</tr></thead>
 <tbody>${rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${cols[i]&&cols[i].num?'n':''}">${cell}</td>`).join('')}</tr>`).join('')}</tbody>
-${foot.length?`<tfoot><tr>${foot.map((t,i)=>`<td colspan="${i===0?Math.max(1,cols.length-1):1}" style="font-weight:800;background:#f1f5f9">${i===0?esc2(t.label+' — '+t.value):esc2(t.value)}</td>`).join('')}</tr></tfoot>`:''}</table>`;
+${foot.length?`<tfoot><tr><td colspan="${Math.max(1,cols.length)}" style="font-weight:800;background:#f1f5f9">${foot.map(t=>esc2(t.label?t.label+' — '+t.value:String(t.value))).join(' · ')}</td></tr></tfoot>`:''}</table>`;
   const totals='';
   const fnote=`<div class="foot"><span>${esc2(o.footer||st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${new Date().toLocaleDateString('ar-EG')}</span></div>`;
   const html=`<!DOCTYPE html><html dir="${(typeof LANG!=='undefined'&&LANG==='en')?'ltr':'rtl'}" lang="${(typeof LANG!=='undefined'&&LANG)||'ar'}"><head><meta charset="utf-8"><title>${esc2(o.title||'')}</title><style>${css}</style></head><body>${head}${table}${totals}${fnote}</body></html>`;
