@@ -640,7 +640,7 @@ function printTableA4(o){
   const foot=(o.totals||[]).length?o.totals:[];
   /* تاريخ واحد في الورقة: العنوان الفرعي والفوتر كانوا 26-12-2026 والجدول
      26/12/2026 — نفس اليوم بشكلين على نفس الورقة. */
-  const subTxt=String(o.subtitle||'').replace(/(\d{1,2})-(\d{1,2})-(\d{4})/g,'$1/$2/$3');
+  const subTxt=String(o.subtitle||'').replace(/(\d{4})-(\d{2})-(\d{2})/g,'$3/$2/$1').replace(/(\d{1,2})-(\d{1,2})-(\d{4})/g,'$1/$2/$3');
   const _d=new Date();
   const dstr=String(_d.getDate()).padStart(2,'0')+'/'+String(_d.getMonth()+1).padStart(2,'0')+'/'+_d.getFullYear();
   const css=`
