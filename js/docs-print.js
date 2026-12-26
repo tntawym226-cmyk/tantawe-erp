@@ -677,7 +677,50 @@ tr{page-break-inside:avoid}
 ${foot.length?`<tfoot><tr><td colspan="${Math.max(1,cols.length)}" style="font-weight:800;background:#f1f5f9">${foot.map(t=>esc2(t.label?t.label+' — '+t.value:String(t.value))).join(' · ')}</td></tr></tfoot>`:''}</table>`;
   const totals='';
   const fnote=`<div class="foot"><span>${esc2(o.footer||st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${new Date().toLocaleDateString('ar-EG')}</span></div>`;
-  const html=`<!DOCTYPE html><html dir="${(typeof LANG!=='undefined'&&LANG==='en')?'ltr':'rtl'}" lang="${(typeof LANG!=='undefined'&&LANG)||'ar'}"><head><meta charset="utf-8"><title>${esc2(o.title||'')}</title><style>${css}</style></head><body>${head}${table}${totals}${fnote}</body></html>`;
+  /* ترقيم الصفحات بالتقسيم اليدوي: كروم مابيدعمش @page margin boxes، فالورقة
+     كانت بتطلع ٤٤ صفحة من غير «صفحة ١ من ٤٤». السكربت ده بيقسّم صفوف الجدول
+     لصفحات بارتفاع A4، كل صفحة فيها رأسها وفوترها، والإجماليات في آخر صفحة
+     بس (الإجمالي الكلي في كل صفحة بيوهم إنه إجمالي الصفحة). */
+  const pager='<'+'script>'+(function(){return [
+'(function(){',
+' try{',
+'  var body=document.body, tbl=document.querySelector("table"); if(!tbl)return;',
+'  var headEl=document.querySelector(".head"), fnEl=document.querySelector(".foot");',
+'  var thead=tbl.tHead, tbody=tbl.tBodies[0], tfoot=tbl.tFoot; if(!tbody)return;',
+'  var rows=[].slice.call(tbody.rows);',
+'  var MM=3.7795275591, pageH=Math.floor((297-24)*MM);',
+'  var headH=headEl?headEl.offsetHeight+14:0;',
+'  var footH=(fnEl?fnEl.offsetHeight:0)+26;',
+'  var theadH=thead?thead.offsetHeight:0;',
+'  var avail=pageH-headH-footH-theadH-8; if(avail<80)avail=pageH-120;',
+'  var heights=rows.map(function(r){return r.offsetHeight||18});',
+'  var pages=[], cur=[], curH=0;',
+'  for(var i=0;i<rows.length;i++){ var h=heights[i];',
+'    if(cur.length&&curH+h>avail){ pages.push(cur); cur=[]; curH=0 }',
+'    cur.push(rows[i]); curH+=h; }',
+'  if(cur.length)pages.push(cur); if(!pages.length)pages.push([]);',
+'  var frag=document.createDocumentFragment();',
+'  pages.forEach(function(group,idx){',
+'    var pg=document.createElement("div");',
+'    pg.style.cssText="page-break-after:"+(idx<pages.length-1?"always":"auto")+";";',
+'    if(headEl)pg.appendChild(headEl.cloneNode(true));',
+'    var t=tbl.cloneNode(false);',
+'    var cg=tbl.querySelector("colgroup"); if(cg)t.appendChild(cg.cloneNode(true));',
+'    if(thead)t.appendChild(thead.cloneNode(true));',
+'    var tb=document.createElement("tbody");',
+'    group.forEach(function(r){tb.appendChild(r)});',
+'    t.appendChild(tb);',
+'    if(tfoot&&idx===pages.length-1)t.appendChild(tfoot.cloneNode(true));',
+'    pg.appendChild(t);',
+'    var f=document.createElement("div");',
+'    f.style.cssText="margin-top:8px;padding-top:6px;border-top:1px solid #dbe4f0;font-size:11px;color:#475569;display:flex;justify-content:space-between";',
+'    f.innerHTML="<span>"+((fnEl&&fnEl.firstElementChild)?fnEl.firstElementChild.textContent:"")+"</span><span>صفحة "+(idx+1)+" من "+pages.length+"</span>";',
+'    pg.appendChild(f); frag.appendChild(pg);',
+'  });',
+'  body.innerHTML=""; body.appendChild(frag);',
+' }catch(e){}',
+'})();'].join('\n')})()+'<'+'/script>';
+  const html=`<!DOCTYPE html><html dir="${(typeof LANG!=='undefined'&&LANG==='en')?'ltr':'rtl'}" lang="${(typeof LANG!=='undefined'&&LANG)||'ar'}"><head><meta charset="utf-8"><title>${esc2(o.title||'')}</title><style>${css}</style></head><body>${head}${table}${totals}${fnote}${pager}</body></html>`;
   const w=window.open('','_blank');
   if(!w){ try{alert(T('اسمح بالنوافذ المنبثقة للطباعة','Allow pop-ups to print'))}catch(e){}; return false }
   w.document.write(html); w.document.close(); w.focus();
