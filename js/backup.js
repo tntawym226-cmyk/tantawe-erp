@@ -184,8 +184,14 @@ async function snapRestoreDo(key,rec,d){
     /* keep the account and session we are in: only the books come back */
     const keepLic=db&&db.license, keepSess=db&&db.session;
     const prev=db;
+    /* هوية الدفتر مش جزء من النسخة: من غير السطور دي الدفتر المسترجع بيرجع
+       بلا tenantKey، وsave() بتكتب على مفتاح 'undefined' — فالشاشة بتتغيّر
+       والقاعدة مابتتغيّرش، والاستعادة بتضيع عند أول reload. */
+    const keepTk=db&&db.tenantKey, keepOwner=db&&db.ownerUserId;
     const base=seed();
     db=Object.assign({},base,d,{settings:Object.assign({},base.settings,d.settings||{}),session:keepSess||'admin'});
+    if(keepTk)db.tenantKey=keepTk;
+    if(keepOwner)db.ownerUserId=keepOwner;
     /* القفل ياخد الأشد، وأي سنة مقفولة على الجهاز تفضل مقفولة */
     /* القفل بيرجع مع النسخة زي أي بيانات: استرجاع نسخة من قبل القفل لازم
        يرجّع الدفتر لحالته قبل القفل. مفيش «القفل الأشد» هنا. */

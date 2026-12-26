@@ -3137,7 +3137,11 @@ async function doImport(data){
   const negIn=(typeof negStockIn==='function')?negStockIn(data):[];
   const prev=db;
   const wanted=(data.docs||[]).length;
+  /* هوية الدفتر تفضل بعد الاستيراد — من غيرها الحفظ بيروح لمفتاح 'undefined' */
+  const __keepTk=(db&&db.tenantKey)||'', __keepOwner=(db&&db.ownerUserId)||'';
   db={...seed(),...data};
+  if(__keepTk)db.tenantKey=__keepTk;
+  if(__keepOwner)db.ownerUserId=__keepOwner;
   /* الإقفال مش جزء من النسخة اللي بترجع: الأشد بيفضل، والفتح فعل متعمد */
   let pc=null; try{ if(typeof periodCarryOver==='function')pc=periodCarryOver(prev) }catch(e){}
   db.__bookReplace=true;   /* استبدال دفتر، مش قيد جديد */
