@@ -762,7 +762,14 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     db.revSeq=Math.max(bookSeq(cur),SESS.loadSeq)+1; db.revTab=TAB_ID; SESS.loadSeq=db.revSeq;
     const __json=JSON.stringify(db);
     if(typeof bookMoved==='function'&&bookMoved(db.tenantKey)){
-      const __q=saveQueued(db.tenantKey,__json,()=>{window.__lastGoodBook=__json});
+      const __q=saveQueued(db.tenantKey,__json,()=>{
+        window.__lastGoodBook=__json;
+        /* نسخة localStorage بتبقى قديمة أو فاضية بعد ما الدفتر ينتقل للقاعدة
+           (اتقاس: نفس الدفتر 0 قيد في LS و939 في IndexedDB). أي حماية أو
+           شاشة لسه بتقرا من LS كانت بتشوف كتاب فاضي — فبنشيلها عشان ما يبقاش
+           فيه مصدر تاني بيكدب. */
+        try{ localStorage.removeItem(storeKey(db.tenantKey)) }catch(e){}
+      });
       if(__q===false){
         /* قراءة IndexedDB لسه ماخلصتش: مفيش كتابة حصلت. بنأجل النسخة ونعيدها
            أول ما القراءة تخلص — ومش بنقول «اتحفظ» قبل ما تتكتب فعلًا. */
