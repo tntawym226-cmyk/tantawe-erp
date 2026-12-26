@@ -169,7 +169,9 @@ function postStock(d,sign){
   (d.lines||[]).forEach(l=>{
     if(!l.item)return;
     const it=(db.items||[]).find(x=>x.name===l.item);
-    if(it&&it.service)return; /* a service line has no stock to move */
+    /* خدمة أو سطر حر مالوش رصيد يتحرك: قبل كده كان بيتعمل له إذن مخزن باسم
+       مش موجود في الأصناف، فتقارير المخزون كانت بتشيل أصناف وهمية */
+    if(!it||it.service)return;
     const qty=(+l.qty||0)*sign;
     /* a purchase moves the average; a sale, a return or a transfer does not */
     const buying=(sign>0&&(d.type==='bill'||d.type==='receipt'));
