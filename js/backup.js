@@ -321,6 +321,27 @@ function lbList(){
    بالظبط) ونسيب أقدم نسخة من كل محتوى، وبنسيب أحدث ٢٠ نسخة مختلفة كحد أقصى.
    مش بنلمس أي نسخة مختلفة المحتوى. */
 const LB_MAX=20;
+/* نسخة جهاز قبل أي استبدال — مرة واحدة لكل حالة مختلفة.
+   كانت بتتكتب في كل فتح صفحة (السحب من السحابة بيحصل على البوت)، فالقايمة
+   بتتحرك لوحدها والتخزين بيتملى. لو فيه نسخة بنفس المحتوى، مش بنكتب تانية. */
+function lbSnapshotOnce(reason){
+  try{
+    if(typeof db==='undefined'||!db)return false;
+    if(typeof dbHasData==='function'&&!dbHasData(db))return false;
+    const raw=JSON.stringify(db);
+    const sig=[raw.length,(db.journals||[]).length,(db.customers||[]).length,(db.salesInvoices||[]).length,(db.docs||[]).length].join('|');
+    const all=(typeof lbList==='function')?lbList():[];
+    for(const r of all){
+      let o=''; try{ o=localStorage.getItem(r.key)||'' }catch(e){}
+      let s2='';
+      try{ const d=JSON.parse(o); s2=[o.length,(d.journals||[]).length,(d.customers||[]).length,(d.salesInvoices||[]).length,(d.docs||[]).length].join('|') }catch(e){ s2='raw:'+o.length }
+      if(s2===sig)return false;
+    }
+    localStorage.setItem('tantawe_local_backup_'+Date.now(),raw);
+    try{ console.log('[lbCopy] '+String(reason||'')) }catch(e){}
+    return true;
+  }catch(e){ return false }
+}
 function lbPrune(){
   try{
     const all=lbList();                 /* الأحدث الأول */

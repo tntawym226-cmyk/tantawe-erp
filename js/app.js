@@ -5289,7 +5289,7 @@ async function accAfterSignIn(isNew){
   try{
     const row=await cloudPull();
     if(row&&row.data&&dbHasData(row.data)){
-      if(dbHasData(db)){try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}}
+      try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-signin') }catch(e){}
       const base=seed();
       const keepSession=db.session;
       db={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})},session:null};
@@ -5432,7 +5432,7 @@ async function cloudSyncOnBoot(){
       const lw=(lc.docs||0)+(lc.journals||0), rw=(rc.docs||0)+(rc.journals||0);
       if(rw<lw){ log('السحابة أقدم من الجهاز ('+rw+' < '+lw+') — مفيش سحب، والرفع هو اللي هيحصل'); return }
     }catch(e){}
-    try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
+    try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-boot') }catch(e){}
     /* الشغل اللي على الجهاز ومش على السحابة بيرجع مع النسخة الجديدة معلَّم،
        بدل ما يختفي من قدام صاحبه (كان بيفضل جوه نسخة ومحدش يعرف) */
     let carried=0;
@@ -5443,7 +5443,7 @@ async function cloudSyncOnBoot(){
        من غير السطر ده، تعديل محلي ماترفعش (نت مقطوع مثلًا) كان بيتمسح
        بلا رجعة أول ما السحابة يبقى عندها نسخة أحدث. نفس اللي بيعمله
        accAfterSignIn قبل ما يستبدل. */
-    try{ if(typeof dbHasData==='function'&&dbHasData(db))localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db)) }catch(e){}
+    try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-pull-watch') }catch(e){}
     const pulled={...base,...row.data,settings:{...base.settings,...(row.data.settings||{})}};
     db={...pulled,session:keepSession||((pulled.users||[]).find(x=>x&&x.owner===true)||{}).username||''};
     db.schema=Math.max(+db.schema||0,+base.schema||0,3);
