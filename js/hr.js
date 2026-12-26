@@ -22,13 +22,27 @@ function hrLeaves(emp,month){
     .reduce((s,l)=>s+(+l.days||0),0);
 }
 function hrBase(e){ return +e.sal||0 }
-function hrDaily(e){ return hrBase(e)/30 }
+/* سعر اليوم = الأساسي ÷ أيام العمل في الشهر من الإعدادات (s_workDays).
+   كان مثبت على 30، والإعداد بيقول 26: موظف 5,000 كان بيتخصم منه 166.67
+   بدل 192.31، والعميل بيشوف رقم مخالف لسياسته */
+function hrWorkDays(){ const d=+((typeof S==='function'&&S().workDays)||0); return d>0?d:30 }
+function hrDaily(e){ return hrBase(e)/hrWorkDays() }
+/* حصة الموظف في التأمينات: من سجل التأمينات (الأجر التأميني × نسبة الإعدادات).
+   كانت النسبة في الإعدادات ومالهاش أي استخدام — الخصم مكانش بيوصل للقيد خالص */
+function hrInsBase(e){
+  const rec=(db.insurances||[]).find(x=>String(x.emp||'')===String(e.name));
+  const wage=rec?(+rec.wage||0):0;
+  const rate=+((typeof S==='function'&&S().insRate)||0);
+  if(!(wage>0)||!(rate>0))return 0;
+  return Math.round(wage*rate)/100;
+}
 function hrLine(e,month){
   const absent=hrCount(e.name,month,HR_ABSENT);
   const absence=+(hrDaily(e)*absent).toFixed(2);
   const advance=hrAdvances(e.name);
-  return {emp:e.name,dept:e.dept||'',basic:hrBase(e),absent,absence,advance,bonus:0,
-    net:+(hrBase(e)-absence-advance).toFixed(2)};
+  const ins=hrInsBase(e);
+  return {emp:e.name,dept:e.dept||'',basic:hrBase(e),absent,absence,advance,ins,bonus:0,
+    net:+(hrBase(e)-absence-advance-ins).toFixed(2)};
 }
 function hrPayrollExists(month){ return (db.payrolls||[]).some(p=>p.month===month) }
 
@@ -118,11 +132,11 @@ function hrPayrollView(B){
      of today's attendance and advances, which would drift from its own entry */
   const lines=postedRun?(postedRun.lines||[]):hrEmps().map(e=>hrLine(e,month));
   const tot=lines.reduce((s,l)=>({basic:s.basic+l.basic,absence:s.absence+l.absence,advance:s.advance+l.advance,
-    bonus:s.bonus+l.bonus,net:s.net+l.net}),{basic:0,absence:0,advance:0,bonus:0,net:0});
+    ins:s.ins+(l.ins||0),bonus:s.bonus+l.bonus,net:s.net+l.net}),{basic:0,absence:0,advance:0,ins:0,bonus:0,net:0});
   B.innerHTML=`
   <div class="page-head"><div class="ph-t">
     <h1><span class="em">${icon('coins')}</span> ${T('مسير الرواتب','Payroll run')}</h1>
-    <p>${T('الراتب الأساسي ناقص خصم الغياب والسلف. الترحيل بيسجل استحقاق: مصروف الرواتب المكتسبة مقابل السلف ورواتب مستحقة، والصرف بعد كده بينزّل المستحق ويطلع من الخزينة.','Basic salary less absence and advances. Posting records an accrual: the salary earned as expense against advances and a payroll payable; paying it later clears that payable against cash.')}</p>
+    <p>${T('الراتب الأساسي ناقص خصم الغياب والسلف وحصة التأمينات. خصم الغياب = الأساسي ÷ أيام العمل في الشهر من الإعدادات. حصة التأمينات بتتخصم لوحدها لأي موظف مسجّل في التأمينات الاجتماعية، وبتنزل في القيد كتأمينات مستحقة. الترحيل بيسجل استحقاق: مصروف الرواتب المكتسبة مقابل السلف والتأمينات ورواتب مستحقة، والصرف بعد كده بينزّل المستحق ويطلع من الخزينة.','Basic salary less absence and advances. Posting records an accrual: the salary earned as expense against advances and a payroll payable; paying it later clears that payable against cash.')}</p>
   </div><div class="ph-a">
     <button class="btn sec" onclick="go('hr','reg')">${T('سجل الحضور','Attendance')}</button>
     <button class="btn sec" onclick="window.print()">${icon('print')} ${T('طباعة','Print')}</button>
@@ -146,6 +160,7 @@ function hrPayrollView(B){
         <th>${T('الموظف','Employee')}</th><th>${T('القسم','Department')}</th>
         <th style="text-align:end">${T('الأساسي','Basic')}</th><th style="text-align:end">${T('غياب (يوم)','Absent (days)')}</th>
         <th style="text-align:end">${T('خصم غياب','Absence')}</th><th style="text-align:end">${T('سلف','Advances')}</th>
+        <th style="text-align:end">${T('تأمينات','Insurance')}</th>
         <th style="text-align:end">${T('الصافي','Net')}</th></tr></thead>
       <tbody>${lines.map(l=>`<tr>
         <td><b>${esc2(l.emp)}</b></td><td>${esc2(l.dept||'—')}</td>
@@ -153,13 +168,15 @@ function hrPayrollView(B){
         <td class="num" style="text-align:end">${fmtNum(l.absent,0)}</td>
         <td class="num ${l.absence?'neg':''}" style="text-align:end">${money2(l.absence)}</td>
         <td class="num ${l.advance?'neg':''}" style="text-align:end">${money2(l.advance)}</td>
+        <td class="num ${l.ins?'neg':''}" style="text-align:end">${money2(l.ins||0)}</td>
         <td class="num" style="text-align:end"><b>${money2(l.net)}</b></td></tr>`).join('')
-        ||`<tr><td colspan="7">${emptyState(T('لا موظفين','No employees'),'','')}</td></tr>`}
+        ||`<tr><td colspan="8">${emptyState(T('لا موظفين','No employees'),'','')}</td></tr>`}
       </tbody>
       <tfoot><tr><td colspan="2">${T('الإجمالي','Total')}</td>
         <td class="num" style="text-align:end">${money2(tot.basic)}</td><td></td>
         <td class="num" style="text-align:end">${money2(tot.absence)}</td>
         <td class="num" style="text-align:end">${money2(tot.advance)}</td>
+        <td class="num" style="text-align:end">${money2(tot.ins)}</td>
         <td class="num" style="text-align:end">${money2(tot.net)}</td></tr></tfoot>
     </table></div>
   </div>
@@ -191,6 +208,7 @@ function hrPayrollView(B){
 function hrSalAcc(){ return ensureAcc('الرواتب والأجور','مصروفات','5','5102') }
 function hrAdvAcc(){ return ensureAcc('سلف الموظفين','أصول','11','1106') }
 function hrPayAcc(){ return ensureAcc('رواتب مستحقة','التزامات','2','2107') }
+function hrInsAcc(){ return ensureAcc('تأمينات مستحقة','التزامات','2','2108') }
 function hrRunPaid(p){ return p&&(p.paid===true||(p.paid===undefined&&!!p.paidFrom)) }
 function hrMonthEnd(month){
   const y=+String(month).slice(0,4), m=+String(month).slice(5,7);
@@ -203,21 +221,24 @@ function hrPostPayroll(){
   const lines=hrEmps().map(e=>hrLine(e,month));
   if(!lines.length){toast(T('لا موظفين','No employees'),'bad');return}
   const tot=lines.reduce((s,l)=>({basic:s.basic+l.basic,absence:s.absence+l.absence,advance:s.advance+l.advance,
-    bonus:s.bonus+(l.bonus||0),net:s.net+l.net}),{basic:0,absence:0,advance:0,bonus:0,net:0});
+    ins:s.ins+(l.ins||0),bonus:s.bonus+(l.bonus||0),net:s.net+l.net}),{basic:0,absence:0,advance:0,ins:0,bonus:0,net:0});
   const id='PR-'+((db.payrolls||[]).length+1);
   const dt=hrMonthEnd(month);
   const earned=+(tot.basic-tot.absence+tot.bonus).toFixed(2);
   /* accrued, not paid: the expense is the salary the staff earned this month,
      the advance deduction settles what they already took, and the rest becomes
      a payable until the money actually leaves the bank. */
+  const insLines=[];
+  if(tot.ins>0.004)insLines.push({acc:hrInsAcc(),dr:0,cr:+tot.ins.toFixed(2),desc:T('تأمينات مستحقة (حصة الموظف)','Insurance payable (employee share)')});
   const je=postJE(dt,id,T('مسير رواتب','Payroll run')+' '+hrMonthLabel(month),[
     {acc:hrSalAcc(),dr:earned,cr:0,desc:T('رواتب الشهر المكتسبة','Salary earned this month')},
     {acc:hrAdvAcc(),dr:0,cr:+tot.advance.toFixed(2),desc:T('خصم سلف','Advance deductions')},
+    ...insLines,
     {acc:hrPayAcc(),dr:0,cr:+tot.net.toFixed(2),desc:T('صافي مستحق للموظفين','Net owed to staff')}
   ],id);
   db.payrolls=db.payrolls||[];
   if(!je)return false;   /* القيد اترفض: مفيش مسير ومفيش مرجع */
-  db.payrolls.push({id,month,total:+tot.net.toFixed(2),earned,advance:+tot.advance.toFixed(2),
+  db.payrolls.push({id,month,total:+tot.net.toFixed(2),earned,advance:+tot.advance.toFixed(2),ins:+tot.ins.toFixed(2),
     lines,entry:je.id,dt,paid:false,paidEntry:'',paidFrom:''});
   /* the advances this run settled are marked so they are not deducted twice */
   (db.advances||[]).forEach(a=>{ if(a.emp&&!a.paidIn&&lines.some(l=>l.emp===a.emp))a.paidIn=id });

@@ -1353,7 +1353,12 @@ const H={
      'bad',{label:T('الخزائن والبنوك','Cash & banks'),fn:()=>{try{go('acc','ch')}catch(e){}}});return false}
    const chRec=(db.channels||[]).find(c=>c.name===ch);
    if(chRec&&amt>(+chRec.balance||0)+0.005&&!S().allowNeg){
-     toast(T('رصيد ','Balance of ')+ch+T(' مش كفاية للسلفة',' is not enough for this advance'),'bad');return false;
+     /* الرسالة كانت بتقول «رصيد الخزينة مش كفاية» والعميل شايف رصيد في الأستاذ:
+        الحماية بتقرا رصيد الخزينة المسجّل (اللي بيتكوّن من سندات القبض والصرف)،
+        مش رصيد حساب الخزينة في الأستاذ. الرسالة الغلط أسوأ من المنع */
+     toast(T('الخزينة «','Cash account "')+ch+T('» ملهاش رصيد مسجّل يكفي السلفة. الحماية بتحسب رصيد الخزينة المسجّل من سندات القبض والصرف، مش رصيد حسابها في الأستاذ — سجّل سند قبض على نفس الخزينة الأول.','" has no recorded balance to cover this advance. The check uses the cash account balance recorded through receipt and payment vouchers, not its ledger balance - record a receipt against the same cash account first.'),'bad',
+       {label:T('سندات القبض','Receipt vouchers'),fn:()=>{try{go('acc','rv')}catch(e){}}});
+     return false;
    }
    const acc=ensureAcc('سلف الموظفين','أصول','11','1106');
    chan(ch,-amt);
