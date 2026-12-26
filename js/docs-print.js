@@ -288,11 +288,13 @@ function docPreviewHtml(id){
    والمستندات اللي اتخصمت منه لو فيه توزيع. */
 function settleHtml(coll,row){
   const out=coll==='payments';
+  /* سند الرد النقدي للعميل: نفس مستند السندات، بالعنوان والاتجاه الصح */
+  const refund=coll==='custRefunds';
   const st=(()=>{try{return S()||{}}catch(e){return {}}})();
-  const title=out?T('سند دفع','Payment voucher'):T('سند تحصيل','Receipt voucher');
+  const title=refund?T('سند رد نقدي','Refund voucher'):(out?T('سند دفع','Payment voucher'):T('سند تحصيل','Receipt voucher'));
   const partyLab=out?T('المورد','Supplier'):T('العميل','Customer');
   const who=out?(row.vnd||''):(row.cust||'');
-  const verb=out?T('سداد إلى','Paid to'):T('تحصيل من','Received from');
+  const verb=refund?T('رد نقدي إلى','Refund to'):(out?T('سداد إلى','Paid to'):T('تحصيل من','Received from'));
   const no=String(row.no||row.id||'');
   const amt=+row.amt||0;
   const cur=st.currency||'';
