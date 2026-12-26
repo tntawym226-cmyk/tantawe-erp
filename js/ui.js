@@ -123,7 +123,17 @@ function guardWrite(action,mid){
      المستخدم يملا الفورم ويشوف سطر ويختفي بعد الريفريش. */
   try{
     if(typeof tabLockReadOnly==='function'&&tabLockReadOnly()){
-      try{ toast(T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. كمّل في التاب التاني أو اضغط «استخدم التاب ده» فوق.','The program is open in another tab - this tab is read-only. Continue in the other tab or press "Use this tab" at the top.'),'bad') }catch(e){}
+      /* توست بيعدّي في ٣ ثواني = «الزرار ميت» من ناحية المستخدم. التاب التاني
+         كان مايقدرش يكتب قيد ومحدش فاهم ليه. نافذة بتفضل، ومعاها الزرار اللي
+         بينقل الكتابة للتاب ده على طول. */
+      try{
+        openModal(`<div style="font-size:13.4px;line-height:1.95">
+          <b>${T('البرنامج مفتوح في تاب تاني.','The program is open in another tab.')}</b>
+          <div style="margin-top:8px">${T('التاب ده للقراءة بس، فمفيش كتابة من هنا. تقدر تنقل الكتابة للتاب ده بزرار واحد — التاب التاني بيبقى للقراءة.','This tab is read-only, so nothing is written from here. You can move writing to this tab with one button - the other tab becomes read-only.')}</div>
+        </div>`,{title:T('التاب ده للقراءة','This tab is read-only'),width:540,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('سيبني أشوف','Let me look')}</button>
+                <button class="btn primary" onclick="closeModal();tabLockTakeover()">${T('استخدم التاب ده','Use this tab')}</button>`});
+      }catch(e){ try{ toast(T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس.','The program is open in another tab - this tab is read-only.'),'bad') }catch(e2){} }
       return false;
     }
   }catch(e){}
