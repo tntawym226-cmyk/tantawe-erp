@@ -236,6 +236,7 @@ async function jeWrite(status){
   /* الحفظ ممكن يترفض (ترخيص منتهي، فترة مقفولة، مفيش جلسة). لو اترفض،
      القيد مش موجود على الديسك — فمفيش ترحيل ومفيش رسالة نجاح. */
   let saved=false; try{ saved=save()===true }catch(e){}
+  try{ console.log('[jeWrite]',status,'save()=',String(saved),'tk=',String(db.tenantKey),'demo=',(typeof DEMO!=='undefined'&&DEMO)) }catch(e){}
   if(!saved)return null;
   /* الحفظ رجّع نجاح مش معناه إن القيد على الديسك: لو الدفتر اتكتب في مفتاح
      تاني (دفتر مش مربوط بالمستأجر) أو الكتابة ضاعت، المستخدم كان بيشوف
@@ -243,6 +244,7 @@ async function jeWrite(status){
      من رقم القيد نفسه قبل أي رسالة نجاح. */
   try{
     const found=(typeof storedHasId==='function')?await storedHasId(entry.id):true;
+    try{ console.log('[jeWrite] readback',entry.id,'found=',found) }catch(e){}
     if(!found){
       const ix=(db.journals||[]).findIndex(x=>String(x.id)===String(entry.id));
       if(ix>=0)db.journals.splice(ix,1);

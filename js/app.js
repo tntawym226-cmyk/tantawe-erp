@@ -2954,12 +2954,19 @@ function negStockIn(data){
    المكان اللي الدفتر فيه فعلًا، وبنقبل لو الرقم موجود في أي من الاتنين. */
 async function storedHasId(id){
   const needle='"'+String(id)+'"';
-  try{ if((localStorage.getItem(storeKey(db.tenantKey))||'').indexOf(needle)>=0)return true }catch(e){}
+  /* الدفتر بيتخزن تحت مفتاح المستأجر، وفي الديمو تحت مفتاح الديمو. القراءة من
+     مفتاح واحد بس كانت بترفض قيد اتحفظ فعلًا — «القيد مااتحفظش» على قيد موجود. */
+  const keys=[];
+  try{ if(db&&db.tenantKey)keys.push(storeKey(db.tenantKey)) }catch(e){}
+  try{ if(typeof demoKey==='function')keys.push(demoKey()) }catch(e){}
+  for(const k of keys){ try{ if((localStorage.getItem(k)||'').indexOf(needle)>=0)return true }catch(e){} }
   try{
-    if(typeof idbGet==='function'&&db&&db.tenantKey){
+    if(typeof idbGet==='function'){
       if(typeof savedSettled==='function')await savedSettled(5000);
-      const rec=await idbGet(db.tenantKey);
-      if(rec&&String(rec.json||'').indexOf(needle)>=0)return true;
+      for(const k of keys){
+        const rec=await idbGet(k);
+        if(rec&&String(rec.json||'').indexOf(needle)>=0)return true;
+      }
     }
   }catch(e){}
   return false;
