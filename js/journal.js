@@ -46,6 +46,11 @@ function jeAccounts(){
 function jeView(B,tb){
   const rows=(db.journals||[]).slice().reverse();
   const tot=rows.reduce((s,j)=>{const t=jeTotals(jeLinesOf(j));s.dr+=t.dr;s.cr+=t.cr;return s},{dr:0,cr:0});
+  /* نفس ترقيم شاشة الفواتير: ٣٠٠٠ قيد في رسمة واحدة = ١٫٣ ثانية. الإجماليات
+     تحت بتفضل على كل القيود، والصفحة ٥٠ قيد بس. */
+  const PAGE=50, pages=Math.max(1,Math.ceil(rows.length/PAGE));
+  const page=Math.min(Math.max(1,+(window.__jePage||1)),pages);
+  const shown=rows.slice((page-1)*PAGE,page*PAGE);
   B.innerHTML=`
   ${pageHead(T('القيود اليومية','Journal entries'),
     T('قيد متعدد السطور: مدين ودائن، والمجموع لازم يتساوى قبل الحفظ.','Multi-line entries: debit and credit, and the totals must balance before saving.'),
@@ -60,7 +65,7 @@ function jeView(B,tb){
           <th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th>
           <th>${T('الحالة','Status')}</th><th></th></tr></thead>
         <tbody>
-        ${rows.map(j=>{
+        ${shown.map(j=>{
           const L=jeLinesOf(j), t=jeTotals(L), ok=Math.abs(t.diff)<0.005, draft=j.status==='draft';
           return `<tr>
             <td class="mono">${esc2(j.id||'')}</td>
@@ -85,8 +90,14 @@ function jeView(B,tb){
           <td class="num" style="text-align:end">${money2(tot.cr)}</td><td colspan="2"></td></tr></tfoot>`:''}
       </table>
     </div>
+    ${pages>1?`<div style="display:flex;gap:6px;align-items:center;justify-content:center;padding:10px">
+      <button class="btn sec sm" ${page<=1?'disabled':''} onclick="jePageSet(${page-1})">${T('السابق','Previous')}</button>
+      <span class="cmuted" style="font-size:12px">${page} / ${pages}</span>
+      <button class="btn sec sm" ${page>=pages?'disabled':''} onclick="jePageSet(${page+1})">${T('التالي','Next')}</button>
+    </div>`:''}
   </div>`;
 }
+function jePageSet(n){ window.__jePage=Math.max(1,+n||1); render() }
 
 function jeNew(){
   JE={id:jeNextNo(),dt:today(),desc:'',ref:'',lines:[
