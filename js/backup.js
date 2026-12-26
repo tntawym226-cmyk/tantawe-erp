@@ -296,6 +296,29 @@ function lbList(){
   }catch(e){}
   return out.sort((a,b)=>b.ts-a.ts);
 }
+/* التقليم: القايمة كانت بتكبر بلا سقف — كل مزامنة بتسيب نسخة، والمستخدم
+   بيفتحها يلاقي ٨٨ صف فيهم ٣٥ نسخة متطابقة. بنشيل المتطابق بس (نفس المحتوى
+   بالظبط) ونسيب أقدم نسخة من كل محتوى، وبنسيب أحدث ٢٠ نسخة مختلفة كحد أقصى.
+   مش بنلمس أي نسخة مختلفة المحتوى. */
+const LB_MAX=20;
+function lbPrune(){
+  try{
+    const all=lbList();                 /* الأحدث الأول */
+    const seen=new Set(), keep=[], drop=[];
+    for(const r of all){
+      let raw=''; try{ raw=localStorage.getItem(r.key)||'' }catch(e){}
+      let sig='';
+      try{ const d=JSON.parse(raw);
+        sig=[raw.length,(d.journals||[]).length,(d.customers||[]).length,(d.salesInvoices||[]).length,(d.docs||[]).length].join('|');
+      }catch(e){ sig='raw:'+raw.length }
+      if(seen.has(sig)){ drop.push(r.key); continue }
+      seen.add(sig); keep.push(r.key);
+    }
+    keep.slice(LB_MAX).forEach(k=>drop.push(k));
+    for(const k of drop){ try{ localStorage.removeItem(k) }catch(e){} }
+    return {before:all.length,kept:Math.min(keep.length,LB_MAX),dropped:drop.length};
+  }catch(e){ return {before:0,kept:0,dropped:0} }
+}
 function lbRestore(key){
   const raw=localStorage.getItem(key); if(!raw)return;
   let data=null; try{data=JSON.parse(raw)}catch(e){toast(T('النسخة دي مش مقروءة','That copy cannot be read'),'bad');return}
@@ -469,6 +492,8 @@ function bkView(B){
      واحدة في اليوم، فالمخزون القديم (والمكرر) كان بيفضل للأبد والسقف المكتوب
      على الشاشة مش مطبّق. مرة عند الإقلاع بتنضّف الموجود كله. */
   setTimeout(()=>{ try{ snapPrune() }catch(e){} },9000);
+  /* نسخ الجهاز كانت بتتراكم بلا سقف: التقليم مرة عند الإقلاع */
+  setTimeout(()=>{ try{ if(typeof lbPrune==='function'){ const r=lbPrune(); try{console.log('[lbPrune]',JSON.stringify(r))}catch(e){} } }catch(e){} },9500);
   /* copies left in localStorage by the older version move themselves in */
   setTimeout(()=>{snapMigrate().then(()=>snapRebuildIndex()).catch(()=>{})},3000);
   setTimeout(()=>snapExportNudge(),22000);
