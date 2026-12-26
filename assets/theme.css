@@ -509,3 +509,23 @@ body.demo .work{min-height:calc(100vh - 52px)}
 .pq-p{font-size:17px;font-weight:900;color:var(--brand)}
 .pq-m{font-size:11.5px;color:var(--muted);margin-top:2px}
 @media (max-width:640px){.pq-grid{grid-template-columns:1fr}}
+
+/* ---------- الموبايل: العمود الجانبي كان لسه واخد ٢٥٤px من ٣٩٠ ----------
+   الـ@media اللي فوق بيحط --side-w:0، لكن العرض الفعلي للعمود كان بيتحسب من
+   مكان تاني، فالشبكة فضلت «254px 136px»: المحتوى كله في عمود ١٣٦px والنص
+   بيتقطع. هنا بنفرض عمود واحد ونمنع أي عنصر من توسيع الصفحة. */
+@media(max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr)!important}
+  .side{width:278px}
+  main{width:100%;max-width:100%;min-width:0;padding:12px 12px 84px}
+  .card,.kpis,.grid2,.grid3,.form-grid,.hero{min-width:0;max-width:100%}
+  .card.tight,.card{padding:12px}
+  .tbl-wrap,.table-wrap,.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.tbl th,table.tbl td{white-space:normal;word-break:break-word}
+  .btn,.btn.sec,.btn.green{max-width:100%;white-space:normal}
+  .page-head h1{font-size:19px;line-height:1.35}
+  input,select,textarea,.inp{max-width:100%;box-sizing:border-box}
+  /* التاريخ: الخط ١٦px بيمنع التصغير، والعرض الكامل بيمنع قص اليوم والشهر */
+  input[type=date],input[type=datetime-local],input[type=month]{width:100%;min-width:0;font-size:16px}
+  #aiFab{bottom:14px;inset-inline-start:14px;inset-inline-end:auto}
+}
