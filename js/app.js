@@ -5483,8 +5483,11 @@ async function cloudSyncOnBoot(){
     try{ if(typeof demoRefreshFlag==='function')await demoRefreshFlag(true) }catch(e){}
     try{ window.__cloudMoved=0 }catch(e){}
     db.__bookReplace=true;
-    /* الدفتر بيتخزن في مفتاح المستأجر، مش في المفتاح القديم الواحد */
+    /* الدفتر بيتخزن في مفتاح المستأجر، وبيتحفظ كمان عن طريق save(): الكتابة
+       على localStorage لوحدها كانت بتسيب IndexedDB (المصدر) على الدفتر
+       القديم، فأول reload يرجّع اللي قبل السحب. */
     try{localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db))}catch(e){}
+    try{ save() }catch(e){}
     try{ delete db.__bookReplace }catch(e){}
     try{ SESS.loadSeq=bookSeq(db) }catch(e){}
     log('تم تحديث بياناتك من السحابة');
