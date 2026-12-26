@@ -304,7 +304,7 @@ function closingView(B){
     </div>`;
   })()}
   ${p?`<div class="kpis k4">
-    <div class="kpi"><small>${T('السنة المفتوحة','Open year')}</small><b>${esc2(p.fy.name)}</b><span class="delta">${fmtDate(p.from)} — ${fmtDate(p.to)}</span></div>
+    <div class="kpi"><small>${T('السنة المفتوحة','Open year')}</small><b>${esc2(p.fy.name)}</b><span class="delta">${fmtDate(p.from)} — ${fmtDate(p.to)}${((typeof fyPeriodClosed==='function')&&fyPeriodClosed(p.fy))?' · '+T('فترتها مقفولة لحد ','its period is closed through ')+fmtDate((typeof lockUntil==='function')?lockUntil():''):''}</span></div>
     <div class="kpi"><small>${T('إجمالي الإيرادات','Total revenue')}</small><b>${money2(p.revTotal)}</b><span class="delta">${p.rev.length} ${T('حساب','account(s)')}</span></div>
     <div class="kpi"><small>${T('إجمالي المصروفات','Total expenses')}</small><b>${money2(p.expTotal)}</b><span class="delta">${p.exp.length} ${T('حساب','account(s)')}</span></div>
     <div class="kpi"><small>${T('صافي الربح / الخسارة','Net profit / loss')}</small><b style="color:${p.net>=0?'var(--brand)':'var(--bad)'}">${money2(p.net)}</b>
@@ -343,8 +343,12 @@ function closingView(B){
       <th style="text-align:end">${T('الصافي','Net')}</th><th>${T('الحساب','Account')}</th><th></th></tr></thead>
       <tbody>${ycFys().map(f=>{
         const c=(db.closings||[]).filter(x=>x.yr===f.name&&!x.reverted).pop()||{};
+        /* نفس الحقيقة اللي في جدول «السنوات المالية»: سنة فترتها جوّه القفل
+           ماحدش يقدر يرحّل فيها، فمايصحش البادج يقول «مفتوحة». */
+        const _per=(typeof fyPeriodClosed==='function')&&fyPeriodClosed(f);
+        const _st=_per?T('مغلقة (فترتها)','Closed (period)'):(f.st||YC_ST_OPEN);
         return `<tr><td><b>${esc2(f.name)}</b></td><td class="mono">${fmtDate(f.from)} — ${fmtDate(f.to)}</td>
-          <td><span class="badge ${f.st===YC_ST_CLOSED?'bad':'ok'}">${esc2(f.st||YC_ST_OPEN)}</span></td>
+          <td><span class="badge ${(f.st===YC_ST_CLOSED||_per)?'bad':'ok'}">${esc2(_st)}</span></td>
           <td class="num" style="text-align:end">${c.rev!=null?money2(c.rev):'—'}</td>
           <td class="num" style="text-align:end">${c.exp!=null?money2(c.exp):'—'}</td>
           <td class="num" style="text-align:end">${c.net!=null?money2(c.net):'—'}</td>
@@ -352,7 +356,7 @@ function closingView(B){
           <td>${f.st===YC_ST_CLOSED?`<button class="btn sec sm" onclick="ycReopen('${esc2(f.name)}')">${T('إعادة فتح','Reopen')}</button>`:''}</td></tr>`;
       }).join('')||`<tr><td colspan="8">${emptyState(T('مفيش سنوات','No fiscal years'))}</td></tr>`}</tbody></table></div>`)}`;
   window.__rep={cols:[T('السنة','Year'),T('الحالة','Status'),T('الإيرادات','Revenue'),T('المصروفات','Expenses'),T('الصافي','Net'),T('الحساب','Account')],
-    rows:closed.map(f=>{const c=(db.closings||[]).filter(x=>x.yr===f.name&&!x.reverted).pop()||{};return [f.name,f.st,c.rev||0,c.exp||0,c.net||0,c.retained||'']})};
+    rows:closed.map(f=>{const c=(db.closings||[]).filter(x=>x.yr===f.name&&!x.reverted).pop()||{};return [f.name,((typeof fyPeriodClosed==='function')&&fyPeriodClosed(f))?T('مغلقة (فترتها)','Closed (period)'):f.st,c.rev||0,c.exp||0,c.net||0,c.retained||'']})};
 }
 
 /* شاشة التأكيد: الأرقام قبل الدوس */
