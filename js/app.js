@@ -5059,6 +5059,61 @@ async function myTenant(s){
 function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
 
 /* ============================================================
+   توحيد شكل القيد: سطور دايمًا
+   ------------------------------------------------------------
+   الدفتر فيه شكلين: قيد بـlines، وقيد قديم بـdr/cr/amt. كل قارئ لازم يفتكر
+   jeLinesOf، وأي واحد بينسى بيطلع أرقام ناقصة في صمت (اتقاس: ١٤٤ قيد =
+   15,402.00 في دفتر واحد). الترحيل ده بيحوّل القديم مرة واحدة لسطور حقيقية،
+   وبعدها الشكل واحد والكود الجديد مش محتاج يعرف إن فيه شكلين.
+   الأمان: القيد اللي عنده lines بيتساب زي ما هو (تشغيل تاني = صفر تحويل)،
+   والمبلغ مش بيتغيّر لأن السطور بتتولّد من نفس jeLinesOf اللي كل التقارير
+   بتقرا بيها.
+   ============================================================ */
+function journalLinesSum(b){
+  let d=0,c=0;
+  ((b||db).journals||[]).forEach(j=>{
+    const L=(typeof jeLinesOf==='function')?jeLinesOf(j):((j&&j.lines)||[]);
+    L.forEach(l=>{d+=+l.dr||0;c+=+l.cr||0});
+  });
+  return {dr:Math.round(d*100)/100,cr:Math.round(c*100)/100};
+}
+function migrateJournalLines(b,dry){
+  const book=b||db; let n=0;
+  (book.journals||[]).forEach(j=>{
+    if(!j)return;
+    if(Array.isArray(j.lines)&&j.lines.length)return;   /* عنده سطور: مايتلمسش */
+    const L=(typeof jeLinesOf==='function')?jeLinesOf(j):[];
+    if(!L.length)return;
+    if(dry){ n++; return }
+    j.lines=L.map(l=>({acc:String(l.acc||''),dr:+l.dr||0,cr:+l.cr||0,
+      desc:String(l.desc||''),cc:String(l.cc||''),br:String(l.br||'')}));
+    j.linesFromLegacy=1;
+    n++;
+  });
+  return n;
+}
+/* بيتنادى من الترحيل ومن الكونسول. dryRun بيتقاس من غير ما يكتب حاجة. */
+function linesMigrate(opts){
+  const dry=!!(opts&&opts.dry);
+  const before=journalLinesSum(db);
+  const n=migrateJournalLines(db,dry);
+  const after=journalLinesSum(db);
+  const same=(before.dr===after.dr&&before.cr===after.cr);
+  if(!dry&&n){
+    /* الترحيل مش قيد جديد: مش بيتوقف على قفل فترة */
+    const wasReplace=db.__bookReplace;
+    db.__bookReplace=true;
+    try{ save() }catch(e){}
+    if(!wasReplace)try{ delete db.__bookReplace }catch(e){}
+    try{ log('توحيد شكل القيود: '+n+' قيد قديم بقى سطور ('+before.dr+' → '+after.dr+')') }catch(e){}
+    if(!db.license)db.license={};
+    db.license.linesMigrated=Date.now();
+  }
+  return {dry,converted:n,before,after,same,legacyLeft:(db.journals||[]).filter(j=>j&&!(Array.isArray(j.lines)&&j.lines.length)).length};
+}
+try{ window.linesMigrate=linesMigrate }catch(e){}
+
+/* ============================================================
    الدمج بالقيد، مش بالكتاب
    ------------------------------------------------------------
    المزامنة كانت بتستبدل الدفتر كله كبلوك واحد: آخر واحد بيحفظ بيكسب.
