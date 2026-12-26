@@ -303,13 +303,36 @@ function lbRestore(key){
     T('هيتم استبدال بيانات الجهاز بالنسخة اللي اتسجلت قبل المزامنة، والنسخة الحالية هتتحفظ الأول. لو في حساب سحابي، النسخة دي هتترفع فوقه بعد كده عشان مارجعش تتبدل.','The device data will be replaced by the copy saved before the sync, and the current data is saved first. With a cloud account, this copy is uploaded over it afterwards so it is not replaced again.'),
     async()=>{
       try{localStorage.setItem(LB_PRE+Date.now(),JSON.stringify(db))}catch(e){}
+      /* هوية الدفتر مش في النسخة: من غير السطور دي الدفتر بيرجع بلا
+         tenantKey، والحفظ بيرفض/يروح لمفتاح تاني — والشاشة تقول «رجعت
+         النسخة» والقاعدة مالمساهاش، وأول reload يرجّع القديم. */
+      const keepTk=(db&&db.tenantKey)||'', keepOwner=(db&&db.ownerUserId)||'';
       const base=seed();
       db={...base,...data,settings:{...base.settings,...((data&&data.settings)||{})}};
+      if(keepTk)db.tenantKey=keepTk;
+      if(keepOwner)db.ownerUserId=keepOwner;
       db.schema=Math.max(+db.schema||0,+base.schema||0,3);
       db.__bookReplace=true;
-      try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}
+      let saved=false; try{ saved=(save()===true) }catch(e){ saved=false }
       try{delete db.__bookReplace}catch(e){}
+      /* التأكيد من المخزن نفسه: «رجعت النسخة» ماتتقالش غير لما الرقم يبقى
+         فعلًا في القاعدة */
+      let landed=false;
+      try{
+        await savedSettled(3000);
+        if(typeof bookMoved==='function'&&bookMoved(db.tenantKey)){
+          const rec=await idbGet(db.tenantKey);
+          landed=!!(rec&&rec.json&&(JSON.parse(rec.json).journals||[]).length===(db.journals||[]).length);
+        }else{
+          const raw=localStorage.getItem(storeKey(db.tenantKey));
+          landed=!!(raw&&(JSON.parse(raw).journals||[]).length===(db.journals||[]).length);
+        }
+      }catch(e){ landed=false }
       try{boot()}catch(e){}
+      if(!saved||!landed){
+        toast(T('الاستعادة ماتحفظتش — بياناتك الحالية زي ما هي. جرّب تاني.','The restore was not saved - your current data is unchanged. Try again.'),'bad');
+        return;
+      }
       toast(T('رجعت النسخة','Restored'),'ok');
       try{
         if(typeof cloudReady==='function'&&cloudReady()&&sessGet()){
