@@ -214,3 +214,26 @@ body.nav-collapsed .side-foot{justify-content:center}
   input[type=date],input[type=datetime-local],input[type=month]{width:100%;min-width:0;font-size:16px}
   #aiFab{inset-inline-start:14px;inset-inline-end:auto;bottom:14px}
 }
+
+/* ---------- وضوح: الهيرو والأزرار ورقم البناء ----------
+   .hero في aurora زجاج شفاف بيفترض صفحة غامقة، والصفحة فاتحة: نص أبيض على
+   أخضر فاتح مش بيتقري. بنخلي الهيرو لوح غامق ثابت فالأبيض يبان دايمًا. */
+.hero{
+  background:
+    radial-gradient(120% 150% at 100% 0%,rgba(63,224,164,.20),transparent 58%),
+    radial-gradient(90% 120% at 0% 100%,rgba(55,189,248,.14),transparent 60%),
+    linear-gradient(180deg,#16241d,#0d1712)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+}
+.hero h1,.hero .h-num{color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important}
+.hero .h-num span,.hero .hero-num{-webkit-text-fill-color:#8bf7d2!important;color:#8bf7d2!important;background:none!important}
+.hero .h-sub,.hero .h-delta,.hero .h-num small{color:#c8d3cd!important;-webkit-text-fill-color:#c8d3cd!important}
+.hero .h-kicker{color:#8bf7d2!important}
+.hero .h-acts .btn.sec,.hero .h-acts .btn.ghost{
+  background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.38)!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:800!important;
+}
+.hero .h-acts .btn.sec:hover,.hero .h-acts .btn.ghost:hover{background:rgba(255,255,255,.22)!important}
+.build-id{display:none!important}
+#aiFab{left:14px!important;right:auto!important;inset-inline-start:14px!important;inset-inline-end:auto!important;bottom:72px!important}
+@media(max-width:900px){ #aiFab{bottom:78px!important;left:12px!important} }
