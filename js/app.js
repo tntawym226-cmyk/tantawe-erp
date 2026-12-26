@@ -599,6 +599,9 @@ function saveRefuse(why,msg){
    كتابة اترفضت، وبعد الريفريش السطر يختفي. */
 function rollbackToLastGood(why){
   try{
+    /* الكتابة اللي اتأجلت مش مرفوضة: البيانات لسه في الذاكرة وهتتكتب بعد
+       ثانية. رجوع الدفتر هنا كان هيمسح اللي المستخدم كتبه. */
+    if(why==='deferred')return false;
     if(window.__rollingBack)return false;
     if(!window.__lastGoodBook)return false;
     const b=JSON.parse(window.__lastGoodBook);
@@ -625,6 +628,16 @@ function rollbackToLastGood(why){
     return true;
   }catch(e){ return false }
   finally{ try{ window.__rollingBack=0 }catch(e){} }
+}
+/* حفظ اتأجل قبل ما القراءة تخلص: بيتكتب دلوقتي، ولو فشل بيقول. */
+function flushPendingSave(){
+  const p=window.__pendingSave; if(!p)return false;
+  window.__pendingSave=null;
+  try{
+    idbPut(p.key,p.json).then(()=>{ window.__lastGoodBook=p.json; try{saveState('saved')}catch(e){} })
+      .catch(e=>{ try{ toast(T('الحفظ اللي كان مستني ماقدرش يتكتب — نزّل نسخة من «النسخ الاحتياطي» دلوقتي.','The deferred save could not be written - download a copy from Backups now.'),'bad') }catch(e2){} });
+    return true;
+  }catch(e){ try{ toast(T('الحفظ اللي كان مستني ماقدرش يتكتب.','The deferred save could not be written.'),'bad') }catch(e2){} ; return false }
 }
 function saveMark(ok,why){
   try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){}
@@ -739,7 +752,15 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     /* ختم النسخة: التابات التانية بتقرا الرقم ده وتعرف إن الدفتر اتحرك */
     db.revSeq=Math.max(bookSeq(cur),SESS.loadSeq)+1; db.revTab=TAB_ID; SESS.loadSeq=db.revSeq;
     const __json=JSON.stringify(db);
-    if(typeof bookMoved==='function'&&bookMoved(db.tenantKey))saveQueued(db.tenantKey,__json,()=>{window.__lastGoodBook=__json});
+    if(typeof bookMoved==='function'&&bookMoved(db.tenantKey)){
+      const __q=saveQueued(db.tenantKey,__json,()=>{window.__lastGoodBook=__json});
+      if(__q===false){
+        /* قراءة IndexedDB لسه ماخلصتش: مفيش كتابة حصلت. بنأجل النسخة ونعيدها
+           أول ما القراءة تخلص — ومش بنقول «اتحفظ» قبل ما تتكتب فعلًا. */
+        try{ window.__pendingSave={key:db.tenantKey,json:__json} }catch(e){}
+        return saveMark(false,'deferred');
+      }
+    }
     else{
       localStorage.setItem(storeKey(db.tenantKey),__json);
       window.__lastGoodBook=__json;
@@ -1994,7 +2015,7 @@ async function storeHydrate(){
 }
 function boot(){
  /* لو الدفتر متنقل لـIndexedDB، بنقراه قبل أي رسم */
- if(!window.__hydrated){ window.__hydrated=1; try{ primeIdbCache().then(()=>storeHydrate()).then(()=>{ window.__storeReady=true; try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e); window.__storeReady=true } }
+ if(!window.__hydrated){ window.__hydrated=1; try{ primeIdbCache().then(()=>storeHydrate()).then(()=>{ window.__storeReady=true; try{flushPendingSave()}catch(e){}; try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e); window.__storeReady=true; try{flushPendingSave()}catch(e){} } }
  /* ترحيل الدفتر لـIndexedDB: نسخة → قراءة تانية → بصمة → بعدها العلامة.
    لو فشل، الدفتر بيفضل على localStorage زي ما هو، ومفيش حاجة بتتغيّر. */
  try{
