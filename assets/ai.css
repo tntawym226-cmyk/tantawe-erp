@@ -247,3 +247,7 @@ body.nav-collapsed .side-foot{justify-content:center}
   #aiFab{bottom:64px!important;right:12px!important;left:auto!important}
   #saveState{bottom:8px!important;right:10px!important;left:auto!important}
 }
+@media(max-width:900px){
+  /* مساحة محجوزة تحت: آخر كارت مايتغطاش بالزرار العايم ومؤشر الحفظ */
+  main{padding-bottom:118px!important}
+}
