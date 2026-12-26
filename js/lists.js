@@ -14,6 +14,16 @@ function audit(action,coll,id,changes){
   db.audit=db.audit.slice(0,600);
 }
 function fLabel(f){return L(f.l)}
+/* سنة مالية فترتها جوّه القفل: القارئ بيبص على عمود الحالة الأول، فمايصحش
+   يقول «مفتوحة» وهو مش قادر يرحّل فيها. الحالة المخزنة (الإقفال بالقيد) حاجة
+   تانية، ودي بتفضل زي ما هي في الفورم؛ اللي بيتغيّر هو العرض في الجدول. */
+function fyPeriodClosed(row){
+  try{
+    if(!row||!(db.fiscalYears||[]).includes(row))return false;
+    const L=(typeof lockUntil==='function')?lockUntil():'';
+    return !!(L&&String(row.to||'').slice(0,10)<=L);
+  }catch(e){return false}
+}
 function cellText(f,row){
   let v=row[f.k];
   /* ضريبة السند: لو متخزنة صفر وفيه نسبة، الرقم الحقيقي هو المحسوب — نفس
@@ -55,7 +65,10 @@ function cellText(f,row){
     return isQty?fmtNum(v,v%1?2:0):fmtNum(v);
   }
   if(f.t=='d')return fmtDate(v);
-  if(f.t=='s')return L(String(v));
+  if(f.t=='s'){
+    if(f.k==='st'&&String(v)==='مفتوحة'&&fyPeriodClosed(row))return T('مغلقة (فترتها)','Closed (period)');
+    return L(String(v));
+  }
   return String(v);
 }
 function fieldInput(f,val,prefix){
