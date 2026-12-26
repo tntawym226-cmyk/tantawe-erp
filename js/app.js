@@ -628,7 +628,10 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
       return saveMark(false,'refused');
     }
     if(ok){ try{ window.__lastGoodBook=JSON.stringify(db) }catch(e){} }
-    return saveMark(ok);
+    /* demoSave بترجع false لما الكتابة نفسها تفشل (مساحة/وضع خاص) — والسبب
+       في الحالة دي هو التخزين، فالرسالة هي مودال المساحة مش «اترفضت». */
+    if(!ok){ try{ quotaRefused() }catch(e){}; return saveMark(false,'quota') }
+    return saveMark(true);
   }   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
      اتحفظ من غير واحد (مسار زي شراء أصل مش بيمر على المرقّم) الإلغاء بيدوّر
