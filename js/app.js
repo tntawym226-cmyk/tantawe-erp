@@ -4536,7 +4536,15 @@ async function cloudPush(opts){
        ومش من حقنا نكتب فوقه من غير ما نسأل */
     const cur=await cloudPull().catch(()=>null);
     const hasWork=!!(cur&&cur.data&&typeof dbHasData==='function'&&dbHasData(cur.data));
-    if(hasWork&&!force)throw new Error('conflict');
+    if(hasWork&&!force){
+      /* نفس الشغل بالظبط؟ مش تعارض: بناخد رقم النسخة من السحابة ونمشي.
+         الشاشة كانت بتظهر كل جلسة على نسختين متطابقتين */
+      if(bookSameAs(cur.data,db)){
+        try{ if(!db.license)db.license={}; db.license.rev=cur.updated_at||db.license.rev; save() }catch(e){}
+        return true;
+      }
+      throw new Error('conflict');
+    }
     rows=await sbFetch('/rest/v1/'+CLOUD.table+'?on_conflict=user_id',{method:'POST',token:s.access_token,
       prefer:'resolution=merge-duplicates,return=representation',body:Object.assign({user_id:uid},payload),keepalive:keep});
     if(!rows||!rows.length)throw new Error('conflict');
@@ -4547,6 +4555,46 @@ async function cloudPush(opts){
   try{ window.__cloudMoved=0 }catch(e){}
   return true;
 }
+/* ---------- مقارنة نسختين بالمحتوى، مش بالعدد ----------
+   «15 قيد / 5 مستندات» في الاتنين مش معناها إنهم نفس الشغل، ومش معناها إن
+   فيه تعارض. البصمة على رقم وتاريخ وإجمالي كل قيد ومستند. */
+function bookSigOf(data){
+  try{
+    const j=(((data||{}).journals)||[]).map(x=>{
+      const dr=((x.lines||[]).reduce((a,l)=>a+(+l.dr||0),0)).toFixed(2);
+      const cr=((x.lines||[]).reduce((a,l)=>a+(+l.cr||0),0)).toFixed(2);
+      return 'J:'+String(x.id||'')+'|'+String(x.dt||'')+'|'+dr+'|'+cr;
+    });
+    const d=(((data||{}).docs)||[]).map(x=>'D:'+String(x.no||x.id||'')+'|'+String(x.date||'')+'|'+(+x.total||0).toFixed(2)+'|'+String(x.status||''));
+    return j.concat(d).sort().join(';');
+  }catch(e){ return '' }
+}
+function bookSameAs(a,b){ return bookSigOf(a)===bookSigOf(b) }
+function bookDiffOf(cloud,local){
+  const key=arr=>new Set((arr||[]).map(x=>String(x||'')));
+  const jC=((cloud||{}).journals)||[], jL=((local||{}).journals)||[];
+  const dC=((cloud||{}).docs)||[], dL=((local||{}).docs)||[];
+  const jSig=x=>String(x.id||'')+'|'+String(x.dt||'');
+  const dSig=x=>String(x.no||x.id||'')+'|'+String(x.date||'');
+  const sc=key(jC.map(jSig)), sl=key(jL.map(jSig));
+  const dc=key(dC.map(dSig)), dl=key(dL.map(dSig));
+  return {
+    entriesOnlyCloud:jC.filter(x=>!sl.has(jSig(x))).map(x=>({id:x.id,dt:x.dt})),
+    entriesOnlyLocal:jL.filter(x=>!sc.has(jSig(x))).map(x=>({id:x.id,dt:x.dt})),
+    docsOnlyCloud:dC.filter(x=>!dl.has(dSig(x))).map(x=>({no:x.no,date:x.date,total:x.total})),
+    docsOnlyLocal:dL.filter(x=>!dc.has(dSig(x))).map(x=>({no:x.no,date:x.date,total:x.total}))
+  };
+}
+function conflictFp(cloud){
+  try{ return (bookSigOf(db)+'@'+String((cloud&&cloud.updated_at)||'')).slice(0,400) }catch(e){ return '' }
+}
+function conflictDismissed(fp){
+  try{ return !!(fp&&db.license&&db.license.conflictDismissed===fp) }catch(e){ return false }
+}
+function conflictDismiss(fp){
+  try{ if(!db.license)db.license={}; db.license.conflictDismissed=fp; save() }catch(e){}
+}
+
 /* ---------- نسخ الاسترجاع: مفيش اختيار بيمسح نسخة ----------
    أي قرار في التعارض بيحفظ الطرف اللي مش هيتمشي عليه، بتاريخ وأرقام، ويرجع
    بزرار من «النسخ الاحتياطي». القرار بيوقف شغل، ومش من حقنا نضيّعه. */
@@ -4603,10 +4651,20 @@ async function restoreApply(key){
 function cloudConflictPending(){const m=$1('#modal');return !!(m&&!m.classList.contains('hidden')&&m.getAttribute('data-cloud')==='conflict')}
 async function cloudConflictAsk(){
   if(cloudConflictPending())return;
-  /* الأرقام قبل القرار: القيود والمستندات وآخر تاريخ على كل ناحية — القرار
-     بيتاخد على أرقام مش على كلام */
   let cloud=null; try{ cloud=await cloudPull() }catch(e){ cloud=null }
+  /* نسختين متطابقتين: مفيش سؤال. والنسخة اللي اتسأل عنها قبل كده ومحدش اختار
+     فيها: مانسألش تاني عن نفس الحالة */
+  if(cloud&&cloud.data&&bookSameAs(cloud.data,db)){ try{ cloudPush({force:false}) }catch(e){} return }
+  const fp=conflictFp(cloud);
+  if(conflictDismissed(fp))return;
+  conflictDismiss(fp);
   const cS=restoreStats(cloud&&cloud.data), dS=restoreStats(db);
+  const diff=bookDiffOf(cloud&&cloud.data,db);
+  const list=(arr,fmt,max)=>arr.slice(0,max).map(fmt).join(' · ')+(arr.length>max?' · …':'');
+  const fmtJ=x=>esc2(String(x.id||''))+(x.dt?' ('+esc2(typeof docDate==='function'?docDate(x.dt):String(x.dt))+')':'');
+  const fmtD=x=>esc2(String(x.no||''))+(x.total!=null?' '+money2(+x.total||0):'')+(x.date?' ('+esc2(typeof docDate==='function'?docDate(x.date):String(x.date))+')':'');
+  const onlyCloud=[...(diff.entriesOnlyCloud.map(fmtJ)),...(diff.docsOnlyCloud.map(fmtD))];
+  const onlyLocal=[...(diff.entriesOnlyLocal.map(fmtJ)),...(diff.docsOnlyLocal.map(fmtD))];
   const dd=v=>(v&&typeof docDate==='function')?docDate(v):(v||'—');
   const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
     <b>${T('فيه شغل اتكتب على جهاز تاني بعد ما الجهاز ده فتح.','Work was written on another device after this one opened.')}</b>
@@ -4615,6 +4673,10 @@ async function cloudConflictAsk(){
       <tr><td style="padding:4px 0"><b>${T('نسخة السحابة','Cloud copy')}</b></td><td>${fmtNum(cS.entries,0)}</td><td>${fmtNum(cS.docs,0)}</td><td>${dd(cS.last)}</td></tr>
       <tr><td style="padding:4px 0"><b>${T('نسخة الجهاز','This device')}</b></td><td>${fmtNum(dS.entries,0)}</td><td>${fmtNum(dS.docs,0)}</td><td>${dd(dS.last)}</td></tr>
     </table>
+    ${(onlyCloud.length||onlyLocal.length)?`<div style="margin:8px 0;font-size:12.6px;line-height:1.8">
+      <div><b>${T('اللي على السحابة بس','Only in the cloud')}:</b> ${onlyCloud.length?onlyCloud.join(' · '):T('لا شيء','nothing')}</div>
+      <div><b>${T('اللي على الجهاز بس','Only on this device')}:</b> ${onlyLocal.length?onlyLocal.join(' · '):T('لا شيء','nothing')}</div>
+    </div>`:`<div style="margin:8px 0;font-size:12.6px">${T('النسختين متطابقتين في القيود والمستندات — الفرق في إعدادات أو تفاصيل تانية.','The entries and documents are the same on both sides; the difference is in settings or other details.')}</div>`}
     <div>${T('النسخة اللي مش هتختارها بتتحفظ كنسخة استرجاع باسم وتاريخ، وترجّعها في أي وقت من «النسخ الاحتياطي» — مفيش نسخة بتضيع.','The copy you do not pick is saved as a dated restore copy and comes back any time from Backups - nothing is lost.')}</div>
   </div>`;
   const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:620,
@@ -4626,10 +4688,12 @@ async function cloudConflictAsk(){
 }
 function cloudConflictTakeTheirs(){
   try{$1('#modal').classList.add('hidden')}catch(e){}
+  try{ if(db.license)delete db.license.conflictDismissed }catch(e){}
   cloudRestoreNow();
 }
 async function cloudConflictKeepMine(){
   try{$1('#modal').classList.add('hidden')}catch(e){}
+  try{ if(db.license)delete db.license.conflictDismissed }catch(e){}
   try{
     /* الخسارة على الجهاز التاني: بنحفظ نسخة من اللي على السحابة على الجهاز ده
        الأول، عشان «مفيش نسخة» مايبقاش صحيح. */
