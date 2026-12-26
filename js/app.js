@@ -1736,16 +1736,37 @@ function tabLockTakeover(){
   try{ toast(T('التاب ده بقى هو اللي بيكتب. التاني بقى للقراءة.','This tab writes now. The other is read-only.'),'ok') }catch(e){}
   try{ render() }catch(e){}
 }
+/* القفل بالبثّ بس كان بيفضل مقفول للأبد لو التاب التاني اتقفل بالكراش (مفيش
+   'bye'). فبقى فيه نبضة: التاب اللي بيكتب بيبعت «here» كل ٤ ثواني، والتاب
+   التاني لو مسمعش حد ٢٠ ثانية بياخد القفل. ولو اتنين فتحوا في نفس اللحظة،
+   اللي معرّفه أصغر بيفضل بيكتب والتاني بيتنازل — عشان مايقعدوش الاتنين
+   للقراءة ويستنوا بعض. */
 function tabLockStart(){
   try{
     if(!('BroadcastChannel' in window))return;
     TABLOCK.ch=new BroadcastChannel('tantawe-tabs');
+    TABLOCK.lastSeen=0;
+    const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.lastSeen=Date.now(); tabLockBanner(); try{render()}catch(e){} };
     TABLOCK.ch.onmessage=ev=>{
       const d=ev.data||{};
       if(!d.id||d.id===TABLOCK.id)return;
-      if(d.type==='hello'||d.type==='here'||d.type==='takeover'){ TABLOCK.other=d.id; try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id})}catch(e){}; tabLockBanner(); try{render()}catch(e){} }
-      else if(d.type==='bye'&&d.id===TABLOCK.other){ TABLOCK.other=null; tabLockBanner(); try{render()}catch(e){} }
+      if(d.type==='bye'){ if(d.id===TABLOCK.other){ TABLOCK.other=null; tabLockBanner(); try{render()}catch(e){} } return }
+      if(d.type==='takeover'){ yieldTo(d.id); return }
+      if(d.type==='hello'){ if(!TABLOCK.other){ try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id})}catch(e){} } return }
+      if(d.type==='here'){
+        if(TABLOCK.other){ if(d.id===TABLOCK.other)TABLOCK.lastSeen=Date.now(); return }
+        if(String(d.id)<String(TABLOCK.id)) yieldTo(d.id);
+        return;
+      }
     };
+    setInterval(()=>{
+      try{
+        if(!TABLOCK.other){ TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id}) }
+        else if(TABLOCK.lastSeen&&Date.now()-TABLOCK.lastSeen>20000){
+          TABLOCK.other=null; TABLOCK.lastSeen=0; tabLockBanner(); try{render()}catch(e){}
+        }
+      }catch(e){}
+    },4000);
     try{ TABLOCK.ch.postMessage({type:'hello',id:TABLOCK.id}) }catch(e){}
   }catch(e){}
 }
