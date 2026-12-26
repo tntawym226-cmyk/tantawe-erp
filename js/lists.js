@@ -299,6 +299,7 @@ function drawList(tb){
         <button title="${T('تفاصيل','Details')}" onclick="recordDetails('${tb.id}',${i})">${icon('eye')}</button>
         ${TRANSACTIONAL.has(tb.coll)?'':`<button title="${T('تعديل','Edit')}" onclick="openRecordForm('${tb.id}',${i})">${icon('edit')}</button>`}
         <button title="${T('طباعة','Print')}" onclick="printRow('${tb.id}',${i})">${icon('print')}</button>
+        ${(tb.coll==='customers'||tb.coll==='vendors')?`<button title="${T('كشف حساب','Statement')}" onclick="openPartyStatement('${tb.coll==='customers'?'sales':'purchase'}','${esc2(r.name)}')">${icon('file')}</button>`:''}
         ${tb.coll==='channels'?`<button class="btn sec sm" onclick="channelOpening('${esc2(r.name)}')">${T('رصيد افتتاحي','Opening balance')}</button>`:''}
         ${tb.coll==='advances'
           ?`<button class="btn sec sm" onclick="deleteRecord('${tb.id}',${i})">${T('إلغاء السلفة','Void the advance')}</button>`

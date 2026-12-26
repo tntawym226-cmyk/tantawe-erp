@@ -598,6 +598,13 @@ function statementView(B,tb,side){
     rows:show.map(r=>[r.open?(from||''):fmtDate(r.dt),r.ref,r.desc,r.dr,r.cr,r.bal])};
   window.__stmtRows=show; window.__stmtPartner=partner; window.__stmtSide=side;
 }
+/* فتح كشف حساب طرف واحد من سطره في سجل العملاء أو الموردين: نفس شاشة
+   التقارير، بس الطرف متحدد قبل ما تترسم — مش المستخدم يدوّر عليه في القائمة. */
+function openPartyStatement(side,name){
+  const st=window.__stmt||(window.__stmt={sales:'',purchase:''});
+  if(name)st[side]=name;
+  go('rep',side==='sales'?'stmtC':'stmtV');
+}
 function stmtRange(k,v){const st=window.__stmt||(window.__stmt={});st[k]=v;render()}
 function stmtPreset(from,to){const st=window.__stmt||(window.__stmt={});st.from=from||'';st.to=to||'';render()}
 function stmtSet(side,v){window.__stmt[side]=v;render()}
