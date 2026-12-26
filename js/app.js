@@ -1928,7 +1928,7 @@ function tabLockStart(){
       const d=ev.data||{};
       if(!d.id||d.id===TABLOCK.id)return;
       if(d.type==='bye'){ if(d.id===TABLOCK.other){ TABLOCK.other=null; tabLockBanner(); try{render()}catch(e){} } return }
-      if(d.type==='takeover'){ yieldTo(d.id); TABLOCK.heard=2; return }
+      if(d.type==='takeover'){ yieldTo(d.id); TABLOCK.heard=2; tabLockEnsure(); return }
       if(d.type==='hello'){ if(!TABLOCK.other){ try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id,since:TABLOCK.since})}catch(e){} } return }
       if(d.type==='here'){
         if(TABLOCK.other){ if(d.id===TABLOCK.other){ TABLOCK.lastSeen=Date.now(); TABLOCK.heard=(+TABLOCK.heard||0)+1 } return }
@@ -1941,6 +1941,9 @@ function tabLockStart(){
     };
     setInterval(()=>{
       try{
+        /* الشريط بيتشال مع أي رسم، فبنعيد تركيبه مع كل نبضة: التاب التاني
+           لازم يعرف من أول لحظة إنه للقراءة، مش لما يحاول يكتب. */
+        try{ tabLockEnsure() }catch(e){}
         if(!TABLOCK.other){ TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id,since:TABLOCK.since}) }
         /* تاب في الخلفية المتصفح بيبطّئ مؤقتاته (نبضة في الدقيقة)، فمهلة
            ٢٠ ثانية كانت بتخلي تاب نايم يبان ميت والقفل يتاخد بالغلط. */
