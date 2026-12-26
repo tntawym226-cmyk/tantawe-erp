@@ -107,6 +107,9 @@ function postJE(dt,ref,desc,lines,doc,opts){
   const entry={id:jeNextNo(),dt,ref,desc,lines:kept};
   if(doc)entry.doc=doc;
   db.journals.push(entry);
+  /* القيد بيتحفظ بنفسه: أي مسار بينادي postJE من غير save() كان القيد بيضيع
+     عند أول reload. الحفظ مجمّع — ٥٠٠ قيد في لوب = كتابة واحدة بعد اللوب. */
+  try{ if(typeof saveSoon==='function')saveSoon(); else if(typeof save==='function')save() }catch(e){}
   return entry;
 }
 /* عكس كل قيود مستند واحد — بالمعرّف مش بالـref، وكل مكان بيلغي بينادي هنا */

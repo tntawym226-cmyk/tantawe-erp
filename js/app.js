@@ -1900,6 +1900,14 @@ function saveState(st){
 }
 /* الحفظ في IndexedDB غير متزامن: آخر كتابة تكسب (الدفتر كله بيتكتب كل مرة)،
    والفشل بيظهر على المؤشر وبالمودال — مش بيتبلع */
+/* حفظ مجمّع: عمليات كتير في نفس اللحظة بتعمل كتابة واحدة بالحالة النهائية */
+let __saveSoonT=null;
+function saveSoon(){
+  try{
+    if(__saveSoonT)return;
+    __saveSoonT=setTimeout(()=>{ __saveSoonT=null; try{ if(typeof save==='function')save() }catch(e){} },0);
+  }catch(e){ try{ save() }catch(e2){} }
+}
 function saveQueued(key,json,onOk){
   /* ممنوع أي كتابة على القاعدة قبل ما القراءة تخلص.
      الدفتر بيتقرا من localStorage بشكل متزامن أول ما الملف يتحمّل، وأي حفظ
