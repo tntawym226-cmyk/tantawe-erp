@@ -206,7 +206,7 @@ function errHuman(e,fallback){
   if(/[\u0600-\u06FF]/.test(raw))return raw;
   return fallback||T('حصل خطأ — جرّب تاني','Something went wrong - try again');
 }
-function toast(msg,type,action){
+function toast(msg,type,action,opts){
   try{ if(/^(bad|warn)$/.test(String(type||'')))modalErr(msg) }catch(e){}
   /* مفيش رسالة نجاح بعد حفظ اترفض: الرفض نفسه بيقول للمستخدم إيه اللي حصل،
      ورسالة «اتحفظ» بعدها بتكذّب عليه. كل رسائل النجاح في البرنامج بتعدي من
@@ -236,7 +236,8 @@ function toast(msg,type,action){
   /* سقف ٣ رسايل: الأقدم بيتشال، فالكومة ماتغطّيش نص الشاشة */
   const all=[...host.querySelectorAll('.toast')];
   if(all.length>3)all.slice(0,all.length-3).forEach(t=>t.remove());
-  const life=action?7000:3600;
+  /* رسالة مهمة (زي «القيد اتسجل») مايصحّش تعيش ٣ ثواني وتختفي قبل ما تتقري */
+  const life=(opts&&opts.life)||(action?7000:3600);
   setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .25s';setTimeout(()=>el.remove(),260)},life);
 }
 function ok(msg,action){toast(msg,'ok',action)}

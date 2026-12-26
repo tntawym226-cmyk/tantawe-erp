@@ -107,6 +107,14 @@ function postJE(dt,ref,desc,lines,doc,opts){
   const entry={id:jeNextNo(),dt,ref,desc,lines:kept};
   if(doc)entry.doc=doc;
   db.journals.push(entry);
+  /* الترحيل الناجح كان بيسكت: المستخدم يدوس «حفظ» ومش عارف إن القيد اتسجل،
+     فيدوس تاني فيتكرر. جملة واحدة برقم القيد والمبلغ، وبتعيش أطول من ٣ ثواني. */
+  try{
+    const _dr=Math.round(kept.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
+    const _cr=Math.round(kept.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
+    if(typeof toast==='function')toast(T('اتسجل القيد '+entry.id+' — مدين '+fmtNum(_dr,2)+' = دائن '+fmtNum(_cr,2),
+      'Entry '+entry.id+' posted - debit '+fmtNum(_dr,2)+' = credit '+fmtNum(_cr,2)),'ok',null,{life:8000});
+  }catch(e){}
   /* القيد بيتحفظ بنفسه: أي مسار بينادي postJE من غير save() كان القيد بيضيع
      عند أول reload. الحفظ مجمّع — ٥٠٠ قيد في لوب = كتابة واحدة بعد اللوب. */
   try{ if(typeof saveSoon==='function')saveSoon(); else if(typeof save==='function')save() }catch(e){}

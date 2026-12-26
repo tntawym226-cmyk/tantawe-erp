@@ -5796,8 +5796,26 @@ async function cloudFreshCheck(){
     const remote=(rows&&rows[0]&&rows[0].updated_at)||'';
     const rev=(db&&db.license&&db.license.rev)||'';
     if(rev&&remote&&remote!==rev){
-      window.__cloudMoved=1;
-      if(typeof staleStrip==='function')staleStrip();
+      /* الوقت بيتغيّر من غير ما المحتوى يتغيّر (رفع من الجهاز ده نفسه، رفع
+         فاشل نصّه، علامة رفع) — والاعتماد على الوقت كان بيقفل الكتاب على أي
+         دفتر اتزامن مرة: «الدفتر اتغير من مكان تاني» على كل حفظ، وإقفال
+         السنة مستحيل. المقارنة بقت بالمحتوى: نفس الشغل = مفيش تغيير. */
+      let same=false;
+      try{
+        const row=await cloudPull();
+        if(row&&row.data){
+          same=(bookBodySig(row.data)===bookBodySig(db));
+          if(same){
+            if(!db.license)db.license={};
+            db.license.rev=remote;
+            try{save()}catch(e){}
+          }
+        }
+      }catch(e){}
+      if(!same){
+        window.__cloudMoved=1;
+        if(typeof staleStrip==='function')staleStrip();
+      }
     }
   }catch(e){}
 }
