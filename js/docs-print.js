@@ -117,7 +117,9 @@ function docHtml(id){
     merged.__cols=(tpl&&tpl.cols)||null;
     return merged;
   })();
-  const logo=st.logo?`<img src="${st.logo}" alt="" style="height:46px;max-width:150px;object-fit:contain">`:'';
+  /* اللوجو بس لو فيه صورة فعلية: <img> بمسار فاضي بيتطبع كأيقونة مكسورة */
+  const logoOK=!!(st.logo&&/^(data:|https?:|blob:)/.test(String(st.logo)));
+  const logo=logoOK?`<img src="${st.logo}" alt="" style="height:46px;max-width:150px;object-fit:contain">`:'';
   const narrow=String(st.paper||'').indexOf('80')>=0;
   const partner=(cfg.partner==='cust'?db.customers:db.vendors).find(x=>x.name===d.partner)||{};
   const html=`<!DOCTYPE html><html dir="${LANG==='en'?'ltr':'rtl'}" lang="${LANG}"><head><meta charset="utf-8">
@@ -154,7 +156,8 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
 .notes{margin-top:10px;font-size:12px;color:#3c4a60;white-space:pre-wrap}
 .sign{display:flex;gap:30px;margin-top:36px}
 .sign div{flex:1;border-top:1px solid #94a3b8;padding-top:6px;text-align:center;font-size:12px;color:#475569}
-.foot{margin-top:22px;border-top:1px solid #dbe4f0;padding-top:8px;font-size:12px;color:#64748b;display:flex;justify-content:space-between;gap:10px}
+.foot{margin-top:auto;padding-top:8px;font-size:12px;color:#64748b;display:flex;justify-content:space-between;gap:10px;border-top:1px solid #dbe4f0}
+body{display:flex;flex-direction:column;min-height:calc(297mm - 24mm)}
 .qr{display:flex;align-items:center;gap:12px;margin-top:16px;border:1px solid #dbe4f0;border-radius:8px;padding:8px 10px;background:#f8fafd}
 .qr-t{font-size:12px;color:#3c4a60;line-height:1.7}
 .qr-t b{display:block;font-size:12px;color:#0d1727}
@@ -163,7 +166,7 @@ table.lines td.n{text-align:${LANG==='en'?'right':'left'};font-variant-numeric:t
 <div class="head">
   <div class="co">
     <div style="display:flex;align-items:center;gap:10px">${logo}<b>${esc2(st.name||'TANTAWE ERP')}</b></div>
-    <small>${esc2(st.legal||'')}</small>
+    ${(st.legal&&String(st.legal).trim()!==String(st.name||'').trim())?`<small>${esc2(st.legal)}</small>`:''}
     <small>${esc2(st.addr||'')}${st.phone?' · '+esc2(st.phone):''}${st.email?' · '+esc2(st.email):''}</small>
     <small>${st.taxNo?(T('الرقم الضريبي','Tax no.')+': '+esc2(st.taxNo)):''}${st.crNo?' · '+T('سجل تجاري','CR')+': '+esc2(st.crNo):''}</small>
   </div>
@@ -304,7 +307,9 @@ function settleHtml(coll,row){
     ? alloc.map(a=>`<tr><td>${T('سداد فاتورة','Settles invoice')} <b class="mono">${esc2(a.no||a.doc||a.inv||'')}</b></td><td class="mono">${esc2(docDate(a.dt||row.dt))}</td><td class="n">${fmtNum(+a.amt||0)}</td></tr>`).join('')
     : `<tr><td>${esc2(verb)} ${esc2(who)}${row.note?' — '+esc2(row.note):''}</td><td class="mono">${esc2(row.dt?docDate(row.dt):'')}</td><td class="n">${fmtNum(amt)}</td></tr>`;
   const kv=(l,v)=>v?`<div class="kv"><span>${esc2(l)}</span><b>${esc2(v)}</b></div>`:'';
-  const logo=st.logo?`<img src="${st.logo}" alt="" style="height:46px;max-width:150px;object-fit:contain">`:'';
+  /* اللوجو بس لو فيه صورة فعلية: <img> بمسار فاضي بيتطبع كأيقونة مكسورة */
+  const logoOK=!!(st.logo&&/^(data:|https?:|blob:)/.test(String(st.logo)));
+  const logo=logoOK?`<img src="${st.logo}" alt="" style="height:46px;max-width:150px;object-fit:contain">`:'';
   return `<!DOCTYPE html><html dir="${LANG==='en'?'ltr':'rtl'}" lang="${LANG}"><head><meta charset="utf-8">
 <title>${esc2(title)} ${esc2(no)}</title>
 <style>
@@ -331,12 +336,13 @@ table.lines tfoot td{border-top:2px solid #0d1727;border-bottom:0;font-weight:80
 .words{margin-top:12px;background:#f1f5fb;border:1px dashed #c7d4e8;border-radius:8px;padding:9px 11px;font-size:12px;font-weight:700}
 .sign{display:flex;gap:30px;margin-top:46px}
 .sign div{flex:1;border-top:1px solid #94a3b8;padding-top:6px;text-align:center;font-size:12px;color:#475569}
-.foot{margin-top:24px;border-top:1px solid #dbe4f0;padding-top:8px;font-size:12px;color:#64748b;display:flex;justify-content:space-between;gap:10px}
+.foot{margin-top:auto;padding-top:8px;font-size:12px;color:#64748b;display:flex;justify-content:space-between;gap:10px;border-top:1px solid #dbe4f0}
+body{display:flex;flex-direction:column;min-height:calc(297mm - 24mm)}
 </style></head><body>
 <div class="head">
   <div class="co">
     <div style="display:flex;align-items:center;gap:10px">${logo}<b>${esc2(st.name||'TANTAWE ERP')}</b></div>
-    <small>${esc2(st.legal||'')}</small>
+    ${(st.legal&&String(st.legal).trim()!==String(st.name||'').trim())?`<small>${esc2(st.legal)}</small>`:''}
     <small>${esc2(st.addr||'')}${st.phone?' · '+esc2(st.phone):''}${st.email?' · '+esc2(st.email):''}</small>
     <small>${st.taxNo?(T('الرقم الضريبي','Tax no.')+': '+esc2(st.taxNo)):''}${st.crNo?' · '+T('سجل تجاري','CR')+': '+esc2(st.crNo):''}</small>
   </div>
