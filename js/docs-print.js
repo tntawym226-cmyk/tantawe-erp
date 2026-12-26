@@ -638,6 +638,11 @@ function printTableA4(o){
     }
   }catch(e){}
   const foot=(o.totals||[]).length?o.totals:[];
+  /* تاريخ واحد في الورقة: العنوان الفرعي والفوتر كانوا 26-12-2026 والجدول
+     26/12/2026 — نفس اليوم بشكلين على نفس الورقة. */
+  const subTxt=String(o.subtitle||'').replace(/(\d{1,2})-(\d{1,2})-(\d{4})/g,'$1/$2/$3');
+  const _d=new Date();
+  const dstr=String(_d.getDate()).padStart(2,'0')+'/'+String(_d.getMonth()+1).padStart(2,'0')+'/'+_d.getFullYear();
   const css=`
 @page{size:A4;margin:12mm}
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
@@ -668,7 +673,7 @@ tr{page-break-inside:avoid}
   </div>
   <div style="text-align:left">
     <h1>${esc2(o.title||'')}</h1>
-    <div class="sub">${esc2(o.subtitle||'')}</div>
+    <div class="sub">${esc2(subTxt)}</div>
   </div>
 </div>`;
   const table=`<table><colgroup>${cols.map(c=>`<col style="width:${c.width||(100/cols.length)}%">`).join('')}</colgroup>
@@ -676,7 +681,7 @@ tr{page-break-inside:avoid}
 <tbody>${rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${cols[i]&&cols[i].num?'n':''}">${cell}</td>`).join('')}</tr>`).join('')}</tbody>
 ${foot.length?`<tfoot><tr><td colspan="${Math.max(1,cols.length)}" style="font-weight:800;background:#f1f5f9">${foot.map(t=>esc2(t.label?t.label+' — '+t.value:String(t.value))).join(' · ')}</td></tr></tfoot>`:''}</table>`;
   const totals='';
-  const fnote=`<div class="foot"><span>${esc2(o.footer||st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${new Date().toLocaleDateString('ar-EG')}</span></div>`;
+  const fnote=`<div class="foot"><span>${esc2(o.footer||st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${dstr}</span></div>`;
   /* ترقيم الصفحات بالتقسيم اليدوي: كروم مابيدعمش @page margin boxes، فالورقة
      كانت بتطلع ٤٤ صفحة من غير «صفحة ١ من ٤٤». السكربت ده بيقسّم صفوف الجدول
      لصفحات بارتفاع A4، كل صفحة فيها رأسها وفوترها، والإجماليات في آخر صفحة
@@ -696,27 +701,43 @@ ${foot.length?`<tfoot><tr><td colspan="${Math.max(1,cols.length)}" style="font-w
 '  var theadH=thead?thead.offsetHeight:0;',
 '  var avail=pageH-headH-footH-theadH-8; if(avail<80)avail=pageH-120;',
 '  var heights=rows.map(function(r){return r.offsetHeight||18});',
-'  var pages=[], cur=[], curH=0;',
-'  for(var i=0;i<rows.length;i++){ var h=heights[i];',
-'    if(cur.length&&curH+h>avail){ pages.push(cur); cur=[]; curH=0 }',
+'  /* القيد وحدة واحدة: كل السطور اللي بتخص قيد تفضل في صفحة واحدة. التقسيم',
+'     بالسطر كان بيفصل المدين عن الدائن، والقارئ يشوف قيد ناقص. */',
+'  var pages=[], curPage={rows:[],contFrom:false,contTo:false}, ph=0; pages.push(curPage);',
+'  function brk(from){ curPage={rows:[],contFrom:!!from,contTo:false}; pages.push(curPage); ph=0 }',
+'  var groups=[], cur=[], curH=0;',
+'  for(var i=0;i<rows.length;i++){ var c0=(rows[i].cells[0]&&rows[i].cells[0].textContent||"").trim(); var h=heights[i];',
+'    if(c0&&cur.length){ groups.push({rows:cur,h:curH}); cur=[]; curH=0 }',
 '    cur.push(rows[i]); curH+=h; }',
-'  if(cur.length)pages.push(cur); if(!pages.length)pages.push([]);',
+'  if(cur.length)groups.push({rows:cur,h:curH});',
+'  if(!groups.length)groups.push({rows:[],h:0});',
+'  for(var g=0;g<groups.length;g++){ var G=groups[g], a;',
+'    if(ph+G.h<=avail){ for(a=0;a<G.rows.length;a++)curPage.rows.push(G.rows[a]); ph+=G.h; continue }',
+'    if(curPage.rows.length)brk(false);',
+'    if(G.h<=avail){ for(a=0;a<G.rows.length;a++)curPage.rows.push(G.rows[a]); ph=G.h; continue }',
+'    /* قيد أطول من صفحة كاملة (نادر): بيتقسم وعلامة «تابع» على الطرفين */',
+'    for(a=0;a<G.rows.length;a++){ var rr=G.rows[a], rh=heights[rows.indexOf(rr)]||18;',
+'      if(ph+rh>avail&&curPage.rows.length){ curPage.contTo=true; brk(true) }',
+'      curPage.rows.push(rr); ph+=rh; }',
+'  }',
 '  var frag=document.createDocumentFragment();',
-'  pages.forEach(function(group,idx){',
+'  pages.forEach(function(pgv,idx){',
 '    var pg=document.createElement("div");',
 '    pg.style.cssText="page-break-after:"+(idx<pages.length-1?"always":"auto")+";";',
 '    if(headEl)pg.appendChild(headEl.cloneNode(true));',
+'    if(pgv.contFrom){ var cf=document.createElement("div"); cf.style.cssText="font-size:11px;color:#b45309;margin:0 0 6px"; cf.textContent="… تابع من الصفحة السابقة"; pg.appendChild(cf) }',
 '    var t=tbl.cloneNode(false);',
 '    var cg=tbl.querySelector("colgroup"); if(cg)t.appendChild(cg.cloneNode(true));',
 '    if(thead)t.appendChild(thead.cloneNode(true));',
 '    var tb=document.createElement("tbody");',
-'    group.forEach(function(r){tb.appendChild(r)});',
+'    pgv.rows.forEach(function(r){tb.appendChild(r)});',
 '    t.appendChild(tb);',
 '    if(tfoot&&idx===pages.length-1)t.appendChild(tfoot.cloneNode(true));',
 '    pg.appendChild(t);',
 '    var f=document.createElement("div");',
-'    f.style.cssText="margin-top:8px;padding-top:6px;border-top:1px solid #dbe4f0;font-size:11px;color:#475569;display:flex;justify-content:space-between";',
-'    f.innerHTML="<span>"+((fnEl&&fnEl.firstElementChild)?fnEl.firstElementChild.textContent:"")+"</span><span>صفحة "+(idx+1)+" من "+pages.length+"</span>";',
+'    f.style.cssText="margin-top:8px;padding-top:6px;border-top:1px solid #dbe4f0;font-size:11px;color:#475569;display:flex;justify-content:space-between;gap:8px";',
+'    var mid=idx<pages.length-1?("الإجماليات في آخر صفحة"+(pgv.contTo?" · … تابع":"")):"";',
+'    f.innerHTML="<span>"+((fnEl&&fnEl.firstElementChild)?fnEl.firstElementChild.textContent:"")+"</span><span style=color:#b45309>"+mid+"</span><span>صفحة "+(idx+1)+" من "+pages.length+"</span>";',
 '    pg.appendChild(f); frag.appendChild(pg);',
 '  });',
 '  body.innerHTML=""; body.appendChild(frag);',
