@@ -31,7 +31,9 @@ function csRows(){
       if(d.type==='credit'){cn+=(+docTotals(d).total||0)}
     });
     const col=cols[name]||0, adv=apps[name]||0;
-    const bal=Math.round((inv-cn-col-adv)*100)/100;
+    /* الرد النقدي بيرجّع رصيد العميل الدائن ناحية الصفر: (inv - cn - col - adv) + رد */
+    const ref=(db.custRefunds||[]).filter(x=>x&&x.cust===name).reduce((a,x)=>a+(+x.amt||0),0);
+    const bal=Math.round((inv-cn-col-adv+ref)*100)/100;
     const known=(db.customers||[]).some(c=>c.name===name);
     return {name:name,inv:inv,cn:cn,col:col,adv:adv,bal:bal,count:count,known:known};
   }).sort((a,b)=>b.bal-a.bal);

@@ -684,6 +684,13 @@ function __docConfirmSave(){
   /* تنبيه البوابة بعد ترحيل ناجح بس: كان بيغطي رسالة الرفض فيبان المستند
      كأنه اتحفظ وهو لسه مسودة */
   if(d&&d.status==='confirmed'&&typeof etaWarnAfterSave==='function')etaWarnAfterSave(d);
-  if(d&&d.status==='confirmed'){ if(S().askPrint)docPrint(id); go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab); }
+  if(d&&d.status==='confirmed'){
+    if(S().askPrint)docPrint(id);
+    go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab);
+    /* الانتقال بين الشاشات بيمسح التوستات، فالإشعار الدائن كان بيترحّل في
+       صمت: المستخدم مش عارف إذا حفظ ولا لأ */
+    try{ if(!document.querySelector('.toast,.toast-msg,#toast'))
+      toast(T('تم تأكيد المستند وترحيله','Document confirmed and posted')+(d.no?' — '+String(d.no):''),'ok') }catch(e){}
+  }
   else { DOC=d;docPaint(); }
 }

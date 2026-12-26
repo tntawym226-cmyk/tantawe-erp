@@ -69,7 +69,7 @@ const CLIENT_SLUG=(new URLSearchParams(location.search).get('c')||'').trim().toL
 /* لينك العميل: ?c=slug بيقفل التطبيق على دفتر واحد بعينه. المفتاح بيبقى 'c:slug'،
    فعميلين على نفس المتصفح = دفترين منفصلين، ومفيش دفتر بيتبني على slug تاني. */
 const SLUG_TK=CLIENT_SLUG?('c:'+CLIENT_SLUG):'';
-const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports'.split(' ');
+const COLL='coa journals channels expVouchers revVouchers expenseTypes revenueTypes transfers reconciles costCenters fixedAssets depreciations taxes closings reps customers quotes salesOrders salesInvoices salesReturns creditNotes collections priceLists vendors purQuotes purOrders purInvoices purReturns purAddNotes payments itemGroups warehouses items invMoves whTransfers adjustments employees depts attendance shifts leaves payrolls advances penBon contracts insurances branches fiscalYears periods currencies groups users logs dynReports custRefunds'.split(' ');
 const ALL='acc,sales,pur,inv,hr,cmp,rep,sys';
 function seed(){const d={session:null,settings:{sinvPrefix:'INV-',pinvPrefix:'PO-',docPrefix:'DOC-',currency:'ج.م',invFooter:'شكراً لتعاملكم معنا',askPrint:true,confirmSave:false,name:'TANTAWE ERP',baseCur:'الجنيه المصري (EGP)',autoJournal:true,salesPay:'آجل',purStock:true,allowNeg:false,trackMoves:true,hrAdj:true,taxRate:14,workDays:26,insRate:11,paper:'A4',copies:1,showLogo:true,sessionMin:60,minPwd:4,lowStock:5,lowAlert:true,lang:'العربية (RTL)',tz:'إفريقيا/القاهرة',dateFmt:'DD/MM/YYYY',autoInvMove:true,showDiscCol:true,showTaxCol:true,aiModel:'gemini-2.5-flash',slipShowPrices:false,
     /* الحقول دي كانت بتظهر فاضية في الإعدادات: كل واحد بياخد قيمة حقيقية
@@ -779,6 +779,7 @@ const MODS=[
  X('sr','مرتجعات المبيعات','↩️','salesReturns',[d('dt','التاريخ'),r('cust','العميل',CU),r('item','الصنف',IT),n('qty','الكمية',1),n('total','قيمة المرتجع'),t('reason','السبب')],{num:1,pf:'docPrefix',importFrom:'salesInvoices',importLabel:'📥 استدعاء فاتورة مبيعات'}),
  X('cn','إشعارات الخصم','🏷️','creditNotes',[d('dt','التاريخ'),r('cust','العميل',CU),n('amt','القيمة'),t('reason','السبب')],{num:1,pf:'docPrefix'}),
  X('col','سندات التحصيل','💵','collections',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),s('method','طريقة التحصيل',['نقدي','تحويل بنكي','شيك','محفظة إلكترونية']),t('note','رقم الشيك / الإيصال'),r('cc','مركز التكلفة','costCenters.name')],{num:1,pf:'docPrefix'}),
+ X('crf','رد نقدي للعملاء','↩️','custRefunds',[d('dt','التاريخ'),r('cust','العميل',CU),r('chan','الخزينة / البنك',CH),n('amt','المبلغ'),t('doc','مرجع (فاتورة / إشعار دائن)'),t('note','السبب')],{num:1,pf:'RFD-'}),
  X('pl','قوائم الأسعار','📋','priceLists',[t('name','اسم القائمة'),r('item','الصنف',IT),n('price','السعر')]),
  X('rp','مندوبو المبيعات','🧑‍💼','reps',[t('code','الكود'),t('name','المندوب'),t('region','المنطقة'),n('comm','العمولة %'),{k:'_custs',l:'العملاء',t:'n'},{k:'_sales',l:'إجمالي المبيعات',t:'n'},{k:'_due',l:'العمولة المستحقة',t:'n'},s('status','الحالة',['نشط','موقوف']),t('phone','الهاتف')]),
  {id:'cs',title:'كشف حساب عميل',icon:'📑',rep:()=>({cols:['العميل','الفواتير','المحصّل','إشعارات الخصم','دفعات مقدمة مستخدمة','الرصيد'],
@@ -1315,6 +1316,33 @@ const H={
        }
      }catch(e){}
    },0);
+ },
+ /* رد نقدي للعميل: بعد مرتجع فاتورة مدفوعة بيفضل للعميل رصيد دائن، ولازم
+    يبقى فيه طريق يطلّعه نقدًا. مدين العملاء · دائن الخزينة، ومايتعملش لو
+    الرصيد الدائن مش كفاية. */
+ custRefunds:r=>{
+   const amt=Math.round((+r.amt||0)*100)/100;
+   if(!(amt>0))return false;
+   if(!r.cust){ toast(T('اختار العميل','Pick the customer'),'bad'); return false }
+   if(!r.chan){ toast(T('اختار الخزينة أو البنك اللي هيترد منه','Pick the cash box or bank the refund comes out of'),'bad'); return false }
+   let credit=0;
+   try{ credit=Math.round((-(typeof lfPartyOpen==='function'?lfPartyOpen(r.cust,'sales'):0))*100)/100 }catch(e){ credit=0 }
+   if(credit<=0.004){
+     toast(T('العميل «','Customer "')+r.cust+T('» ملوش رصيد دائن عندنا — مفيش فلوس تترد','" has no credit balance with us - nothing to refund'),'bad');
+     return false;
+   }
+   if(amt>credit+0.004){
+     toast(T('المبلغ أكبر من الرصيد الدائن للعميل (','The amount is more than the customer credit balance (')+money2(credit)+')','bad');
+     return false;
+   }
+   const ar=(typeof mapAcc==='function')?mapAcc('ar',(typeof ACC!=='undefined'?ACC.ar:'العملاء')):((typeof ACC!=='undefined')?ACC.ar:'العملاء');
+   const ok=postJE(String(r.dt||'').slice(0,10)||today(),r.id||r.no||'',
+     T('رد نقدي للعميل: ','Cash refund to ')+r.cust,
+     [{acc:ar,dr:amt,cr:0,desc:T('رد نقدي','Refund paid')},
+      {acc:r.chan,dr:0,cr:amt,desc:T('خروج نقدية','Cash out')}]);
+   /* القيد اترفض (فترة مقفولة) → السند مايتحفظش: مستند بلا قيد أسوأ من رفض */
+   if(!ok)return false;
+   chan(r.chan,-amt);
  },
  collections:r=>settleDoc('sales',r),
  payments:r=>settleDoc('purchase',r),

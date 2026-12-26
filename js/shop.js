@@ -294,8 +294,40 @@ function shopOrdersView(B){
       <td><span class="badge ${/تحويل/.test(o.pay||'')?'info':'ok'}">${esc2(o.pay||'')}</span></td>
       <td>${o.invoice?`<b class="mono" style="color:var(--brand)">${esc2(o.invoice)}</b><div style="font-size:11px;color:var(--muted)">${esc2(shopOrderState(o))}</div>`:`<span class="badge warn dot">${T('جديد','new')}</span>`}</td>
       <td class="act">${o.invoice?`<button title="${T('عرض','View')}" onclick="docOpen('${esc2(o.invoice)}')">${icon('eye')}</button>`
-        :`<button title="${T('تحويل لفاتورة','Make the invoice')}" onclick="shopConvert('${esc2(o.id)}')">${icon('check')}</button>`}</td>
+        :`<button title="${T('تحويل لفاتورة','Make the invoice')}" onclick="shopConvert('${esc2(o.id)}')">${icon('check')}</button>`}
+        ${shopOrderState(o)==='ملغي'?'':`<button title="${T('إلغاء','Cancel')}" onclick="shopCancel('${esc2(o.id)}')">${icon('close')}</button>`}</td>
     </tr>`).join('')||`<tr><td colspan="9" class="empty">${T('لا طلبات لسه','No store orders yet')}</td></tr>`}</tbody></table></div></div>`;
+}
+/* إلغاء الطلب من شاشة الطلبات. طلب لسه ما اتحوّلش مفيش عليه أي أثر محاسبي،
+   فالإلغاء بيقفله وخلاص. طلب اتحوّل لفاتورة مايتلغيش من ضهرها — بيودّي على
+   إشعار دائن، لأن الإيراد والضريبة والمخزون كلهم اتحركوا في الدفاتر. */
+function shopCancel(id){
+  const o=shopOrders().find(x=>x.id===id);
+  if(!o){toast(T('الطلب مش موجود','Order not found'),'bad');return}
+  if(o.state==='ملغي'){toast(T('الطلب ملغي بالفعل','Already cancelled'),'warn');return}
+  const inv=o.invoice?(db.docs||[]).find(d=>d&&(String(d.no)===String(o.invoice)||String(d.id)===String(o.invoice))):null;
+  if(inv){
+    const tot=+inv.total||0, cr=(typeof docCredited==='function')?docCredited(inv):0;
+    if(inv.status==='confirmed'&&cr<tot-0.5){
+      openModal(`<div style="font-size:13.2px;line-height:1.9">
+        <b>${T('الطلب اتحوّل لفاتورة ','This order was invoiced as ')}${esc2(inv.no)}</b>
+        <div style="margin-top:6px">${T('الإلغاء مايتمش من هنا: الفاتورة مرحّلة، وفيها إيراد وضريبة ومخزون. الطريق الصح إشعار دائن على الفاتورة، وبعدها الطلب يبقى «مرتجع».','It cannot be cancelled here: the invoice is posted, with revenue, tax and stock behind it. The right way is a credit note on the invoice; the order then reads as returned.')}</div>
+        <div style="margin-top:6px">${T('المتبقي على الفاتورة: ','Open on the invoice: ')}<b>${money2(Math.max(0,tot-cr))}</b></div>
+      </div>`,{title:T('إلغاء طلب مرحّل','Cancelling an invoiced order'),width:560,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+                <button class="btn" onclick="closeModal();docFrom('${esc2(inv.id)}','credit',{amount:${Math.max(0,tot-cr)}})">${T('افتح إشعار دائن على الفاتورة','Open a credit note for it')}</button>`});
+      return;
+    }
+    /* الفاتورة ملغاة أو مرتجعة بالكامل: الطلب يتقفل كملغي */
+  }
+  confirmDialog(T('إلغاء الطلب','Cancel the order'),
+    T('هيتقفل الطلب وحالته تبقى «ملغي». الطلب ده مش في الدفاتر، فمفيش أي قيد هيتأثر.','The order is closed and marked cancelled. It was never in the books, so no entry is affected.'),
+    ()=>{
+      o.state='ملغي'; o.cancelledAt=new Date().toISOString();
+      try{ if(typeof log==='function')log('إلغاء طلب متجر '+o.id) }catch(e){}
+      save(); render();
+      toast(T('الطلب اتلغى','Order cancelled')+' — '+o.id,'ok');
+    });
 }
 function shopConvertAll(){
   const list=shopNew();

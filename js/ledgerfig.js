@@ -254,7 +254,10 @@ function lfPartyOpen(partner,side){
       .reduce((s,d)=>s+(+d.total||0),0);
     /* not clamped at zero: a party who has paid more than they owe carries a
        debit balance, and hiding it would break the tie to the control account */
-    return lfR2(open-notes-lfAdvancesApplied(partner)-lfUnallocated(partner,side));
+    /* الرد النقدي بيقلّل الرصيد الدائن: من غيره العميل يقدر ياخد فلوسه
+       مرتين، لأن الرصيد الدائن بيفضل زي ما هو بعد الرد */
+    const refunds=(side==='sales')?((db.custRefunds||[]).filter(x=>x&&x.cust===partner).reduce((a,x)=>a+(+x.amt||0),0)):0;
+    return lfR2(open-notes-lfAdvancesApplied(partner)-lfUnallocated(partner,side)+refunds);
   }catch(e){return null}
 }
 function lfTotalOpen(side){
