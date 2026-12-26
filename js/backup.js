@@ -34,7 +34,7 @@ function snAll(){return new Promise((res,rej)=>{snTx('readonly').then(st=>{const
 /* نسخة يدوية مفتاحها tantawe_snap_<day>-manual-<hhmmss>-<rand>. من غير
    -manual- هنا النسخة اليدوية كانت بتتشال من القايمة والفهرس في أول تقليم:
    الزرار يقول «اتعملت» والعدد مايتحركش. */
-const snapIsCopy=k=>/^tantawe_snap_(\d{4}-\d{2}-\d{2}(-manual-\d{6}-[a-z0-9]+)?|before-restore-)/.test(String(k||''));
+const snapIsCopy=k=>/^tantawe_snap_(\d{4}-\d{2}-\d{2}(-manual-\d{6}-[a-z0-9]+)?|before-restore-|before-import-)/.test(String(k||''));
 function snapIndexRead(){try{const l=JSON.parse(localStorage.getItem(SNAP_IDX)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 function snapIndexWrite(list){try{localStorage.setItem(SNAP_IDX,JSON.stringify(list.slice(0,60)))}catch(e){}}
 function snapList(){ return snapIndexRead().filter(x=>snapIsCopy(x.key)).sort((a,b)=>a.key<b.key?1:-1) }
@@ -238,6 +238,35 @@ async function snapDownload(key){
 /* «اعمل نسخة دلوقتي»: كان بينادي snapTake(true)&&render() — لو snapTake
    رجعت false مفيش أي رسالة، ولو نجحت القايمة بتترسم قبل ما الجسم يوصل.
    الزرار بقى يقول بالظبط حصل إيه. */
+/* التحقق قبل أي لمس للمخزن: ملف من بره مش دفتر إلا لو شكله دفتر.
+   ملف زي {"not":"a book"} كان بيعدي، والنافذة تقول «٠ مستند · ٠ قيد» وتحتها
+   زرار استيراد — دوسة واحدة تمسح دفتر العميل كله. */
+function bkValidate(data){
+  try{
+    if(!data||typeof data!=='object'||Array.isArray(data))return {ok:false,why:'not-object'};
+    const arr=['journals','salesInvoices','docs','customers','vendors','items','coa','users','warehouses'];
+    const known=arr.filter(k=>k in data);
+    const shape=['settings','license','schema','tenantKey','journalEntries','entries','clients'].filter(k=>k in data);
+    if(!known.length&&!shape.length)return {ok:false,why:'not-a-book'};
+    for(const k of known){ if(data[k]!=null&&!Array.isArray(data[k]))return {ok:false,why:'bad-array:'+k} }
+    const n=k=>Array.isArray(data[k])?data[k].length:0;
+    const work=n('journals')+n('salesInvoices')+n('docs')+n('customers')+n('items')+n('coa');
+    return {ok:true,empty:work===0,journals:n('journals'),docs:n('docs'),customers:n('customers'),invoices:n('salesInvoices'),items:n('items')};
+  }catch(e){ return {ok:false,why:'throw'} }
+}
+/* نسخة «قبل استيراد» في القايمة — أي استيراد بالغلط يبقى قابل للرجوع */
+async function bkBeforeImport(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO)return '';
+    const body=JSON.stringify(db);
+    const key=SNAP_PRE+'before-import-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'-'+Math.random().toString(36).slice(2,6);
+    await snPut({key,day:new Date().toISOString().slice(0,10),at:new Date().toISOString(),bytes:body.length,json:body,
+      customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
+    snapIndexWrite([{key,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round(body.length/1024)),
+      customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length}].concat(snapIndexRead().filter(x=>x.key!==key)));
+    return key;
+  }catch(e){ return '' }
+}
 /* نسخة يدوية بمفتاح فريد: مش بتستبدل نسخة اليوم */
 function snapTakeManual(){
   try{
@@ -561,9 +590,9 @@ function bkAllCopies(){
   try{
     (typeof snapList==='function'?snapList():[]).forEach(s=>{
       const key=String(s.key||'');
-      const kind=/before-restore/.test(key)?'before':(/manual|-[0-9]{6}-/.test(key)?'manual':'auto');
-      const tone=kind==='before'?'var(--warn,#d08a00)':(kind==='manual'?'var(--brand)':'#6b7280');
-      const label=kind==='before'?T('قبل استعادة','before a restore'):(kind==='manual'?T('يدوي','manual'):T('تلقائي','automatic'));
+      const kind=/before-restore/.test(key)?'before':(/before-import/.test(key)?'before-import':(/manual|-[0-9]{6}-/.test(key)?'manual':'auto'));
+      const tone=(kind==='before'||kind==='before-import')?'var(--warn,#d08a00)':(kind==='manual'?'var(--brand)':'#6b7280');
+      const label=kind==='before'?T('قبل استعادة','before a restore'):(kind==='before-import'?T('قبل استيراد','before an import'):(kind==='manual'?T('يدوي','manual'):T('تلقائي','automatic')));
       out.push({kind:'snap',key,at:Date.parse(String(s.date)+'T00:00:00')||0,when:String(s.date||''),label,tone,
         customers:+s.customers||0,invoices:+s.invoices||0,journals:+s.journals||0,kb:+s.kb||0,
         empty:((+s.journals||0)+(+s.customers||0)+(+s.invoices||0))===0});

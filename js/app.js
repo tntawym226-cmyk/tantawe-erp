@@ -3053,6 +3053,17 @@ function importBk(el){
     let data=null;
     try{data=JSON.parse(txt)}catch(e){toast(T('الملف مش نسخة صالحة','That file is not a valid backup'),'bad');return}
     if(!data||typeof data!=='object'){toast(T('الملف مش نسخة صالحة','That file is not a valid backup'),'bad');return}
+    /* التحقق قبل أي نافذة وقبل أي لمس للمخزن */
+    const v=(typeof bkValidate==='function')?bkValidate(data):{ok:true};
+    if(!v.ok){
+      el.value='';
+      openModal(`<div style="font-size:13.5px;line-height:1.9">
+        <b>${T('الملف ده مش نسخة من البرنامج.','This file is not a backup from the app.')}</b><br>
+        ${T('مفيش أي حاجة اتغيّرت — بياناتك زي ما هي.','Nothing was changed - your data is exactly as it was.')}
+        </div>`,{title:T('ملف مرفوض','File rejected'),width:520,
+        footer:`<button class="btn sec" onclick="closeModal()">${T('تمام','OK')}</button>`});
+      return;
+    }
     const prof=((data.license||{}).profile)||{};
     const name=(data.settings||{}).name||prof.company||'—';
     const docs=(data.docs||[]).length, jr=(data.journals||[]).length, cust=(data.customers||[]).length;
@@ -3087,10 +3098,16 @@ function importBk(el){
            ⚠ ${T('النسخة دي فيها ','This copy has ')}<b>${neg.length}</b> ${T('رصيد مخزون سالب','negative stock balance(s)')}:
            ${esc2(neg.slice(0,6).map(x=>x.item+' · '+x.wh+' · '+x.qty).join(' | '))}${neg.length>6?' …':''}
            <br>${T('الاستيراد مش هيصلّحهم. بعد الاستيراد ظبّطهم بـ«الجرد وتسوية المخزون».','Importing will not fix them. After importing, correct them with Stock count & adjustment.')}</div>`})()}
-       <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}</div>
+       ${v.empty?`<div class="ai-warn" style="margin-top:10px;border-color:var(--bad)">
+         ⚠ <b>${T('النسخة دي فيها صفر قيد — الاستيراد هيمسح كل شغلك الحالي.','This copy has zero entries - importing it will wipe all your current work.')}</b>
+         <br>${T('دفترك الحالي: ','Your current book: ')}<b>${(db.journals||[]).length}</b> ${T('قيد','entries')} · <b>${(db.customers||[]).length}</b> ${T('عميل','customers')}
+         <br>${T('هيتاخد نسخة «قبل استيراد» الأول، وتقدر ترجع منها.','A "before import" copy is taken first, and you can go back from it.')}</div>`:''}
+       <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}${''}
+         ${T(' وهيتاخد نسخة «قبل استيراد» الأول.',' A "before import" copy is taken first.')}</div>
        <div class="ai-warn" style="margin-top:10px;border-color:var(--warn)">
          ⚠ ${T('كلمات السر مش بترجع مع النسخة. بعد الاستيراد هتعيّن كلمة سر جديدة لكل مستخدم من شاشة المستخدمين — وقبل كده محدش هيدخل بحسابه القديم.','Passwords do not come back with the copy. After importing you will set a new password for each user from the Users screen - until then nobody signs in with their old password.')}</div></div>`,
-      ()=>doImport(data), T('استيراد','Import'), 'danger');
+      async()=>{ try{ await bkBeforeImport() }catch(e){} ; return doImport(data) },
+      v.empty?T('امسح واستورد','Wipe and import'):T('استيراد','Import'), 'danger');
   }).catch(()=>toast(T('مقدرتش أقرا الملف','Could not read the file'),'bad'));
 }
 /* أرصدة سالبة جوّه نسخة احتياطية: بنحسبها من ملف النسخة قبل ما نستورد،
