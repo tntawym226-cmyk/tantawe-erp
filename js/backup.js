@@ -304,11 +304,27 @@ function quotaRefused(){
 function bkExportKey(){
   try{ return 'tantawe_last_export_'+String((db&&db.tenantKey)||'local') }catch(e){ return 'tantawe_last_export_local' }
 }
+/* الحذف مش زي الكتابة: مش بيترجع. تأكيد بمودال البرنامج، وبعده «تراجع». */
 async function snapDelete(key){
-  if(!confirm(T('تحذف النسخة دي؟','Delete this snapshot?')))return false;
-  try{await snDel(key)}catch(e){}
-  snapIndexWrite(snapIndexRead().filter(x=>x.key!==key));
-  render(); return true;
+  const rec=await snGet(key).catch(()=>null);
+  const idxRow=snapIndexRead().find(x=>x.key===key)||null;
+  return new Promise(res=>{
+    confirmDialog(T('حذف نسخة','Delete a snapshot'),
+      T('النسخة دي هتتشال من الجهاز نهائي. مش هتقدر ترجعها بعد كده.','This copy will be removed from the device for good. You cannot bring it back after that.'),
+      async()=>{
+        try{await snDel(key)}catch(e){}
+        snapIndexWrite(snapIndexRead().filter(x=>x.key!==key));
+        render();
+        toast(T('اتشالت النسخة','The copy was deleted'),'ok',{label:T('تراجع','Undo'),fn:async()=>{
+          try{
+            if(rec)await snPut(rec);
+            if(idxRow)snapIndexWrite([idxRow].concat(snapIndexRead().filter(x=>x.key!==key)));
+            render(); toast(T('رجعت النسخة','The copy is back'),'ok');
+          }catch(e){ toast(T('مقدرتش أرجّعها','Could not bring it back'),'bad') }
+        }});
+        res(true);
+      },T('احذف','Delete'),'danger',T('رجوع','Back'));
+  });
 }
 
 /* a plain list of when backups were taken, for the owner's own records */
@@ -443,9 +459,17 @@ function lbDownload(key){
   }catch(e){toast(T('مقدرتش أنزّلها','Could not download it'),'bad')}
 }
 function lbDelete(key){
+  let raw=''; try{ raw=localStorage.getItem(key)||'' }catch(e){}
   confirmDialog(T('حذف نسخة الجهاز','Delete a device copy'),
     T('هتتشال من المتصفح نهائي.','It is removed from the browser for good.'),
-    ()=>{try{localStorage.removeItem(key)}catch(e){}render();toast(T('اتشالت','Deleted'),'ok')},
+    ()=>{
+      try{localStorage.removeItem(key)}catch(e){}
+      render();
+      toast(T('اتشالت','Deleted'),'ok',{label:T('تراجع','Undo'),fn:()=>{
+        try{ if(raw)localStorage.setItem(key,raw); render(); toast(T('رجعت النسخة','The copy is back'),'ok') }
+        catch(e){ toast(T('مقدرتش أرجّعها','Could not bring it back'),'bad') }
+      }});
+    },
     T('احذف','Delete'),'danger');
 }
 function bkView(B){
