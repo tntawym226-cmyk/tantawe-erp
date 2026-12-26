@@ -299,10 +299,14 @@ async function snapTakeNow(){
     if(!ok){ toast(T('النسخة ماحصلتش — جرّب تاني','The snapshot did not happen - try again'),'bad'); return false }
     await new Promise(r=>setTimeout(r,1200));
     try{ render() }catch(e){}
-    const rows=(typeof snapList==='function'?snapList():[]);
-    const row=rows.find(x=>String(x.key||'').indexOf(snapDay())>=0);
-    if(row)toast(T('اتعملت نسخة جديدة وحفظت — النسخ المحفوظة: ','A new snapshot was saved - saved copies: ')+rows.length,'ok');
-    else toast(T('اتعملت نسخة — لو مش ظاهرة في القايمة اعمل reload','The snapshot was taken - reload if it is not in the list'),'warn');
+    /* الرقم في الرسالة هو الرقم اللي على الشاشة: القايمة واحدة (نسخ + نسخ
+       الجهاز). قبل كده كانت الرسالة بتعدّ النسخ لوحدها فتقول ٧ والجدول ٢٧.
+       والرسالة ماتطلعش غير لما الصف يبقى في الفهرس فعلًا. */
+    const rows=(typeof bkAllCopies==='function'?bkAllCopies():(typeof snapList==='function'?snapList():[]));
+    const todayKey=String(snapDay());
+    const inIndex=(typeof snapIndexRead==='function')&&snapIndexRead().some(x=>String(x.key||'').indexOf(todayKey)>=0);
+    if(!inIndex){ toast(T('النسخة ماتكتبتش — بياناتك زي ما هي','The snapshot was not written - your data is unchanged'),'bad'); return false }
+    toast(T('اتعملت نسخة جديدة وحفظت — النسخ: ','A new snapshot was saved - copies: ')+rows.length,'ok');
     return true;
   }catch(e){ try{ toast(T('النسخة فشلت','The snapshot failed'),'bad') }catch(e2){} return false }
 }
