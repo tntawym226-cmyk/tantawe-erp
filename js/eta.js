@@ -474,7 +474,30 @@ const ETA_ACTIVITIES=[
 ];
 const etaActLabel=c=>{const r=ETA_ACTIVITIES.find(x=>x[0]===String(c||""));return r?r[1]:""};
 
-const etaUnitCode=v=>{const m=String(v||'').trim().match(/^([A-Z0-9]{2,3})\b/);return m?m[1]:''};
+/* جدول صريح: الوحدة اللي المستخدم بيكتبها بالعربي → كود جدول المقاييس اللي
+   البوابة بتطلبه (UN/ECE Rec 20؛ والـSDK بيقول «from the code table of the
+   measures»). الوحدات اللي مش متأكد منها مش موجودة هنا عن قصد. */
+const ETA_UNIT_ALIASES=[
+  [/متر\s*مربع|م2|m2|sqm/i,'MTK'],
+  [/كيلو|كجم|كج|kg/i,'KGM'],
+  [/جرام|جم\b|gram/i,'GRM'],
+  [/طن|ton/i,'TNE'],
+  [/لتر|liter|litre/i,'LTR'],
+  [/متر|meter|metre/i,'MTR'],
+  [/كرتون|صندوق|box|carton/i,'BX'],
+  [/قطعة|حبة|each|piece|pcs/i,'EA']
+];
+function etaUnitAuto(name){
+  const s=String(name||'').trim();
+  if(!s)return '';
+  for(const [re,c] of ETA_UNIT_ALIASES){ if(re.test(s))return c }
+  return '';
+}
+const etaUnitCode=v=>{
+  const m=String(v||'').trim().match(/^([A-Z0-9]{2,3})\b/);
+  if(m)return m[1];
+  return etaUnitAuto(v);
+};
 const etaUnitLabel=c=>{const u=ETA_UNITS.find(x=>x.c===c);return u?(u.c+' — '+u.ar):(c||'—')};
 /* نوع الكود على الصنف: EGS أو GS1 (نفس المسموح في نسخة المستند 1.0) */
 const ETA_CODE_TYPES=['EGS','GS1'];
@@ -499,7 +522,12 @@ function etaSeller(){
 }
 function etaBuyer(doc){
   const c=(db.customers||[]).find(x=>x.name===doc.partner)||{};
-  const type=(c.ctype==='P'||c.ctype==='F')?c.ctype:'B';
+  /* عميل من غير رقم تسجيل ضريبي = فرد. المصدر: مخطط ETA Invoice v1.0 —
+     «type: B for business in Egypt, P for natural person, F for foreigner»،
+     و«id: For business in Egypt must be registration number. For residents must
+     be national ID… Optional if person buyer and invoice amount less than
+     threshold» (sdk.invoicing.eta.gov.eg/documents/invoice-v1-0). */
+  const type=(c.ctype==='P'||c.ctype==='F')?c.ctype:(String(c.taxNo||'').trim()?'B':'P');
   return {
     type,
     id:String(type==='P'?(c.natId||''):(c.taxNo||'')).trim(),
@@ -549,9 +577,9 @@ function etaDocIssues(doc){
     const it=(db.items||[]).find(x=>x.name===l.item)||{};
     const code=String(it.code||'').trim(), ct=String(it.codeType||'').trim(), un=etaUnitCode(it.etaUnit);
     const nm=l.item||'—';
-    if(!code) add('err','ITEM_CODE','الصنف «'+nm+'» من غير كود صنف (EGS/GS1)','line');
+    if(!code) add('err','ITEM_CODE','الصنف «'+nm+'» من غير كود — اكتب كود الصنف اللي بتستخدمه (SKU) في شاشة الأصناف، وهو اللي هيتكتب في الفاتورة الضريبية','line');
     if(code&&!ct) add('err','ITEM_TYPE','الصنف «'+nm+'» ليه كود بس نوعه مش محدد (EGS/GS1)','line');
-    if(!un) add('err','ITEM_UNIT','الصنف «'+nm+'» من غير وحدة بكود البوابة','line');
+    if(!un) add('err','ITEM_UNIT','الصنف «'+nm+'» وحدته «'+String(it.unit||'—')+'» ومش معروفة للبوابة — اكتب الوحدة (قطعة / كرتونة / كيلو / لتر / متر / طن / جرام) في شاشة الأصناف','line');
     if(!(+l.qty>0)) add('err','QTY','كمية السطر '+(i+1)+' لازم أكبر من صفر','line');
   });
 
@@ -876,7 +904,25 @@ function etaWarnAfterSave(doc){
 /* ---------- تركيب التاب في وحدة المبيعات ---------- */
 /* التركيب لازم يحصل بعد ما كل الموديولات تحط تاباتها (installers في start.js
    بيضيفوا تابات بعد تحميل الملفات)، فبنستدعيها من هناك كمان — وهي idempotent */
+/* اللي البوابة بتطلبه في الصنف: نوع الكود (لو الصنف ليه كود) والوحدة لو معناها
+   معروف. **كود الصنف نفسه مش بيتولّد**: ده كود بيتكتب في فاتورة ضريبية، ولازم
+   يكون كود العميل (SKU) — بنطلبه منه مرة واحدة بدل ما نخترع واحد. */
+function etaItemDefaults(){
+  try{
+    if(typeof db==='undefined'||!db||!(db.items||[]).length)return 0;
+    let n=0;
+    (db.items||[]).forEach(it=>{
+      let touched=false;
+      if(String(it.code||'').trim()&&!String(it.codeType||'').trim()){ it.codeType='EGS'; touched=true }
+      if(!etaUnitCode(it.etaUnit)){ const u=etaUnitAuto(it.unit); if(u){ it.etaUnit=u; touched=true } }
+      if(touched)n++;
+    });
+    if(n){ try{ save() }catch(e){} }
+    return n;
+  }catch(e){ return 0 }
+}
 function installEtaTab(){
+  try{ etaItemDefaults() }catch(e){}
   if(typeof MODS==='undefined')return false;
   const sales=MODS.find(m=>m.id==='sales');
   if(!sales||!Array.isArray(sales.tabs))return false;
