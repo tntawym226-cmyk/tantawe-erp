@@ -29,7 +29,7 @@ function lfIn(dt,from,to){
 function lfRows(){
   try{
     if(typeof ledgerFlat==='function')return ledgerFlat().map(r=>({dt:r.dt,ref:r.ref,acc:r.acc,
-      dr:+r.dr||0,cr:+r.cr||0,entry:r.entry||r.ref,desc:r.desc||'',cc:r.cc||''}));
+      dr:+r.dr||0,cr:+r.cr||0,entry:r.entry||r.ref,desc:r.desc||'',cc:r.cc||'',br:r.br||''}));
   }catch(e){}
   return [];
 }
