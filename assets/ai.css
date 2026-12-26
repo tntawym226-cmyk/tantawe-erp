@@ -197,3 +197,20 @@ body.nav-collapsed .side-foot{justify-content:center}
 .gsearch{position:relative;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:0 11px;height:38px;width:min(440px,42vw);transition:.16s}
 .gsearch:focus-within{border-color:#f5b39c;box-shadow:0 0 0 4px rgba(240,81,31,.1)}
 .gsearch input{border:0;background:none;outline:0;flex:1;font-family:inherit;font-size:13px;color:var(--ink);min-width:0}
+
+
+/* ---------- الموبايل ٣٩٠: العمود الجانبي كان position:sticky في ملف متأخر ----------
+   فقاعدة theme.css كانت بتتغلّب: الشبكة عمود واحد لكن العمود لسه في المسار
+   وبيزق main لتحت ٩٣٣px، فالشاشة تطلع فاضية. بنفرض الترتيب الصح آخر ملف. */
+@media(max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr)!important;display:grid!important}
+  .side{position:fixed!important;height:100vh!important;top:0!important;bottom:0!important}
+  .work{min-width:0!important;width:100%!important}
+  main{width:100%!important;max-width:100%!important;min-width:0!important}
+  .card,.kpis,.grid2,.grid3,.form-grid,.hero,.rep-sec{min-width:0!important;max-width:100%!important}
+  .tbl-wrap,.table-wrap,.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+  table.tbl th,table.tbl td{white-space:normal;word-break:break-word}
+  .btn{max-width:100%;white-space:normal}
+  input[type=date],input[type=datetime-local],input[type=month]{width:100%;min-width:0;font-size:16px}
+  #aiFab{inset-inline-start:14px;inset-inline-end:auto;bottom:14px}
+}
