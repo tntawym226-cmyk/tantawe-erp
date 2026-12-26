@@ -148,6 +148,9 @@ function trialBalanceView(B,tb){
     if(brs.length<2||br)return [];
     const m={};
     const row=k=>m[k]||(m[k]={name:k,dr:0,cr:0});
+    /* الفرع اللي مفيش عليه حركة لازم يبان بصفر: الفرع الغايب من التقرير
+       المحاسب بيفتكره اتشال من النظام. */
+    brs.forEach(b=>row(b));
     ledgerFlat().forEach(l=>{
       if(st.from&&String(l.dt||'')<st.from)return;
       if(st.to&&String(l.dt||'')>st.to)return;

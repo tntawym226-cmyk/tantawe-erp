@@ -237,14 +237,17 @@ function accMap(n){return channelAcc(n)||n}
 const __ledgerFlat=ledgerFlat;
 ledgerFlat=function(){return __ledgerFlat().map(l=>Object.assign({},l,{acc:accMap(l.acc)}))};
 const __tbRows=tbRows;
-tbRows=function(from,to){
-  const rows=__tbRows(from,to);
+tbRows=function(from,to,br){
+  /* الوسيط الثالث (الفرع) كان بيضيع هنا: الشاشة بتبعت الفرع، والغلاف بينادي
+     النسخة الأصلية بوسيطين، فالفلتر بيغيّر التحذير والجدول بيفضل أرقام الشركة. */
+  const rows=__tbRows(from,to,br);
   const leaves=new Set(rows.map(r=>r.a.name));
   const extra={};
   ledgerFlat().forEach(l=>{
     if(leaves.has(l.acc))return;
     if(from&&String(l.dt||'')<from)return;
     if(to&&String(l.dt||'')>to)return;
+    if(br&&(typeof tbBranchMatch==='function')&&!tbBranchMatch(l,br))return;
     extra[l.acc]=extra[l.acc]||{dr:0,cr:0};
     extra[l.acc].dr+=l.dr;extra[l.acc].cr+=l.cr;
   });
