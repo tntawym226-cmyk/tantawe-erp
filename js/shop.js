@@ -43,8 +43,11 @@ function shopConvert(id,silent){
   if(+o.ship>0){
     lines.push({item:shopShipItem(),desc:'',qty:1,price:+((+o.ship/(1+rate)).toFixed(4)),disc:0,tax:true,wh});
   }
-  const no=nextDocNo('invoice');
-  const d={id:no,no,type:'invoice',date:o.dt||today(),due:o.dt||today(),partner,lines,
+  /* رقم الفاتورة بيتاخد مرة واحدة وقت الترحيل. كان الكود بيحجز رقم هنا،
+     وconfirmDoc بيحجز رقم تاني لأنه لسه «مسودة» — فكل تحويل كان بيحرق رقمين
+     ويسيب فجوة في التسلسل (1002 · 1004 · 1006) */
+  const draftNo='DRAFT-'+o.id;
+  const d={id:draftNo,no:draftNo,type:'invoice',date:o.dt||today(),due:o.dt||today(),partner,lines,
     status:'draft',paid:0,notes:'طلب متجر '+o.id+' — '+((o.cust&&o.cust.addr)||''),
     warehouse:wh,pay:o.pay||'الدفع عند الاستلام',shopOrder:o.id,channel:'store',
     createdAt:new Date().toISOString()};
@@ -60,6 +63,20 @@ function shopConvert(id,silent){
   log('طلب متجر '+' '+o.id+' → '+saved.no);
   if(!silent){save();render();toast(T('تم تحويل الطلب لفاتورة','Store order turned into an invoice')+' '+saved.no,'ok')}
   return {no:saved.no,total:saved.total};
+}
+/* حالة الطلب بتتقرا من فاتورته: عميل رجّع الفاتورة، الطلب مايفضلش «تم التحويل»
+   كأن مفيش حاجة حصلت */
+function shopOrderState(o){
+  if(!o)return '';
+  if(!o.invoice)return o.state||'جديد';
+  const inv=(db.docs||[]).find(d=>d&&(String(d.no)===String(o.invoice)||String(d.id)===String(o.invoice)));
+  if(!inv)return o.state||'تم التحويل';
+  if(inv.status==='cancelled')return 'ملغي';
+  const tot=+inv.total||0;
+  const cr=(typeof docCredited==='function')?docCredited(inv):0;
+  if(tot>0&&cr>0.004)return cr>=tot-0.5?'مرتجع بالكامل':'مرتجع جزئياً';
+  if(tot>0&&typeof docPaid==='function'&&docPaid(inv)>=tot-0.5)return 'مدفوع';
+  return 'تم التحويل';
 }
 function shopProcessPending(){
   if(!shopCfg().auto)return 0;
@@ -144,6 +161,14 @@ async function shopPullOrders(silent){
     if(shopCfg().auto)shopOrders().filter(o=>o.state==='جديد').forEach(o=>{try{shopConvert(o.id,true)}catch(e){}});
     save();
     if(!silent){render();toast(T('وصل','Arrived')+' '+n+' '+T('طلب','orders'),'ok')}
+    else{
+      /* وضع «أنا أراجعه»: مفيش تحويل تلقائي، فالمستخدم لازم يعرف إن فيه طلبات
+         جديدة مستنية بدل ما يفضل يبص على العدّاد من غير أي إشارة */
+      const waiting=shopOrders().filter(o=>o.state==='جديد').length;
+      if(!shopCfg().auto)toast(T('وصل','Arrived')+' '+n+' '+T('طلب جديد — مستني تحويلك','new order(s) waiting for you to convert'),'ok',
+        {label:T('شوف الطلبات','Open the orders'),fn:()=>{try{render()}catch(e){}}});
+      else if(waiting)toast(T('فيه ','There are ')+waiting+T(' طلب مستني التحويل',' order(s) waiting to be converted'),'warn');
+    }
   }
   return n;
 }
@@ -267,7 +292,7 @@ function shopOrdersView(B){
       <td>${(o.lines||[]).length} <span style="color:var(--muted)">· ${fmtNum((o.lines||[]).reduce((a,l)=>a+(+l.qty||0),0),0)}</span></td>
       <td class="num" style="text-align:end">${money2(o.total)}</td>
       <td><span class="badge ${/تحويل/.test(o.pay||'')?'info':'ok'}">${esc2(o.pay||'')}</span></td>
-      <td>${o.invoice?`<b class="mono" style="color:var(--brand)">${esc2(o.invoice)}</b>`:`<span class="badge warn dot">${T('جديد','new')}</span>`}</td>
+      <td>${o.invoice?`<b class="mono" style="color:var(--brand)">${esc2(o.invoice)}</b><div style="font-size:11px;color:var(--muted)">${esc2(shopOrderState(o))}</div>`:`<span class="badge warn dot">${T('جديد','new')}</span>`}</td>
       <td class="act">${o.invoice?`<button title="${T('عرض','View')}" onclick="docOpen('${esc2(o.invoice)}')">${icon('eye')}</button>`
         :`<button title="${T('تحويل لفاتورة','Make the invoice')}" onclick="shopConvert('${esc2(o.id)}')">${icon('check')}</button>`}</td>
     </tr>`).join('')||`<tr><td colspan="9" class="empty">${T('لا طلبات لسه','No store orders yet')}</td></tr>`}</tbody></table></div></div>`;

@@ -26,6 +26,9 @@ function docStatusBadge(d){
     return badge(T('مرتجع جزئياً','Partially returned'),'warn');
   }
   if(d.status==='confirmed'&&total>0&&paid>=total-0.5)return badge(T('مدفوع','Paid'),'ok');
+  /* الدفع عند الاستلام: الفاتورة مش محصّلة، ولازم تقول كده بدل ما تفضل «مؤكد» */
+  if(d.status==='confirmed'&&paid<=0.5&&typeof docPayNow==='function'&&!docPayNow(d)&&/عند الاستلام|الاستلام/.test(String(d.pay||'')))
+    return badge(T('غير محصّلة — دفع عند الاستلام','Unpaid - cash on delivery'),'warn');
   if(paid>0.5)return badge(T('مدفوع جزئياً','Partially paid'),'warn');
   const days=d.due?Math.floor((new Date()-new Date(d.due))/86400000):0;
   if(days>0)return badge(T('متأخر','Overdue'),'bad');

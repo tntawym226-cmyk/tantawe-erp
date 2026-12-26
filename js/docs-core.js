@@ -192,6 +192,14 @@ function postStock(d,sign){
   });
   return moves;
 }
+/* هل الفلوس دخلت فعلًا مع المستند؟ */
+function docPayNow(d){
+  const p=String((d&&d.pay)||'').trim();
+  if(!p)return false;
+  if(/آجل|أجل|عند الاستلام|الاستلام|لاحق/.test(p))return false;   /* ذمة، مش نقدية */
+  if(/تحويل/.test(p)&&/بنك|حوالة/.test(p))return false;           /* التحويل بيوصل بعدين */
+  return /نقد|كاش|مدفوع|أونلاين|فيزا|بطاقة|محفظة|إنستاباي|انستاباي/.test(p);
+}
 function postLedger(d){
   const t=docTotals(d),type=d.type,side=DOCS[type].side;
   const partnerAcc=side==='sales'?mapAcc('ar',ACC.ar):mapAcc('ap',ACC.ap);
@@ -341,7 +349,10 @@ function confirmDoc(id){
   /* a sale paid at the counter is money in the box the same moment it is
      invoiced: without this the customer is left owing a sale they already paid,
      the cash box never moves, and the cash-flow report never sees it */
-  if(d.type==='invoice'&&d.pay&&d.pay!=='آجل'){
+  /* طريقة الدفع هي اللي بتحدد القيد: «الدفع عند الاستلام» ذمة على العميل،
+     والكاش بيتسجل لما يتحصّل بسند. قبل كده كل طلب متجر كان بيتسجل مدفوع
+     كاش، والخزينة كانت بتوري فلوس لسه ماوصلتش */
+  if(d.type==='invoice'&&docPayNow(d)){
     const want=/بنك|تحويل/.test(d.pay)?/بنك|جاري/:/خزينة|نقد/;
     const ch=(db.channels||[]).find(c=>want.test(c.name))||(db.channels||[])[0];
     if(ch){
