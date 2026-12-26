@@ -5341,7 +5341,12 @@ function bookBodySig(d){
     const docs=((d&&d.docs)||[]).filter(Boolean).map(docBody).sort().join(';');
     let rest='';
     COLL.forEach(n=>{ if(n==='journals')return; const a=Array.isArray(d[n])?d[n]:[]; rest+=n+':'+a.length+':'+hashOf(a.map(collKeyOf).sort().join(','))+';' });
-    return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest);
+    /* صفوف الفترات جزء من محتوى الدفتر: قفل فترة بيغيّر الحالة مش عدد الصفوف،
+       وكان الرفع بيتخطى لأن البصمة ما اتغيرتش — فالقفل يفضل محلي ومش يوصل
+       للسحابة، وجهاز تاني يشوف الفترة مفتوحة. */
+    const per=((d&&d.periods)||[]).map(x=>String((x&&x.from)||'')+'>'+String((x&&x.to)||'')+':'+String((x&&x.st)||'')+':'+String((x&&x.at)||0)).sort().join(';');
+    const fy=((d&&d.fiscalYears)||[]).map(x=>String((x&&x.name)||'')+':'+String((x&&x.st)||'')).sort().join(';');
+    return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest)+'/P'+hashOf(per)+'/Y'+hashOf(fy);
   }catch(e){ return '' }
 }
 let mergeBusy=false;
