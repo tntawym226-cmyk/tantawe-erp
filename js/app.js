@@ -679,7 +679,9 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     if(!db.__allowDup){
       let dup=[]; try{ dup=dupNumbers() }catch(e){}
       if(dup.length){ saveRefuse('dup',T('فيه رقم مستند مكرر ('+dup[0]+') — الحفظ اتوقف عشان مستندين مايتكتبوش بنفس الرقم.','A document number is duplicated ('+dup[0]+') - the save stopped so two documents cannot share a number.'));
-        try{ toast(T('اضغط لصلّح الأرقام المكررة في خطوة واحدة.','Tap to fix the duplicate numbers in one step.'),'warn',{label:T('صلّح الأرقام','Fix numbers'),fn:()=>{ fixDupNumbers(); try{render()}catch(e){} }}); }catch(e){}
+        /* إعادة الترقيم حاجة لازم المستخدم يشوفها قبل ما تحصل: الرسالة بتقول
+           بالحرف مين هيفضل برقمه ومين هياخد رقم جديد، مش «صلّح» وخلاص. */
+        try{ toast(T('لو ضغطت «صلّح»: الأقدم بيفضل برقمه، والباقي بياخد أرقام جديدة في آخر السلسلة.','If you press Fix: the oldest keeps its number, the rest get new numbers at the end of the series.'),'warn',{label:T('صلّح الأرقام','Fix numbers'),fn:()=>{ fixDupNumbers(); try{render()}catch(e){} }}); }catch(e){}
         return saveMark(false,'dup') }
     }
     /* الحارس الواحد للقيود: أي قيد جديد بتاريخ جوّه فترة مقفولة (أو سنة مقفولة)
