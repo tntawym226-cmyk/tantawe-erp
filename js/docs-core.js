@@ -506,6 +506,17 @@ function settlementOutstanding(){
 }
 
 /* ---------- install the document screens into the navigation ---------- */
+/* ترتيب تابات موديول من غير ما نشيل اللي مسجّل في مكان تاني: أي تاب متسجل بـX()
+   في app.js (أو مضاف من ملف تاني) بيفضل موجود في الآخر لو مش في القايمة.
+   قبل كده القايمة كانت بتستبدل المصفوفة كلها، فأي تاب جديد يختفي من الواجهة
+   وهو موجود في الكود — نفس اللي حصل مع «رد نقدي للعملاء» */
+function tabsOrder(m,list){
+  if(!m)return;
+  const have=(m.tabs||[]).filter(Boolean);
+  const known=new Set(list.filter(Boolean).map(t=>t.id));
+  const extra=have.filter(t=>!known.has(t.id));
+  m.tabs=list.filter(Boolean).concat(extra);
+}
 function installDocTabs(){
   const sales=MODS.find(m=>m.id==='sales'), pur=MODS.find(m=>m.id==='pur');
   const docTab=type=>({id:DOCS[type].docTab,title:DOCS[type].lab[0],icon:DOCS[type].ic,doc:true,docType:type});
@@ -516,7 +527,7 @@ function installDocTabs(){
        فعليًا، فأي تاب مضاف في app.js بيتشال هنا. عشان كده الشاشة كانت موجودة
        في الكود ومش موجودة في الواجهة */
     const crf=byId(sales,'crf');
-    sales.tabs=[
+    tabsOrder(sales,[
       cu,
       docTab('quote'),
       docTab('so'),
@@ -527,14 +538,14 @@ function installDocTabs(){
       pl,
       rp,
       cs
-    ].filter(Boolean);
+    ]);
     sales.sub='العملاء، عروض الأسعار، أوامر البيع، الفواتير والتحصيل';
   }
   if(pur){
     const vn=byId(pur,'vn'), pay=byId(pur,'pay'), vs=byId(pur,'vs');
     /* شاشة المقارنة جنب عروض الأسعار: نفس الصنف من أكتر من مورد في مكان واحد */
     const pqc={id:'pqc',title:'مقارنة عروض الشراء',icon:'chart',custom:(B)=>{ if(typeof pqCompareView==='function')pqCompareView(B) }};
-    pur.tabs=[vn,docTab('rfp'),pqc,docTab('po'),docTab('bill'),docTab('debit'),pay,vs].filter(Boolean);
+    tabsOrder(pur,[vn,docTab('rfp'),pqc,docTab('po'),docTab('bill'),docTab('debit'),pay,vs]);
     pur.sub='الموردون، أوامر الشراء، الفواتير والمدفوعات';
   }
 }
