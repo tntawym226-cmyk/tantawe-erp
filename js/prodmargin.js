@@ -38,7 +38,7 @@ function prodView(B,tb){
   if(f==='top')rows=all.filter(r=>r.gross>0);
   if(f==='loss')rows=all.filter(r=>r.gross<0);
   const ledgerRev=(function(){let s=0;const byName={};(db.coa||[]).forEach(a=>byName[a.name]=a);
-    (db.journals||[]).forEach(j=>(j.lines||[]).forEach(l=>{const a=byName[l.acc];
+    (db.journals||[]).forEach(j=>(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{const a=byName[l.acc];
       if(a&&a.type==='إيرادات')s+=(+l.cr||0)-(+l.dr||0)}));return s})();
   const other=ledgerRev-tot.rev;
   const chip=(k,l,n)=>`<button class="chip ${f===k?'on':''}" onclick="prodSet('${k}')">${l} <span style="opacity:.7">${n}</span></button>`;

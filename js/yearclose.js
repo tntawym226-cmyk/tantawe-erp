@@ -216,7 +216,8 @@ function ycReopenDo(yr){
   const L=lockUntil();
   const before=fy.lockBefore!==undefined?String(fy.lockBefore||''):'';
   if(L&&L>=String(fy.to).slice(0,10)){lockOpenAll();}   /* نفك القفل الأول عشان القيد العكسي يقدر ينزل بتاريخه */
-  const rev=je.lines.map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
+  /* jeLinesOf: قيد قديم مالوش lines كان بيوقّع الإقفال كله (TypeError) */
+  const rev=(typeof jeLinesOf==='function'?jeLinesOf(je):(je.lines||[])).map(l=>({acc:l.acc,dr:l.cr,cr:l.dr}));
   postJE(String(fy.to).slice(0,10),'REV-'+ycRef(yr),
     T('قيد عكسي لإقفال السنة ','Reversal of the closing entry for ')+yr,rev,null,{system:true});
   /* القفل يرجع لحالته قبل إقفال السنة: قفل شهر قديم يفضل، وقفل السنة بيتشال */

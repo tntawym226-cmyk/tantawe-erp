@@ -53,7 +53,7 @@ function pretLedgerReturned(){
   (db.journals||[]).forEach(j=>{
     if(j.doc&&!debitIds.has(j.doc))return;
     if(!j.doc&&!/إشعار مدين/.test(j.desc||''))return;
-    (j.lines||[]).forEach(l=>{
+    (typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{
       if(l.acc===ACC.inv&&(+l.cr||0)>0)s+=+l.cr||0;
     });
   });

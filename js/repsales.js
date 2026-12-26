@@ -46,7 +46,7 @@ function repRows(){
 function repLedgerRev(){
   const byName={}; (db.coa||[]).forEach(a=>byName[a.name]=a);
   let s=0;
-  (db.journals||[]).forEach(j=>(j.lines||[]).forEach(l=>{
+  (db.journals||[]).forEach(j=>(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>{
     const a=byName[l.acc];
     if(a&&a.type==='إيرادات')s+=(+l.cr||0)-(+l.dr||0);
   }));

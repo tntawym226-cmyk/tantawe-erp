@@ -19,9 +19,9 @@ const RPT_SRC={
     no:['الرقم','t'],date:['التاريخ','d'],partner:['العميل','t'],total:['الإجمالي','n'],status:['الحالة','t']}},
   purOrders:{label:'أوامر شراء',icon:'📑',rows:()=>docsOf('po'),fields:{
     no:['الرقم','t'],date:['التاريخ','d'],partner:['المورد','t'],total:['الإجمالي','n'],status:['الحالة','t']}},
-  journals:{label:'قيود يومية',icon:'📒',rows:()=>(db.journals||[]).map(j=>({id:j.id,dt:j.dt,ref:j.ref,desc:j.desc,lines:(j.lines||[]).length,dr:(j.lines||[]).reduce((a,l)=>a+(+l.dr||0),0)})),fields:{
+  journals:{label:'قيود يومية',icon:'📒',rows:()=>(db.journals||[]).map(j=>{const LL=(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[]));return {id:j.id,dt:j.dt,ref:j.ref,desc:j.desc,lines:LL.length,dr:LL.reduce((a,l)=>a+(+l.dr||0),0)}}),fields:{
     id:['رقم القيد','t'],dt:['التاريخ','d'],ref:['المرجع','t'],desc:['البيان','t'],lines:['عدد الأسطر','n'],dr:['إجمالي المدين','n']}},
-  journalLines:{label:'بنود القيود',icon:'📄',rows:()=>{const o=[];(db.journals||[]).forEach(j=>(j.lines||[]).forEach(l=>o.push({dt:j.dt,ref:j.ref,acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,desc:l.desc||'',cc:l.cc||''})));return o},fields:{
+  journalLines:{label:'بنود القيود',icon:'📄',rows:()=>{const o=[];(db.journals||[]).forEach(j=>(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).forEach(l=>o.push({dt:j.dt,ref:j.ref,acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,desc:l.desc||'',cc:l.cc||''})));return o},fields:{
     dt:['التاريخ','d'],ref:['المرجع','t'],acc:['الحساب','t'],dr:['مدين','n'],cr:['دائن','n'],desc:['البيان','t'],cc:['مركز التكلفة','t']}},
   items:{label:'أصناف',icon:'🏷️',rows:()=>(db.items||[]).map(i=>({code:i.code,name:i.name,grp:i.grp,wh:i.wh,unit:i.unit,cost:+i.cost||0,price:+i.price||0,qty:+i.qty||0,min:+i.min||0,value:(+i.qty||0)*(+i.cost||0)})),fields:{
     code:['الكود','t'],name:['الصنف','t'],grp:['المجموعة','t'],wh:['المخزن','t'],unit:['الوحدة','t'],

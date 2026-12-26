@@ -197,7 +197,7 @@ function matchView(B,tb){
       T('اعمل أمر شراء واستلم عليه وهتلاقي المطابقة هنا.','Raise a purchase order and receive against it to see the match here.'))}</div>`}
   ${(()=>{
     let ledger=0;
-    try{ledger=(db.journals||[]).reduce((a,j)=>a+(j.lines||[]).filter(l=>l.acc===VAR_ACC).reduce((b,l)=>b+(+l.dr||0)-(+l.cr||0),0),0)}catch(e){}
+    try{ledger=(db.journals||[]).reduce((a,j)=>a+(typeof jeLinesOf==='function'?jeLinesOf(j):(j.lines||[])).filter(l=>l.acc===VAR_ACC).reduce((b,l)=>b+(+l.dr||0)-(+l.cr||0),0),0)}catch(e){}
     const shown=Math.round(tot.valuation*100)/100;
     return `<div class="card" style="padding:12px 16px"><span style="color:var(--muted);font-size:12px">
       ${T('فرق التقييم (الفاتورة ناقص الاستلام بتكلفة الصنف)','Valuation difference (bill minus receipt at item cost)')}: <b style="color:var(--ink-2)">${money2(shown)}</b>
