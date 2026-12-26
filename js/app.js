@@ -1908,7 +1908,12 @@ function saveState(st){
     };
     const c=map[st]||map.saved;
     el.textContent=c.t; el.style.background=c.bg; el.style.color=c.fg;
-    el.style.opacity=st==='saved'?'.75':'1';
+    /* المؤشر لحظي: «محفوظ» بتختفي بعد ٣.٥ ثانية، و«مش متحفظ» بتفضل. */
+    try{ clearTimeout(window.__saveFadeT) }catch(e){}
+    el.style.opacity=st==='saved'?'.85':'1';
+    if(st==='saved'){
+      try{ window.__saveFadeT=setTimeout(()=>{ try{ el.style.opacity='0' }catch(e){} },3500) }catch(e){}
+    }
   }catch(e){}
 }
 /* الحفظ في IndexedDB غير متزامن: آخر كتابة تكسب (الدفتر كله بيتكتب كل مرة)،

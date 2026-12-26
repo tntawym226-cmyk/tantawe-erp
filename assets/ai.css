@@ -251,3 +251,8 @@ body.nav-collapsed .side-foot{justify-content:center}
   /* مساحة محجوزة تحت: آخر كارت مايتغطاش بالزرار العايم ومؤشر الحفظ */
   main{padding-bottom:118px!important}
 }
+
+/* الزرار العايم: ٤٤px وشفافية ٨٥٪ — مايغطّيش رقم */
+#aiFab{width:44px!important;height:44px!important;min-width:44px!important;padding:0!important;border-radius:50%!important;opacity:.85!important}
+#aiFab:hover{opacity:1!important}
+@media(max-width:900px){ #aiFab{width:44px!important;height:44px!important;bottom:62px!important} }
