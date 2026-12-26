@@ -287,12 +287,18 @@ function closingView(B){
     /* السنة اللي نهايتها جوّه القفل ماحدش يقدر يرحّل فيها، فقول «مفتوحة»
        وهي محجوبة كدب على القارئ. بنحسبها مقفولة بالحقيقة الفعلية. */
     const yrs=ycFys().filter(f=>f.st===YC_ST_CLOSED||(lu&&String(f.to||'').slice(0,10)<=lu)).map(f=>f.name);
+    /* سنة حالتها «مفتوحة» بس فترتها جوّه القفل: الجدول بيقول مفتوحة والقارئ
+       بيفتكر إنه يقدر يرحّل. بنقولها بالاسم جنب الرقم. */
+    const stuck=ycFys().filter(f=>f.st!==YC_ST_CLOSED&&lu&&String(f.to||'').slice(0,10)<=lu).map(f=>f.name);
     return `<div class="card" style="border-color:${lu?'var(--warn)':'var(--line)'}">
       <h3>${T('حالة القفل','Lock status')}</h3>
       <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;line-height:1.9">
         <div>${T('الفترة المحاسبية: ','Accounting period: ')}<b style="color:${lu?'var(--bad)':'var(--brand)'}">${lu?T('مقفولة حتى ','closed through ')+fmtDate(lu):T('مفتوحة','open')}</b></div>
         <div>${T('السنين المقفولة: ','Closed years: ')}<b>${yrs.length?esc2(yrs.join('، ')):T('مفيش','none')}</b></div>
         ${lu?`<button class="btn sec" onclick="ycOpenLock()">${T('افتح الفترة المقفولة','Open the closed period')}</button>`:''}
+      </div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;line-height:1.9;margin-top:4px">
+        ${stuck.length?`<div style="color:var(--warn);font-weight:800">${T('سنة '+stuck.join('، ')+' حالتها «مفتوحة» بس فترتها مقفولة لحد '+fmtDate(lu)+' — الترحيل فيها متوقف.','Year(s) '+stuck.join(', ')+' show “open” but their period is closed through '+fmtDate(lu)+' - posting inside them is stopped.')}</div>`:''}
       </div>
       <div class="cmuted" style="font-size:12px;margin-top:6px">${T('الترحيل بيتوقف بالفترة المقفولة وبالسنة المقفولة — والاتنين معروضين هنا بنفس الرقم اللي الحارس بيستخدمه.','Posting stops on a closed period and on a closed year - both are shown here with the same number the guard uses.')}</div>
     </div>`;
