@@ -685,6 +685,7 @@ ${foot.length?`<tfoot><tr><td colspan="${Math.max(1,cols.length)}" style="font-w
 '(function(){',
 ' try{',
 '  var body=document.body, tbl=document.querySelector("table"); if(!tbl)return;',
+'  body.style.display="block"; body.style.minHeight="0";',
 '  var headEl=document.querySelector(".head"), fnEl=document.querySelector(".foot");',
 '  var thead=tbl.tHead, tbody=tbl.tBodies[0], tfoot=tbl.tFoot; if(!tbody)return;',
 '  var rows=[].slice.call(tbody.rows);',
