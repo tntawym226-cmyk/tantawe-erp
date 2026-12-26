@@ -649,6 +649,8 @@ h1{margin:0;font-size:17px;color:#1d4ed8}
 .sub{color:#64748b;font-size:11px;margin:2px 0 0}
 table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:6px}
 thead{display:table-header-group}
+tfoot{display:table-footer-group}
+tr,td,th{page-break-inside:avoid}
 th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:right;word-break:break-word;overflow-wrap:anywhere}
 th{background:#e8eef9;font-size:11px}
 td.n,th.n{text-align:left;white-space:nowrap}
@@ -671,8 +673,9 @@ tr{page-break-inside:avoid}
 </div>`;
   const table=`<table><colgroup>${cols.map(c=>`<col style="width:${c.width||(100/cols.length)}%">`).join('')}</colgroup>
 <thead><tr>${cols.map(c=>`<th class="${c.num?'n':''}">${esc2(c.label)}</th>`).join('')}</tr></thead>
-<tbody>${rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${cols[i]&&cols[i].num?'n':''}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const totals=foot.length?`<div class="tot">${foot.map(t=>`<span>${esc2(t.label)}: <b>${t.value}</b></span>`).join('')}</div>`:'';
+<tbody>${rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${cols[i]&&cols[i].num?'n':''}">${cell}</td>`).join('')}</tr>`).join('')}</tbody>
+${foot.length?`<tfoot><tr>${foot.map((t,i)=>`<td colspan="${i===0?Math.max(1,cols.length-1):1}" style="font-weight:800;background:#f1f5f9">${i===0?esc2(t.label+' — '+t.value):esc2(t.value)}</td>`).join('')}</tr></tfoot>`:''}</table>`;
+  const totals='';
   const fnote=`<div class="foot"><span>${esc2(o.footer||st.invFooter||'')}</span><span>${esc2(st.name||'')} · ${new Date().toLocaleDateString('ar-EG')}</span></div>`;
   const html=`<!DOCTYPE html><html dir="${(typeof LANG!=='undefined'&&LANG==='en')?'ltr':'rtl'}" lang="${(typeof LANG!=='undefined'&&LANG)||'ar'}"><head><meta charset="utf-8"><title>${esc2(o.title||'')}</title><style>${css}</style></head><body>${head}${table}${totals}${fnote}</body></html>`;
   const w=window.open('','_blank');

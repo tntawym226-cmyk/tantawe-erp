@@ -1374,6 +1374,13 @@ function printReport(tbId){
   const dd=v=>(typeof docDate==='function'?docDate(v):String(v||''));
   const per=(st.from||st.to)?(T('الفترة: ','Period: ')+(st.from?dd(st.from):'…')+' — '+(st.to?dd(st.to):'…')):'';
   const cell=x=>(typeof x==='number')?money2(x):esc2(x);
+  /* نفس مسار A4 بتاع الفاتورة: thead بيتكرر، tfoot فيه الإجماليات */
+  if(typeof printTableA4==='function'){
+    const totals=(Array.isArray(R.totals)?R.totals:[]).map((x,i)=>({label:(R.cols[i]||''),value:cell(x)}));
+    return printTableA4({title:L(tb.title),subtitle:per||((S().name||'')+' · '+today()),
+      columns:R.cols.map((c,i)=>({label:c,num:typeof (R.rows[0]||[])[i]==='number'})),
+      rows:R.rows.map(r=>r.map(x=>cell(x))), totals});
+  }
   printHtml(L(tb.title),
     (per?`<div style="font-size:12px;color:#475569;margin:0 0 8px">${esc2(per)}</div>`:'')
     +`<table><tr>${R.cols.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr>`

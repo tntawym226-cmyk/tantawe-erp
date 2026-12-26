@@ -424,7 +424,7 @@ function staleStrip(){
     const bar=document.createElement('div');
     bar.id='staleStrip';
     bar.setAttribute('style','display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:rgba(248,180,113,.14);border:1px solid rgba(248,180,113,.5);font-size:12.8px');
-    bar.innerHTML='<span style="flex:1;min-width:200px;line-height:1.7">'+T('الدفتر مفتوح على جهاز أو تاب تاني. اضغط «خد الدفتر هنا» عشان تكتب من هنا — اللي كتبته على الشاشة دي هيفضل زي ما هو.','The book is open on another device or tab. Press “take the book here” to write from here - what you typed on this screen stays as it is.')+'</span>'+
+    bar.innerHTML='<span style="flex:1;min-width:200px;line-height:1.7">'+T('الدفتر اتغيّر من جهاز أو تاب تاني. اضغط «خد الدفتر هنا» عشان تجيب آخر نسخة قبل ما تكتب — اللي كتبته على الشاشة دي هيفضل زي ما هو.','The book is open on another device or tab. Press “take the book here” to write from here - what you typed on this screen stays as it is.')+'</span>'+
       '<button class="btn sm primary" type="button" onclick="staleRefresh()">'+T('خد الدفتر هنا','Take the book here')+'</button>';
     host.insertBefore(bar,host.firstChild);
   }catch(e){}
