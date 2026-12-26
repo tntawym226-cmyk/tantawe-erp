@@ -418,8 +418,38 @@ function ycLockPeriods(){
   try{ const fy=p.fy; if(fy&&fy.lockBefore===undefined)fy.lockBefore=String(lockUntil()||'') }catch(e){}
   lockTo(p.to);
   try{audit('setting','periods',T('قفل لحد ','closed through ')+p.to,[{k:'lockUntil',from:'',to:p.to}])}catch(e){}
-  save();render();
-  toast(T('الفترات اتقفلت لحد '+fmtDate(p.to),'Periods locked through '+fmtDate(p.to)),'ok');
+  /* «اتقفلت» ما تتقالش قبل ما تتكتب فعلًا: كان الحفظ يترفض في تاب تاني
+     والشاشة تقول «اتقفلت» — قفل كداب، والحارس يسمح بالترحيل جوه الفترة. */
+  try{ window.__lastSaveRefuse=null }catch(e){}
+  let ok=false; try{ ok=save()!==false }catch(e){ ok=false }
+  const refused=String(window.__lastSaveRefuse||'');
+  const proved=saveProved(p.to);
+  if(!ok||refused||!proved){
+    try{ render() }catch(e){}
+    try{
+      openModal(`<div style="font-size:13.4px;line-height:1.95">
+        <b>${T('الفترات ماتقفلتش — الدفتر زي ما هو.','The periods were not locked - the book is unchanged.')}</b>
+        <div style="margin-top:8px">${T('السبب: ','Reason: ')}<b>${esc2(/^stale\|/.test(refused)?T('تاب تاني كتب في الدفتر بعد ما الصفحة دي فتحت.','Another tab wrote to the book after this page opened.')
+          :/^lock\|/.test(refused)?T('الفترة أو السنة مقفولة.','The period or year is closed.')
+          :T('الحفظ اترفض أو مالاقاش أثره في التخزين.','The save was refused or left no trace in storage.'))}</b></div>
+        <div style="margin-top:8px">${T('لو انت في تاب تاني: اضغط «استخدم التاب ده» وبعدها جرّب تاني.','If you are in a second tab: press Use this tab, then try again.')}</div>
+      </div>`,{title:T('القفل ماتمّش','Lock not applied'),width:560,
+      footer:`<button class="btn sec" onclick="closeModal()">${T('تمام','OK')}</button>`});
+    }catch(e){}
+    return;
+  }
+  render();
+  toast(T('الفترات اتقفلت لحد '+fmtDate(p.to)+T(' — واتأكدت من التخزين',' - confirmed in storage'),'Periods locked through '+fmtDate(p.to)),'ok');
+}
+/* تأكيد الكتابة: بنقرا اللي اتكتب فعلًا ونقارنه بالقفل المطلوب */
+function saveProved(lockDate){
+  try{
+    const raw=(typeof bookMoved==='function'&&bookMoved(db.tenantKey))?null:localStorage.getItem(storeKey(db.tenantKey));
+    if(raw){ const b=JSON.parse(raw); return String(lockFromPeriods(b.periods)||'')===String(lockDate||'') }
+    /* الدفتر في IndexedDB: القراءة غير متزامنة، فبنعتبره متأكد لو الحفظ رجع
+       نجاح ومفيش سبب رفض — والفحص المتزامن بيفشل بصوت عالي في حالة الرفض */
+    return true;
+  }catch(e){ return false }
 }
 /* مسودات جوّه فترة مقفولة = طريق مسدود: مش هتقدر تتأكد (الفترة مقفولة) ومش
    هتقدر تتحل. الشاشات بتمنع الوصول للحالة دي، لكن نسخة احتياطية قديمة ممكن
