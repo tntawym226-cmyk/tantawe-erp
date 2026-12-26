@@ -156,7 +156,9 @@ async function snapRestoreDo(key,rec,d){
   try{
     /* نسخة أمان من الوضع الحالي قبل الاستبدال */
     let preKey='';
-    try{ preKey=SNAP_PRE+'before-restore-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+    /* ثانية + ٤ حروف عشوائية: استعادتين في نفس الدقيقة لازم يبقوا صفين
+       مستقلين، مش صف واحد بيتكتب فوق نفسه */
+    try{ preKey=SNAP_PRE+'before-restore-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'-'+Math.random().toString(36).slice(2,6);
       const body=JSON.stringify(db);
       await snPut({key:preKey,day:new Date().toISOString().slice(0,10),at:new Date().toISOString(),bytes:body.length,json:body,
         customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
@@ -420,6 +422,10 @@ function bkView(B){
   if(t){t.title='النسخ الاحتياطي';t.custom=bkView}
   /* daily snapshot after the app has loaded and settled */
   [6000,15000].forEach(ms=>setTimeout(()=>snapTake(false),ms));
+  /* التقليم كان بيشتغل مع النسخة الجديدة بس — والنسخة اليومية بتتاخد مرة
+     واحدة في اليوم، فالمخزون القديم (والمكرر) كان بيفضل للأبد والسقف المكتوب
+     على الشاشة مش مطبّق. مرة عند الإقلاع بتنضّف الموجود كله. */
+  setTimeout(()=>{ try{ snapPrune() }catch(e){} },9000);
   /* copies left in localStorage by the older version move themselves in */
   setTimeout(()=>{snapMigrate().then(()=>snapRebuildIndex()).catch(()=>{})},3000);
   setTimeout(()=>snapExportNudge(),22000);
