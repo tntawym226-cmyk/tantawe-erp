@@ -237,3 +237,13 @@ body.nav-collapsed .side-foot{justify-content:center}
 .build-id{display:none!important}
 #aiFab{left:14px!important;right:auto!important;inset-inline-start:14px!important;inset-inline-end:auto!important;bottom:72px!important}
 @media(max-width:900px){ #aiFab{bottom:78px!important;left:12px!important} }
+
+/* الزرار العايم ومؤشر «محفوظ» كانوا فوق بعض وفوق المحتوى.
+   في RTL الـinset-inline-start = يمين، فالقاعدة السابقة كانت بتحط الزرار يمين
+   تاني. هنا بنستخدم الخصائص الفيزيائية صريحة: المؤشر تحت، والزرار فوقه. */
+#aiFab{left:auto!important;right:14px!important;inset-inline-start:auto!important;inset-inline-end:14px!important;bottom:66px!important}
+#saveState{left:auto!important;right:10px!important;inset-inline-start:auto!important;inset-inline-end:10px!important;bottom:10px!important;opacity:.92}
+@media(max-width:900px){
+  #aiFab{bottom:64px!important;right:12px!important;left:auto!important}
+  #saveState{bottom:8px!important;right:10px!important;left:auto!important}
+}
