@@ -194,6 +194,30 @@ async function snapDownload(key){
     return true;
   }catch(e){return false}
 }
+/* زرار واحد واضح: نسخة كاملة على جهاز العميل دلوقتي */
+async function snapDownloadNow(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO){ toast(T('النسخة بتتنزّل على نسخة مدفوعة — الديمو بياناته تجريبية','Copies are downloaded on a paid copy - the demo is sample data'),'warn'); return false }
+    const okTake=snapTake(true);
+    const key=SNAP_PRE+snapDay();
+    const ok=await snapDownload(key);
+    if(ok)toast(T('نزلت نسخة كاملة على جهازك','A full copy is on your device'),'ok');
+    else toast(T('مقدرتش أجهّز النسخة — جرّب من شاشة النسخ الاحتياطي','Could not prepare the copy - try from the backup screen'),'bad');
+    return ok;
+  }catch(e){ return false }
+}
+/* الحفظ فشل بسبب مساحة المتصفح: مودال مش توست، ومعاه زرار التنزيل */
+function quotaRefused(){
+  try{
+    openModal(`<div style="font-size:13.2px;line-height:1.95;color:var(--ink-2)">
+      <b style="color:var(--bad)">${T('الدفتر قرب يخلص مساحة المتصفح — آخر تعديل ماتحفظش على الجهاز.','The book is running out of browser space - the last change was not saved on this device.')}</b><br>
+      ${T('شغلك لسه على الشاشة. نزّل نسخة كاملة دلوقتي قبل ما تقفل الصفحة، وبعدها ناديني لأوسّع التخزين.','Your work is still on the screen. Download a full copy now before you close the page, then call me to widen the storage.')}
+      </div>`,
+      {title:T('مساحة المتصفح خلصت','Browser storage is full'),width:600,
+       footer:`<button class="btn sec" onclick="closeModal()">${T('رجوع','Back')}</button>
+               <button class="btn" onclick="closeModal();snapDownloadNow()">${T('نزّل نسخة كاملة دلوقتي','Download a full copy now')}</button>`});
+  }catch(e){}
+}
 /* مفتاح «آخر تصدير» لكل دفتر على حدة */
 function bkExportKey(){
   try{ return 'tantawe_last_export_'+String((db&&db.tenantKey)||'local') }catch(e){ return 'tantawe_last_export_local' }
@@ -282,7 +306,8 @@ function bkView(B){
   B.innerHTML=`${pageHead(T('النسخ الاحتياطي','Backups'),
     T('النظام بيحفظ نسخة من بياناتك كل يوم لوحده، وبتفضل هنا في المتصفح. لو حصل غلط في يوم، تقدر ترجّع نسخة اليوم اللي قبله بضغطة.',
       'The system saves a dated copy of your books once a day, kept here in the browser. If a day goes wrong, you can bring back an earlier copy with one click.'),
-    `<button class="btn sec" onclick="snapCSV()">${icon('print')} ${T('طباعة أو تصدير','Print or export')}</button>
+    `<button class="btn" onclick="snapDownloadNow()">${icon('download')} ${T('نزّل نسخة كاملة دلوقتي','Download a full copy now')}</button>
+     <button class="btn sec" onclick="snapCSV()">${icon('print')} ${T('طباعة أو تصدير','Print or export')}</button>
      <label class="btn sec" style="cursor:pointer">${T('استيراد ملف نسخة','Import a backup file')}<input type="file" accept=".json" hidden onchange="importBk(this)"></label>`, 'save')}
   <div class="card" style="margin-bottom:12px">
     <div class="card-h"><h3>${T('نسخة على حسابك','A copy on your account')}</h3></div>

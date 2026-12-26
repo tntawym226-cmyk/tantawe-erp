@@ -98,6 +98,13 @@ function docView(B,tb){
      تحت عنوان «المسدد» فيبان الرقم في العمود الغلط */
   const paidAll=rows.filter(live).reduce((s,d)=>s+(+docPaid(d)||0),0);
 
+  /* الترقيم: شاشة المستندات كانت بترسم كل المستندات مرة واحدة (٣٠٠٠ صف
+     HTML = ٢٫٧ ثانية). الصفحة ٥٠، والإجماليات تحت بتفضل على كل المفلتر —
+     الرقم اللي المحاسب بيقراه مايتغيّرش بالترقيم. */
+  const PAGE=50;
+  const pages=Math.max(1,Math.ceil(rows.length/PAGE));
+  const page=Math.min(Math.max(1,+st.page||1),pages);
+  const shown=rows.slice((page-1)*PAGE,page*PAGE);
   B.innerHTML=`
   ${pageHead(docLab(type),T('مستند بسطور متعددة، ضريبة تلقائية، وترحيل على المخزون والحسابات عند التأكيد.','Multi-line documents, automatic tax, and posting to stock and the ledger on confirm.'),
     `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>
@@ -122,7 +129,7 @@ function docView(B,tb){
           <th>${T('الحالة','Status')}</th><th style="text-align:end">${T('الإجمالي','Total')}</th>
           <th style="text-align:end">${T('المسدد','Paid')}</th><th style="text-align:end">${T('المتبقي','Open')}</th><th></th>
         </tr></thead>
-        <tbody>${rows.map(d=>{
+        <tbody>${shown.map(d=>{
           const open=d.status==='cancelled'?0:docOpenAmount(d);
           return `<tr>
             <td class="mono"><b>${esc2(typeof docNoLabel==='function'?docNoLabel(d):d.no)}</b>${typeof upMark==='function'?upMark(d):''}</td>
@@ -147,17 +154,24 @@ function docView(B,tb){
                   :''}
             </td></tr>`}).join('')||`<tr><td colspan="8">${docEmptyCell(type,st)}</td></tr>`}
         </tbody>
-        ${rows.length?`<tfoot><tr><td colspan="4">${rows.length} ${T('مستند','documents')}</td>
+        ${rows.length?`<tfoot><tr><td colspan="4">${rows.length} ${T('مستند','documents')}${pages>1?' · '+T('صفحة ','page ')+page+' / '+pages:''}</td>
           <td class="num" style="text-align:end">${money2(totalAll)}</td>
           <td class="num" style="text-align:end">${money2(paidAll)}</td>
           <td class="num" style="text-align:end">${money2(openAll)}</td><td></td></tr></tfoot>`:''}
       </table>
     </div>
+    ${pages>1?`<div class="pager" style="display:flex;gap:6px;align-items:center;justify-content:center;padding:10px">
+      <button class="btn sec sm" ${page<=1?'disabled':''} onclick="docSetFilter('${type}','page',${page-1})">${T('السابق','Previous')}</button>
+      <span class="cmuted" style="font-size:12px">${page} / ${pages}</span>
+      <button class="btn sec sm" ${page>=pages?'disabled':''} onclick="docSetFilter('${type}','page',${page+1})">${T('التالي','Next')}</button>
+    </div>`:''}
   </div>`;
 }
 function docSetFilter(type,k,v,soft){
   const st=docFilterState()[type]||(docFilterState()[type]={q:'',status:'all',from:'',to:''});
-  st[k]=v; const tb=findTab(DOCS[type].docTab);
+  st[k]=v;
+  /* أي فلتر أو بحث جديد بيرجّع لأول صفحة: صفحة ٧ في نتيجة من ٩ صفوف = شاشة فاضية */
+  if(k!=='page')st.page=1; const tb=findTab(DOCS[type].docTab);
   if(soft){ // repaint only the table part to keep focus in the search box
     const B=$1('#body'); const val=v; docView(B,tb); const inp=$1('.toolbar .search .inp'); if(inp){inp.value=val;inp.focus();inp.setSelectionRange(val.length,val.length)}
     return;

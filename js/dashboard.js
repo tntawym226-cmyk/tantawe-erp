@@ -329,7 +329,28 @@ function dashHome(){
       return {t:T('اعمل أول فاتورة','Make your first invoice'),b:T('فاتورة مبيعات','Sales invoice'),fn:"go('sales','si')"};
     }catch(e){return null}
   })();
+  /* آخر نسخة على جهاز العميل: الرقم اللي بيخلي النسخ تحصل فعلاً. بعد ٧ أيام
+     اللافتة تبقى تحذير بلون مختلف، ومش بتختفي لحد ما يعمل نسخة. */
+  const bkLine=(()=>{
+    try{
+      if(typeof DEMO!=='undefined'&&DEMO)return '';
+      const last=(()=>{ try{ return localStorage.getItem(typeof bkExportKey==='function'?bkExportKey():'tantawe_last_export_local') }catch(e){ return null } })();
+      const snaps=(typeof snapList==='function')?snapList():[];
+      const snapAt=snaps.length?(snaps[0].date||''):'';
+      const cand=[last?String(last).slice(0,10):'',snapAt].filter(Boolean).sort();
+      const newest=cand.length?cand[cand.length-1]:'';
+      if(!newest)return `<div class="card tight" style="border-color:var(--warn);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <b style="font-size:12.8px;color:var(--warn)">${T('مفيش نسخة على جهازك لسه — النسخ التلقائية في المتصفح بتروح لو المتصفح اتمسح.','No copy on your device yet - the automatic copies live in the browser and go with it.')}</b>
+        <button class="btn sm" onclick="snapDownloadNow()">${T('نزّل نسخة دلوقتي','Download a copy now')}</button></div>`;
+      const days=Math.floor((Date.now()-new Date(newest+'T00:00:00').getTime())/86400000);
+      const warn=days>=7;
+      return `<div class="card tight" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;${warn?'border-color:var(--warn)':''}">
+        <span style="font-size:12.8px;${warn?'color:var(--warn);font-weight:800':'color:var(--ink-2)'}">${warn?'⚠ ':''}${T('آخر نسخة على جهازك','Last copy on your device')}: <b>${esc2(newest)}</b>${days>0?' · '+T('بقالها ','after ')+days+' '+T('يوم','day(s)'):' · '+T('النهاردة','today')}</span>
+        <button class="btn sec sm" onclick="snapDownloadNow()">${T('نزّل نسخة','Download a copy')}</button></div>`;
+    }catch(e){ return '' }
+  })();
   main.innerHTML=`
+  ${bkLine}
   ${(typeof demoStartButton==='function')?demoStartButton():''}
   ${firstStep?`<div class="card tight" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
     <b style="font-size:13.5px">${esc2(firstStep.t)}</b>

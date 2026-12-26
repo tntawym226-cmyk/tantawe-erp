@@ -632,7 +632,16 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        يرجع يدخل. زمان كان بيتمسح لما الجلسة تبقى فاضية، فبعد «خروج» + reload
        الجهاز كان بيفتح دفتر فاضي جديد — العميل يشوف شغله راح. المؤشر لوحده
        مش بيفتح النظام: اللي بيفتحه الجلسة، والدخول بيطلب بريد وكلمة سر. */
-    if(db.tenantKey&&db.tenantKey!=='pending')localStorage.setItem(ACTIVE_KEY,db.tenantKey)}catch(e){}
+    if(db.tenantKey&&db.tenantKey!=='pending')localStorage.setItem(ACTIVE_KEY,db.tenantKey)}
+  catch(e){
+    /* مساحة المتصفح خلصت: الكتابة فشلت، وده كان بيعدّي كأنه نجح. الحفظ
+       الفاشل بيتقال بصوت عالي، وشغل المستخدم بيفضل على الشاشة، ومعاه زرار
+       ينزّل نسخة كاملة قبل ما يقفل. */
+    const msg=String((e&&(e.name||''))+' '+(e&&(e.message||'')));
+    if(/quota|exceed|storage/i.test(msg)){ try{ quotaRefused() }catch(e2){} return saveMark(false) }
+    try{ console.error('[save]',e) }catch(e3){}
+    return saveMark(false);
+  }
   if(typeof accAfterSave==='function')accAfterSave();return saveMark(true)},S=()=>db.settings;
 const log=m=>{db.logs.unshift({msg:new Date().toLocaleString('ar-EG')+' — '+m});db.logs=db.logs.slice(0,80)};
 const money=n=>{const d=Math.min(4,Math.max(0,+(S().decimals===undefined?2:+S().decimals)));return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+' '+S().currency};
