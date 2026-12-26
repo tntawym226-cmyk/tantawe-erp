@@ -93,6 +93,28 @@ function ccView(B,tb){
    نفس شكل تقرير مراكز التكلفة، بس على الفرع اللي المستند اترحّل منه. الفرع
    متختم على سطر القيد وقت الترحيل، فالتقرير بيقرا الدفاتر نفسها اللي قائمة
    الدخل بتقراها — والمجموع بيطابق صافي القائمة. */
+/* عميل بفرع واحد: كل مستند وكل سطر قيد من غير فرع بيتحسب على الفرع الوحيد
+   — مش «بدون فرع». ده بيحصل مرة واحدة، ولو فتح فرع تاني بعدين المستندات
+   القديمة بتفضل على الفرع الرئيسي زي ما هي. */
+function branchBackfill(){
+  const brs=(db.branches||[]).map(b=>b.name).filter(Boolean);
+  if(brs.length!==1)return false;
+  const only=brs[0]; let changed=false;
+  (db.docs||[]).forEach(d=>{
+    if(!d||d.status==='draft')return;
+    if(!d.branch){ d.branch=only; changed=true }
+    if(d.branch){
+      const j=(db.journals||[]).find(x=>x.id===d.entry);
+      if(j)((typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[])).forEach(l=>{ if(!l.br){l.br=d.branch;changed=true} });
+    }
+  });
+  (db.journals||[]).forEach(j=>{
+    if(j.status==='draft')return;
+    ((typeof jeLinesOf==='function')?jeLinesOf(j):(j.lines||[])).forEach(l=>{ if(!l.br){l.br=only;changed=true} });
+  });
+  if(changed){try{save()}catch(e){}}
+  return changed;
+}
 function brReport(){
   const map={};
   const row=k=>map[k]||(map[k]={name:k,rev:0,cost:0,exp:0,docs:0});
@@ -151,10 +173,14 @@ function brView(B,tb){
   installReportTabs=function(){
     __irt();
     const acc=MODS.find(m=>m.id==='acc'); if(!acc)return;
-    if(acc.tabs.some(t=>t.id==='ccp'))return;
+    /* التقرير بيظهر لما يبقى فيه حاجة تتقارن: مراكز تكلفة فعلية، وأكتر من
+       فرع واحد. صاحب محل بفرع واحد مش عايز يشوف «ربحية الفروع» بسطرين
+       («الرئيسي» و«بدون فرع») — ده بيوهمه إن البرنامج بايظ. */
+    acc.tabs=acc.tabs.filter(t=>t.id!=='ccp'&&t.id!=='brp');
     const at=Math.max(0,acc.tabs.findIndex(t=>t.id==='is'));
-    acc.tabs.splice(at+1,0,{id:'ccp',title:'ربحية مراكز التكلفة',icon:'coins',custom:ccView});
-    if(!acc.tabs.some(t=>t.id==='brp'))acc.tabs.splice(at+2,0,{id:'brp',title:'ربحية الفروع',icon:'building',custom:brView});
+    let at2=at;
+    if((db.costCenters||[]).length){ acc.tabs.splice(at+1,0,{id:'ccp',title:'ربحية مراكز التكلفة',icon:'coins',custom:ccView}); at2=at+1 }
+    if((db.branches||[]).length>1){ acc.tabs.splice(at2+1,0,{id:'brp',title:'ربحية الفروع',icon:'building',custom:brView}); }
   };
 })();
 

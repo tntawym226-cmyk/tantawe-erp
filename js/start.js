@@ -42,7 +42,7 @@
         try{if(typeof demoSelfCheck==='function')window.__demoTie=demoSelfCheck()}catch(e){console.error('demoCheck',e)}
       }catch(e){console.error('demoStock2',e)}},1600);
     }
-    else{migrateDocs();try{seqRepair()}catch(e){console.error('seq',e)}legacySync()}
+    else{migrateDocs();try{seqRepair()}catch(e){console.error('seq',e)}try{if(typeof branchBackfill==='function')branchBackfill()}catch(e){console.error('br',e)}legacySync()}
     /* كل installer معزول: واحد بيرمي استثناء ميكسرش اللي بعده
        (ده اللي كان بيوقّف applyTabDiet فيظهر الشريط كله بلا «المزيد») */
     try{installDocTabs()}catch(e){console.error('doc',e)}

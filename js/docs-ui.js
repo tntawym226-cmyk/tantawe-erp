@@ -449,8 +449,8 @@ function docPaint(){
       <div class="field"><label>${T('المرجع','Reference')}</label><input class="inp" value="${esc2(d.ref||'')}" placeholder="${T('أمر شراء العميل…','Customer PO…')}" oninput="DOC.ref=this.value"></div>
       <div class="field"><label>${T('مركز التكلفة','Cost centre')}</label>
         <select class="select" onchange="DOC.cc=this.value"><option value="">${T('بدون','None')}</option>${(typeof ccList==='function'?ccList():[]).map(n=>`<option ${n===d.cc?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>
-      <div class="field"><label>${T('الفرع','Branch')}</label>
-        <select class="select" onchange="DOC.branch=this.value"><option value="">${T('بدون','None')}</option>${(typeof brList==='function'?brList():[]).map(n=>`<option ${n===(d.branch||'')?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>
+      ${(db.branches||[]).length>1?`<div class="field"><label>${T('الفرع','Branch')}</label>
+        <select class="select" onchange="DOC.branch=this.value"><option value="">${T('بدون','None')}</option>${(typeof brList==='function'?brList():[]).map(n=>`<option ${n===(d.branch||'')?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>`:''}
       ${side==='sales'?`<div class="field"><label>${T('طريقة الدفع','Payment method')}</label>
         <select class="select" onchange="DOC.pay=this.value">${['آجل','نقدي','تحويل بنكي'].map(o=>`<option value="${o}" ${o===d.pay?'selected':''}>${L(o)}</option>`).join('')}</select></div>`:''}
     </div>
