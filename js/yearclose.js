@@ -19,7 +19,16 @@ function ycFyByName(n){ return ycFys().find(f=>String(f.name)===String(n))||null
 function ycRef(n){ return 'CLOSE-'+n }
 
 /* المستندات اللي لسه مسودة: أرقامها ممكن تتغير، فالإقفال عليها غلط */
-function ycDrafts(){ return (db.docs||[]).filter(d=>d&&d.status==='draft') }
+/* المسودات = مستندات + قيود. القيد بيتخزن في db.journals بحقل dt (مش date)،
+   فالحارس كان بيبص في db.docs بس ومسودة القيد جوّه فترة مقفولة بتعدّي —
+   وده طريق مسدود: المستخدم قفل الفترة والمسودة قدامه ومش قادر يرحّلها. */
+function ycDrafts(){
+  const docs=(db.docs||[]).filter(d=>d&&String(d.status||'')==='draft')
+    .map(d=>Object.assign({},d,{kind:'doc',date:d.date}));
+  const jes=(db.journals||[]).filter(j=>j&&String(j.status||'')==='draft')
+    .map(j=>({id:j.id,no:j.id,kind:'je',date:j.dt,dt:j.dt,desc:j.desc||'',lines:j.lines||[]}));
+  return docs.concat(jes);
+}
 
 /* كل حساب نتيجة وحركته في السنة — ده اللي بيتقفل، سطر سطر */
 function ycPlan(fy){
