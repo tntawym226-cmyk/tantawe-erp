@@ -4869,18 +4869,23 @@ async function cloudBackupNow(){
     let ok=false;
     try{ ok=await cloudPush(); }
     catch(e){
-      if(String(e&&e.message)=='conflict'){cloudConflictAsk();return}
+      if(String(e&&e.message)=='conflict'){
+        /* مفيش كتابة حصلت: نقولها للمستخدم بدل ما الشاشة تسكت */
+        toast(T('مفيش رفع — فيه نسخة أحدث على السحابة. اختار من نافذة التعارض.','Nothing was uploaded - the cloud has a newer copy. Choose in the conflict dialog.'),'warn');
+        cloudConflictAsk(true);return;
+      }
       throw e;
     }
     toast(ok?T('اترفعت نسخة على حسابك','A copy was uploaded to your account'):T('مقدرتش أرفع النسخة','Upload failed'),ok?'ok':'bad');
     if(ok&&typeof render==='function')render();
   }catch(e){toast(errHuman(e,T('تعذر الرفع — جرّب تاني','Upload failed - try again')),'bad')}
 }
-async function cloudRestoreNow(){
+async function cloudRestoreNow(alreadyConfirmed){
   try{
     if(typeof cloudReady!=='function'||!cloudReady()||!sessGet()){toast(T('سجّل دخول الأول','Sign in first'),'warn');return}
     const row=await cloudPull();
     if(!row||!row.data){toast(T('مفيش نسخة على حسابك لسه','There is no cloud copy on your account yet'),'warn');return}
+    if(alreadyConfirmed){ return await cloudRestoreApply(row) }
     confirmDialog(T('استعادة من السحابة','Restore from the cloud'),
       T('هيتم استبدال بيانات الجهاز بالنسخة اللي على حسابك. نسخة الجهاز هتتحفظ قبل الاستبدال.','The device data will be replaced by the copy on your account. The device copy is saved first.'),
       ()=>cloudRestoreApply(row),T('استعادة','Restore'),'danger');
@@ -5121,14 +5126,16 @@ async function restoreApply(key){
 
 /* ---------- تعارض المزامنة: قرار للمستخدم، مش رسالة عابرة ---------- */
 function cloudConflictPending(){const m=$1('#modal');return !!(m&&!m.classList.contains('hidden')&&m.getAttribute('data-cloud')==='conflict')}
-async function cloudConflictAsk(){
-  if(cloudConflictPending())return;
+async function cloudConflictAsk(force){
+  /* ضغط المستخدم على «ارفع نسخة دلوقتي» فعل صريح: لازم يشوف سبب عدم الرفع.
+     كان بيخرج في صمت لو فيه سؤال معلّق أو الحالة دي اتسأل عنها قبل كده. */
+  if(!force&&cloudConflictPending())return;
   let cloud=null; try{ cloud=await cloudPull() }catch(e){ cloud=null }
   /* نسختين متطابقتين: مفيش سؤال. والنسخة اللي اتسأل عنها قبل كده ومحدش اختار
      فيها: مانسألش تاني عن نفس الحالة */
   if(cloud&&cloud.data&&bookSameAs(cloud.data,db)){ try{ cloudPush({force:false}) }catch(e){} return }
   const fp=conflictFp(cloud);
-  if(conflictDismissed(fp))return;
+  if(!force&&conflictDismissed(fp))return;
   conflictDismiss(fp);
   const cS=restoreStats(cloud&&cloud.data), dS=restoreStats(db);
   const diff=bookDiffOf(cloud&&cloud.data,db);
@@ -5161,7 +5168,8 @@ async function cloudConflictAsk(){
 function cloudConflictTakeTheirs(){
   try{$1('#modal').classList.add('hidden')}catch(e){}
   try{ if(db.license)delete db.license.conflictDismissed }catch(e){}
-  cloudRestoreNow();
+  /* الاختيار لازم يطبّق: كان بيفتح تأكيد تاني فالاختيار يبان كأنه ماحصلش */
+  cloudRestoreNow(true);
 }
 async function cloudConflictKeepMine(){
   try{$1('#modal').classList.add('hidden')}catch(e){}
