@@ -31,7 +31,10 @@ function snAll(){return new Promise((res,rej)=>{snTx('readonly').then(st=>{const
 
 /* النسخ اليدوية/اليومية + نسخ «قبل الاسترجاع» — كانت مستبعدة من القايمة،
    فالوعد في نافذة التأكيد ماكانش بيبان للمستخدم في الجدول */
-const snapIsCopy=k=>/^tantawe_snap_(\d{4}-\d{2}-\d{2}|before-restore-)/.test(String(k||''));
+/* نسخة يدوية مفتاحها tantawe_snap_<day>-manual-<hhmmss>-<rand>. من غير
+   -manual- هنا النسخة اليدوية كانت بتتشال من القايمة والفهرس في أول تقليم:
+   الزرار يقول «اتعملت» والعدد مايتحركش. */
+const snapIsCopy=k=>/^tantawe_snap_(\d{4}-\d{2}-\d{2}(-manual-\d{6}-[a-z0-9]+)?|before-restore-)/.test(String(k||''));
 function snapIndexRead(){try{const l=JSON.parse(localStorage.getItem(SNAP_IDX)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 function snapIndexWrite(list){try{localStorage.setItem(SNAP_IDX,JSON.stringify(list.slice(0,60)))}catch(e){}}
 function snapList(){ return snapIndexRead().filter(x=>snapIsCopy(x.key)).sort((a,b)=>a.key<b.key?1:-1) }
@@ -242,7 +245,7 @@ function snapTakeManual(){
     if(typeof db==='undefined'||!db)return false;
     const day=snapDay();
     const stamp=new Date().toISOString().slice(11,19).replace(/:/g,'');
-    const key=SNAP_PRE+day+'-'+stamp+'-'+Math.random().toString(36).slice(2,6);
+    const key=SNAP_PRE+day+'-manual-'+stamp+'-'+Math.random().toString(36).slice(2,6);
     const body=JSON.stringify(db);
     const rec={key,day,at:new Date().toISOString(),bytes:body.length,json:body,
       customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,
