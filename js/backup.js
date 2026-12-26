@@ -64,7 +64,7 @@ async function snapMigrate(){
 async function snapRebuildIndex(){
   try{
     const all=await snAll();
-    snapIndexWrite(all.filter(r=>snapIsCopy(r.key)).map(r=>({key:r.key,date:r.day,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
+    snapIndexWrite(all.filter(r=>snapIsCopy(r.key)).map(r=>({key:r.key,date:r.day,at:r.at,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
       customers:r.customers||0,invoices:r.invoices||0,journals:r.journals||0,items:r.items||0})).sort((a,b)=>a.key<b.key?1:-1));
   }catch(e){}
 }
@@ -83,7 +83,7 @@ function snapTake(force){
     /* the screen reads the index, so it is written straight away and the big
        body lands in IndexedDB a moment later */
     const idx=snapIndexRead().filter(x=>x.key!==rec.key);
-    idx.unshift({key:rec.key,date:day,kb:Math.max(1,Math.round(body.length/1024)),
+    idx.unshift({key:rec.key,date:day,at:rec.at,kb:Math.max(1,Math.round(body.length/1024)),
       customers:rec.customers,invoices:rec.invoices,journals:rec.journals,items:rec.items});
     snapIndexWrite(idx);
     snPut(rec).then(()=>snapPrune()).catch(()=>{});
@@ -117,7 +117,7 @@ async function snapPrune(){
     const kept=copies.filter(x=>keep.has(x.key));
     const drop=all.filter(r=>snapIsCopy(r.key)&&!keep.has(r.key));
     for(const x of drop){ try{ await snDel(x.key) }catch(e){} }
-    snapIndexWrite(kept.map(r=>({key:r.key,date:r.day,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
+    snapIndexWrite(kept.map(r=>({key:r.key,date:r.day,at:r.at,kb:Math.max(1,Math.round((r.bytes||0)/1024)),
       customers:r.customers||0,invoices:r.invoices||0,journals:r.journals||0,items:r.items||0})));
     return drop.length;
   }catch(e){return 0}
@@ -166,7 +166,7 @@ async function snapRestoreDo(key,rec,d){
       await snPut({key:preKey,day:new Date().toISOString().slice(0,10),at:new Date().toISOString(),bytes:body.length,json:body,
         customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
       const idx=snapIndexRead().filter(x=>x.key!==preKey);
-      idx.unshift({key:preKey,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round(body.length/1024)),
+      idx.unshift({key:preKey,date:new Date().toISOString().slice(0,10),at:new Date().toISOString(),kb:Math.max(1,Math.round(body.length/1024)),
         customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
       snapIndexWrite(idx);
       await snapPrune();   /* نسخة «قبل الاسترجاع» بتتحسب في السقف زي أي نسخة */
@@ -180,7 +180,7 @@ async function snapRestoreDo(key,rec,d){
         return false;
       }
       if(!snapIndexRead().some(x=>x.key===preKey)){
-        snapIndexWrite([{key:preKey,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round((back.bytes||0)/1024)),
+        snapIndexWrite([{key:preKey,date:new Date().toISOString().slice(0,10),at:new Date().toISOString(),kb:Math.max(1,Math.round((back.bytes||0)/1024)),
           customers:back.customers||0,invoices:back.invoices||0,journals:back.journals||0,items:back.items||0}].concat(snapIndexRead()));
       }
     }
@@ -262,7 +262,7 @@ async function bkBeforeImport(){
     const key=SNAP_PRE+'before-import-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'-'+Math.random().toString(36).slice(2,6);
     await snPut({key,day:new Date().toISOString().slice(0,10),at:new Date().toISOString(),bytes:body.length,json:body,
       customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length});
-    snapIndexWrite([{key,date:new Date().toISOString().slice(0,10),kb:Math.max(1,Math.round(body.length/1024)),
+    snapIndexWrite([{key,date:new Date().toISOString().slice(0,10),at:new Date().toISOString(),kb:Math.max(1,Math.round(body.length/1024)),
       customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,journals:(db.journals||[]).length,items:(db.items||[]).length}].concat(snapIndexRead().filter(x=>x.key!==key)));
     return key;
   }catch(e){ return '' }
@@ -280,7 +280,7 @@ function snapTakeManual(){
       customers:(db.customers||[]).length,invoices:(db.salesInvoices||[]).length,
       journals:(db.journals||[]).length,items:(db.items||[]).length};
     const idx=snapIndexRead().filter(x=>x.key!==key);
-    idx.unshift({key,date:day,kb:Math.max(1,Math.round(body.length/1024)),
+    idx.unshift({key,date:day,at:rec.at,kb:Math.max(1,Math.round(body.length/1024)),
       customers:rec.customers,invoices:rec.invoices,journals:rec.journals,items:rec.items});
     snapIndexWrite(idx);
     snPut(rec).then(()=>snapPrune()).catch(()=>{});
@@ -593,7 +593,11 @@ function bkAllCopies(){
       const kind=/before-restore/.test(key)?'before':(/before-import/.test(key)?'before-import':(/manual|-[0-9]{6}-/.test(key)?'manual':'auto'));
       const tone=(kind==='before'||kind==='before-import')?'var(--warn,#d08a00)':(kind==='manual'?'var(--brand)':'#6b7280');
       const label=kind==='before'?T('قبل استعادة','before a restore'):(kind==='before-import'?T('قبل استيراد','before an import'):(kind==='manual'?T('يدوي','manual'):T('تلقائي','automatic')));
-      out.push({kind:'snap',key,at:Date.parse(String(s.date)+'T00:00:00')||0,when:String(s.date||''),label,tone,
+      /* الوقت الكامل مش التاريخ بس: صفوف «قبل استعادة/قبل استيراد» كانت
+         بتاريخ من غير وقت فبتنزل آخر الجدول. */
+      const atMs=Date.parse(String(s.at||''))||Date.parse(String(s.date)+'T00:00:00')||0;
+      const when=s.at?(new Date(s.at).toLocaleString('ar-EG')):String(s.date||'');
+      out.push({kind:'snap',key,at:atMs,when,label,tone,
         customers:+s.customers||0,invoices:+s.invoices||0,journals:+s.journals||0,kb:+s.kb||0,
         empty:((+s.journals||0)+(+s.customers||0)+(+s.invoices||0))===0});
     });
