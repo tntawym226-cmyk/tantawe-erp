@@ -1749,28 +1749,35 @@ function tabLockStart(){
     if(!('BroadcastChannel' in window))return;
     TABLOCK.ch=new BroadcastChannel('tantawe-tabs');
     TABLOCK.lastSeen=0;
+    /* القفل للأقدم: التاب اللي كان شغال بيفضل بيكتب، والجديد بيبقى للقراءة.
+       الترتيب بمعرّف عشوائي كان بيوقّف العميل عن الكتابة في نص شغله لمجرد إنه
+       فتح تاب بالغلط. */
+    TABLOCK.since=TABLOCK.since||Date.now();
     const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.lastSeen=Date.now(); tabLockBanner(); try{render()}catch(e){} };
     TABLOCK.ch.onmessage=ev=>{
       const d=ev.data||{};
       if(!d.id||d.id===TABLOCK.id)return;
       if(d.type==='bye'){ if(d.id===TABLOCK.other){ TABLOCK.other=null; tabLockBanner(); try{render()}catch(e){} } return }
       if(d.type==='takeover'){ yieldTo(d.id); return }
-      if(d.type==='hello'){ if(!TABLOCK.other){ try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id})}catch(e){} } return }
+      if(d.type==='hello'){ if(!TABLOCK.other){ try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id,since:TABLOCK.since})}catch(e){} } return }
       if(d.type==='here'){
         if(TABLOCK.other){ if(d.id===TABLOCK.other)TABLOCK.lastSeen=Date.now(); return }
-        if(String(d.id)<String(TABLOCK.id)) yieldTo(d.id);
+        /* أنا ماسك القفل: أتنازل بس لو اللي بيبعت أقدم مني (أو نفس اللحظة
+           ومعرّفه أصغر). غير كده أفضّل بيكتب — أنا اللي كنت شغال. */
+        const mine=TABLOCK.since||0, theirs=+d.since||0;
+        if(theirs&&(theirs<mine||(theirs===mine&&String(d.id)<String(TABLOCK.id)))) yieldTo(d.id);
         return;
       }
     };
     setInterval(()=>{
       try{
-        if(!TABLOCK.other){ TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id}) }
+        if(!TABLOCK.other){ TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id,since:TABLOCK.since}) }
         else if(TABLOCK.lastSeen&&Date.now()-TABLOCK.lastSeen>20000){
           TABLOCK.other=null; TABLOCK.lastSeen=0; tabLockBanner(); try{render()}catch(e){}
         }
       }catch(e){}
     },4000);
-    try{ TABLOCK.ch.postMessage({type:'hello',id:TABLOCK.id}) }catch(e){}
+    try{ TABLOCK.ch.postMessage({type:'hello',id:TABLOCK.id,since:TABLOCK.since}) }catch(e){}
   }catch(e){}
 }
 try{ window.addEventListener('pagehide',()=>{ try{ TABLOCK.ch&&TABLOCK.ch.postMessage({type:'bye',id:TABLOCK.id}) }catch(e){} }); }catch(e){}
