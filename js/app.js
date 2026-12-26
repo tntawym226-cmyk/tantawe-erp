@@ -2,7 +2,7 @@ function booksForUser(uid,email){
   const mail=String(email||'').trim().toLowerCase();
   const out=[];
   for(const tk of allBookKeys()){
-    let b=null; try{b=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){continue}
+    let b=null; try{ b=bookRaw(tk) }catch(e){}
     if(!b)continue;
     const owner=String(b.ownerUserId||''), bem=String((((b.license||{}).profile||{}).email)||'').trim().toLowerCase();
     /* الإيميل هو الحكم: دفتر مكتوب عليه إيميل تاني مايظهرش لحسابنا ده، حتى لو
@@ -190,9 +190,28 @@ function dedupeDocs(b){
   }
   return removed;
 }
+/* IndexedDB هو مصدر الدفتر، مش localStorage. */
+window.__idbCache=window.__idbCache||{};
+async function primeIdbCache(){
+  try{
+    const keys=(typeof allBookKeys==='function')?allBookKeys():[];
+    for(const k of keys){
+      try{
+        const rec=await idbGet(k);
+        if(rec&&rec.json){ JSON.parse(rec.json); window.__idbCache[k]=rec.json;
+          try{ if(typeof markMoved==='function')markMoved(k) }catch(e){} }
+      }catch(e){}
+    }
+  }catch(e){}
+}
+function bookRaw(tk){
+  try{ const c=(window.__idbCache||{})[tk];
+    if(c){ const b=JSON.parse(c); if(b&&typeof b==='object')return b } }catch(e){}
+  try{ return JSON.parse(localStorage.getItem(storeKey(tk))||'null') }catch(e){ return null }
+}
 function bookOf(tk){
   if(!tk)return null;
-  try{const p=JSON.parse(localStorage.getItem(storeKey(tk))||'null');if(!p)return null;const s=seed();const b={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};dedupeDocs(b);return b}catch(e){return null}
+  try{const p=bookRaw(tk);if(!p)return null;const s=seed();const b={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};dedupeDocs(b);return b}catch(e){return null}
 }
 /* one-time adoption of the old single-blob book, with a backup and a count check */
 function migrateLegacyBook(){
@@ -1903,16 +1922,21 @@ async function storeHydrate(){
   try{
     if(typeof DEMO!=='undefined'&&DEMO)return;
     const tk=db&&db.tenantKey;
-    if(!tk||typeof bookMoved!=='function'||!bookMoved(tk))return;
+    if(!tk)return;
+    /* القاعدة بتتقرا الأول بغض النظر عن العلامة: لو فيها دفتر، هي المصدر،
+       والعلامة تتصلّح. القراءة من localStorage بعد كده مش بتحصل خالص. */
     const rec=await idbGet(tk);
     if(!rec||!rec.json)return;
     const b=JSON.parse(rec.json);
-    if(b&&typeof b==='object'){ db=b; db.tenantKey=tk }
+    if(b&&typeof b==='object'){
+      db=b; db.tenantKey=tk;
+      try{ window.__idbBook=String(tk); if(typeof markMoved==='function')markMoved(tk) }catch(e){}
+    }
   }catch(e){ try{console.error('hydrate',e)}catch(e2){} }
 }
 function boot(){
  /* لو الدفتر متنقل لـIndexedDB، بنقراه قبل أي رسم */
- if(!window.__hydrated){ window.__hydrated=1; try{ storeHydrate().then(()=>{ try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e) } }
+ if(!window.__hydrated){ window.__hydrated=1; try{ primeIdbCache().then(()=>storeHydrate()).then(()=>{ try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e) } }
  /* ترحيل الدفتر لـIndexedDB: نسخة → قراءة تانية → بصمة → بعدها العلامة.
    لو فشل، الدفتر بيفضل على localStorage زي ما هو، ومفيش حاجة بتتغيّر. */
  try{

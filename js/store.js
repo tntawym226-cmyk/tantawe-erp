@@ -39,7 +39,15 @@ function idbGet(key){
 }
 
 const movedFlag=k=>'tantawe_idb_'+String(k||'local');
-const bookMoved=k=>{ try{ return localStorage.getItem(movedFlag(k))==='1' }catch(e){ return false } };
+/* «الدفتر متنقل» مش علامة في localStorage بس: العلامة ممكن تضيع (مساحة،
+   مسح إعدادات) والدفتر يبقى في IndexedDB فعلًا — وساعتها كل إقلاع كان
+   بيعتبره لسه على localStorage ويعمل ترحيل، والترحيل بينسخ النسخة القديمة
+   فوق الأحدث. العلامة أو وجود سجل فعلي في القاعدة = متنقل. */
+const bookMoved=k=>{
+  try{ if(localStorage.getItem(movedFlag(k))==='1')return true }catch(e){}
+  try{ if(window.__idbBook&&String(window.__idbBook)===String(k))return true }catch(e){}
+  return false;
+};
 const markMoved=k=>{ try{ localStorage.setItem(movedFlag(k),'1'); return true }catch(e){ return false } };
 
 /* بصمة المحتوى: نفس الدالة اللي البرنامج بيستخدمها لبصمة الدفتر */
@@ -55,6 +63,11 @@ async function storeMigrate(lsKey,tenantKey){
     if(bookMoved(tenantKey))return {ok:true,why:'already'};
     const raw=localStorage.getItem(lsKey);
     if(!raw)return {ok:true,why:'nothing-to-move'};
+    /* الترحيل مرة واحدة، وبدون ما يكتب فوق دفتر موجود: لو القاعدة فيها سجل
+       بالفعل فهو الأحدث (كل الحفظ بيروح هناك)، وLS نسخة قديمة للطوارئ بس.
+       من غير الشرط ده، كل إقلاع كان بيرجّع القاعدة للنسخة القديمة. */
+    const existing=await idbGet(tenantKey);
+    if(existing&&existing.json){ markMoved(tenantKey); try{window.__idbBook=String(tenantKey)}catch(e){} ; return {ok:true,why:'idb-already-has-book'} }
     await idbPut(tenantKey,raw);
     const back=await idbGet(tenantKey);
     if(!back||!back.json)return {ok:false,why:'read-back-empty'};
