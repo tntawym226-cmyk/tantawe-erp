@@ -82,6 +82,13 @@ function docCredited(d){
   });
   return Math.round(c*100)/100;
 }
+/* الإشعارات المؤكدة المعلّقة على مستند: اللي بيبص على الفاتورة لازم يشوف إن
+   عليها مرتجع، مش يستنتجها من رصيد الطرف */
+function docNotesOn(d){
+  if(!d)return [];
+  return (db.docs||[]).filter(x=>x&&(x.type==='credit'||x.type==='debit')&&x.status==='confirmed'
+    &&String(x.source||'')===String(d.id||''));
+}
 function docOpenAmount(d){
   if(!d)return 0;
   return Math.max(0,Math.round((((+d.total||0)-(docPaid(d)||0)-(docCredited(d)||0))*100))/100);

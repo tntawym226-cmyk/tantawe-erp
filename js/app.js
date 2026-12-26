@@ -4437,7 +4437,7 @@ async function cloudRestoreNow(){
     confirmDialog(T('استعادة من السحابة','Restore from the cloud'),
       T('هيتم استبدال بيانات الجهاز بالنسخة اللي على حسابك. نسخة الجهاز هتتحفظ قبل الاستبدال.','The device data will be replaced by the copy on your account. The device copy is saved first.'),
       ()=>{
-        try{localStorage.setItem('tantawe_local_backup_'+Date.now(),JSON.stringify(db))}catch(e){}
+        try{ restoreSave(T('نسخة الجهاز ','device copy ')+restoreWhen(Date.now()),db) }catch(e){}
         const prev=db;
         /* الشغل اللي على الجهاز ومش على السحابة: القيود اللي اتكتبت هنا بعد آخر
            رفع. «خد نسخة السحابة» كان بيستبدل الدفتر كله بيها، فالشغل ده يختفي
@@ -4547,19 +4547,80 @@ async function cloudPush(opts){
   try{ window.__cloudMoved=0 }catch(e){}
   return true;
 }
+/* ---------- نسخ الاسترجاع: مفيش اختيار بيمسح نسخة ----------
+   أي قرار في التعارض بيحفظ الطرف اللي مش هيتمشي عليه، بتاريخ وأرقام، ويرجع
+   بزرار من «النسخ الاحتياطي». القرار بيوقف شغل، ومش من حقنا نضيّعه. */
+function restoreList(){ try{ const a=JSON.parse(localStorage.getItem('tantawe_restore_index')||'[]'); return Array.isArray(a)?a:[] }catch(e){ return [] } }
+function restoreSave(label,data){
+  try{
+    const at=Date.now(),key='tantawe_restore_'+at;
+    localStorage.setItem(key,JSON.stringify({at,label,data}));
+    const list=restoreList().filter(x=>x&&x.key!==key);
+    list.unshift({at,key,label});
+    localStorage.setItem('tantawe_restore_index',JSON.stringify(list.slice(0,12)));
+    return key;
+  }catch(e){ return '' }
+}
+function restoreStats(data){
+  const j=((data&&data.journals)||[]).filter(Boolean);
+  const all=[...j.map(x=>String(x.dt||'')),...(((data&&data.docs)||[]).map(x=>String(x.date||'')))].filter(Boolean).sort();
+  return {entries:j.length,docs:(((data&&data.docs)||[]).length),last:all.length?all[all.length-1]:''};
+}
+function restoreWhen(at){ try{ return new Date(at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}) }catch(e){ return new Date(at).toISOString().slice(0,16).replace('T',' ') } }
+function restoreStatsLine(s){
+  return T('القيود: ','entries: ')+fmtNum(s.entries,0)+T(' · المستندات: ',' · documents: ')+fmtNum(s.docs,0)
+    +T(' · آخر تاريخ: ',' · last date: ')+((s.last&&typeof docDate==='function')?docDate(s.last):(s.last||'—'));
+}
+function restoreAsk(){
+  const list=restoreList();
+  const rows=list.length?list.map(x=>`<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">
+      <div><b>${esc(x.label||'')}</b><div style="color:var(--muted);font-size:12px">${esc(restoreWhen(x.at))}</div></div>
+      <button class="btn sec" onclick="restoreApply('${esc2(x.key)}')">${T('رجّع النسخة دي','Restore this copy')}</button></div>`).join('')
+    :`<div style="color:var(--muted)">${T('مفيش نسخ استرجاع محفوظة على الجهاز.','No saved copies on this device.')}</div>`;
+  openModal(`<div style="font-size:13px;line-height:1.9">
+    <div style="margin-bottom:8px">${T('النسخ دي بتتحفظ لوحدها وقت أي قرار مزامنة أو استعادة، وبترجع بزرار. الاسترجاع بيحفظ الدفتر الحالي كنسخة الأول.','These are saved automatically at every sync or restore decision, and come back with one button. Restoring saves the current book as a copy first.')}</div>
+    ${rows}</div>`,{title:T('نسخ الاسترجاع','Saved copies'),width:620});
+}
+async function restoreApply(key){
+  const raw=(()=>{try{return localStorage.getItem(key)}catch(e){return null}})();
+  const pack=(()=>{try{return raw?JSON.parse(raw):null}catch(e){return null}})();
+  if(!pack||!pack.data){toast(T('النسخة دي مش موجودة على الجهاز','That copy is not on this device'),'bad');return}
+  const st=restoreStats(pack.data);
+  confirmDialog(T('استرجاع نسخة','Restore a copy'),
+    T('هيتم استبدال الدفتر الحالي بالنسخة «','The current book will be replaced by the copy "')+String(pack.label||'')+T('» (','" (')+restoreStatsLine(st)+T('). الدفتر الحالي هيتحفظ كنسخة استرجاع الأول.','). The current book is saved as a copy first.'),
+    ()=>{
+      restoreSave(T('قبل الاسترجاع ','before restore ')+restoreWhen(Date.now()),db);
+      const base=seed();
+      db={...base,...pack.data,settings:{...base.settings,...(pack.data.settings||{})}};
+      try{save()}catch(e){}
+      toast(T('تم استرجاع النسخة — الدفتر بقى زي ما كان وقت الحفظ','Restored - the book is back to what it was when that copy was saved'),'ok');
+      try{render()}catch(e){}
+      try{ if(cloudReady()&&sessGet())cloudPush() }catch(e){}
+    });
+}
+
 /* ---------- تعارض المزامنة: قرار للمستخدم، مش رسالة عابرة ---------- */
 function cloudConflictPending(){const m=$1('#modal');return !!(m&&!m.classList.contains('hidden')&&m.getAttribute('data-cloud')==='conflict')}
-function cloudConflictAsk(){
+async function cloudConflictAsk(){
   if(cloudConflictPending())return;
+  /* الأرقام قبل القرار: القيود والمستندات وآخر تاريخ على كل ناحية — القرار
+     بيتاخد على أرقام مش على كلام */
+  let cloud=null; try{ cloud=await cloudPull() }catch(e){ cloud=null }
+  const cS=restoreStats(cloud&&cloud.data), dS=restoreStats(db);
+  const dd=v=>(v&&typeof docDate==='function')?docDate(v):(v||'—');
   const body=`<div style="font-size:13.2px;line-height:1.9;color:var(--ink-2)">
     <b>${T('فيه شغل اتكتب على جهاز تاني بعد ما الجهاز ده فتح.','Work was written on another device after this one opened.')}</b>
-    <div style="margin-top:6px">${T('الاختيار هنا بيمسح شغل واحد من الاتنين — مفيش دمج بينهم. اختار الخسارة اللي تقدر عليها:','This choice deletes one side - the two are not merged. Pick the loss you can live with:')}</div>
-    <div style="margin-top:8px"><b>1.</b> ${T('تخلي شغلك — شغل الجهاز التاني بيتشال من السحابة، وبنحفظ نسخة منه على الجهاز قبل ما يتشال.','Keep yours - the other device work is removed from the cloud, and a copy of it is saved on this device first.')}</div>
-    <div style="margin-top:6px"><b>2.</b> ${T('تاخد نسخة السحابة — الدفتر بيجيله اللي على السحابة، واللي كتبته هنا بيفضل محفوظ برقم جديد معلَّم.','Take the cloud copy - the book takes the cloud version, and what you wrote here stays saved with a new number, marked.')}</div>
+    <table style="width:100%;margin:10px 0;border-collapse:collapse;font-size:12.8px">
+      <tr><td style="padding:4px 0;color:var(--muted)"></td><td style="padding:4px 0">${T('القيود','Entries')}</td><td style="padding:4px 0">${T('المستندات','Documents')}</td><td style="padding:4px 0">${T('آخر تاريخ','Last date')}</td></tr>
+      <tr><td style="padding:4px 0"><b>${T('نسخة السحابة','Cloud copy')}</b></td><td>${fmtNum(cS.entries,0)}</td><td>${fmtNum(cS.docs,0)}</td><td>${dd(cS.last)}</td></tr>
+      <tr><td style="padding:4px 0"><b>${T('نسخة الجهاز','This device')}</b></td><td>${fmtNum(dS.entries,0)}</td><td>${fmtNum(dS.docs,0)}</td><td>${dd(dS.last)}</td></tr>
+    </table>
+    <div>${T('النسخة اللي مش هتختارها بتتحفظ كنسخة استرجاع باسم وتاريخ، وترجّعها في أي وقت من «النسخ الاحتياطي» — مفيش نسخة بتضيع.','The copy you do not pick is saved as a dated restore copy and comes back any time from Backups - nothing is lost.')}</div>
   </div>`;
-  const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:600,
-    footer:`<button class="btn sec" onclick="cloudConflictKeepMine()">${T('خلي شغلي — شغل الجهاز التاني يتشال','Keep mine - the other device work is removed')}</button>
-            <button class="btn" onclick="cloudConflictTakeTheirs()">${T('خد نسخة السحابة — وشغلي هنا يتحفظ برقم جديد','Take the cloud copy - my work here is kept with a new number')}</button>`});
+  const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:620,
+    footer:`<button class="btn sec" onclick="cloudConflictTakeTheirs()">${T('كمّل بنسخة السحابة','Continue with the cloud copy')}</button>
+            <button class="btn" onclick="cloudConflictKeepMine()">${T('كمّل بشغلي — والنسخة التانية تتحفظ','Continue with mine - the other copy is kept')}</button>
+            <button class="btn sec" onclick="restoreAsk()">${T('نسخ الاسترجاع','Saved copies')}</button>`});
   try{m.setAttribute('data-cloud','conflict')}catch(e){}
   try{accPaint('error')}catch(e){}
 }
@@ -4574,7 +4635,7 @@ async function cloudConflictKeepMine(){
        الأول، عشان «مفيش نسخة» مايبقاش صحيح. */
     try{
       const row=await cloudPull();
-      if(row&&row.data){ localStorage.setItem('tantawe_cloud_backup_'+Date.now(),JSON.stringify({at:Date.now(),updated_at:row.updated_at||'',data:row.data})) }
+      if(row&&row.data){ restoreSave(T('نسخة السحابة ','cloud copy ')+restoreWhen(Date.now()),row.data) }
     }catch(e){}
     await cloudPush({force:true});
     toast(T('اترفعت نسختك، وهي دلوقتي اللي على حسابك','Your copy was uploaded and is now the one on your account'),'ok');

@@ -18,6 +18,13 @@ function docStatusBadge(d){
   const paid=docPaid(d),total=+d.total||0;
   if(d.status==='draft')return badge(T('مسودة','Draft'),'');
   if(d.status==='cancelled')return badge(T('ملغي','Cancelled'),'bad');
+  /* المستند اللي عليه إشعار مؤكد بيقول كده على طول: «مدفوع» لوحدها كانت
+     بتخلي اللي بيبص على الفاتورة يرن على العميل وهو مش مدين بحاجة */
+  const credited=(typeof docCredited==='function')?docCredited(d):0;
+  if(credited>0.004&&total>0){
+    if(credited>=total-0.5)return badge(T('مرتجع بالكامل','Fully returned'),'warn');
+    return badge(T('مرتجع جزئياً','Partially returned'),'warn');
+  }
   if(d.status==='confirmed'&&total>0&&paid>=total-0.5)return badge(T('مدفوع','Paid'),'ok');
   if(paid>0.5)return badge(T('مدفوع جزئياً','Partially paid'),'warn');
   const days=d.due?Math.floor((new Date()-new Date(d.due))/86400000):0;
@@ -357,6 +364,10 @@ function docPreview(d){
       <div class="field"><label>${T('التاريخ','Date')}</label><div class="mono">${typeof docDate==='function'?docDate(d.date):fmtDate(d.date)}</div></div>
       <div class="field"><label>${T('الحالة','Status')}</label><div>${docStatusBadge(d)}</div></div>
     </div>
+    ${(()=>{const ns=(typeof docNotesOn==='function')?docNotesOn(d):[];
+      if(!ns.length)return '';
+      return `<div class="ai-warn" style="margin:8px 0">↩︎ ${ns.map(n=>T('عليه إشعار دائن ','Credit note ')+esc2(n.no||n.id)+T(' بمبلغ ',' for ')+money2(+n.total||0)).join(' · ')}
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">${T('المتبقي على الفاتورة بعد الإشعارات: ','Open on the invoice after the notes: ')}<b>${money2(docOpenAmount(d))}</b></div></div>`})()}
     <div class="mob-tot">
       <div><span>${T('الإجمالي قبل الضريبة','Subtotal')}</span><b>${money2(t.untaxed)}</b></div>
       <div><span>${T('الضريبة','Tax')}</span><b>${money2(t.tax)}</b></div>

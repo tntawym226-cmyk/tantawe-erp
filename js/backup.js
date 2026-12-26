@@ -290,6 +290,7 @@ function bkView(B){
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn" onclick="cloudBackupNow()">${icon('cloud')} ${T('ارفع نسخة دلوقتي','Upload a copy now')}</button>
       <button class="btn sec" onclick="cloudRestoreNow()">${T('استعادة من السحابة','Restore from the cloud')}</button>
+      <button class="btn sec" onclick="restoreAsk()">${T('نسخ الاسترجاع','Saved copies')}</button>
     </div>
     <p class="sub" style="margin:10px 0 0">${T('ده غير النسخ اليومية اللي تحت: دي نسخة بتفضل على حسابك لو المتصفح اتمسح.','This is separate from the daily copies below: it stays on your account if the browser is wiped.')}</p>
   </div>
