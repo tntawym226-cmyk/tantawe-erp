@@ -193,6 +193,24 @@ function ycOpeningEntry(fy,nextName){
 }
 
 /* ---------- الرجوع ---------- */
+/* فتح الفترة المقفولة: كان مفيش زرار يفتحها من هنا، فاللي يقفل فترة بالغلط
+   كان محبوس — الحارس بيقول «افتحها من الفترات المالية» والشاشة اللي جنبه
+   بتقول «السنة مفتوحة». الفتح فعل متعمد، بيتسجل في السجل، وبيتحفظ. */
+function ycOpenLock(){
+  const lu=(typeof lockUntil==='function')?lockUntil():'';
+  if(!lu){ try{toast(T('مفيش فترة مقفولة','No closed period'),'warn')}catch(e){}; return false }
+  confirmDialog(T('فتح الفترة المقفولة','Open the closed period'),
+    T('الفترة مقفولة حتى ','The period is closed through ')+fmtDate(lu)
+      +T('. فتحها بيسمح بترحيل قيود في التواريخ دي، وبيتسجل في سجل العمليات.','. Opening it allows posting entries in those dates, and it is recorded in the activity log.'),
+    ()=>{
+      try{ if(typeof lockOpenAll==='function')lockOpenAll() }catch(e){}
+      try{audit('edit','periods',lu,[{k:'reopen',from:lu,to:'open'}])}catch(e){}
+      try{save()}catch(e){}
+      try{render()}catch(e){}
+      try{toast(T('الفترة اتفتحت — تقدر ترحّل من تاني','The period is open - you can post again'),'ok')}catch(e){}
+    },T('افتح الفترة','Open the period'),'danger');
+  return true;
+}
 function ycReopen(yr){
   if(typeof canDo==='function'&&!canDo('acc','delete')){
     toast(T('إعادة فتح سنة مقفولة تحتاج صلاحية الحذف','Reopening a closed year needs the delete right'),'bad');return false;
@@ -243,6 +261,23 @@ function closingView(B){
     T('الإقفال بالترتيب: قفل الفترات، التأكد من عدم وجود مسودات، مراجعة الأرقام، ثم القيد. وكل إقفال له قيد عكسي.',
       'Close in order: lock periods, confirm no drafts, review the numbers, then post. Every close can be reversed.'),
     '', 'lock')}
+  ${(function(){
+    /* حالة القفل من مصدرها الواحد (صفوف الفترات): الشاشة دي كانت بتقول
+       «السنة مفتوحة» والبرنامج يرفض الترحيل بـ«الفترة مقفولة حتى ٣١/١٢» —
+       جوابين مختلفين عن نفس الحقيقة على شاشتين. دلوقتي الشاشة بتقرا نفس
+       الدالة اللي الحارس بيقراها، وبتقول الرقم نفسه، ومعاها زرار فتح. */
+    const lu=(typeof lockUntil==='function')?lockUntil():'';
+    const yrs=ycFys().filter(f=>f.st===YC_ST_CLOSED).map(f=>f.name);
+    return `<div class="card" style="border-color:${lu?'var(--warn)':'var(--line)'}">
+      <h3>${T('حالة القفل','Lock status')}</h3>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;line-height:1.9">
+        <div>${T('الفترة المحاسبية: ','Accounting period: ')}<b style="color:${lu?'var(--bad)':'var(--brand)'}">${lu?T('مقفولة حتى ','closed through ')+fmtDate(lu):T('مفتوحة','open')}</b></div>
+        <div>${T('السنين المقفولة: ','Closed years: ')}<b>${yrs.length?esc2(yrs.join('، ')):T('مفيش','none')}</b></div>
+        ${lu?`<button class="btn sec" onclick="ycOpenLock()">${T('افتح الفترة المقفولة','Open the closed period')}</button>`:''}
+      </div>
+      <div class="cmuted" style="font-size:12px;margin-top:6px">${T('الترحيل بيتوقف بالفترة المقفولة وبالسنة المقفولة — والاتنين معروضين هنا بنفس الرقم اللي الحارس بيستخدمه.','Posting stops on a closed period and on a closed year - both are shown here with the same number the guard uses.')}</div>
+    </div>`;
+  })()}
   ${p?`<div class="kpis k4">
     <div class="kpi"><small>${T('السنة المفتوحة','Open year')}</small><b>${esc2(p.fy.name)}</b><span class="delta">${fmtDate(p.from)} — ${fmtDate(p.to)}</span></div>
     <div class="kpi"><small>${T('إجمالي الإيرادات','Total revenue')}</small><b>${money2(p.revTotal)}</b><span class="delta">${p.rev.length} ${T('حساب','account(s)')}</span></div>
