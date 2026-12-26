@@ -471,7 +471,10 @@ function seedDemoMatchChain(){
   (window.__demoChain||[]).forEach(c=>{
     const po=(db.docs||[]).find(x=>x.id===c.po); if(!po)return;
     const mkd=(type,lines,extra)=>{
-      const no=DOCS[type].prefix+(1000+(db.docs||[]).filter(x=>x.type===type).length+1);
+      /* الرقم من المستندات نفسها (أعلى رقم + ١)، مش من عدد المستندات: العدّ
+         بيعمل أرقام مكررة وفجوات أول ما مستند يتمسح أو يتلغى (GRN-1002 كان
+         ناقص في بذرة الديمو بالظبط بسبب كده) */
+      const no=(typeof nextDocNo==='function')?nextDocNo(type):(DOCS[type].prefix+(1000+(db.docs||[]).filter(x=>x.type===type).length+1));
       const doc=Object.assign({id:no,no,type,date:po.date,due:'',partner:po.partner,partnerType:'vnd',warehouse:'المخزن الرئيسي',ref:'',terms:30,pay:'آجل',
         lines:lines.map(l=>({item:l.item,desc:'',qty:c.qty,price:l.price,disc:0,tax:true,wh:'المخزن الرئيسي'})),status:'draft',notes:'',createdAt:new Date().toISOString()},extra);
       const t=docTotals(doc); doc.untaxed=t.untaxed;doc.taxTotal=t.tax;doc.total=t.total;
