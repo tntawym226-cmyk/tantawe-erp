@@ -5038,7 +5038,10 @@ function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
    ============================================================ */
 function jeBody(j){
   try{
-    const L=(j&&j.lines)||[];
+    /* jeLinesOf مش j.lines: 144 قيد في دفتر حقيقي مالهمش lines (المستندات
+       بتتخزن dr/cr/amt)، فالبصمة كانت بتشوفهم بنفس الشكل وتعتبر قيدين مختلفين
+       قيد واحد — يعني الدمج كان ممكن يسيب واحد منهم. */
+    const L=(typeof jeLinesOf==='function')?jeLinesOf(j):((j&&j.lines)||[]);
     const dr=Math.round(L.reduce((a,l)=>a+(+l.dr||0),0)*100)/100;
     const cr=Math.round(L.reduce((a,l)=>a+(+l.cr||0),0)*100)/100;
     const lines=L.map(l=>[String((l&&l.acc)||''),(+(l&&l.dr)||0),(+(l&&l.cr)||0),String((l&&l.desc)||'')].join('~')).join(';');
@@ -5282,8 +5285,9 @@ async function cloudPush(opts){
 function bookSigOf(data){
   try{
     const j=(((data||{}).journals)||[]).map(x=>{
-      const dr=((x.lines||[]).reduce((a,l)=>a+(+l.dr||0),0)).toFixed(2);
-      const cr=((x.lines||[]).reduce((a,l)=>a+(+l.cr||0),0)).toFixed(2);
+      const LL=(typeof jeLinesOf==='function')?jeLinesOf(x):(x.lines||[]);
+      const dr=LL.reduce((a,l)=>a+(+l.dr||0),0).toFixed(2);
+      const cr=LL.reduce((a,l)=>a+(+l.cr||0),0).toFixed(2);
       return 'J:'+String(x.id||'')+'|'+String(x.dt||'')+'|'+dr+'|'+cr;
     });
     const d=(((data||{}).docs)||[]).map(x=>'D:'+String(x.no||x.id||'')+'|'+String(x.date||'')+'|'+(+x.total||0).toFixed(2)+'|'+String(x.status||''));
