@@ -4,6 +4,7 @@
    against its budget. */
 
 function ccList(){ return (db.costCenters||[]).map(c=>c.name) }
+function brList(){ return (db.branches||[]).map(b=>b.name) }
 function ccLabel(d){ return (d&&d.cc)||T('بدون مركز','No cost centre') }
 function ccDocCost(d){
   try{ return typeof docCost==='function'?(+docCost(d)||0):0 }catch(e){ return 0 }
@@ -88,6 +89,57 @@ function ccView(B,tb){
     rows:rows.map(r=>[r.name,r.docs,r.rev,r.cost,r.gross,r.exp,r.net,r.budget,r.used+'%'])};
 }
 
+/* ---------------- branch profitability ----------------
+   نفس شكل تقرير مراكز التكلفة، بس على الفرع اللي المستند اترحّل منه. الفرع
+   متختم على سطر القيد وقت الترحيل، فالتقرير بيقرا الدفاتر نفسها اللي قائمة
+   الدخل بتقراها — والمجموع بيطابق صافي القائمة. */
+function brReport(){
+  const map={};
+  const row=k=>map[k]||(map[k]={name:k,rev:0,cost:0,exp:0,docs:0});
+  (db.branches||[]).forEach(b=>row(b.name));
+  const byName={}; (db.coa||[]).forEach(a=>{byName[a.name]=a});
+  const COGS=(typeof COGS_NAMES!=='undefined')?COGS_NAMES:['تكلفة المشتريات','فروق جرد المخزون'];
+  const isCogs=n=>(typeof isCogsName==='function'?isCogsName(n):COGS.indexOf(n)>=0);
+  (typeof lfRows==='function'?lfRows():[]).forEach(l=>{
+    const a=byName[l.acc];
+    if(!a)return;
+    const r=row(l.br||T('بدون فرع','No branch'));
+    if(a.type==='إيرادات')r.rev+=(+l.cr||0)-(+l.dr||0);
+    else if(a.type==='مصروفات'&&isCogs(a.name))r.cost+=(+l.dr||0)-(+l.cr||0);
+    else if(a.type==='مصروفات')r.exp+=(+l.dr||0)-(+l.cr||0);
+  });
+  (db.docs||[]).filter(d=>d.status==='confirmed').forEach(d=>{row(d.branch||T('بدون فرع','No branch')).docs++});
+  return Object.keys(map).map(k=>map[k]).map(r=>{ r.gross=r.rev-r.cost; r.net=r.gross-r.exp; return r })
+    .sort((a,b)=>b.rev-a.rev);
+}
+function brView(B,tb){
+  const rows=brReport();
+  const tot=rows.reduce((s,r)=>({rev:s.rev+r.rev,cost:s.cost+r.cost,exp:s.exp+r.exp,net:s.net+r.net}),{rev:0,cost:0,exp:0,net:0});
+  const pl=(typeof pnlNet==='function')?pnlNet():null;
+  const tie=pl===null?'':(Math.abs(tot.net-pl)<1
+    ? badge(T('مطابق لقائمة الدخل','Ties to the profit and loss'),'ok')
+    : badge(T('فرق عن قائمة الدخل: ','Diff vs the profit and loss: ')+money2(tot.net-pl),'warn'));
+  B.innerHTML=`${pageHead(L(tb.title),T('إيراد وتكلفة ومصروف وصافي لكل فرع، من القيود المرحّلة نفسها.','Revenue, cost, expenses and net per branch, read from the posted entries.'),
+    `<button class="btn sec" onclick="exportReport('brp')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>`,'building')}
+  <div class="card tight"><div class="table-wrap" style="border:0">
+    <table class="tbl"><thead><tr><th>${T('الفرع','Branch')}</th><th style="text-align:end">${T('مستندات','Docs')}</th>
+      <th style="text-align:end">${T('الإيرادات','Revenue')}</th><th style="text-align:end">${T('تكلفة المبيعات','Cost of sales')}</th>
+      <th style="text-align:end">${T('ربح إجمالي','Gross')}</th><th style="text-align:end">${T('مصروفات','Expenses')}</th>
+      <th style="text-align:end">${T('صافي','Net')}</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td><b>${esc2(r.name)}</b></td><td class="num" style="text-align:end">${r.docs}</td>
+        <td class="num" style="text-align:end">${money2(r.rev)}</td><td class="num" style="text-align:end">${money2(r.cost)}</td>
+        <td class="num" style="text-align:end">${money2(r.gross)}</td><td class="num" style="text-align:end">${money2(r.exp)}</td>
+        <td class="num" style="text-align:end;font-weight:900;color:${r.net<0?'var(--bad)':'inherit'}">${money2(r.net)}</td></tr>`).join('')
+        ||`<tr><td colspan="7">${emptyState(T('مفيش حركة على الفروع','No branch activity yet'))}</td></tr>`}</tbody>
+      ${rows.length?`<tfoot><tr><td>${T('الإجمالي','Total')}</td><td></td><td class="num" style="text-align:end">${money2(tot.rev)}</td>
+        <td class="num" style="text-align:end">${money2(tot.cost)}</td><td class="num" style="text-align:end">${money2(tot.gross)}</td>
+        <td class="num" style="text-align:end">${money2(tot.exp)}</td><td class="num" style="text-align:end">${money2(tot.net)}</td></tr></tfoot>`:''}
+    </table></div></div>
+  ${tie?`<div style="margin-top:10px">${tie}</div>`:''}`;
+  window.__rep={cols:[T('الفرع','Branch'),T('مستندات','Docs'),T('الإيرادات','Revenue'),T('تكلفة المبيعات','Cost of sales'),T('ربح إجمالي','Gross'),T('مصروفات','Expenses'),T('صافي','Net')],
+    rows:rows.map(r=>[r.name,r.docs,r.rev,r.cost,r.gross,r.exp,r.net])};
+}
+
 (function(){
   const __irt=installReportTabs;
   installReportTabs=function(){
@@ -96,6 +148,7 @@ function ccView(B,tb){
     if(acc.tabs.some(t=>t.id==='ccp'))return;
     const at=Math.max(0,acc.tabs.findIndex(t=>t.id==='is'));
     acc.tabs.splice(at+1,0,{id:'ccp',title:'ربحية مراكز التكلفة',icon:'coins',custom:ccView});
+    if(!acc.tabs.some(t=>t.id==='brp'))acc.tabs.splice(at+2,0,{id:'brp',title:'ربحية الفروع',icon:'building',custom:brView});
   };
 })();
 
