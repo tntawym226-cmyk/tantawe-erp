@@ -287,11 +287,11 @@ function jeView2(id){
   const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
   const L=jeLinesOf(j), t=jeTotals(L);
   openModal(`<table class="tbl"><thead><tr><th>${T('الحساب','Account')}</th><th style="text-align:end">${T('مدين','Debit')}</th>
-    <th style="text-align:end">${T('دائن','Credit')}</th><th>${T('مركز التكلفة','Cost center')}</th><th>${T('البيان','Note')}</th></tr></thead>
+    <th style="text-align:end">${T('دائن','Credit')}</th><th>${T('الفرع','Branch')}</th><th>${T('مركز التكلفة','Cost center')}</th><th>${T('البيان','Note')}</th></tr></thead>
     <tbody>${L.map(l=>`<tr><td>${esc2(l.acc||'')}</td><td class="num" style="text-align:end">${l.dr?money2(l.dr):''}</td>
-      <td class="num" style="text-align:end">${l.cr?money2(l.cr):''}</td><td>${esc2(l.cc||'—')}</td><td>${esc2(l.desc||'')}</td></tr>`).join('')}
+      <td class="num" style="text-align:end">${l.cr?money2(l.cr):''}</td><td>${esc2(l.br||'—')}</td><td>${esc2(l.cc||'—')}</td><td>${esc2(l.desc||'')}</td></tr>`).join('')}
     </tbody><tfoot><tr><td>${T('الإجمالي','Total')}</td><td class="num" style="text-align:end">${money2(t.dr)}</td>
-      <td class="num" style="text-align:end">${money2(t.cr)}</td><td colspan="2"></td></tr></tfoot></table>
+      <td class="num" style="text-align:end">${money2(t.cr)}</td><td colspan="3"></td></tr></tfoot></table>
     <div class="ai-note" style="margin-top:10px">${T('قيد مُرحّل — مش بيتعدل. لو فيه غلط اعمل قيد عكسي.','Posted entries are read-only. To correct one, post a reversing entry.')}</div>`,
     {title:esc2(j.id)+' — '+esc2(j.desc||''),width:760,
      footer:(j.reversalOf||(db.journals||[]).some(x=>x.reversalOf===j.id))
@@ -345,7 +345,7 @@ function jeExportCsv(){
   const tot=jeTotals(rows.flatMap(r=>[{dr:r[4],cr:r[5]}]));
   rows.push([T('الإجمالي','Total'),'','','',Math.round(tot.dr*100)/100,Math.round(tot.cr*100)/100,'','','']);
   exportCSV(`${T('القيود اليومية','journal-entries')}-${today()}.csv`,
-    [T('الرقم','No.'),T('التاريخ','Date'),T('م','#'),T('الحساب','Account'),T('مدين','Debit'),T('دائن','Credit'),T('مركز التكلفة','Cost center'),T('البيان','Description'),T('المرجع','Reference')],rows);
+    [T('الرقم','No.'),T('التاريخ','Date'),T('م','#'),T('الحساب','Account'),T('مدين','Debit'),T('دائن','Credit'),T('الفرع','Branch'),T('مركز التكلفة','Cost center'),T('البيان','Description'),T('المرجع','Reference')],rows);
 }
 
 /* الشاشة بقت محرر مش فورم سجل واحد */
