@@ -627,7 +627,19 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     }
     /* ختم النسخة: التابات التانية بتقرا الرقم ده وتعرف إن الدفتر اتحرك */
     db.revSeq=Math.max(bookSeq(cur),SESS.loadSeq)+1; db.revTab=TAB_ID; SESS.loadSeq=db.revSeq;
-    localStorage.setItem(storeKey(db.tenantKey),JSON.stringify(db));
+    const __json=JSON.stringify(db);
+    if(typeof bookMoved==='function'&&bookMoved(db.tenantKey))saveQueued(db.tenantKey,__json);
+    else{
+      localStorage.setItem(storeKey(db.tenantKey),__json);
+      /* دفتر جديد: بننقله لـIndexedDB من أول حفظ، مش مستنيين إعادة تحميل —
+         وإلا أول جلسة تفضل على السقف القديم */
+      if(typeof storeMigrate==='function'&&!bookMoved(db.tenantKey)&&window.__migratingKey!==db.tenantKey){
+        window.__migratingKey=db.tenantKey;
+        storeMigrate(storeKey(db.tenantKey),db.tenantKey).then(r=>{
+          if(!r.ok){ window.__migratingKey=null; console.warn('idb-migrate',r.why) }
+        }).catch(()=>{ window.__migratingKey=null });
+      }
+    }
     /* المؤشر بيفضل بعد الخروج كمان: هو اللي بيوصل الجهاز بدفتره لما الشخص
        يرجع يدخل. زمان كان بيتمسح لما الجلسة تبقى فاضية، فبعد «خروج» + reload
        الجهاز كان بيفتح دفتر فاضي جديد — العميل يشوف شغله راح. المؤشر لوحده
@@ -1693,7 +1705,64 @@ function gateLocal(){
   boot();
   try{toast('فتحت نسخة الجهاز — دي مش محدّثة من حسابك، والشارة فوق بتقول كده','warn')}catch(e){}
 }
+/* مؤشر الحفظ: ظاهر دايمًا — «بيتحفظ…» / «محفوظ» / «مش متحفظ» */
+const SAVEQ={pending:0,seq:0,failed:false};
+function saveState(st){
+  try{
+    let el=document.getElementById('saveState');
+    if(!el){
+      el=document.createElement('div'); el.id='saveState';
+      el.style.cssText='position:fixed;inset-inline-start:14px;bottom:14px;z-index:9998;font:800 11.5px/1 system-ui;padding:7px 11px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.14);pointer-events:none;transition:opacity .3s';
+      document.body.appendChild(el);
+    }
+    const map={
+      saving:{t:'بيتحفظ…',bg:'#eef2f7',fg:'#475569'},
+      saved:{t:'محفوظ',bg:'#e8f8f0',fg:'#0f7a4d'},
+      failed:{t:'مش متحفظ',bg:'#fdecec',fg:'#b42318'}
+    };
+    const c=map[st]||map.saved;
+    el.textContent=c.t; el.style.background=c.bg; el.style.color=c.fg;
+    el.style.opacity=st==='saved'?'.75':'1';
+  }catch(e){}
+}
+/* الحفظ في IndexedDB غير متزامن: آخر كتابة تكسب (الدفتر كله بيتكتب كل مرة)،
+   والفشل بيظهر على المؤشر وبالمودال — مش بيتبلع */
+function saveQueued(key,json){
+  SAVEQ.pending++; saveState('saving');
+  const mine=++SAVEQ.seq;
+  try{
+    idbPut(key,json).then(()=>{
+      SAVEQ.pending=Math.max(0,SAVEQ.pending-1);
+      if(SAVEQ.seq===mine){ SAVEQ.failed=false; saveState('saved') }
+    }).catch(e=>{
+      SAVEQ.pending=Math.max(0,SAVEQ.pending-1);
+      SAVEQ.failed=true; saveState('failed');
+      try{ console.error('[save-idb]',e) }catch(e2){}
+      try{ quotaRefused() }catch(e3){}
+    });
+  }catch(e){ SAVEQ.pending=Math.max(0,SAVEQ.pending-1); SAVEQ.failed=true; saveState('failed'); try{quotaRefused()}catch(e2){} }
+}
+async function storeHydrate(){
+  try{
+    if(typeof DEMO!=='undefined'&&DEMO)return;
+    const tk=db&&db.tenantKey;
+    if(!tk||typeof bookMoved!=='function'||!bookMoved(tk))return;
+    const rec=await idbGet(tk);
+    if(!rec||!rec.json)return;
+    const b=JSON.parse(rec.json);
+    if(b&&typeof b==='object'){ db=b; db.tenantKey=tk }
+  }catch(e){ try{console.error('hydrate',e)}catch(e2){} }
+}
 function boot(){
+ /* لو الدفتر متنقل لـIndexedDB، بنقراه قبل أي رسم */
+ if(!window.__hydrated){ window.__hydrated=1; try{ storeHydrate().then(()=>{ try{boot()}catch(e){console.error('boot2',e)} }); return }catch(e){ console.error('hydrate-start',e) } }
+ /* ترحيل الدفتر لـIndexedDB: نسخة → قراءة تانية → بصمة → بعدها العلامة.
+   لو فشل، الدفتر بيفضل على localStorage زي ما هو، ومفيش حاجة بتتغيّر. */
+ try{
+   if(!DEMO&&db&&db.tenantKey&&typeof storeMigrate==='function'&&!bookMoved(db.tenantKey)){
+     storeMigrate(storeKey(db.tenantKey),db.tenantKey).then(r=>{ if(!r.ok)console.warn('idb-migrate',r.why) }).catch(()=>{});
+   }
+ }catch(e){}
  try{blankGuardSoon()}catch(e){}
  /* البوابة قبل أي رسم: ممنوع يظهر رقم من الدفتر قبل ما نعرف إحنا مين */
  try{ if(!GATE.done){ gateStart().then(()=>{try{boot()}catch(e){console.error('boot2',e)}}); return } }catch(e){}
