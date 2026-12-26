@@ -725,7 +725,14 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        بيسيب اللي كتبه. */
     if(cur&&!db.__staleOk){
       const curSeq=bookSeq(cur), curTab=String(cur.revTab||'');
-      if(curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false,'stale') }
+      /* الحارس ده بيمنع تاب تاني يكتب فوق كتاب اتغير تحته. لكن السحب من
+         السحابة بيسيب رقم الجلسة (SESS.loadSeq) واقف عند القيمة اللي اتقرت
+         وقت التحميل، فأي كتابة بعد السحب بتبان «من تاب تاني» والحفظ يترفض
+         للأبد — يعني عميل على السحابة مايقدرش يقفل سنة ولا يفتح فترة.
+         القرار بقى بالمحتوى: لو المتخزن شايل نفس شغل الذاكرة مفيش خطر يمنع. */
+      const sameContent=(function(){ try{ return bookBodySig(cur)===bookBodySig(db) }catch(e){ return false } })();
+      if(!sameContent&&curSeq>SESS.loadSeq&&curTab&&curTab!==TAB_ID){ staleRefuse(); return saveMark(false,'stale') }
+      if(sameContent){ SESS.loadSeq=Math.max(SESS.loadSeq||0,curSeq) }
     }
     /* الحفظ المحلي مايتوقفش أبدًا بسبب السحابة: شغل المستخدم بيتخزن على
        الجهاز مهما كان اللي على السحابة. اللي بيترفض هو الكتابة على السحابة
@@ -5925,7 +5932,14 @@ async function cloudSyncOnBoot(){
     try{ save() }catch(e){}
     window.__mergeWrite=0;
     try{ delete db.__bookReplace }catch(e){}
-    try{ SESS.loadSeq=bookSeq(db) }catch(e){}
+    /* بعد السحب: رقم الجلسة والتاب بيتظبطوا على الدفتر اللي اتسحب، وإلا كل
+       حفظ بعده يبان «من تاب تاني» */
+    try{
+      SESS.loadSeq=bookSeq(db);
+      db.revTab=TAB_ID;
+      db.revSeq=Math.max(bookSeq(db),SESS.loadSeq)+1;
+      SESS.loadSeq=db.revSeq;
+    }catch(e){}
     log('تم دمج بياناتك من السحابة');
     const ap=document.querySelector('#app');
     if(ap&&!ap.classList.contains('hidden')){render();licPaint()}
