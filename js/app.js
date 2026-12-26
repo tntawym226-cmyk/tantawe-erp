@@ -490,6 +490,8 @@ function sysCaller(){
 }
 function writeAuthority(){
   if(DEMO)return {ok:true,why:'demo'};
+  /* تاب تاني شغال على نفس الدفتر: الكتابة من هنا هتمسح شغله */
+  try{ if(typeof tabLockReadOnly==='function'&&tabLockReadOnly())return {ok:false,why:'other-tab'} }catch(e){}
   if(sysCaller())return {ok:true,why:'sys'};
   /* الترخيص: البوابة على نقطة الحفظ نفسها، مش على الزراير.
      كتابة النظام (خروج، بوت، استرجاع نسخة، مزامنة) عدّت فوق خلاص —
@@ -531,6 +533,7 @@ function writeRefused(wa){
   const msg = wa.why==='license' ? ((typeof licWhyMsg==='function'&&licWhyMsg())||T('الحفظ واقف لحد ما الترخيص يتظبط. القراءة والتصدير شغالين وبياناتك موجودة زي ما هي.','Saving is paused until the licence is sorted out. Reading and exporting stay open and your data is untouched.'))
     : wa.why==='no-right' ? T('مش مسموح لك بالكتابة في القسم ده. كلّم مديرك لو محتاج الصلاحية.','You are not allowed to write in this module. Ask your manager for the right.')
     : wa.why==='no-context' ? T('مش قادر أحدد الشاشة اللي بتكتب فيها، فالكتابة مرفوضة.','The screen writing this is unknown, so the write is refused.')
+    : wa.why==='other-tab' ? T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. اقفل التاني أو دوس «استخدم التاب ده» فوق.','The program is open in another tab - this one is read-only. Close the other one, or press Use this tab at the top.')
     : T('مفيش جلسة دخول صحيحة — الكتابة مرفوضة. سجّل دخول تاني.','No valid sign-in session - the write is refused. Sign in again.');
   /* مفيش جلسة أصلاً = المستخدم خارج (بعد الخروج أو قبل الدخول): ده مش كتابة منه،
      فمفيش توست أحمر. الرفض نفسه بيفضل. */
@@ -1705,6 +1708,46 @@ function gateLocal(){
   boot();
   try{toast('فتحت نسخة الجهاز — دي مش محدّثة من حسابك، والشارة فوق بتقول كده','warn')}catch(e){}
 }
+/* ================= قفل بين التابات =================
+   الدفتر واحد والمفتاح واحد: تابين بيكتبوا = اللي يحفظ آخر بيمسح شغل التاني.
+   التاب الأول شغال، والتاني للقراءة بس ويقول للمستخدم. القفل مبني على سؤال
+   «إنت عايش؟» — تاب اتقفل بالغلط (كراش) مش بيرد، فمش بيقفل غيره. */
+const TABLOCK={id:Math.random().toString(36).slice(2),other:null,ch:null};
+function tabLockReadOnly(){ return !!TABLOCK.other }
+function tabLockBanner(){
+  try{
+    let el=document.getElementById('tabLockBar');
+    if(!TABLOCK.other){ if(el)el.remove(); return }
+    if(el)return;
+    el=document.createElement('div'); el.id='tabLockBar';
+    el.style.cssText='position:fixed;inset-inline:0;top:0;z-index:9999;background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;font:800 12.5px/1.6 system-ui;padding:9px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap';
+    el.innerHTML='<span>'+T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس عشان شغل التاني ما يتمسحش.','The program is open in another tab - this tab is read-only so the other tab work is not wiped.')+'</span>'
+      +'<button class="btn sm" onclick="tabLockTakeover()">'+T('استخدم التاب ده','Use this tab')+'</button>';
+    document.body.appendChild(el);
+  }catch(e){}
+}
+function tabLockTakeover(){
+  try{ TABLOCK.ch&&TABLOCK.ch.postMessage({type:'takeover',id:TABLOCK.id}) }catch(e){}
+  TABLOCK.other=null; tabLockBanner();
+  try{ toast(T('التاب ده بقى هو اللي بيكتب. التاني بقى للقراءة.','This tab writes now. The other is read-only.'),'ok') }catch(e){}
+  try{ render() }catch(e){}
+}
+function tabLockStart(){
+  try{
+    if(!('BroadcastChannel' in window))return;
+    TABLOCK.ch=new BroadcastChannel('tantawe-tabs');
+    TABLOCK.ch.onmessage=ev=>{
+      const d=ev.data||{};
+      if(!d.id||d.id===TABLOCK.id)return;
+      if(d.type==='hello'||d.type==='here'||d.type==='takeover'){ TABLOCK.other=d.id; try{TABLOCK.ch.postMessage({type:'here',id:TABLOCK.id})}catch(e){}; tabLockBanner(); try{render()}catch(e){} }
+      else if(d.type==='bye'&&d.id===TABLOCK.other){ TABLOCK.other=null; tabLockBanner(); try{render()}catch(e){} }
+    };
+    try{ TABLOCK.ch.postMessage({type:'hello',id:TABLOCK.id}) }catch(e){}
+  }catch(e){}
+}
+try{ window.addEventListener('pagehide',()=>{ try{ TABLOCK.ch&&TABLOCK.ch.postMessage({type:'bye',id:TABLOCK.id}) }catch(e){} }); }catch(e){}
+try{ window.addEventListener('beforeunload',e=>{ try{ if(SAVEQ.pending>0){ e.preventDefault(); e.returnValue='' } }catch(e2){} }); }catch(e){}
+
 /* مؤشر الحفظ: ظاهر دايمًا — «بيتحفظ…» / «محفوظ» / «مش متحفظ» */
 const SAVEQ={pending:0,seq:0,failed:false};
 function saveState(st){
@@ -1768,6 +1811,7 @@ function boot(){
  try{ if(!GATE.done){ gateStart().then(()=>{try{boot()}catch(e){console.error('boot2',e)}}); return } }catch(e){}
  try{ if(GATE.signedOut&&!DEMO){ renderSignedOut(); return } }catch(e){}
  try{enforceSingleSession()}catch(e){}
+ try{ if(typeof tabLockStart==='function')tabLockStart() }catch(e){}
  /* ترحيل مرة واحدة: دفتر قديم مفتوح على صاحبه من غير سجل هوية مربوط بكلمة مروره.
    بندبّته مرة واحدة، وبعد كده السجل ثابت — تغيير db.session بعدها مش بيفتح كتابة. */
  try{
@@ -2897,7 +2941,17 @@ function negStockIn(data){
   });
   return out;
 }
-function doImport(data){
+/* انتظار الكتابة المتزامنة اللي في الطابور قبل التحقق: بعد ما الدفتر اتنقل
+   لـIndexedDB، الحفظ غير متزامن، فالتحقق من localStorage كان بيقرا النسخة
+   القديمة (الفاضية) ويرجّع الاستيراد — الاستعادة كانت بتفشل في صمت. */
+async function savedSettled(ms){
+  const until=Date.now()+(ms||3000);
+  while((typeof SAVEQ!=='undefined'&&SAVEQ.pending>0)&&Date.now()<until){
+    await new Promise(r=>setTimeout(r,60));
+  }
+  return !(typeof SAVEQ!=='undefined'&&SAVEQ.pending>0);
+}
+async function doImport(data){
   const negIn=(typeof negStockIn==='function')?negStockIn(data):[];
   const prev=db;
   const wanted=(data.docs||[]).length;
@@ -2920,7 +2974,13 @@ function doImport(data){
   try{save()}catch(e){}
   try{ delete db.__bookReplace }catch(e){}
   /* التأكيد من التخزين نفسه: لو save() رفضت (دفتر حساب تاني) مفيش حاجة اتكتبت */
-  let stored=null; try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
+  let stored=null;
+  try{ await savedSettled(3000) }catch(e){}
+  if(typeof bookMoved==='function'&&bookMoved(db.tenantKey)){
+    try{ const rec=await idbGet(db.tenantKey); stored=rec?JSON.parse(rec.json):null }catch(e){ stored=null }
+  }else{
+    try{stored=JSON.parse(localStorage.getItem(storeKey(db.tenantKey))||'null')}catch(e){}
+  }
   /* في وضع التجربة مفيش حفظ على الديسك (بالتصميم)، فالتحقق من التخزين كان
      بيرفض كل استرجاع ويخلي مسار الاسترجاع غير قابل للاختبار خالص.
      في التجربة بنتحقق من الدفتر اللي في الذاكرة — نفس الكود بيمشي، والفرق
