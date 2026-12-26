@@ -119,6 +119,14 @@ function tieBadge(ok,diff,what){
   return what?('<span title="'+esc2(String(what))+'">'+el+'</span>'):el;
 }
 function guardWrite(action,mid){
+  /* تاب تاني بيكتب: الرفض بيحصل قبل ما الشاشة تعرض أي حاجة — مش بعد ما
+     المستخدم يملا الفورم ويشوف سطر ويختفي بعد الريفريش. */
+  try{
+    if(typeof tabLockReadOnly==='function'&&tabLockReadOnly()){
+      try{ toast(T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. كمّل في التاب التاني أو اضغط «استخدم التاب ده» فوق.','The program is open in another tab - this tab is read-only. Continue in the other tab or press "Use this tab" at the top.'),'bad') }catch(e){}
+      return false;
+    }
+  }catch(e){}
   /* الحساب: تجربة خلصت ومش مفعّل = مفيش كتابة (القراءة والتصدير شغالين) */
   try{
     /* الترخيص: كل محاولة كتابة بتاخد رد — مش أول مرة بس. زر صامت بيخلي

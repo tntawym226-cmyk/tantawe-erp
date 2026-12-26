@@ -100,6 +100,7 @@ function jeView(B,tb){
 function jePageSet(n){ window.__jePage=Math.max(1,+n||1); render() }
 
 function jeNew(){
+  if(typeof guardWrite==='function'&&!guardWrite('journal'))return;
   JE={id:jeNextNo(),dt:today(),desc:'',ref:'',lines:[
     {acc:'',dr:0,cr:0,cc:'',br:'',desc:''},
     {acc:'',dr:0,cr:0,cc:'',br:'',desc:''}

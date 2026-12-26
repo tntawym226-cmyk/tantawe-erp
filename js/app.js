@@ -572,12 +572,37 @@ function saveRefuse(why,msg){
   try{ audit('blocked','write',why,[{k:'why',from:'',to:String(why)}]) }catch(e){}
   return false;
 }
-function saveMark(ok){ try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){} return !!ok }
+/* نقطة واحدة لكل الكتابة: نجاح = بنحتفظ بنفس الـstring اللي اتكتب، فشل = الدفتر
+   بيرجع للصورة دي بالكامل. ٢٣٤ من ٢٤٤ نداء save() مش بيفحصوا النتيجة، فالإصلاح
+   لازم يكون هنا مش فيهم: قبل كده الشاشة كانت بتعرض «تم الحفظ» وقيد مرحّل على
+   كتابة اترفضت، وبعد الريفريش السطر يختفي. */
+function rollbackToLastGood(){
+  try{
+    if(window.__rollingBack)return false;
+    if(!window.__lastGoodBook)return false;
+    const b=JSON.parse(window.__lastGoodBook);
+    if(!b||typeof b!=='object')return false;
+    window.__rollingBack=1;
+    const keepSession=db&&db.session;
+    db=b;
+    if(keepSession!==undefined&&db.session===undefined)db.session=keepSession;
+    try{ render() }catch(e){}
+    try{ toast(T('الكتابة اترفضت — الشاشة رجعت لآخر حالة محفوظة.','The write was refused - the screen went back to the last saved state.'),'bad') }catch(e){}
+    return true;
+  }catch(e){ return false }
+  finally{ try{ window.__rollingBack=0 }catch(e){} }
+}
+function saveMark(ok){
+  try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){}
+  /* صفر نسخ إضافي: الصورة بتتخزن من نفس الـstring اللي اتكتب فعلًا (شوف save) */
+  if(!ok){ try{ rollbackToLastGood() }catch(e){} }
+  return !!ok
+}
 const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا — والديمو كمان،
      عشان قفل التابات يرفض الكتابة فعلًا مش يعرض تحذير بس. */
   {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
-  if(DEMO)return saveMark(demoSave());   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
+  if(DEMO){ const ok=demoSave(); if(ok){ try{ window.__lastGoodBook=JSON.stringify(db) }catch(e){} } return saveMark(ok) }   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
      اتحفظ من غير واحد (مسار زي شراء أصل مش بيمر على المرقّم) الإلغاء بيدوّر
      بالرقم المعروض ويلاقي أول قيد مطابق — وده اللي عكس قيد أصل تاني */
@@ -638,9 +663,10 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
     /* ختم النسخة: التابات التانية بتقرا الرقم ده وتعرف إن الدفتر اتحرك */
     db.revSeq=Math.max(bookSeq(cur),SESS.loadSeq)+1; db.revTab=TAB_ID; SESS.loadSeq=db.revSeq;
     const __json=JSON.stringify(db);
-    if(typeof bookMoved==='function'&&bookMoved(db.tenantKey))saveQueued(db.tenantKey,__json);
+    if(typeof bookMoved==='function'&&bookMoved(db.tenantKey))saveQueued(db.tenantKey,__json,()=>{window.__lastGoodBook=__json});
     else{
       localStorage.setItem(storeKey(db.tenantKey),__json);
+      window.__lastGoodBook=__json;
       /* دفتر جديد: بننقله لـIndexedDB من أول حفظ، مش مستنيين إعادة تحميل —
          وإلا أول جلسة تفضل على السقف القديم */
       if(typeof storeMigrate==='function'&&!bookMoved(db.tenantKey)&&window.__migratingKey!==db.tenantKey){
@@ -1805,20 +1831,23 @@ function saveState(st){
 }
 /* الحفظ في IndexedDB غير متزامن: آخر كتابة تكسب (الدفتر كله بيتكتب كل مرة)،
    والفشل بيظهر على المؤشر وبالمودال — مش بيتبلع */
-function saveQueued(key,json){
+function saveQueued(key,json,onOk){
   SAVEQ.pending++; saveState('saving');
   const mine=++SAVEQ.seq;
   try{
     idbPut(key,json).then(()=>{
       SAVEQ.pending=Math.max(0,SAVEQ.pending-1);
       if(SAVEQ.seq===mine){ SAVEQ.failed=false; saveState('saved') }
+      /* «آخر حالة محفوظة» بتتحدّث بعد تأكيد الكتابة في IndexedDB، مش وهي في الطابور */
+      try{ if(typeof onOk==='function')onOk() }catch(e){}
     }).catch(e=>{
       SAVEQ.pending=Math.max(0,SAVEQ.pending-1);
       SAVEQ.failed=true; saveState('failed');
       try{ console.error('[save-idb]',e) }catch(e2){}
       try{ quotaRefused() }catch(e3){}
+      try{ saveMark(false) }catch(e4){}
     });
-  }catch(e){ SAVEQ.pending=Math.max(0,SAVEQ.pending-1); SAVEQ.failed=true; saveState('failed'); try{quotaRefused()}catch(e2){} }
+  }catch(e){ SAVEQ.pending=Math.max(0,SAVEQ.pending-1); SAVEQ.failed=true; saveState('failed'); try{quotaRefused()}catch(e2){}; try{saveMark(false)}catch(e3){} }
 }
 async function storeHydrate(){
   try{
