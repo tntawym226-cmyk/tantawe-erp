@@ -5069,6 +5069,20 @@ function forgetTenant(){TENANT_CACHE=null;TENANT_UID=''}
    والمبلغ مش بيتغيّر لأن السطور بتتولّد من نفس jeLinesOf اللي كل التقارير
    بتقرا بيها.
    ============================================================ */
+/* صفوف فترات مكررة بنفس المدى: بتتلم في صف واحد. التكرار ده اللي كان بيخلي
+   «افتح الفترة» يبان كأنه ماعملش حاجة — صف بيفضل مقفول فالحارس بيفضل يرفض. */
+function periodsDedupe(b){
+  const book=b||db; const list=Array.isArray(book.periods)?book.periods:[];
+  const seen=new Map(); const out=[]; let dropped=0;
+  list.forEach(x=>{
+    if(!x){dropped++;return}
+    const k=String(x.from||'')+'|'+String(x.to||'');
+    if(!seen.has(k)){ seen.set(k,x); out.push(x); return }
+    dropped++;
+  });
+  if(dropped){ book.periods=out; return dropped }
+  return 0;
+}
 function journalLinesSum(b){
   let d=0,c=0;
   ((b||db).journals||[]).forEach(j=>{
@@ -5223,9 +5237,15 @@ function bookMergeInto(target,cloud){
   t.journals=jm.list; rep.journalsAdded=jm.rep.added; rep.jeRenumbered=jm.rep.renumbered;
   const dm=mergeDocs(t.docs||[],c.docs||[]);
   t.docs=dm.list; rep.docsAdded=dm.rep.added; rep.docRenumbered=dm.rep.renumbered;
+  /* الفترات والسنين المالية إعداد مش بيانات: المفتاح هو المدى نفسه مش الاسم،
+     فالصفوف المكررة بتتلم على صف واحد، وحالة الصف (مفتوحة/مغلقة) بتفضل
+     اللي على الجهاز — يعني «فتحت الفترة» مايترجعش مقفول بعد دمج مع السحابة. */
+  const periodKey=x=>'P:'+String((x&&x.from)||'')+'|'+String((x&&x.to)||'');
+  const fyKey=x=>'F:'+String((x&&x.name)||'');
   COLL.forEach(name=>{
     if(name==='journals')return;
-    const lm=mergeList(Array.isArray(t[name])?t[name]:[],Array.isArray(c[name])?c[name]:[],collKeyOf);
+    const keyOf=(name==='periods')?periodKey:((name==='fiscalYears')?fyKey:collKeyOf);
+    const lm=mergeList(Array.isArray(t[name])?t[name]:[],Array.isArray(c[name])?c[name]:[],keyOf);
     t[name]=lm.list; rep.recordsAdded+=lm.rep.added; rep.recordsKept+=lm.rep.keptLocal;
   });
   /* الإعدادات: الناقص بيتكمّل من السحابة، واللي المستخدم ظابطه هنا بيفضل.
