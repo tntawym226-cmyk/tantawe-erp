@@ -493,9 +493,11 @@ function sysCaller(){
   });
 }
 function writeAuthority(){
-  if(DEMO)return {ok:true,why:'demo'};
-  /* تاب تاني شغال على نفس الدفتر: الكتابة من هنا هتمسح شغله */
+  /* قفل التابات الأول وقبل أي استثناء: الديمو كان بيرجع «مسموح» قبل الفحص،
+     فتاب تاني كان بيترحّل منه قيود وهو بيعرض شريط «الحفظ واقف». تحذير من غير
+     رفض أسوأ من مفيش تحذير. */
   try{ if(typeof tabLockReadOnly==='function'&&tabLockReadOnly())return {ok:false,why:'other-tab'} }catch(e){}
+  if(DEMO)return {ok:true,why:'demo'};
   if(sysCaller())return {ok:true,why:'sys'};
   /* الترخيص: البوابة على نقطة الحفظ نفسها، مش على الزراير.
      كتابة النظام (خروج، بوت، استرجاع نسخة، مزامنة) عدّت فوق خلاص —
@@ -572,9 +574,10 @@ function saveRefuse(why,msg){
 }
 function saveMark(ok){ try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){} return !!ok }
 const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
-  if(DEMO)return saveMark(demoSave());   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
-  /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا */
+  /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا — والديمو كمان،
+     عشان قفل التابات يرفض الكتابة فعلًا مش يعرض تحذير بس. */
   {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
+  if(DEMO)return saveMark(demoSave());   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
      اتحفظ من غير واحد (مسار زي شراء أصل مش بيمر على المرقّم) الإلغاء بيدوّر
      بالرقم المعروض ويلاقي أول قيد مطابق — وده اللي عكس قيد أصل تاني */
