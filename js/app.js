@@ -3144,6 +3144,18 @@ function importBk(el){
       el.value='';
       return;
     }
+    /* القفل بيسافر مع النسخة (وده صح)، فالمستخدم لازم يعرف قبل ما يستورد إن
+       النسخة جوّاها فترة مقفولة — وإلا يستورد ويلاقي إنه مايقدرش يكتب في
+       تواريخ شغله، ومش عارف السبب. */
+    const fileLock=(typeof lockFromPeriods==='function')?lockFromPeriods(data.periods):'';
+    const fileClosed=(data.fiscalYears||[]).filter(f=>f&&String(f.st||'')==='مغلقة').map(f=>f.name);
+    const lockNote=(fileLock||fileClosed.length)
+      ? `<div class="ai-warn" style="margin-top:10px;border-color:var(--warn)">
+           ⚠ <b>${T('النسخة دي فيها إقفال.','This copy carries a lock.')}</b>
+           ${fileLock?T(' فترة مقفولة لحد ',' Period closed through ')+'<b>'+esc2(typeof fmtDate==='function'?fmtDate(fileLock):fileLock)+'</b>.'  :''}
+           ${fileClosed.length?T(' سنة مقفولة: ',' Closed year(s): ')+'<b>'+esc2(fileClosed.join('، '))+'</b>.'  :''}
+           <br>${T('هتتفضل مقفولة بعد الاستيراد — وفتحها فعل منفصل من شاشة «إقفال السنة المالية».','It stays locked after importing - opening it is a separate action from the Year-end closing screen.')}</div>`
+      : '';
     confirmDialog(T('استيراد نسخة','Import a backup'),
       `<div style="line-height:1.9">${T('الشركة','Company')}: <b>${esc2(name)}</b><br>
        ${T('المستندات','Documents')}: <b>${docs}</b> · ${T('القيود','Entries')}: <b>${jr}</b> · ${T('العملاء','Customers')}: <b>${cust}</b>
@@ -3158,6 +3170,7 @@ function importBk(el){
          ⚠ <b>${T('النسخة دي فيها صفر قيد — الاستيراد هيمسح كل شغلك الحالي.','This copy has zero entries - importing it will wipe all your current work.')}</b>
          <br>${T('دفترك الحالي: ','Your current book: ')}<b>${(db.journals||[]).length}</b> ${T('قيد','entries')} · <b>${(db.customers||[]).length}</b> ${T('عميل','customers')}
          <br>${T('هيتاخد نسخة «قبل استيراد» الأول، وتقدر ترجع منها.','A "before import" copy is taken first, and you can go back from it.')}</div>`:''}
+       ${lockNote}
        <div class="ai-warn" style="margin-top:10px">${T('الاستيراد بيستبدل بيانات الجهاز الحالية بالنسخة دي.','Importing replaces the current data on this device with this copy.')}${''}
          ${T(' وهيتاخد نسخة «قبل استيراد» الأول.',' A "before import" copy is taken first.')}</div>
        <div class="ai-warn" style="margin-top:10px;border-color:var(--warn)">
