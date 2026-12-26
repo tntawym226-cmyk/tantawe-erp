@@ -101,8 +101,8 @@ function jePageSet(n){ window.__jePage=Math.max(1,+n||1); render() }
 
 function jeNew(){
   JE={id:jeNextNo(),dt:today(),desc:'',ref:'',lines:[
-    {acc:'',dr:0,cr:0,cc:'',desc:''},
-    {acc:'',dr:0,cr:0,cc:'',desc:''}
+    {acc:'',dr:0,cr:0,cc:'',br:'',desc:''},
+    {acc:'',dr:0,cr:0,cc:'',br:'',desc:''}
   ]};
   JE_ERR='';
   jePaint();
@@ -110,7 +110,7 @@ function jeNew(){
 function jeOpen(id){
   const j=(db.journals||[]).find(x=>String(x.id)===String(id)); if(!j)return;
   if(j.status&&j.status!=='draft'){ jeView2(id); return }   /* المُرحّل ميتعدلش */
-  JE={id:j.id,dt:j.dt,desc:j.desc||'',ref:j.ref||'',lines:JSON.parse(JSON.stringify(jeLinesOf(j)))};
+  JE={id:j.id,dt:j.dt,desc:j.desc||'',ref:j.ref||'',lines:JSON.parse(JSON.stringify(jeLinesOf(j)).map(l=>({acc:l.acc,dr:+l.dr||0,cr:+l.cr||0,cc:l.cc||'',br:l.br||'',desc:l.desc||''})))};
   JE_ERR='';
   jePaint();
 }
@@ -152,6 +152,7 @@ function jePaint(){
           <th style="width:130px;text-align:end">${T('مدين','Debit')}</th>
           <th style="width:130px;text-align:end">${T('دائن','Credit')}</th>
           <th style="width:150px">${T('مركز التكلفة','Cost center')}</th>
+          ${(db.branches||[]).length>1?`<th style="width:130px">${T('الفرع','Branch')}</th>`:''}
           <th>${T('بيان السطر','Line note')}</th>
           <th style="width:36px"></th></tr></thead>
         <tbody>
@@ -167,6 +168,10 @@ function jePaint(){
             <option value="">${T('بدون','None')}</option>
             ${(db.costCenters||[]).map(c=>`<option ${c.name===l.cc?'selected':''}>${esc2(c.name)}</option>`).join('')}
           </select></td>
+          ${(db.branches||[]).length>1?`<td><select class="select" onchange="jeLine(${i},'br',this.value)">
+            <option value="">${T('بدون','None')}</option>
+            ${(db.branches||[]).map(b=>`<option ${b.name===(l.br||'')?'selected':''}>${esc2(b.name)}</option>`).join('')}
+          </select></td>`:''}
           <td><input class="inp" value="${esc2(l.desc||'')}" oninput="jeLine(${i},'desc',this.value)"></td>
           <td class="act"><button title="${T('حذف السطر','Delete line')}" onclick="jeDelLine(${i})">${icon('trash')}</button></td>
         </tr>`).join('')}
@@ -195,7 +200,7 @@ function jeLine(i,k,v){
   else l[k]=v;
   jeRepaintTotals();
 }
-function jeAddLine(){ JE.lines.push({acc:'',dr:0,cr:0,cc:'',desc:''}); jePaint() }
+function jeAddLine(){ JE.lines.push({acc:'',dr:0,cr:0,cc:'',br:'',desc:''}); jePaint() }
 function jeDelLine(i){
   if(JE.lines.length<=1)return;
   JE.lines.splice(i,1); jePaint();
@@ -225,7 +230,7 @@ function jeWrite(status){
   const L=JE.lines.filter(l=>l.acc&&((+l.dr||0)!==0||(+l.cr||0)!==0));
   const t=jeTotals(JE.lines);
   const entry={id:JE.id,dt:JE.dt,ref:JE.ref||'',desc:JE.desc||'',status,
-    lines:L.map(l=>({acc:l.acc,dr:Math.round((+l.dr||0)*100)/100,cr:Math.round((+l.cr||0)*100)/100,cc:l.cc||'',desc:l.desc||''}))};
+    lines:L.map(l=>({acc:l.acc,dr:Math.round((+l.dr||0)*100)/100,cr:Math.round((+l.cr||0)*100)/100,cc:l.cc||'',br:l.br||'',desc:l.desc||''}))};
   const at=(db.journals||[]).findIndex(x=>String(x.id)===String(JE.id));
   if(at>=0)db.journals[at]=entry; else db.journals.push(entry);
   /* الحفظ ممكن يترفض (ترخيص منتهي، فترة مقفولة، مفيش جلسة). لو اترفض،

@@ -56,12 +56,22 @@ function accTotalsRange(accName,from,to,opts){
    في الميزان، حتى لو اسم حسابه مش في الدليل. قبل كده الصفوف كانت من الدليل
    بس — فأي قيد على اسم مش مطابق كان بيسقط من التقرير في صمت، والميزان يقول
    رقم مختلف عن المركز المالي وشجرة الحسابات. الاسم للعرض، مش للتصفية. */
-function tbRows(from,to){
+/* فلتر الفرع: '' = كل الفروع، '__none' = اللي من غير فرع، أو اسم فرع.
+   الفلتر على سطر القيد نفسه (الفرع اللي اتختم وقت الترحيل) — مش على المستند،
+   عشان القيود اليدوية والقيود اللي اتولدت من مستندات تتحسب بنفس القاعدة. */
+function tbBranchMatch(l,br){
+  if(!br)return true;
+  const v=String((l&&l.br)||'');
+  if(br==='__none')return !v;
+  return v===br;
+}
+function tbRows(from,to,br){
   const chart=(db.coa||[]);
   const byName={};
   ledgerFlat().forEach(l=>{
     if(from&&String(l.dt||'')<from)return;
     if(to&&String(l.dt||'')>to)return;
+    if(!tbBranchMatch(l,br))return;
     const nm=String(l.acc||'—');
     const b=byName[nm]||(byName[nm]={dr:0,cr:0});
     b.dr+=+l.dr||0; b.cr+=+l.cr||0;
@@ -129,7 +139,23 @@ function ensureOpeningEntry(){
 /* ---------------- trial balance ---------------- */
 function trialBalanceView(B,tb){
   const st=window.__tbRange||(window.__tbRange={from:'',to:''});
-  const rows=tbRows(st.from,st.to);
+  const brs=(db.branches||[]).map(b=>b.name);
+  const br=(brs.length>1)?String(window.__tbBranch||''):'';   /* فرع واحد = مفيش فلتر */
+  const rows=tbRows(st.from,st.to,br);
+  /* ملخّص الفروع: مجموع كل فرع لازم يساوي إجمالي الميزان. «بدون فرع» سطر
+     ظاهر مش مدفون — حسابه بالسالب معناه إن فيه حركة مالهاش فرع، ولازم تبان. */
+  const brSummary=(()=>{
+    if(brs.length<2||br)return [];
+    const m={};
+    const row=k=>m[k]||(m[k]={name:k,dr:0,cr:0});
+    ledgerFlat().forEach(l=>{
+      if(st.from&&String(l.dt||'')<st.from)return;
+      if(st.to&&String(l.dt||'')>st.to)return;
+      const k=String(l.br||'')||T('بدون فرع','No branch');
+      const r=row(k); r.dr+=+l.dr||0; r.cr+=+l.cr||0;
+    });
+    return Object.keys(m).map(k=>m[k]).sort((a,b)=>(a.name===T('بدون فرع','No branch'))?1:((b.name===T('بدون فرع','No branch'))?-1:0));
+  })();
   const totDr=rows.reduce((s,r)=>s+r.dr,0), totCr=rows.reduce((s,r)=>s+r.cr,0);
   /* الميزان بيتحقق من نفسه: لو مدين ≠ دائن يبقى فيه قيد مش داخل التقرير،
      وده لازم يتقال بالعربي فوق الشاشة بالأرقام — مش يسيب فرق مستخبي */
@@ -161,6 +187,26 @@ function trialBalanceView(B,tb){
       :`<button class="btn sec" onclick="exportReport('tb')">${icon('download')} ${T('تصدير Excel','Export Excel')}</button>
         <button class="btn sec" onclick="printReport('tb')">${icon('print')} ${T('طباعة','Print')}</button>`),'book')}
   ${rangeBar('tbSum',st.from,st.to,'tbSet')}
+  ${brs.length>1?`<div class="card tight" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <b style="font-size:12.5px">${T('الفرع','Branch')}</b>
+    <select class="select" style="max-width:220px" onchange="window.__tbBranch=this.value;render()">
+      <option value="">${T('كل الفروع','All branches')}</option>
+      ${brs.map(b=>`<option value="${esc2(b)}" ${br===b?'selected':''}>${esc2(b)}</option>`).join('')}
+      <option value="__none" ${br==='__none'?'selected':''}>${T('بدون فرع','No branch')}</option>
+    </select>
+    ${br?`<span class="cmuted" style="font-size:12px">${T('الميزان ده لفرع واحد بس — الإجمالي تحت مش إجمالي الشركة.','This balance is for one branch only - the total below is not the company total.')}</span>`:''}
+  </div>`:''}
+  ${brSummary.length?`<div class="card tight"><div style="padding:8px 12px 0"><b style="font-size:12.5px">${T('الميزان حسب الفرع','Balance by branch')}</b></div>
+    <div class="table-wrap" style="border:0"><table class="tbl"><thead><tr>
+      <th>${T('الفرع','Branch')}</th><th style="text-align:end">${T('مدين','Debit')}</th><th style="text-align:end">${T('دائن','Credit')}</th><th style="text-align:end">${T('الرصيد','Balance')}</th></tr></thead>
+      <tbody>${brSummary.map(r=>`<tr${r.name===T('بدون فرع','No branch')?' style="background:rgba(245,158,11,.07)"':''}><td><b>${esc2(r.name)}</b></td>
+        <td class="num" style="text-align:end">${money0(r.dr)}</td><td class="num" style="text-align:end">${money0(r.cr)}</td>
+        <td class="num" style="text-align:end;font-weight:800">${money0(r.dr-r.cr)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>${T('الإجمالي','Total')}</td>
+        <td class="num" style="text-align:end">${money0(brSummary.reduce((x,r)=>x+r.dr,0))}</td>
+        <td class="num" style="text-align:end">${money0(brSummary.reduce((x,r)=>x+r.cr,0))}</td>
+        <td class="num" style="text-align:end">${money0(brSummary.reduce((x,r)=>x+r.dr-r.cr,0))}</td></tr></tfoot>
+    </table></div></div>`:''}
   ${selfCheck}
   ${(()=>{const u=window.__tbUnmapped; if(!u)return '';
     return `<div class="card" style="border-inline-start:4px solid var(--warn,#d08a00);margin-bottom:10px">
