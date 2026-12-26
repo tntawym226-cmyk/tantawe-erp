@@ -1421,6 +1421,18 @@ function logout(){
     مش دخول مستخدم داخلي — العميل اللي خرج عايز يرجع بحسابه */
  try{ authShow('signin') }catch(e){} }
 /* ---------- نسخة تجريبية ببيانات وهمية ---------- */
+/* الحساب المشترك للديمو. الباسورد 123456 مقبول في الديمو بس، ومرفوض في أي
+   نسخة تانية (شوف localSignIn و obSubmit) */
+const DEMO_USER='admin', DEMO_PASS='123456';
+function demoEnsureUser(){
+  try{
+    db.users=db.users||[];
+    let u=db.users.find(x=>x&&String(x.username||'').toLowerCase()===DEMO_USER);
+    if(!u){ u={username:DEMO_USER,name:'مدير التجربة',role:'admin',active:true}; db.users.unshift(u) }
+    u.active=true; u.role=u.role||'admin'; u.demoPass=true;
+    if(!u.name)u.name='مدير التجربة';
+  }catch(e){}
+}
 function demoEnter(){location.href=location.pathname+'?demo=1'}
 function demoExit(){location.href=location.pathname}
 function demoBar(){
@@ -1686,7 +1698,17 @@ function boot(){
  try{if(typeof reconcileSettlements==='function'&&db&&db.tenantKey&&db.tenantKey!=='pending'&&!DEMO)reconcileSettlements()}catch(e){}
  if(DEMO){
   document.body.classList.add('demo');demoBar();
-  db.session='admin';
+  /* الديمو حساب واحد مشترك: admin / 123456، ومكتوبين على شاشة الدخول نفسها.
+     الزائر بيدخل بالحساب ده بدل ما النظام يفتح من غير هوية */
+  demoEnsureUser();
+  if(!db.session){
+    ['#login','#onboard'].forEach(q=>{const e=document.querySelector(q);if(e)e.classList.add('hidden')});
+    const au0=document.querySelector('#auth');if(au0)au0.classList.remove('hidden');
+    const ap0=document.querySelector('#app');if(ap0)ap0.classList.add('hidden');
+    AUTH.open=true;AUTH.view='local';AUTH.err='';
+    authRender();
+    return;
+  }
   ['#login','#onboard','#auth'].forEach(q=>{const e=document.querySelector(q);if(e)e.classList.add('hidden')});
   const ap=document.querySelector('#app');if(ap)ap.classList.remove('hidden');
   document.querySelector('#cname').textContent=S().name;
@@ -3922,6 +3944,8 @@ async function obSubmit(){
   if(phone&&!/^[0-9+\-\s]{8,16}$/.test(phone))mark('ob_phone',T.badphone);
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))mark('ob_email',T.bademail);
   if(pass&&pass.length<6)mark('ob_pass',T.badpass);
+  /* كلمة مرور الديمو المشتركة ممنوعة على نشاط حقيقي */
+  if(pass&&String(pass)===DEMO_PASS&&!DEMO)mark('ob_pass',(lang==='ar'?'دي كلمة مرور الديمو المشتركة — اختار كلمة تانية':'That is the shared demo password - choose another'));
   if(pass&&pass2&&pass!==pass2)mark('ob_pass2',T.badpass2);
   if(bad.length){
     OB.bad=bad.slice(); OB.fmsg=fmsg;
@@ -4332,6 +4356,22 @@ function pwdExpired(u){
 async function localSignIn(){
   const u=String((document.getElementById('lu_name')||{}).value||'').trim();
   const p=String((document.getElementById('lu_pass')||{}).value||'');
+  /* admin/123456 هو حساب الديمو المشترك. في أي نسخة غير الديمو بيترفض:
+     النسخة المدفوعة لازم كلمة مرور خاصة بصاحبها */
+  if(u.toLowerCase()===DEMO_USER&&p===DEMO_PASS){
+    if(!DEMO){
+      AUTH.err=T('كلمة المرور دي للتجربة بس. عيّن كلمة مرور خاصة بنشاطك — «نسيت كلمة المرور» أو من إعدادات المستخدمين.','That password is for the demo only. Set a password for your own business - use "Forgot password" or the user settings.');
+      loginLogAdd(u,false,'demo-password');authRender();return;
+    }
+    demoEnsureUser();
+    const rec0=(db.users||[]).find(x=>x&&String(x.username||'').toLowerCase()===DEMO_USER);
+    AUTH.err='';AUTH.open=false;db.session=rec0.username;db.lock=false;
+    try{ if(typeof authBind==='function')authBind(rec0) }catch(e){}
+    try{ save() }catch(e){}
+    toast(T('أهلاً بالتجربة — البيانات كلها تجريبية','Welcome to the demo - everything here is sample data'),'ok');
+    boot();
+    return;
+  }
   const rec=(db.users||[]).find(x=>String(x.username||'').toLowerCase()===u.toLowerCase());
   const locked=userLocked(rec);
   if(locked){
@@ -5110,8 +5150,12 @@ function authRender(){
   }else if(AUTH.view=='local'){
     body='<div class="ob-form"><h2>'+T('دخول مستخدم','User sign-in')+'</h2><p class="sub">'+T('بمستخدم وكلمة سر من داخل النشاط.','With a user and password from inside this activity.')+'</p>'+
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
-      '<div class="ob-field"><label>'+T('المستخدم','User')+'</label><input id="lu_name" value="'+esc((localOwner()||{}).username||'admin')+'"></div>'+
-      '<div class="ob-field"><label>'+T('كلمة المرور','Password')+'</label><input id="lu_pass" type="password" autocomplete="current-password"></div>'+
+      (DEMO?`<div class="ob-ok" style="margin-bottom:10px;line-height:1.9">
+        <b>${T('بيانات التجربة','Demo credentials')}:</b> <span dir="ltr" class="mono">admin</span> / <span dir="ltr" class="mono">123456</span>
+        <div style="font-size:12px;color:var(--muted)">${T('حساب واحد مشترك للتجربة — البيانات تجريبية ومش بتتحفظ على حسابك.','One shared demo account - the data is sample data and is not saved to your account.')}</div>
+      </div>`:'')+
+      '<div class="ob-field"><label>'+T('المستخدم','User')+'</label><input id="lu_name" value="'+esc((DEMO?DEMO_USER:((localOwner()||{}).username||'admin')))+'"></div>'+
+      '<div class="ob-field"><label>'+T('كلمة المرور','Password')+'</label><input id="lu_pass" type="password" autocomplete="current-password" value="'+esc(DEMO?DEMO_PASS:'')+'"></div>'+
       '<button class="btn" style="padding:12px" onclick="localSignIn()">'+T('دخول','Sign in')+'</button>'+
       '<div class="ob-alt"><a onclick="localForgot()">'+T('نسيت كلمة المرور؟','Forgot your password?')+'</a></div>'+
       '<div class="ob-alt"><a onclick="authShow(\'signin\')">'+T('رجوع','Back')+'</a></div>'+env+'</div>';
