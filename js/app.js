@@ -576,32 +576,45 @@ function saveRefuse(why,msg){
    بيرجع للصورة دي بالكامل. ٢٣٤ من ٢٤٤ نداء save() مش بيفحصوا النتيجة، فالإصلاح
    لازم يكون هنا مش فيهم: قبل كده الشاشة كانت بتعرض «تم الحفظ» وقيد مرحّل على
    كتابة اترفضت، وبعد الريفريش السطر يختفي. */
-function rollbackToLastGood(){
+function rollbackToLastGood(why){
   try{
     if(window.__rollingBack)return false;
     if(!window.__lastGoodBook)return false;
     const b=JSON.parse(window.__lastGoodBook);
     if(!b||typeof b!=='object')return false;
     window.__rollingBack=1;
+    /* الفورم المفتوح مش جزء من الدفتر: بنحتفظ بيه عشان العميل مايتلخبطش —
+       فاتورة بـ٨ سطور لازم تفضل على الشاشة يجرّب يحفظها تاني بعد التنزيل */
+    const keepDoc=(typeof DOC!=='undefined')?DOC:null, keepJe=(typeof JE!=='undefined')?JE:null;
     const keepSession=db&&db.session;
     db=b;
     if(keepSession!==undefined&&db.session===undefined)db.session=keepSession;
     try{ render() }catch(e){}
-    try{ toast(T('الكتابة اترفضت — الشاشة رجعت لآخر حالة محفوظة.','The write was refused - the screen went back to the last saved state.'),'bad') }catch(e){}
+    try{
+      if(keepDoc&&typeof DOC!=='undefined'&&DOC&&DOC.id&&typeof docPaint==='function')docPaint();
+      else if(keepJe&&typeof JE!=='undefined'&&JE&&typeof jePaint==='function')jePaint();
+    }catch(e){}
+    /* رسالة واحدة لكل الأسباب بتسيب العميل مش عارف يعمل إيه: السبب بيتقال
+       بالاسم، والعلاج معاه. المساحة ليها مودالها، والتاب ليه رسالته. */
+    try{
+      if(why==='quota'){ try{ quotaRefused() }catch(e){} }
+      else if(why==='other-tab'){ toast(T('البرنامج مفتوح في تاب تاني — التاب ده للقراءة بس. الكتابة اترفضت والشاشة رجعت لآخر حالة محفوظة.','The program is open in another tab - this tab is read-only. The write was refused and the screen went back to the last saved state.'),'bad') }
+      else if(why!=='refused'){ toast(T('الكتابة اترفضت — الشاشة رجعت لآخر حالة محفوظة.','The write was refused - the screen went back to the last saved state.'),'bad') }
+    }catch(e){}
     return true;
   }catch(e){ return false }
   finally{ try{ window.__rollingBack=0 }catch(e){} }
 }
-function saveMark(ok){
+function saveMark(ok,why){
   try{ window.__write={ok:!!ok,seq:((window.__write&&window.__write.seq)||0)+1} }catch(e){}
   /* صفر نسخ إضافي: الصورة بتتخزن من نفس الـstring اللي اتكتب فعلًا (شوف save) */
-  if(!ok){ try{ rollbackToLastGood() }catch(e){} }
+  if(!ok){ try{ rollbackToLastGood(why) }catch(e){} }
   return !!ok
 }
 const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){}
   /* نقطة الحماية الواحدة: أي كتابة في الدفتر بتعدي من هنا — والديمو كمان،
      عشان قفل التابات يرفض الكتابة فعلًا مش يعرض تحذير بس. */
-  {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false) }}
+  {const __wa=writeAuthority(); if(!__wa.ok){ writeRefused(__wa); return saveMark(false,__wa.why==='other-tab'?'other-tab':'refused') }}
   if(DEMO){ const ok=demoSave(); if(ok){ try{ window.__lastGoodBook=JSON.stringify(db) }catch(e){} } return saveMark(ok) }   /* الديمو مابيحفظش أصلًا ورسائله بتقول «في الديمو» */
   /* أي سجل بيتخزن لازم يكون له معرّف: القيد بيتولد منه وبيتربط بالمعرّف، ولو
      اتحفظ من غير واحد (مسار زي شراء أصل مش بيمر على المرقّم) الإلغاء بيدوّر
@@ -686,7 +699,7 @@ const save=()=>{try{if(typeof lfCacheClear==='function')lfCacheClear()}catch(e){
        الفاشل بيتقال بصوت عالي، وشغل المستخدم بيفضل على الشاشة، ومعاه زرار
        ينزّل نسخة كاملة قبل ما يقفل. */
     const msg=String((e&&(e.name||''))+' '+(e&&(e.message||'')));
-    if(/quota|exceed|storage/i.test(msg)){ try{ quotaRefused() }catch(e2){} return saveMark(false) }
+    if(/quota|exceed|storage/i.test(msg)){ try{ quotaRefused() }catch(e2){} return saveMark(false,'quota') }
     try{ console.error('[save]',e) }catch(e3){}
     return saveMark(false);
   }
@@ -1845,7 +1858,7 @@ function saveQueued(key,json,onOk){
       SAVEQ.failed=true; saveState('failed');
       try{ console.error('[save-idb]',e) }catch(e2){}
       try{ quotaRefused() }catch(e3){}
-      try{ saveMark(false) }catch(e4){}
+      try{ saveMark(false,'quota') }catch(e4){}
     });
   }catch(e){ SAVEQ.pending=Math.max(0,SAVEQ.pending-1); SAVEQ.failed=true; saveState('failed'); try{quotaRefused()}catch(e2){}; try{saveMark(false)}catch(e3){} }
 }
