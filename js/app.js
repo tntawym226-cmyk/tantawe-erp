@@ -4861,7 +4861,9 @@ function cloudStateText(){
   if(typeof cloudReady!=='function'||!cloudReady())return T('السحابة مش متظبطة في النسخة دي','Cloud is not configured in this build');
   if(!sessGet())return T('مسجّلش دخول — النسخة السحابية بتحتاج حساب','Not signed in - cloud backup needs an account');
   const at=(db.license&&db.license.syncAt)?new Date(db.license.syncAt).toLocaleString('ar-EG'):'';
-  return at?T('آخر رفع: ','Last upload: ')+at:T('لسه مرفعتش نسخة','Not uploaded yet');
+  /* «آخر رفع» لوحده بيوهم إن ده حال السحابة. ده آخر رفع **نجح** من الجهاز
+     ده — والفرق بينهم هو اللي خلى جهاز يفضل من غير مزامنة ومحدش يعرف. */
+  return at?T('آخر رفع ناجح من الجهاز ده: ','Last successful upload from this device: ')+at:T('لسه مرفعتش نسخة من الجهاز ده','Nothing uploaded from this device yet');
 }
 async function cloudBackupNow(){
   try{
