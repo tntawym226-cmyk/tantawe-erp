@@ -464,6 +464,8 @@ function lbDelete(key){
 }
 function bkView(B){
   const list=snapList();
+  /* السحابة صف واحد للدفتر بالتصميم — الرقم ده بيقول «على حسابك» */
+  const cloudRows=(typeof cloudReady==='function'&&cloudReady()&&typeof sessGet==='function'&&sessGet())?1:0;
   const totalKb=list.reduce((s,x)=>s+x.kb,0);
   const last=list[0];
   B.innerHTML=`${pageHead(T('النسخ الاحتياطي','Backups'),
@@ -498,7 +500,7 @@ function bkView(B){
   </div>
   <div class="kpis k4">
     <div class="kpi"><small>${T('آخر نسخة','Last snapshot')}</small><b style="font-size:20px">${last?esc2(last.date):T('لسه مفيش','none yet')}</b></div>
-    <div class="kpi"><small>${T('عدد النسخ','Snapshots kept')}</small><b>${fmtNum(list.length,0)}</b></div>
+    <div class="kpi"><small>${T('النسخ على حسابك','Copies on your account')}</small><b>${fmtNum(cloudRows,0)}</b></div>
     <div class="kpi"><small>${T('المساحة المستخدمة','Space used')}</small><b style="font-size:20px">${fmtNum(totalKb,0)} KB</b></div>
     <div class="kpi"><small>${T('الحفظ التلقائي','Automatic')}</small><b style="font-size:18px;color:var(--brand)">${T('كل يوم','Daily')}</b></div>
   </div>
