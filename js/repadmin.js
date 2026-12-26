@@ -418,5 +418,8 @@ function rptPrint(){
   /* أول تايل في الشبكة */
   rep.tabs=rep.tabs.filter(t=>t.id!=='rb'); rep.tabs.unshift(rb);
   /* شاشة الباني نفسها تاب مخفي (بتتفتح من الإدارة) */
-  if(!rep.tabs.some(t=>t.id==='rpb'))rep.tabs.push({id:'rpb',title:'باني التقارير',hidden:true,custom:repBuilderView});
+  /* باني التقارير كان مضاف ومخفي: مكانش فيه زرار بيوصّل له غير من داخل شاشة
+     تانية. بقى تاب ظاهر في التقارير */
+  if(!rep.tabs.some(t=>t.id==='rpb'))rep.tabs.push({id:'rpb',title:'باني التقارير',icon:'settings',custom:repBuilderView});
+  else{const t0=rep.tabs.find(t=>t.id==='rpb'); if(t0){t0.hidden=false;t0.more=false}}
 })();

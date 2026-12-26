@@ -283,8 +283,10 @@ const RARE_TABS={
   inv:['wh','loc','ro','val','irep','ad','stockage','igbal'],
   hr:['dp','sh','lvapp','av','pb','co','in','reg','run','slip'],
   cmp:['fy','pd','cur','ug'],
-  crm:['lost'],
-  rep:['stmtC','stmtV','r7','r_cf','r_ledger','r_vatr','r_farg','r_fadep','r_fanbv','dyn','bal'],
+  /* الأنشطة/تحليل الفرص/أسباب الخسارة وكشوف الحساب كانت مخفية: الشاشة موجودة
+     ومحدش يعرف إنها موجودة. القاعدة اللي اتفقنا عليها: تتوصّل أو تتشال */
+  crm:[],
+  rep:['r7','r_cf','r_ledger','r_vatr','r_farg','r_fadep','r_fanbv','dyn','bal'],
   sys:['sprint','logs','bk','cfields','billing','lic','effperm','prdes','sloc']
 };
 const NAV_ICONS={acc:'coins',sales:'cart',pur:'truck',inv:'box',pos:'receipt',shop:'box2',
