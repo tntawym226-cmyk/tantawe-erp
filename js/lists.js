@@ -1778,15 +1778,39 @@ function gtExport(tblId){
   if(typeof exportCSV==='function')exportCSV('screen-'+today(),new Array(cols).fill(''),rows);
 }
 function gtPrint(btn){
+  /* ده الزرار اللي المستخدم بيدوسه فعلًا في كل شاشة فيها جدول (القيود، المخازن،
+     الموظفين…). كان بيبني <table><tr> من غير thead ولا tfoot وبيمشي على
+     printHtml، فالرأس مايتكررش على الصفحة التانية ومفيش إجماليات في الفوتر.
+     بقى بيمشي على نفس مسار A4 بتاع الفاتورة: thead بيتكرر، وtfoot فيه سطر
+     الإجمالي اللي على الشاشة نفسه، والصف مايتقسمش بين صفحتين. */
   const B=btn.closest('#body')||btn.closest('main')||window.__gtHost;
   const ts=(B&&B.__gtTables)||[]; if(!ts.length)return;
-  const title=document.querySelector('.page-head h1')?document.querySelector('.page-head h1').innerText.trim():T('شاشة','Screen');
-  const html=ts.map(t=>{
-    const head=t.tHead&&t.tHead.rows[0]?[...t.tHead.rows[0].cells].map(c=>esc2(c.innerText.trim())):[];
-    const body=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1&&r.style.display!=='none');
-    if(!head.length&&!body.length)return '';
-    return `<table style="margin-bottom:14px">${head.length?`<tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`:''}`
-      +body.map(r=>`<tr>${[...r.cells].map(c=>`<td>${esc2(c.innerText.trim())}</td>`).join('')}</tr>`).join('')+'</table>';
-  }).join('');
-  printHtml(title,html);
+  const title=(document.querySelector('.page-head h1')||{}).innerText||T('شاشة','Screen');
+  const visRows=t=>[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>1&&r.style.display!=='none');
+  let main=null,best=-1;
+  ts.forEach(t=>{const n=visRows(t).length; if(n>best){best=n;main=t}});
+  if(!main)return;
+  const head=(main.tHead&&main.tHead.rows[0])?[...main.tHead.rows[0].cells].map(c=>c.innerText.trim()):[];
+  const body=visRows(main);
+  if(!body.length)return;
+  const cols=head.length?head:[...body[0].cells].map((c,i)=>String(c.innerText||'').trim()||('#'+(i+1)));
+  const rows=body.map(r=>[...r.cells].map(c=>esc2(c.innerText.trim())));
+  /* الإجمالي من سطر الإجمالي اللي على الشاشة (tfoot)، مش رقم بنحسبه من عندنا:
+     الورقة لازم تقول نفس الرقم اللي المستخدم شايفه */
+  let totals=[];
+  try{
+    const fr=main.tFoot&&main.tFoot.rows[main.tFoot.rows.length-1];
+    if(fr){
+      const cells=[...fr.cells].map(c=>c.innerText.trim()).filter(x=>x!=='');
+      const words=/^(الإجمالي|الاجمالي|إجمالي|اجمالي|Total|Totals)$/i;
+      const vals=cells.filter(x=>!words.test(x));
+      if(vals.length)totals=[{label:T('الإجمالي','Total'),value:vals.join(' · ')}];
+    }
+  }catch(e){}
+  const numCols=cols.map((c,i)=>body.filter(r=>/^[\d,.\-]+$/.test(String((r.cells[i]||{}).innerText||'').trim())).length>=Math.max(1,Math.floor(body.length/2)));
+  if(typeof printTableA4==='function'){
+    return printTableA4({title,subtitle:(S().name||'')+' · '+today(),
+      columns:cols.map((c,i)=>({label:c,num:numCols[i]})),rows,totals});
+  }
+  printHtml(title,`<table><thead><tr>${cols.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
 }
