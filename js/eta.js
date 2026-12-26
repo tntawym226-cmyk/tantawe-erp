@@ -919,7 +919,10 @@ function etaItemDefaults(){
       if(!etaUnitCode(it.etaUnit)){ const u=etaUnitAuto(it.unit); if(u){ it.etaUnit=u; touched=true } }
       if(touched)n++;
     });
-    if(n){ try{ save() }catch(e){} }
+    /* مفيش save() من هنا: الإصلاح ده بيشتغل وقت تركيب التاب (أول الإقلاع)،
+       والحفظ في اللحظة دي بيكتب دفتر لسه ما اكتملش فوق الدفتر المتخزن — مرة
+       كتب فوق إعدادات البائع (الرقم الضريبي) فبقى «مش متسجل» في كل فاتورة.
+       القيم بتتحفظ مع أول حفظ حقيقي من المستخدم، وبتتقرأ من الذاكرة فورًا. */
     return n;
   }catch(e){ return 0 }
 }
