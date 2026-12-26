@@ -5250,6 +5250,7 @@ function bookMergeInto(target,cloud){
   });
   /* الإعدادات: الناقص بيتكمّل من السحابة، واللي المستخدم ظابطه هنا بيفضل.
      كتاب فاضي بياخد إعدادات الحساب كلها بدل إعدادات المصنع. */
+  try{ if(typeof periodsDedupe==='function')periodsDedupe(t) }catch(e){}
   const bs=(typeof seed==='function')?seed().settings:{};
   t.settings=emptyBefore?Object.assign({},bs,(c.settings||{})):Object.assign({},(c.settings||{}),bs,(t.settings||{}));
   return rep;
