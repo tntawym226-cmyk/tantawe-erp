@@ -279,9 +279,15 @@ async function jePost(id){
   if(Math.abs(t.diff)>=0.005){ toast(T('مش متوازن — الفرق ','Not balanced — difference ')+money2(Math.abs(t.diff)),'bad'); return }
   j.status='posted'; j.lines=L;
   let saved=false; try{ saved=save()===true }catch(e){}
-  if(!saved)return;
-  if(typeof storedHasId==='function'&&!(await storedHasId(j.id))){ j.status='draft'; return }
-  toast(T('اترحّل ','Posted ')+j.id,'ok');
+  if(!saved){
+    /* كان بيرجع في صمت: الزرار في الجدول يدوس ومفيش رسالة ولا ترحيل */
+    try{ if(typeof toast==='function')toast(T('القيد ماترحّلش — الحفظ اترفض. راجع الرسالة اللي فوق.','The entry was not posted - the save was refused. Check the message above.'),'bad') }catch(e){}
+    return;
+  }
+  if(typeof storedHasId==='function'&&!(await storedHasId(j.id))){ j.status='draft';
+    try{ toast(T('القيد ماترحّلش — الأثر مش موجود في التخزين.','The entry was not posted - it is not in storage.'),'bad') }catch(e){}
+    return }
+  toast(T('اترحّل ','Posted ')+j.id+T(' — مدين = دائن ',' - debit = credit ')+money2(t.dr),'ok',null,{life:8000});
   go('acc','je');
 }
 function jeView2(id){

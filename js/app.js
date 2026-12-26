@@ -588,7 +588,9 @@ function numOr(v,def){ const n=(v===''||v===null||v===undefined)?NaN:Number(v); 
    لكل سبب لحد ما يحصل فعل جديد. */
 let __lastSaveRefuse='';
 function saveRefuse(why,msg){
-  try{ if(__lastSaveRefuse!==why+'|'+msg){ __lastSaveRefuse=why+'|'+msg; toast(msg,'bad') } }catch(e){}
+  /* الرسالة بتتقال كل مرة: كتم الرسالة المتكررة كان بيخلي المحاولة التانية
+     ترفض في صمت — والمستخدم يشوف زرار ميت. */
+  try{ __lastSaveRefuse=why+'|'+msg; toast(msg,'bad') }catch(e){}
   try{ console.warn('[save refused]',why) }catch(e){}
   try{ audit('blocked','write',why,[{k:'why',from:'',to:String(why)}]) }catch(e){}
   return false;
