@@ -1875,6 +1875,12 @@ function tabLockReadOnly(){
   }catch(e){}
   return false;
 }
+/* الشريط بيتشال مع أي render (الصفحة بتتبني من الأول)، فبنعيد تركيبه بعد
+   الرسم. ده اللي كان بيخلي التاب التاني «من غير تحذير»: الشريط كان بيتحط
+   وبعدها الرسم يمسحه. */
+function tabLockEnsure(){
+  try{ if(typeof TABLOCK!=='undefined'&&TABLOCK&&TABLOCK.other){ tabLockBanner(); setTimeout(function(){try{tabLockBanner()}catch(e){}},0) } }catch(e){}
+}
 function tabLockBanner(){
   try{
     let el=document.getElementById('tabLockBar');
@@ -1917,7 +1923,7 @@ function tabLockStart(){
        فتح تاب بالغلط. */
     TABLOCK.since=TABLOCK.since||Date.now();
     TABLOCK.settling=Date.now()+1200;   /* تاب جديد: مش بنكتب قبل ما نعرف مين موجود */
-    const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.heard=1; TABLOCK.lastSeen=Date.now(); tabLockBanner(); try{render()}catch(e){} };
+    const yieldTo=id=>{ TABLOCK.other=id; TABLOCK.heard=1; TABLOCK.lastSeen=Date.now(); try{render()}catch(e){}; tabLockEnsure(); };
     TABLOCK.ch.onmessage=ev=>{
       const d=ev.data||{};
       if(!d.id||d.id===TABLOCK.id)return;
@@ -2420,7 +2426,7 @@ function go(m,t){
   /* الشاشة المخفية مايفتحهاش استدعاء مباشر كمان، مش بس شريط التابات */
   try{ if(m==='cmp'&&t==='ug'&&localSingleOwner()){ toast(T('الصلاحيات بتتظبط في النسخة السحابية — الكتاب المحلي لصاحبه.','Permissions are for the cloud edition - a local book belongs to one owner.'),'warn'); m=null; t=null } }catch(e){}
   try{ if(typeof toastClear==='function')toastClear() }catch(e){}
-  view={m:m||null,t:t||null};render();scrollTo(0,0);
+  view={m:m||null,t:t||null};render();scrollTo(0,0);try{ if(typeof tabLockEnsure==='function')tabLockEnsure() }catch(e){}
   /* الكاشير: الوصول للشاشة بيحط المؤشر في خانة البحث على طول - الكاشير
      بيدخل يكتب اسم الصنف، مش يدوّر على الخانة الأول */
   try{ if(view.m==='pos'&&view.t==='till'){ const el=document.getElementById('pos_q'); if(el&&!el.value)el.focus() } }catch(e){} }
