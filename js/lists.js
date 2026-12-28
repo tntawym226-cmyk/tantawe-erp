@@ -526,13 +526,16 @@ function saveRecordForm(tbId,index){
   }
   /* اسم الفرع ميتكررش: فرعين بنفس الاسم بيقسموا نفس الفرع على صفين في كل
      تقرير «حسب الفرع»، والقارئ ياخد رقم جزئي ويفتكره رقم فرعه. */
-  if(tb.coll==='branches'){
+  if(tb.coll==='branches'||tb.coll==='warehouses'){
+    const isBr=tb.coll==='branches';
     const nm=String(row.name||'').trim();
-    const dup=(db.branches||[]).some((x,i)=>x&&String(x.name||'').trim()===nm&&(index==null||i!==index));
+    const list=isBr?(db.branches||[]):(db.warehouses||[]);
+    const dup=list.some((x,i)=>x&&String(x.name||'').trim()===nm&&(index==null||i!==index));
     if(nm&&dup){
       const el=document.getElementById('rf_name');
       if(el)fieldError(el,T('الاسم ده موجود بالفعل','That name already exists'));
-      toast(T('فيه فرع بالاسم «','A branch named «')+nm+T('» بالفعل — اختار اسم تاني أو عدّل الفرع الموجود.','» already exists - pick another name or edit the existing branch.'),'bad');
+      toast(isBr?(T('فيه فرع بالاسم «','A branch named «')+nm+T('» بالفعل — اختار اسم تاني أو عدّل الفرع الموجود.','» already exists - pick another name or edit the existing branch.'))
+                :(T('فيه مخزن بالاسم «','A warehouse named «')+nm+T('» بالفعل — اختار اسم تاني أو عدّل المخزن الموجود.','» already exists - pick another name or edit the existing warehouse.')),'bad');
       /* ملاحظة مترابطة: دمج الفروع في bookMergeInto بيمشي بالاسم (أو الـid لو
          موجود). ده آمن بس **لأن الفحص ده بيمنع اسمين متساويين في نفس الدفتر**.
          لو الفحص ده اتشال يوم، الدمج هيلمّ فرعين مختلفين في نفس الاسم — في

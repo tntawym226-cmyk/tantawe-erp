@@ -13,6 +13,38 @@ function moveValue(m){
   return Math.abs(moveSigned(m))*c;
 }
 /* رصيد كل صنف في كل مخزن، مشتق من الحركات (وارد - صادر). */
+/* مخازن بنفس الاسم = نفس المخزن مقسوم على صفوف: أي تقرير بيجمّع بالمخزن
+   بيقسّم رصيده، وشاشة المخازن تعرض نفس الاسم ١٤ مرة. بنلمّهم على صف واحد،
+   والناقص (الموقع/أمين المخزن/الفرع) بيتكمّل من المكرر — والفرع بالأولوية،
+   لأن صف من غير فرع كان بيخفي المخزن من تقارير الفروع.
+   المربوط بالمخزن في الدفتر كله بالاسم (item.wh و move.wh)، فالاسم بيفضل
+   صالح بعد الحذف؛ ولو ظهر يوم حقل بيربط بالـid بنعيد ربطه هنا. */
+function warehousesDedupe(book){
+  try{
+    const b=book||db; const list=Array.isArray(b.warehouses)?b.warehouses:[];
+    const seen=new Map(); const out=[]; const dropIds=new Set(); let dropped=0;
+    list.forEach(x=>{
+      if(!x){dropped++;return}
+      const nm=String(x.name||'').trim();
+      if(!nm){dropped++;return}
+      if(!seen.has(nm)){ x.name=nm; seen.set(nm,x); out.push(x); return }
+      dropped++;
+      const keep=seen.get(nm);
+      ['loc','keeper','br'].forEach(k=>{ if(!String(keep[k]||'').trim()&&String(x[k]||'').trim())keep[k]=x[k] });
+      if(x.id!=null&&x.id!==''&&String(x.id)!==String(keep.id||''))dropIds.add(String(x.id));
+    });
+    if(dropped){
+      b.warehouses=out;
+      /* إعادة ربط أي سجل بيشاور على الصف المحذوف بالـid (مفيش النهاردة،
+         بس لو اتضاف يوم مايتسابش معلّق على مخزن مش موجود) */
+      if(dropIds.size){
+        const keepOf={}; list.forEach(x=>{ if(x&&x.id!=null)keepOf[String(x.id)]=seen.get(String(x.name||'').trim()) });
+        (b.invMoves||[]).forEach(m=>{ if(m&&m.whId!=null&&dropIds.has(String(m.whId))){ const k=keepOf[String(m.whId)]; if(k){ m.wh=k.name; m.whId=k.id } } });
+      }
+    }
+    return dropped;
+  }catch(e){ return 0 }
+}
 function whStock(itemName){
   const it=(db.items||[]).find(x=>x.name===itemName);
   if(!it)return [];

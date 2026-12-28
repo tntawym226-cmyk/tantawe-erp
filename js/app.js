@@ -2049,6 +2049,7 @@ async function storeHydrate(){
          هو اللي بيفضل — وإلا المستخدم القديم يفضل شايف حالة غلط للأبد */
       try{ if(typeof periodsDedupe==='function'){ const n=periodsDedupe(db); if(n){ log('تنضيف صفوف فترات مكررة: '+n) } } }catch(e){}
       try{ if(typeof branchesDedupe==='function'){ const nb=branchesDedupe(db); if(nb){ log('تنضيف فروع مكررة: '+nb) } } }catch(e){}
+      try{ if(typeof warehousesDedupe==='function'){ const nw=warehousesDedupe(db); if(nw){ log('تنضيف مخازن مكررة: '+nw) } } }catch(e){}
       try{ window.__idbBook=String(tk); if(typeof markMoved==='function')markMoved(tk) }catch(e){}
     }
   }catch(e){ try{console.error('hydrate',e)}catch(e2){} }
@@ -5373,6 +5374,7 @@ function bookMergeInto(target,cloud){
      كتاب فاضي بياخد إعدادات الحساب كلها بدل إعدادات المصنع. */
   try{ if(typeof periodsDedupe==='function')periodsDedupe(t) }catch(e){}
   try{ if(typeof branchesDedupe==='function')branchesDedupe(t) }catch(e){}
+  try{ if(typeof warehousesDedupe==='function')warehousesDedupe(t) }catch(e){}
   const bs=(typeof seed==='function')?seed().settings:{};
   t.settings=emptyBefore?Object.assign({},bs,(c.settings||{})):Object.assign({},(c.settings||{}),bs,(t.settings||{}));
   return rep;
