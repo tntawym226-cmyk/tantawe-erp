@@ -5020,7 +5020,11 @@ function dbHasData(d){d=d||db;return ['items','customers','vendors','salesInvoic
 async function cloudPull(){
   const s=await accEnsure();if(!s||!s.user)return null;
   const rows=await sbFetch('/rest/v1/'+CLOUD.table+'?select=data,updated_at&user_id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
-  return rows&&rows[0]?rows[0]:null;
+  const row=rows&&rows[0]?rows[0]:null;
+  /* آخر عدّ شفناه على السحابة: الحاجز في cloudPush بيقارن بيه قبل أي كتابة
+     كاملة، فالدفتر المحلي الأقل من السحابة مايمسحهاش. */
+  try{ if(row&&row.data)window.__cloudCounts={j:(row.data.journals||[]).length,d:(row.data.docs||[]).length} }catch(e){}
+  return row;
 }
 /* نسخة على السحابة: الرفع التلقائي بيحصل بعد كل حفظ لما يكون في حساب،
    والأزرار دي بتخلي المستخدم يشوفها ويعملها بإيده ويستعيدها */
@@ -5426,7 +5430,12 @@ async function cloudMergeUI(){
 async function cloudPush(opts){
   const s=await accEnsure();if(!s||!s.user)return false;
   if(OWN.support)return await pushSupport(s);
-  const keep=!!(opts&&opts.keepalive);
+  /* الرفع السريع (keepalive) اللي بيتنادي وقت قفل التاب بيكتب الدفتر المحلي
+     كامل من غير دمج — وده بيمسح شغل الأجهزة التانية لو الدفتر المحلي ناقص
+     (جهاز جديد، أو جهاز لسه ماسحبش). البيانات المحلية في IndexedDB أصلاً
+     محفوظة، فالرفع السريع بيحمي حاجة محمية ويدفع تمنها السحابة. فاتقفل. */
+  if(opts&&opts.keepalive)return false;
+  const keep=false;
   const uid=s.user.id;
   const tid=await myTenant(s);
   /* الدمج قبل الرفع: اللي على السحابة بيتضم للدفتر مش بيتمسح، والرفع بيكتب
@@ -5448,6 +5457,21 @@ async function cloudPush(opts){
       if(bookBodySig(db)===bookBodySig(row.data)){ try{ window.__cloudMoved=0 }catch(e){}; return true }
     }
   }
+  /* حاجز تاني مستقل عن المسار: أي كتابة كاملة بترفض لو الدفتر المحلي فيه
+     أقل من اللي شفناه على السحابة — بندمج بدل ما نكتب. الرفع اللي مش متأكد
+     من صحته مايمسحش. */
+  try{
+    const cc=window.__cloudCounts;
+    if(cc){
+      const lj=(db.journals||[]).length, ld=(db.docs||[]).length;
+      if(lj<cc.j||ld<cc.d){
+        const again=await cloudPull().catch(()=>null);
+        if(again&&again.data){ const r3=bookMergeInto(db,again.data); try{ window.__lastMerge=r3 }catch(e){}; try{ save() }catch(e){} }
+        try{ window.__pushRefused='local-smaller' }catch(e){}
+        return false;
+      }
+    }
+  }catch(e){}
   const rev=(db.license&&db.license.rev)||'';
   const enc=encodeURIComponent;
   const body=()=>{ const p={data:db,updated_at:new Date().toISOString()}; if(tid)p.tenant_id=tid; return p };
@@ -5708,8 +5732,11 @@ try{
     try{
       if(accTimer||accUnsent()){
         clearTimeout(accTimer); accTimer=null;
-        /* keepalive: الطلب بيكمّل بعد ما التاب يتقفل بدل ما يموت معاه */
-        cloudPush({keepalive:true}).then(function(ok){ if(ok!==false)accMarkUnsent(false) }).catch(function(){});
+        /* مفيش رفع وقت الإغلاق: الرفع السريع بيكتب الدفتر كامل من غير دمج
+           وبيمسح شغل الأجهزة التانية. اللي على الجهاز محفوظ في IndexedDB،
+           وأول فتحة بعدها بترفع بالمسار اللي بيدمج. العلامة بتفضل مرفوعة
+           عشان الفتحة الجاية تعرف إن فيه حاجة لسه مرفوعتش. */
+        try{ accMarkUnsent(true) }catch(e){}
       }
     }catch(e){}
   });
