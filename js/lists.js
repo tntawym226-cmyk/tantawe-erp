@@ -144,6 +144,20 @@ function crudView(B,tb){
     <button class="btn sec" onclick="exportList('${tb.id}')">⬇ ${T('تصدير Excel','Export Excel')}</button>
     <button class="btn sec" onclick="printList('${tb.id}')">🖨️ ${T('طباعة','Print')}</button>`,icon)}
   ${tb.note?`<div class="ai-note" style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(63,224,164,.07);border:1px solid rgba(63,224,164,.22);color:var(--ink-2);font-size:12.6px">${esc2(LANG==='en'?(tb.noteEn||tb.note):tb.note)}</div>`:''}
+  ${(()=>{
+    /* مخزن بلا فرع: بيختفي من كل تقرير مفصول بالفرع من غير ما حد يعرف ليه.
+       بنقولها بالاسم فوق الجدول، وزرار يوديه للمكان اللي بيربط. */
+    if(coll!=='warehouses')return '';
+    const noBr=(db.warehouses||[]).filter(w=>w&&!String(w.br||'').trim());
+    if(!noBr.length)return '';
+    return `<div class="card" style="border-color:var(--warn);background:rgba(245,158,11,.08);display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <div style="flex:1;min-width:220px;font-size:12.8px;line-height:1.8;color:var(--ink-2)">
+        <b style="color:var(--warn)">${T('فيه ','There are ')}${noBr.length}${T(' مخزن من غير فرع',' warehouse(s) with no branch')}</b> — ${esc2(noBr.map(w=>String(w.name||'')).join('، '))}
+        <div>${T('المخازن دي مش هتظهر في تقارير مفصولة بالفرع غير تحت «بدون فرع».','These warehouses do not show in branch-split reports except under “No branch”.')}</div>
+      </div>
+      <button class="btn sm" onclick="go('inv','sinv')">${T('اربط المخازن بالفروع','Link warehouses to branches')}</button>
+    </div>`;
+  })()}
   <div class="card tight">
     <div style="padding:12px 14px 0">
       <div class="toolbar">
@@ -1352,7 +1366,8 @@ function repListTable(B,tb){
     const whs=[...new Set((db.warehouses||[]).map(w=>String(w.name||'')).filter(Boolean))];
     const sel=(k,list,label)=>`<select class="select" style="max-width:190px" onchange="repFilterSet('${tb.id}','${k}',this.value)">
       <option value="">${label}: ${T('الكل','all')}</option>
-      ${list.map(x=>`<option value="${esc2(x)}" ${String(st[k]||'')===x?'selected':''}>${esc2(x)}</option>`).join('')}</select>`;
+      ${list.map(x=>`<option value="${esc2(x)}" ${String(st[k]||'')===x?'selected':''}>${esc2(x)}</option>`).join('')}
+      ${k==='br'?`<option value="__none" ${String(st[k]||'')==='__none'?'selected':''}>${T('بدون فرع','No branch')}</option>`:''}</select>`;
     return (F.includes('item')?sel('item',items,T('الصنف','Item')):'')
       +(F.includes('wh')?sel('wh',whs,T('المخزن','Warehouse')):'')
       +(F.includes('br')?sel('br',(db.branches||[]).map(b=>String(b.name||'')).filter(Boolean),T('الفرع','Branch')):'')
