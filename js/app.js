@@ -1148,6 +1148,17 @@ function coaOptions(){
     return {value:a.name,sub:`كود ${a.code} · ${a.type}${hasKids?' · رئيسي':' · فرعي'}`};
   });
 }
+/* ربط مخزن بفرعه: الحفظ فوري مع سبب واضح لو فشل */
+function whSetBranch(i,br){
+  try{
+    const w=(db.warehouses||[])[i]; if(!w)return;
+    w.br=String(br||'');
+    const ok=(typeof save==='function')?save()!==false:true;
+    if(!ok){ toast(T('مقدرتش أحفظ فرع المخزن — جرّب تاني','Could not save the warehouse branch - try again'),'bad'); return }
+    toast(T('المخزن «','Warehouse «')+String(w.name||'')+T('» بقى على فرع ','» is now on branch ')+(w.br||T('بدون فرع','no branch')),'ok');
+    try{ render() }catch(e){}
+  }catch(e){}
+}
 function refItems(ref){
   const r=String(ref==null?'':ref);
   const[a,k]=r.split('.');
@@ -2601,7 +2612,26 @@ function setView(B,tb){
   /* زرار الحفظ في نفس مكانه في كل تابات الإعدادات: رأس الصفحة */
   B.innerHTML=`${pageHead(g.title,T('كل تغيير هنا بيسري على الشاشات اللي بتستخدمه.','Every change here applies to the screens that use it.'),
       `<button class="btn" type="submit" form="sf">${T('حفظ الإعدادات','Save settings')}</button>`,iconOf(g.icon))}
-  <div class="card"><form id="sf">${body}</form></div>`;
+  <div class="card"><form id="sf">${body}</form></div>
+  ${g.id==='sinv'?(()=>{
+    /* ربط المخزن بفرعه من الشاشة اللي المستخدم بيدخلها فعلًا. الفلتر كان
+       موجود ومابيتوصلوش: مفيش خانة فرع في إعدادات المخازن، فالمخزن بيفضل بلا
+       فرع والفلتر بيرجع فاضي. */
+    const whs=(db.warehouses||[]);
+    if(!whs.length)return '';
+    const brs=(db.branches||[]).map(b=>String(b.name||'')).filter(Boolean);
+    return `<div class="card" style="margin-top:12px">
+      <h4 style="margin:0 0 6px">${T('فرع كل مخزن','Branch of each warehouse')}</h4>
+      <div class="cmuted" style="font-size:12px;margin-bottom:8px">${T('تقارير المخزون بتتفلتر بالفرع من هنا. مخزن من غير فرع بيظهر تحت «بدون فرع».','Stock reports filter by branch from here. A warehouse with no branch shows under “No branch”.')}</div>
+      <table class="tbl"><thead><tr><th>${T('المخزن','Warehouse')}</th><th>${T('الفرع','Branch')}</th></tr></thead>
+      <tbody>${whs.map((w,i)=>`<tr><td>${esc2(w.name||'')}</td><td>
+        <select class="select" onchange="whSetBranch(${i},this.value)">
+          <option value="">${T('بدون فرع','No branch')}</option>
+          ${brs.map(b=>`<option value="${esc2(b)}" ${String(w.br||'')===b?'selected':''}>${esc2(b)}</option>`).join('')}
+        </select></td></tr>`).join('')}</tbody></table>
+      ${brs.length?'':`<div class="cmuted" style="font-size:12px;margin-top:8px">${T('مفيش فروع لسه — ضيفها من «الفروع» الأول.','No branches yet - add them in “Branches” first.')}</div>`}
+    </div>`;
+  })():''}`;
   $('#sf').onsubmit=e=>{
     e.preventDefault();
     const bad=[];
@@ -5468,7 +5498,7 @@ async function cloudPush(opts){
      من صحته مايمسحش. */
   try{
     const cc=window.__cloudCounts;
-    if(cc){
+    if(cc&&!(opts&&opts.force)){
       const lj=(db.journals||[]).length, ld=(db.docs||[]).length;
       if(lj<cc.j||ld<cc.d){
         const again=await cloudPull().catch(()=>null);
@@ -5744,6 +5774,15 @@ try{
            عشان الفتحة الجاية تعرف إن فيه حاجة لسه مرفوعتش. */
         try{ accMarkUnsent(true) }catch(e){}
       }
+    }catch(e){}
+  });
+  /* رجوع الشبكة: رفع آمن (بيدمج) بدل ما السحابة تفضل ناقصة لحد أول كتابة.
+     ده مش keepalive — نفس المسار العادي اللي بيسحب ويدمج قبل ما يكتب. */
+  window.addEventListener('online',function(){
+    try{
+      if(typeof sessGet==='function'&&!sessGet())return;
+      if(typeof cloudReady==='function'&&!cloudReady())return;
+      cloudPush().then(function(ok){ try{ if(ok!==false)accMarkUnsent(false) }catch(e){} }).catch(function(){});
     }catch(e){}
   });
 }catch(e){}
