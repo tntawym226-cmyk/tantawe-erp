@@ -2104,6 +2104,7 @@ function boot(){
  try{if(typeof linkJournalDocs==='function')linkJournalDocs()}catch(e){}
  /* أي تحصيل/دفعة اتسجلت قبل كده من غير توزيع بتتوزّع على الفواتير المفتوحة */
  try{if(typeof reconcileSettlements==='function'&&db&&db.tenantKey&&db.tenantKey!=='pending'&&!DEMO)reconcileSettlements()}catch(e){}
+ try{ if(typeof cloudStartupFlush==='function'&&!DEMO)cloudStartupFlush() }catch(e){}
  if(DEMO){
   document.body.classList.add('demo');demoBar();
   /* الديمو حساب واحد مشترك: admin / 123456، ومكتوبين على شاشة الدخول نفسها.
@@ -5739,6 +5740,34 @@ async function cloudConflictKeepMine(){
 /* الرفع اللي لسه ماوصلش بيتكتب على الدفتر نفسه: لو التاب اتقفل والجهاز
    أوفلاين، الشارة بعد كده لازم تقول «لسه على الجهاز» مش «متزامن». */
 function accUnsent(){ try{ return !!(db.license&&db.license.pendingPush) }catch(e){ return false } }
+/* رفع الطابور المعلّق بالمسار الآمن (اللي بيسحب ويدمج).
+   السبب: الرفع كان مربوط بحدث online، واللي بيقفل التطبيق أوفلاين ويفتحه
+   والشبكة شغالة ما بيحصلش عنده حدث online خالص — فالقيد يفضل على الجهاز
+   للأبد والمستخدم فاكره محفوظ. بنفحص الطابور عند الإقلاع وكل نبضة. */
+function cloudFlushPending(why){
+  try{
+    if(typeof cloudReady==='function'&&!cloudReady())return false;
+    if(typeof sessGet==='function'&&!sessGet())return false;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    if(!accUnsent())return false;
+    try{ accPaint('pending') }catch(e){}
+    cloudPush().then(function(ok){
+      try{
+        if(ok!==false){ accMarkUnsent(false); accPaint('synced') }
+        else accPaint('error');
+      }catch(e){}
+    }).catch(function(){ try{ accPaint('error') }catch(e){} });
+    return true;
+  }catch(e){ return false }
+}
+/* أول ما التطبيق يقوم: فيه حاجة لسه مرفوعتش والشبكة شغالة؟ ارفعها. */
+function cloudStartupFlush(){
+  try{
+    if(accUnsent()){ try{ accPaint('error') }catch(e){} }
+    setTimeout(function(){ try{ cloudFlushPending('boot') }catch(e){} },2500);
+    setTimeout(function(){ try{ cloudFlushPending('boot2') }catch(e){} },12000);
+  }catch(e){}
+}
 function accMarkUnsent(on){ try{ if(!db.license)db.license={};
   if(on)db.license.pendingPush=1; else delete db.license.pendingPush;
   localStorage.setItem(K,JSON.stringify(db)) }catch(e){} }
@@ -5780,13 +5809,9 @@ try{
   });
   /* رجوع الشبكة: رفع آمن (بيدمج) بدل ما السحابة تفضل ناقصة لحد أول كتابة.
      ده مش keepalive — نفس المسار العادي اللي بيسحب ويدمج قبل ما يكتب. */
-  window.addEventListener('online',function(){
-    try{
-      if(typeof sessGet==='function'&&!sessGet())return;
-      if(typeof cloudReady==='function'&&!cloudReady())return;
-      cloudPush().then(function(ok){ try{ if(ok!==false)accMarkUnsent(false) }catch(e){} }).catch(function(){});
-    }catch(e){}
-  });
+  window.addEventListener('online',function(){ try{ cloudFlushPending('online') }catch(e){} });
+  /* الرجوع للتاب: نفس الفحص (المستخدم بيقفل الشاشة ويفتحها) */
+  try{ document.addEventListener('visibilitychange',function(){ try{ if(document.visibilityState==='visible')cloudFlushPending('visible') }catch(e){} }) }catch(e){}
 }catch(e){}
 /* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
    عام، ومستخدم بنفس الإيميل بيدخل باسمه، وأي حد تاني مفيش له جلسة.
@@ -5928,6 +5953,8 @@ let cloudWatchTimer=null;
 async function cloudFreshCheck(){
   try{
     if(!cloudReady()||!sessGet())return;
+    /* فيه حاجة لسه مرفوعتش؟ ارفعها الأول بدل ما تفضل تقرا وتقول «مفيش تغيير» */
+    if(accUnsent()){ if(cloudFlushPending('heartbeat'))return; }
     if(typeof document!=='undefined'&&document.visibilityState==='hidden')return;
     if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
     const s=await accEnsure(); if(!s||!s.user)return;
