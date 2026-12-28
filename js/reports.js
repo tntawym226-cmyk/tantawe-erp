@@ -38,6 +38,12 @@ function accTotalsRange(accName,from,to,opts){
        للسنة الجديدة — الاتنين مش حركة، ولو اتحسبوا التقرير بيطلع صفر بعد
        الإقفال. ميزان المراجعة والمركز المالي بيفضلوا على الأرصدة زي ما هما. */
     if(opts&&opts.noClose&&/^(REV-)?(CLOSE|OPEN)-/.test(String(l.ref||'')))return;
+    /* فلتر الفرع: «__none» معناها السطور اللي مالهاش فرع. الفلتر على سطر
+       القيد نفسه، مش على المستند — عشان قيد بيتقسم على فرعين يتحسب صح. */
+    if(opts&&opts.br){
+      const want=String(opts.br)==='__none'?'':String(opts.br);
+      if(String(l.br||'')!==want)return;
+    }
     if(from&&l.dt<from)return;
     if(to&&l.dt>to)return;
     dr+=l.dr;cr+=l.cr;
@@ -318,11 +324,24 @@ function glSet(k,v){window.__gl[k]=v;if(k==='acc')window.__gl.manual=true;render
 /* ---------------- profit & loss / balance sheet ---------------- */
 function pnlView(B,tb){
   const st=window.__pnl||(window.__pnl={from:'',to:''});
-  const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to).net}));
-  const exp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to).net}));
+  /* فرع واحد = مفيش فلتر، زي الميزان بالحرف */
+  const brs=(db.branches||[]).map(b=>b.name);
+  const br=(brs.length>1)?String(window.__pnlBranch||''):'';
+  const o={noClose:true,br:br||undefined};
+  const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to,o).net}));
+  const exp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to,o).net}));
   const tr=rev.reduce((s,x)=>s+x.v,0), te=exp.reduce((s,x)=>s+x.v,0);
   B.innerHTML=`${pageHead(L(tb.title),T('من القيود المرحّلة، مش من إجماليات الفواتير.','From posted entries, not invoice totals.'),'','chart')}
   ${rangeBar('pnlSum',st.from,st.to,'pnlSet')}
+  ${brs.length>1?`<div class="card tight" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <b style="font-size:12.5px">${T('الفرع','Branch')}</b>
+    <select class="select" style="max-width:220px" onchange="window.__pnlBranch=this.value;render()">
+      <option value="">${T('كل الفروع','All branches')}</option>
+      ${brs.map(b=>`<option value="${esc2(b)}" ${br===b?'selected':''}>${esc2(b)}</option>`).join('')}
+      <option value="__none" ${br==='__none'?'selected':''}>${T('بدون فرع','No branch')}</option>
+    </select>
+    ${br?`<span class="cmuted" style="font-size:12px">${T('قائمة الدخل دي لفرع واحد بس — مش إجمالي الشركة.','This income statement is for one branch only - not the company total.')}</span>`:''}
+  </div>`:''}
   <div class="grid2">
     <div class="card tight"><div class="card-h"><h3>${T('الإيرادات','Revenue')}</h3></div>
       <table class="tbl"><tbody>${rev.filter(x=>Math.abs(x.v)>0.01).map(x=>`<tr><td>${esc2(typeof accLabel==='function'?accLabel(x.a):L(x.a.name))}</td><td class="num" style="text-align:end">${money2(x.v)}</td></tr>`).join('')||`<tr><td class="empty">${T('لا إيرادات','No revenue')}</td></tr>`}</tbody>
