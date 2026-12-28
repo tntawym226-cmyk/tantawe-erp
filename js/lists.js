@@ -519,6 +519,10 @@ function saveRecordForm(tbId,index){
       const el=document.getElementById('rf_name');
       if(el)fieldError(el,T('الاسم ده موجود بالفعل','That name already exists'));
       toast(T('فيه فرع بالاسم «','A branch named «')+nm+T('» بالفعل — اختار اسم تاني أو عدّل الفرع الموجود.','» already exists - pick another name or edit the existing branch.'),'bad');
+      /* ملاحظة مترابطة: دمج الفروع في bookMergeInto بيمشي بالاسم (أو الـid لو
+         موجود). ده آمن بس **لأن الفحص ده بيمنع اسمين متساويين في نفس الدفتر**.
+         لو الفحص ده اتشال يوم، الدمج هيلمّ فرعين مختلفين في نفس الاسم — في
+         مدينتين مثلًا — في فرع واحد. الاتنين لازم يفضلوا مع بعض. */
       return;
     }
   }
