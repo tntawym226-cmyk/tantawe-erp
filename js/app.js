@@ -6132,7 +6132,7 @@ async function cloudSyncOnBoot(){
     if((rep.jeRenumbered||[]).length||(rep.docRenumbered||[]).length){ try{cloudMergeReport(rep)}catch(e){} }
     try{orphanBar()}catch(e){}
     /* اللي على الجهاز ومش على السحابة بيترفع بعد الدمج */
-    if(bookBodySig(db)!==bookBodySig(row.data)){ try{ await cloudPush() }catch(e){} }
+    if(bookBodySig(db)!==bookBodySig(row.data)){ try{ const ok=await cloudPush(); if(ok!==false){ accMarkUnsent(false); accPaint('synced') } }catch(e){} }
   }catch(e){}
 }
 /* الشارة عنصر واحد بيكتب فيه الرسامَين: حالة الحساب (licPaint) وحالة الرفع
@@ -6142,23 +6142,24 @@ async function cloudSyncOnBoot(){
 let accSyncState='';
 function accPaintBadge(state){
   const el=document.querySelector('#licBadge');
-  if(el&&cloudReady()){
-    if(state=='synced')el.textContent='☁️ متزامن';    /* فشل الرفع مش ضياع: البيانات على الجهاز. الشارة تقول كده بصراحة بدل
-       كلمة «مزامنة» اللي بتقريها كأن الشغل راح. */
-    else if(state=='error'){el.textContent='⚠️ لسه على الجهاز'+((typeof syncUnsentDocs==='function')?upCountText(syncUnsentDocs().length):'');el.title='بياناتك محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة';}
-    /* «متزامن» مش معناها إن آخر حفظ وصل: الدفع بيستنى ٢.٥ ثانية بعد آخر
-       كتابة. من غير حالة انتظار، الشارة بتفضل تقول «متزامن» والحفظ لسه على
-       الجهاز بس، واللي بيقفل التاب في النافذة دي بيلاقي دفتر قديم على جهاز
-       تاني ومفيش أي تحذير. */
-    else if(state=='pending'){el.textContent='⏳ بيترفع'+((typeof syncUnsentDocs==='function')?upCountText(syncUnsentDocs().length):'');el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';}
-    /* شغل على الجهاز مش على الحساب: الشارة ماتقولش «متزامن» أبدًا في الحالة دي */
-    if(state=='devicework'||(state=='synced'&&recoveredPending().length)){
-      const n=recoveredPending().length||1;
-      el.textContent='⚠️ '+n+' قيد على الجهاز';
-      el.title=T('فيه قيود اتكتبت على الجهاز ده والسحابة اتغيرت من جهاز تاني — محفوظة ومعلّمة في الدفتر، مش متزامنة.','Some entries were written on this device while the cloud moved on another device - they are kept and marked in the book, not synced.');
-    }
+  if(!el||!cloudReady())return;
+  /* الشارة ليها ٣ حالات بس، ومفيش رابعة. كان فيه حالة رابعة بتعدّ القيود
+     «المستعادة» (recovered) وبتكتب «⚠️ ٧ قيد على الجهاز» — وده كان بيكدب في
+     الاتجاه التاني: القيد بعد ما يتنشر على السحابة كان لسه بيتحسب «على
+     الجهاز»، فالشارة تقول فيه حاجة معلّقة والدفتر متزامن بالكامل. مراجعة
+     القيود المستعادة مكانها الشريط اللي فوق الصفحة (orphanBar) مش الشارة. */
+  if(state==='pending'){
+    el.textContent='⏳ بيترفع';
+    el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';
+  }else if(state==='error'||state==='devicework'){
+    el.textContent='⚠️ لسه على الجهاز';
+    el.title='بياناتك محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة';
+  }else{
+    el.textContent='☁️ متزامن';
+    el.title='الدفتر اللي على السحابة مطابق للدفتر اللي على الجهاز';
   }
 }
+
 function accPaint(state){
   accSyncState=state||'';
   accPaintBadge(state);
