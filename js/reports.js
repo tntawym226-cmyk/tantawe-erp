@@ -166,6 +166,17 @@ function trialBalanceView(B,tb){
     return Object.keys(m).map(k=>m[k]).sort((a,b)=>(a.name===T('بدون فرع','No branch'))?1:((b.name===T('بدون فرع','No branch'))?-1:0));
   })();
   const totDr=rows.reduce((s,r)=>s+r.dr,0), totCr=rows.reduce((s,r)=>s+r.cr,0);
+  /* التقرير اللي بيسكت عن حاجة موجودة أسوأ من التقرير اللي مش موجود: قيد
+     بتاريخ بره المدى بيختفي من الميزان، والمحاسب يفتكره ضاع. بنعدّهم ونقولهم
+     بالتاريخ، وبنوسّع المدى بضغطة. */
+  const outRange=(()=>{
+    if(!st.from&&!st.to)return [];
+    return (db.journals||[]).filter(j=>{
+      if(!j||j.status==='draft')return false;
+      const d=String(j.dt||'').slice(0,10); if(!d)return false;
+      return (st.from&&d<st.from)||(st.to&&d>st.to);
+    }).map(j=>String(j.dt||'').slice(0,10)).filter(Boolean).sort();
+  })();
   /* الميزان بيتحقق من نفسه: لو مدين ≠ دائن يبقى فيه قيد مش داخل التقرير،
      وده لازم يتقال بالعربي فوق الشاشة بالأرقام — مش يسيب فرق مستخبي */
   const allDr=Math.round((typeof ledgerFlat==='function'?ledgerFlat():[]).filter(l=>(!st.from||l.dt>=st.from)&&(!st.to||l.dt<=st.to)).reduce((x,l)=>x+l.dr,0)*100)/100;
@@ -204,6 +215,14 @@ function trialBalanceView(B,tb){
       <option value="__none" ${br==='__none'?'selected':''}>${T('بدون فرع','No branch')}</option>
     </select>
     ${br?`<span class="cmuted" style="font-size:12px">${T('الميزان ده لفرع واحد بس — الإجمالي تحت مش إجمالي الشركة.','This balance is for one branch only - the total below is not the company total.')}</span>`:''}
+  </div>`:''}
+  ${outRange.length?`<div class="card" style="border-color:var(--warn);background:rgba(245,158,11,.08);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px;font-size:12.8px;line-height:1.8;color:var(--ink-2)">
+      <b style="color:var(--warn)">${T('فيه ','There are ')}${outRange.length}${T(' قيد بتاريخ خارج المدى المختار ',' entr(ies) dated outside the chosen range ')}</b>
+      (${fmtDate(outRange[0])}${outRange[outRange.length-1]!==outRange[0]?' — '+fmtDate(outRange[outRange.length-1]):''}) —
+      ${T('مش داخلين في الأرقام اللي تحت.','they are not inside the numbers below.')}
+    </div>
+    <button class="btn sm" onclick="tbWiden('${outRange[0]}','${outRange[outRange.length-1]}')">${T('وسّع المدى','Widen the range')}</button>
   </div>`:''}
   ${brSummary.length?`<div class="card tight"><div style="padding:8px 12px 0"><b style="font-size:12.5px">${T('الميزان حسب الفرع','Balance by branch')}</b></div>
     <div class="table-wrap" style="border:0"><table class="tbl"><thead><tr>
@@ -372,6 +391,13 @@ function pnlView(B,tb){
     [T('صافي الربح','Net profit'),tr-tc-to]]};
 }
 function pnlSet(k,v){window.__pnl[k]=v;render()}
+/* زرار «وسّع المدى»: بياخد أقدم وأحدث قيد بره المدى ويفتحهم */
+function tbWiden(from,to){
+  const cur=window.__tbRange||(window.__tbRange={from:'',to:''});
+  window.__tbRange={from:(!cur.from||from<cur.from)?from:cur.from,to:(!cur.to||to>cur.to)?to:cur.to};
+  render();
+  try{ toast(T('المدى بقى ','Range is now ')+fmtDate(window.__tbRange.from)+' — '+fmtDate(window.__tbRange.to),'ok') }catch(e){}
+}
 /* بعد إقفال سنة فيه قيد افتتاحي بيحمل أرصدة السنة اللي فاتت: لو المركز المالي
    قرى الأستاذ تراكمي من الأول وضاف قيد الافتتاح تاني، كل رقم بيتضاعف والميزان
    بيقول «مطابق» لأن الضعف في الطرفين. فبعد وجود قيد افتتاحي بنقرا من أول السنة */
