@@ -432,8 +432,13 @@ ageSet=function(s){window.__ageSide=s;render()};
 /* profit & loss with the sections a real statement has */
 pnlView=function(B,tb){
   const fy=lfFiscalYear(); const st=window.__pnl||(window.__pnl={from:fy.from,to:fy.to});
-  const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to,{noClose:true}).net})).filter(x=>Math.abs(x.v)>0.01);
-  const allExp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to,{noClose:true}).net})).filter(x=>Math.abs(x.v)>0.01);
+  /* فلتر الفرع: نفس منطق الميزان — على سطر القيد نفسه، و«__none» = السطور
+     اللي مالهاش فرع. فرع واحد = مفيش فلتر. */
+  const brs=(db.branches||[]).map(b=>b.name);
+  const br=(brs.length>1)?String(window.__pnlBranch||''):'';
+  const o={noClose:true}; if(br)o.br=br;
+  const rev=accByType('إيرادات').filter(a=>a.parent).map(a=>({a,v:-accTotalsRange(a.name,st.from,st.to,o).net})).filter(x=>Math.abs(x.v)>0.01);
+  const allExp=accByType('مصروفات').filter(a=>a.parent).map(a=>({a,v:accTotalsRange(a.name,st.from,st.to,o).net})).filter(x=>Math.abs(x.v)>0.01);
   const isCogs=x=>(typeof isCogsAcc==='function'?isCogsAcc(x.a):['تكلفة المشتريات','فروق جرد المخزون'].indexOf(x.a.name)>=0);
   const cogs=allExp.filter(isCogs);
   const opex=allExp.filter(x=>!isCogs(x));
@@ -446,6 +451,15 @@ pnlView=function(B,tb){
   B.innerHTML=`${pageHead(L(tb.title),
     T('من القيود المرحّلة، مش من إجماليات الفواتير: إيرادات، تكلفة مبيعات، مصروفات تشغيل، وصافي الربح.','From posted entries, not invoice totals: revenue, cost of sales, operating expenses and the bottom line.'),'','chart')}
   ${rangeBar('pnlSum',st.from,st.to,'pnlSet')}
+  ${brs.length>1?`<div class="card tight" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <b style="font-size:12.5px">${T('الفرع','Branch')}</b>
+    <select class="select" style="max-width:220px" onchange="window.__pnlBranch=this.value;render()">
+      <option value="">${T('كل الفروع','All branches')}</option>
+      ${brs.map(b=>`<option value="${esc2(b)}" ${br===b?'selected':''}>${esc2(b)}</option>`).join('')}
+      <option value="__none" ${br==='__none'?'selected':''}>${T('بدون فرع','No branch')}</option>
+    </select>
+    ${br?`<span class="cmuted" style="font-size:12px">${T('قائمة الدخل دي لفرع واحد بس — مش إجمالي الشركة.','This income statement is for one branch only - not the company total.')}</span>`:''}
+  </div>`:''}
   <div class="kpis k4">
     <div class="kpi"><small>${T('الإيرادات','Revenue')}</small><b>${money2(tr)}</b></div>
     <div class="kpi"><small>${T('تكلفة المبيعات','Cost of sales')}</small><b>${money2(tc)}</b>
