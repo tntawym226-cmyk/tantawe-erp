@@ -118,6 +118,13 @@ textarea.sql-box{width:100%;min-height:110px;padding:12px;border:1px solid #cbd5
 .lic-badge{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .lic-badge.warn{background:#f59e0b;border-color:#f59e0b;color:#3b2503}
 .lic-badge.ok{background:#059669;border-color:#059669}
+/* شريحة المزامنة: حالة واحدة من ٣، ظاهرة دايمًا في الشريط العلوي — مش في
+   شارة الترخيص اللي بتختفي مع القائمة الجانبية وبتتكتب فوقها حالة الحساب. */
+.sync-chip{display:inline-flex;align-items:center;gap:5px;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.sync-chip.ok{background:#dcfce7;border-color:#86efac;color:#14532d}
+.sync-chip.wait{background:#fef3c7;border-color:#fcd34d;color:#78350f}
+.sync-chip.bad{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+.review-bar{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:12px;padding:10px 12px;margin:8px;font-size:13px;line-height:1.8}
 .lic-note{background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:11px 14px;margin-bottom:14px;font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;line-height:1.8}
 .lic-note.info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
 .lic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}

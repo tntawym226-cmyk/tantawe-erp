@@ -6056,11 +6056,14 @@ function orphanBar(){
     let el=old;
     if(!el){
       el=document.createElement('div'); el.id='orphBar';
-      el.style.cssText='margin:8px;border:1px solid #c9a227;border-radius:12px;background:#2a2410;color:#f5e6a8;padding:10px 12px;font-size:13px;line-height:1.8';
+      el.className='review-bar';
       const host=document.querySelector('#main')||document.querySelector('#app')||document.body;
       if(host.firstChild)host.insertBefore(el,host.firstChild); else host.appendChild(el);
     }
-    el.innerHTML='<div><b>'+list.length+' قيد على الجهاز ده مش على حسابك.</b> اتكتب هنا والسحابة اتغيرت من جهاز تاني، فاتحفظ برقم جديد معلَّم. راجعه: سِيبه ولا اتخلص منه.</div>'
+    /* القيود المسترجعة مش «مش مرفوعة»: البيانات مرفوعة، بس فيه نسخ اتعملت
+       لما الجهاز والسحابة اختلفوا ومحتاجة مراجعة بشرية. نفس الأيقونة ونفس
+       كلمة «قيد على الجهاز» كانت بتخلط الحالتين وتخوّف المستخدم على شغله. */
+    el.innerHTML='<div><b>🔍 '+list.length+' نسخة محتاجة مراجعة.</b> قيود اتكتبت على الجهاز في نفس وقت ما الحساب اتغير من جهاز تاني، فاتحفظوا برقم جديد. البيانات مرفوعة ومأمّنة — دي مراجعة: سِيبها ولا اتخلص منها.</div>'
       +list.slice(0,6).map(j=>'<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">'
         +'<span class="mono">'+esc(String(j.id||''))+'</span><span>'+esc(String(j.desc||'').slice(0,40))+'</span>'
         +'<button class="btn sec" style="padding:2px 10px" onclick="orphKeep(\''+esc(String(j.id))+'\')">سِيبه</button>'
@@ -6141,22 +6144,30 @@ async function cloudSyncOnBoot(){
    وlicPaint بيعيد رسمها بعد ما يكتب حالة الترخيص. */
 let accSyncState='';
 function accPaintBadge(state){
-  const el=document.querySelector('#licBadge');
-  if(!el||!cloudReady())return;
-  /* الشارة ليها ٣ حالات بس، ومفيش رابعة. كان فيه حالة رابعة بتعدّ القيود
-     «المستعادة» (recovered) وبتكتب «⚠️ ٧ قيد على الجهاز» — وده كان بيكدب في
-     الاتجاه التاني: القيد بعد ما يتنشر على السحابة كان لسه بيتحسب «على
-     الجهاز»، فالشارة تقول فيه حاجة معلّقة والدفتر متزامن بالكامل. مراجعة
-     القيود المستعادة مكانها الشريط اللي فوق الصفحة (orphanBar) مش الشارة. */
+  /* حالة المزامنة ليها ٣ حالات بس، ومفيش رابعة، وبتظهر في شريحة في الشريط
+     العلوي مش في شارة الترخيص: الشارة في القائمة الجانبية بتتكتب فوقها حالة
+     الحساب وبتختفي مع تصغير القائمة، فاللي بيقفل التاب ماكانش بيشوف تحذير.
+     «قيود مسترجعة محتاجة مراجعة» مش حالة مزامنة — مكانها شريط المراجعة. */
+  let el=document.querySelector('#syncChip');
+  if(!el){
+    const host=document.querySelector('.topbar')||document.querySelector('#app')||document.body;
+    if(!host)return;
+    el=document.createElement('span'); el.id='syncChip'; el.className='sync-chip ok';
+    const sp=host.querySelector('.sp');
+    if(sp&&sp.nextSibling)host.insertBefore(el,sp.nextSibling); else host.appendChild(el);
+  }
   if(state==='pending'){
-    el.textContent='⏳ بيترفع';
-    el.title='الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي';
+    el.className='sync-chip wait';
+    el.textContent='⏳ '+T('بيترفع','Uploading');
+    el.title=T('الحفظ على الجهاز خلص، والرفع للسحابة لسه شغال — ما تقفلش التاب دلوقتي','Saved on this device; uploading to the cloud - do not close the tab yet');
   }else if(state==='error'||state==='devicework'){
-    el.textContent='⚠️ لسه على الجهاز';
-    el.title='بياناتك محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة';
+    el.className='sync-chip bad';
+    el.textContent='⚠️ '+T('لسه على الجهاز','Not uploaded yet');
+    el.title=T('البيانات محفوظة على الجهاز ده، بس لسه ما اترفعتش للسحابة','Saved on this device but not uploaded to the cloud yet');
   }else{
-    el.textContent='☁️ متزامن';
-    el.title='الدفتر اللي على السحابة مطابق للدفتر اللي على الجهاز';
+    el.className='sync-chip ok';
+    el.textContent='☁️ '+T('متزامن','Synced');
+    el.title=T('اللي على السحابة مطابق لللي على الجهاز','The cloud copy matches this device');
   }
 }
 
@@ -6427,8 +6438,9 @@ function licPaint(){
     }
     b.onclick=()=>go('sys','lic');
   }
-  /* الرفع المعلّق أو الفاشل أهم من نص الترخيص: يفضل ظاهر بعد إعادة الرسم */
-  if(accSyncState==='pending'||accSyncState==='error'||accSyncState==='devicework'){try{accPaintBadge(accSyncState)}catch(e){}}
+  /* حالة المزامنة بقت في شريحة مستقلة في الشريط العلوي، فمش بنكتبها فوق شارة
+     الترخيص تاني — بس بنعيد رسم الشريحة عشان تفضل ظاهرة بعد أي إعادة رسم. */
+  try{ accPaintBadge(accSyncState||'synced') }catch(e){}
   /* فتح البرنامج على دفتر فيه رفع ماوصلش: الشارة تقول الحقيقة، ونحاول نرفع
      تاني مرة واحدة بدل ما تفضل على الجهاز في صمت */
   try{
