@@ -5760,12 +5760,35 @@ function cloudFlushPending(why){
     return true;
   }catch(e){ return false }
 }
-/* أول ما التطبيق يقوم: فيه حاجة لسه مرفوعتش والشبكة شغالة؟ ارفعها. */
+/* أول ما التطبيق يقوم: مبنعتمدش على علامة داخل الدفتر — الدمج مع السحابة
+   بيعيد كتابة license، فالعلامة بتضيع والصفحة تفتح وتقول «متزامن» وفيه قيد
+   معلّق فعلاً. بنقارن **المحتوى**: بنسحب صف السحابة، ولو بصمة الدفتر المحلي
+   مختلفة عنها، بنرفع (والرفع بيدمج قبل ما يكتب). */
+async function cloudReconcileAtBoot(){
+  try{
+    if(typeof cloudReady==='function'&&!cloudReady())return false;
+    if(typeof sessGet==='function'&&!sessGet())return false;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    const row=await cloudPull();
+    if(!row||!row.data){ return await cloudPush() }
+    if(bookBodySig(row.data)===bookBodySig(db)){
+      try{ accMarkUnsent(false); accPaint('synced') }catch(e){}
+      return true;
+    }
+    try{ accPaint('pending') }catch(e){}
+    const ok=await cloudPush();
+    try{ if(ok!==false){ accMarkUnsent(false); accPaint('synced') } else accPaint('error') }catch(e){}
+    return ok!==false;
+  }catch(e){ return false }
+}
+/* أول ما التطبيق يقوم: راجع السحابة على ٣ محاولات (الشبكة والتوكن مش دايمًا
+   جاهزين في أول ثانية)، وقول للمستخدم بصراحة لو فيه حاجة لسه على الجهاز. */
 function cloudStartupFlush(){
   try{
     if(accUnsent()){ try{ accPaint('error') }catch(e){} }
-    setTimeout(function(){ try{ cloudFlushPending('boot') }catch(e){} },2500);
-    setTimeout(function(){ try{ cloudFlushPending('boot2') }catch(e){} },12000);
+    [3000,10000,25000].forEach(function(ms){
+      setTimeout(function(){ try{ cloudReconcileAtBoot() }catch(e){} },ms);
+    });
   }catch(e){}
 }
 function accMarkUnsent(on){ try{ if(!db.license)db.license={};
@@ -5811,7 +5834,7 @@ try{
      ده مش keepalive — نفس المسار العادي اللي بيسحب ويدمج قبل ما يكتب. */
   window.addEventListener('online',function(){ try{ cloudFlushPending('online') }catch(e){} });
   /* الرجوع للتاب: نفس الفحص (المستخدم بيقفل الشاشة ويفتحها) */
-  try{ document.addEventListener('visibilitychange',function(){ try{ if(document.visibilityState==='visible')cloudFlushPending('visible') }catch(e){} }) }catch(e){}
+  try{ document.addEventListener('visibilitychange',function(){ try{ if(document.visibilityState==='visible'){ if(!cloudFlushPending('visible'))cloudReconcileAtBoot() } }catch(e){} }) }catch(e){}
 }catch(e){}
 /* الجلسة اللي بتتفتح بعد سحب دفتر السحابة: صاحب الدفتر بس هو اللي بيبقى مدير
    عام، ومستخدم بنفس الإيميل بيدخل باسمه، وأي حد تاني مفيش له جلسة.
@@ -5955,6 +5978,7 @@ async function cloudFreshCheck(){
     if(!cloudReady()||!sessGet())return;
     /* فيه حاجة لسه مرفوعتش؟ ارفعها الأول بدل ما تفضل تقرا وتقول «مفيش تغيير» */
     if(accUnsent()){ if(cloudFlushPending('heartbeat'))return; }
+    try{ window.__hbN=(window.__hbN||0)+1; if(window.__hbN%5===0){ if(await cloudReconcileAtBoot())return } }catch(e){}
     if(typeof document!=='undefined'&&document.visibilityState==='hidden')return;
     if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
     const s=await accEnsure(); if(!s||!s.user)return;
