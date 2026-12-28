@@ -96,6 +96,27 @@ function ccView(B,tb){
 /* عميل بفرع واحد: كل مستند وكل سطر قيد من غير فرع بيتحسب على الفرع الوحيد
    — مش «بدون فرع». ده بيحصل مرة واحدة، ولو فتح فرع تاني بعدين المستندات
    القديمة بتفضل على الفرع الرئيسي زي ما هي. */
+/* فروع بنفس الاسم = نفس الفرع مقسوم على صفوف: قايمة الفلتر تبقى ٨ صفوف
+   «الفرع الرئيسي»، والتقرير «حسب الفرع» يقسّم حركة الفرع الواحد. بنلمّهم على
+   صف واحد بالاسم، والناقص من الحقول (عنوان/تليفون) بيتكمّل من المكرر.
+   المستندات والقيود مربوطة بالاسم مش بالصف، فمفيش حاجة تفضل معلّقة. */
+function branchesDedupe(book){
+  try{
+    const b=book||db; const list=Array.isArray(b.branches)?b.branches:[];
+    const seen=new Map(); const out=[]; let dropped=0;
+    list.forEach(x=>{
+      if(!x){dropped++;return}
+      const nm=String(x.name||'').trim();
+      if(!nm){dropped++;return}
+      if(!seen.has(nm)){ seen.set(nm,x); out.push(x); return }
+      dropped++;
+      const keep=seen.get(nm);
+      ['addr','phone','email'].forEach(k=>{ if(!String(keep[k]||'').trim()&&String(x[k]||'').trim())keep[k]=x[k] });
+    });
+    if(dropped)b.branches=out;
+    return dropped;
+  }catch(e){ return 0 }
+}
 function branchBackfill(){
   const brs=(db.branches||[]).map(b=>b.name).filter(Boolean);
   if(brs.length!==1)return false;

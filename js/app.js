@@ -2037,6 +2037,7 @@ async function storeHydrate(){
       /* صفوف فترات مكررة من قبل الإصلاح: بتتلم عند التحميل، والأحدث (at)
          هو اللي بيفضل — وإلا المستخدم القديم يفضل شايف حالة غلط للأبد */
       try{ if(typeof periodsDedupe==='function'){ const n=periodsDedupe(db); if(n){ log('تنضيف صفوف فترات مكررة: '+n) } } }catch(e){}
+      try{ if(typeof branchesDedupe==='function'){ const nb=branchesDedupe(db); if(nb){ log('تنضيف فروع مكررة: '+nb) } } }catch(e){}
       try{ window.__idbBook=String(tk); if(typeof markMoved==='function')markMoved(tk) }catch(e){}
     }
   }catch(e){ try{console.error('hydrate',e)}catch(e2){} }
@@ -5330,13 +5331,18 @@ function bookMergeInto(target,cloud){
   const fyKey=x=>'F:'+String((x&&x.name)||'');
   COLL.forEach(name=>{
     if(name==='journals')return;
-    const keyOf=(name==='periods')?periodKey:((name==='fiscalYears')?fyKey:collKeyOf);
+    /* الفروع: الاسم هو المفتاح. صفين بنفس الاسم = نفس الفرع مقسوم على صفين،
+       والقوايم اللي بتتحسب «حسب الفرع» بتطلع جزئية. لو فيه id بنستخدمه، وإلا
+       الاسم — والاتنين بيمنعوا تكرار نفس الفرع بعد الدمج. */
+    const brKey=x=>{ const id=(x&&x.id!=null&&x.id!=='')?String(x.id):''; return id?('B:'+id):('BN:'+String((x&&x.name)||'')) };
+    const keyOf=(name==='periods')?periodKey:((name==='fiscalYears')?fyKey:((name==='branches')?brKey:collKeyOf));
     const lm=mergeList(Array.isArray(t[name])?t[name]:[],Array.isArray(c[name])?c[name]:[],keyOf);
     t[name]=lm.list; rep.recordsAdded+=lm.rep.added; rep.recordsKept+=lm.rep.keptLocal;
   });
   /* الإعدادات: الناقص بيتكمّل من السحابة، واللي المستخدم ظابطه هنا بيفضل.
      كتاب فاضي بياخد إعدادات الحساب كلها بدل إعدادات المصنع. */
   try{ if(typeof periodsDedupe==='function')periodsDedupe(t) }catch(e){}
+  try{ if(typeof branchesDedupe==='function')branchesDedupe(t) }catch(e){}
   const bs=(typeof seed==='function')?seed().settings:{};
   t.settings=emptyBefore?Object.assign({},bs,(c.settings||{})):Object.assign({},(c.settings||{}),bs,(t.settings||{}));
   return rep;

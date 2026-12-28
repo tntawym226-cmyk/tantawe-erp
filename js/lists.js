@@ -510,6 +510,18 @@ function saveRecordForm(tbId,index){
     const need=Math.abs(+row.qty||0)-already;
     if(need>0&&!stockOutRefuse(row.item,row.wh,need))return;
   }
+  /* اسم الفرع ميتكررش: فرعين بنفس الاسم بيقسموا نفس الفرع على صفين في كل
+     تقرير «حسب الفرع»، والقارئ ياخد رقم جزئي ويفتكره رقم فرعه. */
+  if(tb.coll==='branches'){
+    const nm=String(row.name||'').trim();
+    const dup=(db.branches||[]).some((x,i)=>x&&String(x.name||'').trim()===nm&&(index==null||i!==index));
+    if(nm&&dup){
+      const el=document.getElementById('rf_name');
+      if(el)fieldError(el,T('الاسم ده موجود بالفعل','That name already exists'));
+      toast(T('فيه فرع بالاسم «','A branch named «')+nm+T('» بالفعل — اختار اسم تاني أو عدّل الفرع الموجود.','» already exists - pick another name or edit the existing branch.'),'bad');
+      return;
+    }
+  }
   const vbad=validateRecordRow(tb,fs,row);
   if(vbad){
     fieldError(document.getElementById('rf_'+vbad.k), vbad.msg);
