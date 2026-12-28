@@ -1268,6 +1268,13 @@ function repFiltered(R,tbId){
   /* صنف/مخزن: مطابقة خانة كاملة، مش بحث نصي — عشان مايسحبش «صنف ١» مع «صنف ١٠» */
   if(st.item)rows=rows.filter(r=>r.some(c=>String(c??'')===String(st.item)));
   if(st.wh)rows=rows.filter(r=>r.some(c=>String(c??'')===String(st.wh)));
+  /* فلتر الفرع في تقارير المخزون: الحركة مش على سطر قيد، هي على مخزن،
+     والمخزن هو اللي تبع فرع. بنحوّل الفرع لمخازنه وبعدين نفلتر بالخانة. */
+  if(st.br){
+    const want=String(st.br)==='__none'?'':String(st.br);
+    const whs=(db.warehouses||[]).filter(w=>String(w.br||'')===want).map(w=>String(w.name||''));
+    rows=whs.length?rows.filter(r=>r.some(c=>whs.includes(String(c??'')))):[];
+  }
   /* الفترة: أي خانة تاريخ ISO جوه المدى */
   const iso=/^\d{4}-\d{2}-\d{2}$/;
   if(st.from)rows=rows.filter(r=>{const d=r.find(c=>iso.test(String(c??'')));return !d||String(d)>=st.from});
@@ -1332,6 +1339,7 @@ function repListTable(B,tb){
       ${list.map(x=>`<option value="${esc2(x)}" ${String(st[k]||'')===x?'selected':''}>${esc2(x)}</option>`).join('')}</select>`;
     return (F.includes('item')?sel('item',items,T('الصنف','Item')):'')
       +(F.includes('wh')?sel('wh',whs,T('المخزن','Warehouse')):'')
+      +(F.includes('br')?sel('br',(db.branches||[]).map(b=>String(b.name||'')).filter(Boolean),T('الفرع','Branch')):'')
       +(F.includes('from')?`<input type="text" class="inp date-mask" data-iso="${esc2(st.from||'')}" value="${esc2(st.from?dfIsoToMask(st.from):'')}" placeholder="${T('من تاريخ','From')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','from',this.dataset.iso||'')">`:'')
       +(F.includes('to')?`<input type="text" class="inp date-mask" data-iso="${esc2(st.to||'')}" value="${esc2(st.to?dfIsoToMask(st.to):'')}" placeholder="${T('إلى تاريخ','To')}" style="max-width:130px" onchange="repFilterSet('${tb.id}','to',this.dataset.iso||'')">`:'');
   })()}
