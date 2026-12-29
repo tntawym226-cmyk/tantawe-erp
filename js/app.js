@@ -6133,7 +6133,20 @@ async function accAfterSignIn(isNew){
          على السحابة كانت بتتمسح هنا في صمت لما الدفتر كله يتبدّل. */
       try{ if(typeof lbSnapshotOnce==='function')lbSnapshotOnce('before-merge-signin') }catch(e){}
       const keepSession=db.session;
+      /* جهاز نضيف بيدخل الحساب: دفتره المحلي = بذرة المصنع (دليل حسابات كامل
+         + مستخدم افتراضي). دمج البذرة مع دفتر الحساب بيزوّد ٢٢ حساب و١ مستخدم
+         مش موجودين على السحابة، فالدمج بيبان «تغيير» والدفتر كله بيترفع كل
+         دخول. لما الجهاز ماملكش قيود ولا مستندات، دليل الحسابات والمستخدمون
+         بيتاخدوا من الحساب — البذرة مش شغل العميل. */
+      const freshLocalBook=!((db.journals||[]).length||(db.docs||[]).length);
       const rep=bookMergeInto(db,row.data);
+      if(freshLocalBook){
+        try{
+          if(Array.isArray(row.data.coa)&&row.data.coa.length)db.coa=JSON.parse(JSON.stringify(row.data.coa));
+          if(Array.isArray(row.data.users)&&row.data.users.length)db.users=JSON.parse(JSON.stringify(row.data.users));
+          if(Array.isArray(row.data.groups)&&row.data.groups.length)db.groups=JSON.parse(JSON.stringify(row.data.groups));
+        }catch(e){}
+      }
       try{ window.__lastMerge=rep }catch(e){}
       try{ db.session=sessionForPulledBook(keepSession) }catch(e){ db.session=null }
       db.schema=Math.max(+db.schema||0,3);
