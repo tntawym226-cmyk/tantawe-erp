@@ -5575,6 +5575,13 @@ async function cloudPush(opts){
   let row=null;
   if(!keep){
     try{ row=await cloudPull() }catch(e){ row=null }
+    /* مقدرناش نقرا السحابة: مفيش كتابة عمياء. لو فيه صف موجود للحساب بنوقف،
+       ولو مفيش صف خالص (أول رفع) بنكمل. */
+    if(!row){
+      let rowsN=null;
+      try{ const rr=await sbFetch('/rest/v1/'+CLOUD.table+'?select=user_id&user_id=eq.'+encodeURIComponent(uid),{token:s.access_token}); rowsN=(rr||[]).length }catch(e){ rowsN=null }
+      if(rowsN!==0){ try{ window.__pushNoRow=1 }catch(e){}; return false }
+    }
     if(row&&row.data){
       const rep=bookMergeInto(db,row.data);
       try{ window.__lastMerge=rep }catch(e){}
@@ -5587,6 +5594,7 @@ async function cloudPush(opts){
       window.__mergeWrite=0;
       /* الاتنين بقوا نفس الشغل: مفيش حاجة تتكتب على السحابة */
       if(syncSig(db)===syncSig(row.data)){ try{ window.__cloudMoved=0 }catch(e){}; return true }
+      try{ window.__sigDiff={l:syncSig(db),c:syncSig(row.data)} }catch(e){}
     }
   }
   /* حاجز تاني مستقل عن المسار: أي كتابة كاملة بترفض لو الدفتر المحلي فيه
