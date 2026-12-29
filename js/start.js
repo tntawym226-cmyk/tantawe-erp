@@ -29,6 +29,7 @@
       else{db=demoData();demoPostAll();}
       /* بعض حركات الديمو بتترحّل بعد التهيئة، فالتنضيف بيتنفذ كمان بعد ما
          الشاشة تقف — عشان مفيش صنف يفضل برصيد سالب في أول تقرير */
+      try{docUuidBackfill()}catch(e){console.error('uuid',e)}
       if(window.__demoFresh){try{demoNormaliseStock()}catch(e){console.error('demoStock',e)}}
       setTimeout(function(){try{
         if(window.__demoFresh){
@@ -42,7 +43,7 @@
         try{if(typeof demoSelfCheck==='function')window.__demoTie=demoSelfCheck()}catch(e){console.error('demoCheck',e)}
       }catch(e){console.error('demoStock2',e)}},1600);
     }
-    else{migrateDocs();try{seqRepair()}catch(e){console.error('seq',e)}try{if(typeof branchBackfill==='function')branchBackfill()}catch(e){console.error('br',e)}legacySync()}
+    else{migrateDocs();try{docUuidBackfill()}catch(e){console.error('uuid',e)}try{seqRepair()}catch(e){console.error('seq',e)}try{if(typeof branchBackfill==='function')branchBackfill()}catch(e){console.error('br',e)}legacySync()}
     /* كل installer معزول: واحد بيرمي استثناء ميكسرش اللي بعده
        (ده اللي كان بيوقّف applyTabDiet فيظهر الشريط كله بلا «المزيد») */
     try{installDocTabs()}catch(e){console.error('doc',e)}

@@ -58,6 +58,16 @@ function migrateDocs(){
   try{save()}catch(e){}
 }
 /* keep the old collections in sync so every existing report, the assistant and the SQL reports keep working */
+/* المسودات القديمة (قبل ما الـuuid يبقى بيتحط لحظة الإنشاء) ملهاش هوية،
+   فأي تعديل عليها بيبان للمزامنة مستند تاني. الباكفيل بيدي كل مستند هويته
+   مرة واحدة، واللي عنده هوية بالفعل مايتلمسش */
+function docUuidBackfill(){
+  let n=0;
+  try{
+    (db.docs||[]).forEach(d=>{ if(d&&!d.uuid){ d.uuid=(typeof newDocUuid==='function')?newDocUuid():(String(Date.now())+'-'+Math.random().toString(16).slice(2)); n++ } });
+  }catch(e){}
+  return n;
+}
 function legacySync(){
   const first=d=>d.lines&&d.lines[0]?d.lines[0].item:'';
   db.salesInvoices=docsOf('invoice').map(d=>({id:d.no,dt:d.date,cust:d.partner,item:first(d),qty:(d.lines[0]||{}).qty||0,price:(d.lines[0]||{}).price||0,disc:0,total:d.total,pay:d.pay||'آجل',paid:docPaid(d),terms:d.terms||30}));
