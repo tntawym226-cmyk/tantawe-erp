@@ -5266,18 +5266,28 @@ function nextJeId(used){
 }
 function mergeJournals(local,cloud){
   const out=(local||[]).filter(Boolean).map(j=>j);
-  const seen=new Set(out.map(jeBody));
   const used=new Set(out.map(j=>String((j&&j.id)||'')));
-  const rep={added:0,renumbered:[]};
+  const bodyIdx=new Map();
+  out.forEach(j=>{ const b=jeBody(j); if(!bodyIdx.has(b))bodyIdx.set(b,j) });
+  const rep={added:0,renumbered:[],dupSuspects:[]};
   (cloud||[]).filter(Boolean).forEach(j=>{
     const body=jeBody(j);
-    if(seen.has(body))return;                 /* نفس القيد على الطرفين */
-    seen.add(body);
+    /* القيد بيتشال من الدمج **برقمه** بس. قبل كده كان بيتشال لو محتواه مطابق
+       لقيد تاني — والقيدين المتطابقين ممكن يكونوا مصروفين حقيقيين (العميل
+       سجّل نفس الحاجة مرتين)، وكان بيضيع ٧ قيود بصمت. المطابق محتوىً برقم
+       مختلف بيتحفظ وميتعلّم للمراجعة، والقرار للمستخدم. */
+    const jid=String((j&&j.id)||'');
+    if(jid&&used.has(jid))return;
     let copy=Object.assign({},j);
     if(!copy.id||used.has(String(copy.id))){
       const nid=nextJeId(used);
       rep.renumbered.push({from:String((j&&j.id)||''),to:nid,desc:String((j&&j.desc)||''),dt:String((j&&j.dt)||'')});
       copy=Object.assign({},copy,{id:nid,recovered:1,recoveredAt:new Date().toISOString(),conflictOf:String((j&&j.id)||'')});
+    }else if(bodyIdx.has(body)){
+      const tw=bodyIdx.get(body);
+      copy.dupOf=String((tw&&tw.id)||'');
+      copy.dupOfDesc=String((tw&&tw.desc)||'');
+      rep.dupSuspects.push(String(copy.id));
     }
     used.add(String(copy.id));
     out.push(copy); rep.added++;
