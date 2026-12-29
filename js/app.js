@@ -5741,7 +5741,10 @@ async function cloudConflictAsk(force){
   if(cloud&&cloud.data&&bookSameAs(cloud.data,db)){ try{ cloudPush({force:false}) }catch(e){} return }
   const fp=conflictFp(cloud);
   if(!force&&conflictDismissed(fp))return;
-  conflictDismiss(fp);
+  /* العلامة كانت بتتحط قبل ما المودال يظهر، فالسؤال نفسه ماكانش بيظهر
+     أبدًا (الحالة كانت متسجلة «اتسأل عنها» وهي مااتسألش). بتتحط دلوقتي
+     لما المستخدم يقفل السؤال بس. */
+  try{ window.__conflictFp=fp }catch(e){}
   const cS=restoreStats(cloud&&cloud.data), dS=restoreStats(db);
   const diff=bookDiffOf(cloud&&cloud.data,db);
   const list=(arr,fmt,max)=>arr.slice(0,max).map(fmt).join(' · ')+(arr.length>max?' · …':'');
