@@ -4655,7 +4655,10 @@ async function sbFetch(path,o){
   const h={'apikey':CLOUD.anon,'Content-Type':'application/json'};
   if(o.token)h['Authorization']='Bearer '+o.token;
   if(o.prefer)h['Prefer']=o.prefer;
-  const opt={method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined};
+  /* كاش HTTP على مسار المزامنة = أخطر حاجة: البرنامج بيثق في الرد ويقول
+     «متزامن»، والرد ممكن يكون نسخة قديمة محفوظة في كاش المتصفح. كل طلب
+     بيتقري من الشبكة، ومفيش رد بيتخزن. */
+  const opt={method:o.method||'GET',headers:h,cache:'no-store',body:o.body?JSON.stringify(o.body):undefined};
   /* طلب الإغلاق لازم يعيش بعد ما التاب يتقفل: keepalive بيخلي المتصفح يكمّل
      الرفع حتى لو الصفحة اتشالت. لو الطلب أكبر من حد المتصفح بيرمي، فبنسقط
      للطلب العادي بدل ما الحفظ يضيع */
