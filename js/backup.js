@@ -200,12 +200,25 @@ async function snapRestoreDo(key,rec,d){
        يرجّع الدفتر لحالته قبل القفل. مفيش «القفل الأشد» هنا. */
     const pc=null;
     db.__bookReplace=true;   /* استعادة دفتر كامل، مش قيد جديد */
+    /* الاستعادة **استبدال**، والدمج اتحاد: من غير علامات حذف، أول سحب بعد
+       الاستعادة بيرجّع المستندات والقيود اللي كانت بعد النسخة. بنعلّم كل
+       اللي كان موجود واختفى إنه محذوف، زي ما المستخدم مسحه بنفسه */
+    try{
+      const prevD=((prev&&prev.docs)||[]).map(x=>String((x&&x.id)||'')).filter(Boolean);
+      const prevJ=((prev&&prev.journals)||[]).map(x=>String((x&&x.id)||'')).filter(Boolean);
+      const nowD=new Set(((d&&d.docs)||[]).map(x=>String((x&&x.id)||'')));
+      const nowJ=new Set(((d&&d.journals)||[]).map(x=>String((x&&x.id)||'')));
+      if(typeof tombMark==='function'){
+        prevD.forEach(id=>{ if(!nowD.has(id))tombMark('docs',id) });
+        prevJ.forEach(id=>{ if(!nowJ.has(id))tombMark('journals',id) });
+      }
+    }catch(e){}
     if(keepLic&&db.license){db.license=Object.assign({},db.license,{account:keepLic.account,start:keepLic.start,trialDays:keepLic.trialDays,syncAt:keepLic.syncAt})}
     try{save()}catch(e){}
     try{ delete db.__bookReplace }catch(e){}
     if(typeof log==='function')log(T('استعادة نسخة احتياطية ','Restored a backup ')+rec.day);
     try{save()}catch(e){}
-    if(typeof cloudReady==='function'&&cloudReady()&&typeof cloudPush==='function'){cloudPush().catch(()=>{})}
+    if(typeof cloudReady==='function'&&cloudReady()&&typeof cloudPush==='function'){cloudPush({force:true}).catch(()=>{})}
     toast(T('اترجعت نسخة ','Restored the snapshot ')+(rec.day||'')+' : '+(db.journals||[]).length+T(' قيد · ',' entries · ')+(db.customers||[]).length+T(' عميل',' customers')+(preKey?(T(' — النسخة اللي قبلها محفوظة باسم ',' - the previous copy is saved as ')+preKey):''),'ok');
     try{ if(pc&&pc.kept&&typeof periodCarryNote==='function')setTimeout(()=>periodCarryNote(pc),700) }catch(e){}
     render();
