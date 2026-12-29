@@ -19,8 +19,10 @@ self.addEventListener('install', event => {
     while ((m = re.exec(html))) urls.add(m[1]);
     const cache = await caches.open(CACHE);
     await cache.addAll([...urls]);
-    /* لا skipWaiting هنا: النسخة الجديدة بتستنى، والصفحة بتعرض «تحديث».
-       فاتورة نصها مكتوب مش هتتمسح من تحت إيد صاحبها. */
+    /* النسخة الجديدة بتاخد المكان فورًا: كانت بتستنى لحد ما المستخدم يقفل
+       كل التابات، فالناس كانت بتفضل على كود قديم أيام. اللي بيحمي الشغل
+       المكتوب هو الحفظ المحلي، مش الاحتفاظ بكود قديم. */
+    await self.skipWaiting();
   })());
 });
 
@@ -63,14 +65,17 @@ self.addEventListener('fetch', event => {
   }
 
   /* كل ملف عليه ?v=stamp: الكاش الأول، لأن العنوان نفسه بيتغير مع كل بناء. */
-  if (/[?&]v=\d{14}/.test(url.search)) {
+  if (/[?&]v=\d{14}/.test(url.search) || /\.(js|css)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      const hit = await cache.match(req);
-      if (hit) return hit;
-      const res = await fetch(req);
-      if (res && res.ok) cache.put(req, res.clone());
-      return res;
+      try {
+        const res = await fetch(req, { cache: 'no-store' });
+        if (res && res.ok) { cache.put(req, res.clone()); }
+        return res;
+      } catch (e) {
+        const hit = await cache.match(req);
+        return hit || Response.error();
+      }
     })());
   }
 });
