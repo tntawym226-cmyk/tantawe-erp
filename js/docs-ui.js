@@ -307,11 +307,30 @@ function dueFrom(dateStr,terms){
 }
 /* فاتورة نقدي مالها استحقاق بعد شهر: تاريخ الاستحقاق = تاريخ الفاتورة.
    كان بيطلع بعد ٣٠ يوم على أي فاتورة، وده رقم غلط في الأعمار وفي المتابعة. */
+/* الاستحقاق اليدوي اتفاق مع العميل، فالطريقة مش من حقها تمسحه:
+   طالما المستخدم مالمسش الحقل، الطريقة بتحكم؛ أول ما يكتب فيه، يتوقف الحساب */
+function dueAuto(){ return (String((DOC&&DOC.pay)||'آجل')==='آجل')?dueFrom(DOC&&DOC.date,DOC&&DOC.terms):String((DOC&&DOC.date)||today()); }
+function dueHintPaint(){
+  const el=document.getElementById('d_due_hint');
+  if(!el)return;
+  if(DOC&&DOC.dueManual){
+    el.style.display='block';
+    el.innerHTML='<span>'+T('الاستحقاق متسجل يدويًا','Due date set by hand')+'</span> · <a href="javascript:void 0" onclick="dueManualSet(false);dueByPay()">'+T('رجّع للحساب التلقائي','Back to automatic')+'</a>';
+  }else{ el.style.display='none'; el.innerHTML=''; }
+}
+function dueManualSet(v){
+  if(!DOC)return;
+  DOC.dueManual=!!v;
+  dueHintPaint();
+}
 function dueByPay(){
   if(!DOC)return;
   const el=document.getElementById('d_due');
-  DOC.due=(String(DOC.pay||'آجل')==='آجل')?dueFrom(DOC.date,DOC.terms):String(DOC.date||today());
-  if(el)el.value=DOC.due;
+  if(!DOC.dueManual){
+    DOC.due=dueAuto();
+    if(el)el.value=DOC.due;
+  }
+  dueHintPaint();
 }
 function dueSync(){
   if(!DOC)return;
@@ -346,7 +365,7 @@ function docNew(type,fromDoc){
      جوّه فترة مقفولة فيترفض الحفظ */
   const defDate=(type==='credit'&&typeof firstOpenDate==='function')?firstOpenDate():today();
   DOC={id:n,no:T('مسودة ','Draft ')+__seq,type,date:defDate,due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
-    warehouse:(S().defWh||((db.warehouses[0]||{}).name||'')),ref:'',terms:30,pay:'آجل',
+    warehouse:(S().defWh||((db.warehouses[0]||{}).name||'')),ref:'',terms:30,pay:'آجل',dueManual:false,
     lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(S().defWh||((db.warehouses[0]||{}).name||''))}],
     status:'draft',notes:'',source:fromDoc?fromDoc.id:''};
   if(fromDoc){DOC.lines=JSON.parse(JSON.stringify(fromDoc.lines));DOC.partner=fromDoc.partner;DOC.warehouse=fromDoc.warehouse;DOC.ref=fromDoc.no}
@@ -375,7 +394,10 @@ function docCreditFrom(id){
 function docOpen(id){
   const d=db.docs.find(x=>x.id===id); if(!d)return;
   if(d.status!=='draft'){docPreview(d);return}
-  DOC=JSON.parse(JSON.stringify(d)); docPaint();
+  DOC=JSON.parse(JSON.stringify(d));
+  /* مسودة قديمة استحقاقها مش اللي الطريقة بتحسبه = المستخدم كتبه بإيده */
+  if(DOC.due){ const a=(String(DOC.pay||'آجل')==='آجل')?dueFrom(DOC.date,DOC.terms):String(DOC.date||today()); DOC.dueManual=(String(DOC.due)!==String(a)); }
+  docPaint();
 }
 /* سلسلة المستند: من فين جه (عرض سعر/أمر بيع/أمر شراء/إذن استلام) وإيه اللي
    اتعمل منه — بروابط قابلة للضغط بدل ما المستخدم يدوّر بالرقم في القوايم */
@@ -456,7 +478,7 @@ function docPaint(){
             .map(x=>`<option value="${esc2(x.id)}" ${d.source===x.id?'selected':''}>${esc2(x.no)} — ${esc2(x.partner)} — ${money2(x.total)}</option>`).join('')}
         </select></div>`:''}
       <div class="field"><label>${T('التاريخ','Date')}</label><input id="d_date" class="inp date-mask" type="text" value="${esc2(d.date)}" onchange="DOC.date=this.value;dueSync();docTotalsRefresh()"></div>
-      ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" class="inp date-mask" type="text" value="${esc2(d.due)}" onchange="DOC.due=this.value"></div>`:''}
+      ${cfg.due?`<div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label><input id="d_due" class="inp date-mask" type="text" value="${esc2(d.due)}" onchange="DOC.due=this.value;dueManualSet(true)"><div id="d_due_hint" class="muted" style="display:none;font-size:11px;margin-top:2px"></div></div>`:''}
       ${cfg.stock?`<div class="field"><label>${T('المخزن','Warehouse')}</label>
         <select class="select" onchange="docWhSet(this.value)">${(db.warehouses||[]).map(w=>`<option ${w.name===d.warehouse?'selected':''}>${esc2(w.name)}</option>`).join('')}</select></div>`:''}
       ${(function(){
@@ -656,6 +678,7 @@ function docEdit(id){
   }
   if(d.status==='cancelled'){toast(T('المستند ملغي ومابيتعدلش','A cancelled document cannot be edited'),'warn');return}
   DOC=JSON.parse(JSON.stringify(d));
+  if(DOC.due){ const a=(String(DOC.pay||'آجل')==='آجل')?dueFrom(DOC.date,DOC.terms):String(DOC.date||today()); DOC.dueManual=(String(DOC.due)!==String(a)); }
   if(!Array.isArray(DOC.lines)||!DOC.lines.length)DOC.lines=[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:DOC.warehouse||((db.warehouses||[])[0]||{}).name||''}];
   docPaint();
 }

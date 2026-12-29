@@ -345,10 +345,10 @@ function confirmDoc(id){
   /* فحص المخزون قبل الترقيم: الرفض هنا كان بيحجز رقم على مستند فضل مسودة */
   if(cfg.stock){
     const need={};
-    const needWh={};
+    /* إجمالي الصنف هنا بس. رصيد المخزن بيتحسب تحت بنفس أسبقية الترحيل
+       (مخزن المستند أولًا ثم مخزن السطر) — أي عكس للأسبقية بيدي رفض كاذب */
     if(cfg.stock<0)(d.lines||[]).forEach(l=>{if(l.item){
       need[l.item]=(need[l.item]||0)+(+l.qty||0);
-      const w=l.wh||d.warehouse||''; if(w)needWh[l.item+'|'+w]=(needWh[l.item+'|'+w]||0)+(+l.qty||0);
     }});
     for(const nm in need){
       const it=(db.items||[]).find(x=>x.name===nm);
