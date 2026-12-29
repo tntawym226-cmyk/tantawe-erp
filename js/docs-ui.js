@@ -649,7 +649,11 @@ function docStore(){
   if(bad){toast(bad,'bad');return false}
   const t=docTotals(DOC);
   DOC.untaxed=t.untaxed;DOC.taxTotal=t.tax;DOC.total=t.total;
-  const ix=db.docs.findIndex(x=>x.id===DOC.id);
+  /* الترقيم وقت الترحيل بيغيّر d.id من رقم المسودة للرقم النهائي (docs-core:388)،
+     فالبحث بالـid لوحده مش بيلاقي الصف وبيتضاف مستند تاني بنفس الرقم. البحث
+     بالرقم كمان بيمنع النسخة المكررة اللي كانت بتظهر بعد الترحيل */
+  let ix=db.docs.findIndex(x=>x.id===DOC.id);
+  if(ix<0&&DOC.no)ix=db.docs.findIndex(x=>String(x.no||'')===String(DOC.no)&&x.type===DOC.type);
   const before=ix>=0?JSON.parse(JSON.stringify(db.docs[ix])):null;
   if(ix>=0)db.docs[ix]=JSON.parse(JSON.stringify(DOC)); else db.docs.push(JSON.parse(JSON.stringify(DOC)));
   legacySync();
