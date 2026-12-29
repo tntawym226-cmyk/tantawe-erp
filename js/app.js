@@ -407,15 +407,10 @@ function cloudMovedNotice(){
   try{ staleStrip() }catch(e){}
   if(cloudMovedTold)return;
   cloudMovedTold=true;
-  try{
-    const body='<div style="font-size:13.4px;line-height:1.95;color:var(--ink-2)">'
-      +'<b>'+T('الدفتر اتغير من جهاز أو تاب تاني.','The book changed on another device or tab.')+'</b>'
-      +'<div style="margin-top:6px">'+T('اللي بتكتبه بيتحفظ على الجهاز ده زي العادة. اضغط «ادمج دلوقتي» وهنجيب اللي اتكتب هناك ونضمه للي هنا — القيود بتتضاف، ومفيش قيد بيتمسح من ناحية التانية.','What you write is saved on this device as usual. Press “merge now” and we bring in what was written there and add it to what is here - entries are added, and nothing is removed on either side.')+'</div></div>';
-    const m=openModal(body,{title:T('الدفتر اتغير من مكان تاني','The book changed elsewhere'),width:560,
-      footer:'<button class="btn sec" onclick="staleDismiss()">'+T('سيبني أشوف','Let me look')+'</button>'
-            +'<button class="btn primary" onclick="cloudMergeUI()">'+T('ادمج دلوقتي','Merge now')+'</button>'});
-    try{ m.setAttribute('data-cloud','moved') }catch(e){}
-  }catch(e){}
+  /* مودال واحد للتعارض. كان فيه اتنين لنفس الموقف بنصين مختلفين — «الدفتر
+     اتغير من مكان تاني» و«تعارض في المزامنة» — والمستخدم مش هيفهم الفرق.
+     بقى واحد: بيوريه العدد في كل ناحية واللي موجود في ناحية بس، وبيختار. */
+  try{ return cloudConflictAsk() }catch(e){}
 }
 function staleStrip(){
   try{
