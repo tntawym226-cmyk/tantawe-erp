@@ -290,6 +290,32 @@ function confirmDoc(id){
       return;
     }
   }
+  /* بيع بالسالب من غير تكلفة = ربح مبالغ فيه في قائمة الدخل، والرقم ده
+     بيروح للضرايب. لو الصنف مالوش تكلفة مسجّلة والبيع هيخلّي رصيده سالب،
+     بنوقف ونسأل عن التكلفة بدل ما نسجّل صفر في صمت. */
+  try{
+    const cfgs=DOCS[d.type];
+    if(cfgs&&cfgs.stock<0){
+      const noCost=[];
+      (d.lines||[]).forEach(l=>{
+        if(!String(l.item||'').trim())return;
+        const it=(db.items||[]).find(x=>String(x.name)===String(l.item));
+        if(!it||it.service)return;
+        const after=((+it.qty||0)-(+l.qty||0));
+        if(after<0&&!(+it.cost>0))noCost.push(String(l.item));
+      });
+      if(noCost.length){
+        toast(T('الصنف «'+[...new Set(noCost)].join('، ')+'» رصيده هيبقى سالب ومالوش تكلفة مسجّلة — سجّل تكلفته الأول عشان قائمة الدخل والضريبة ما يطلعوش بأرقام أقل من الحقيقة.',
+                'Item «'+[...new Set(noCost)].join('، ')+'» would go negative with no recorded cost - record its cost first so the income statement and tax are not understated.'),'bad');
+        return;
+      }
+      /* البيع بالسالب بيعلّم الصنف عشان يبان في تقرير الجرد */
+      (d.lines||[]).forEach(l=>{
+        const it=(db.items||[]).find(x=>String(x.name)===String(l.item));
+        if(it&&((+it.qty||0)-(+l.qty||0))<0)it.negSold=1;
+      });
+    }
+  }catch(e){}
   const cfg=DOCS[d.type];
   /* المستند المسحوب من مستند تاني: الكمية بتتراجع تاني وقت الترحيل مقابل
      المتبقي الحقيقي — تعديل الكمية بعد الاستدعاء كان بيطلّع إيراد وهمي

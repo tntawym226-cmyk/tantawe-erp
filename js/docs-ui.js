@@ -305,9 +305,17 @@ function dueFrom(dateStr,terms){
   const d=new Date(base.getTime()+(+terms||0)*86400000);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+/* فاتورة نقدي مالها استحقاق بعد شهر: تاريخ الاستحقاق = تاريخ الفاتورة.
+   كان بيطلع بعد ٣٠ يوم على أي فاتورة، وده رقم غلط في الأعمار وفي المتابعة. */
+function dueByPay(){
+  if(!DOC)return;
+  const el=document.getElementById('d_due');
+  DOC.due=(String(DOC.pay||'آجل')==='آجل')?dueFrom(DOC.date,DOC.terms):String(DOC.date||today());
+  if(el)el.value=DOC.due;
+}
 function dueSync(){
-  const el=document.getElementById('d_due'); if(!el)return;
-  DOC.due=dueFrom(DOC.date,DOC.terms); el.value=DOC.due;
+  if(!DOC)return;
+  dueByPay();
 }
 /* اختيار المخزن في المستند بيحرّك سطوره معاه — قبل كده السطر كان بيفضل
    على مخزن الصنف، فالخصم كان بيروح لمخزن غير اللي المستخدم اختاره */
@@ -466,7 +474,7 @@ function docPaint(){
       ${(db.branches||[]).length>1?`<div class="field"><label>${T('الفرع','Branch')}</label>
         <select class="select" onchange="DOC.branch=this.value"><option value="">${T('بدون','None')}</option>${(typeof brList==='function'?brList():[]).map(n=>`<option ${n===(d.branch||'')?'selected':''}>${esc2(n)}</option>`).join('')}</select></div>`:''}
       ${side==='sales'?`<div class="field"><label>${T('طريقة الدفع','Payment method')}</label>
-        <select class="select" onchange="DOC.pay=this.value">${['آجل','نقدي','تحويل بنكي'].map(o=>`<option value="${o}" ${o===d.pay?'selected':''}>${L(o)}</option>`).join('')}</select></div>`:''}
+        <select class="select" onchange="DOC.pay=this.value;dueByPay()">${['آجل','نقدي','تحويل بنكي'].map(o=>`<option value="${o}" ${o===d.pay?'selected':''}>${L(o)}</option>`).join('')}</select></div>`:''}
     </div>
   </div>
 
