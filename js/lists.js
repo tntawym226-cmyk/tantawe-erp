@@ -1165,7 +1165,7 @@ function deleteRecord(tbId,index){
           db.voidLog.unshift({at:new Date().toISOString(),coll:tb.coll,id:rec.id||('#'+(index+1)),reverse:r?r.id:'',rec:JSON.parse(JSON.stringify(rec))});
           db.voidLog=db.voidLog.slice(0,300);
         }catch(e){}
-        db[tb.coll].splice(index,1);
+        db[tb.coll].splice(index,1); try{ tombMark(tb.coll,rec.id||rec.no||rec.code||rec.name) }catch(e){}
         audit('delete',tb.coll,rec.id||('#'+(index+1)),[{k:'*',from:'deleted',to:''},{k:'reverse',from:'',to:r?r.id:''}]);
         log(T('حذف مع عكس القيد ','Deleted with a reversal ')+L(tb.title)+(rec.id?' '+rec.id:''));
         save();render();
@@ -1176,7 +1176,7 @@ function deleteRecord(tbId,index){
   confirmDialog(T('حذف سجل','Delete record'),
     `${T('هل تحذف','Delete')} <b>${esc2(rec.name||rec.title||rec.no||rec.code||rec.id||'#'+(index+1))}</b>؟ ${posted&&TRANSACTIONAL.has(tb.coll)?T('قيده هيتعكس بقيد عكسي ويفضل في السجل.','Its entry will be reversed and kept in the register.'):''}`,
     ()=>{
-      db[tb.coll].splice(index,1);
+      db[tb.coll].splice(index,1); try{ tombMark(tb.coll,rec.id||rec.no||rec.code||rec.name) }catch(e){}
       /* خزينة اتحذفت وحسابها فضل في الدليل: الحساب كان بيفضل معروض في كل
          قايمة منسدلة ومفيش وراه حاجة. لو الحساب اتعمل للخزينة دي ومالوش
          حركة ومحدش بيشاركه، بيتشال معاها. لو عليه حركة أو حد تاني بيستخدمه،

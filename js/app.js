@@ -5318,6 +5318,40 @@ function mergeDocs(local,cloud){
   });
   return {list:out,rep:rep};
 }
+/* ---------- سجل الحذف (tombstones) ----------
+   الدمج اتحاد، والاتحاد بيرجّع المحذوف: امسح صنف أو عميل على جهاز، وبعد
+   المزامنة يرجع تاني من نسخة السحابة. قرار المستخدم بالحذف مقدّس، فالحذف
+   بيتسجل كعلامة مستقلة (اسم المجموعة + المفتاح + وقت الحذف)، والدمج بيستبعد
+   أي صف عليه علامة من أي جهاز. السجل بره `license` عن قصد: الدمج بيكتب
+   `license` من جديد وكان بيمسح العلامات معاه. */
+const TOMB_DAYS=30;
+function tombGet(){ try{ if(!db.tomb||typeof db.tomb!=='object'||Array.isArray(db.tomb))db.tomb={}; return db.tomb }catch(e){ return {} } }
+function tombMark(coll,id){
+  try{
+    if(!coll)return;
+    const k=(id==null||id==='')?'':String(id);
+    if(!k)return;
+    const t=tombGet(); t[coll+':'+k]=Date.now(); tombPrune();
+    try{ save() }catch(e){}
+  }catch(e){}
+}
+function tombPrune(){
+  try{
+    const t=tombGet(), cut=Date.now()-TOMB_DAYS*864e5; let ch=false;
+    Object.keys(t).forEach(k=>{ if(!(+t[k]>=cut)){ delete t[k]; ch=true } });
+    return ch;
+  }catch(e){ return false }
+}
+function tombHas(coll,x){ try{ const t=tombGet(); const k=collKeyOf(x); if(!k)return false; const raw=String(k).replace(/^K:/,''); return !!t[coll+':'+raw] }catch(e){ return false } }
+function tombApply(coll,list){ try{ return (list||[]).filter(x=>!tombHas(coll,x)) }catch(e){ return list||[] } }
+function tombMergeInto(target,cloud){
+  try{
+    if(!target||!cloud||typeof cloud!=='object')return 0;
+    const t=tombGet(); let n=0;
+    Object.keys(cloud).forEach(k=>{ const v=+cloud[k]||0; if(!t[k]||+t[k]<v){ t[k]=v; n++ } });
+    return n;
+  }catch(e){ return 0 }
+}
 function collKeyOf(x){
   if(x==null)return '';
   if(Array.isArray(x))return (x.length&&x[0]!=null)?('C:'+String(x[0])):'';
@@ -5376,6 +5410,14 @@ function bookMergeInto(target,cloud){
   try{ if(typeof periodsDedupe==='function')periodsDedupe(t) }catch(e){}
   try{ if(typeof branchesDedupe==='function')branchesDedupe(t) }catch(e){}
   try{ if(typeof warehousesDedupe==='function')warehousesDedupe(t) }catch(e){}
+  /* الحذف بيغلب الإضافة: علامات الطرفين بتتجمع، وأي صف عليه علامة بيتشال
+     من الاتحاد — من أي جهاز. */
+  try{ tombMergeInto(db,(c.tomb||{})) }catch(e){}
+  try{
+    t.journals=tombApply('journals',t.journals);
+    t.docs=tombApply('docs',t.docs);
+    COLL.forEach(n=>{ if(n==='journals'||n==='docs')return; if(Array.isArray(t[n]))t[n]=tombApply(n,t[n]) });
+  }catch(e){}
   const bs=(typeof seed==='function')?seed().settings:{};
   t.settings=emptyBefore?Object.assign({},bs,(c.settings||{})):Object.assign({},(c.settings||{}),bs,(t.settings||{}));
   return rep;
@@ -5393,7 +5435,8 @@ function bookBodySig(d){
        للسحابة، وجهاز تاني يشوف الفترة مفتوحة. */
     const per=((d&&d.periods)||[]).map(x=>String((x&&x.from)||'')+'>'+String((x&&x.to)||'')+':'+String((x&&x.st)||'')+':'+String((x&&x.at)||0)).sort().join(';');
     const fy=((d&&d.fiscalYears)||[]).map(x=>String((x&&x.name)||'')+':'+String((x&&x.st)||'')).sort().join(';');
-    return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest)+'/P'+hashOf(per)+'/Y'+hashOf(fy);
+    const tb=Object.keys(tombGet()).sort().join(',');
+    return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest)+'/P'+hashOf(per)+'/Y'+hashOf(fy)+'/T'+hashOf(tb);
   }catch(e){ return '' }
 }
 let mergeBusy=false;
