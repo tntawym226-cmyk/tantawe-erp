@@ -5944,7 +5944,7 @@ function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
   /* جهاز نزّل توّه من السحابة: الحفظ اللي جوه التنزيل مش تغيير من المستخدم،
      فمش بيفتح رفع. أول كتابة حقيقية من المستخدم بعد كده بترفع عادي. */
-  if(window.__pullSuppress&&Date.now()-window.__pullSuppress<8000)return;
+  if(window.__pullSuppress&&Date.now()-window.__pullSuppress<20000)return;
   /* مفيش تغيير عن آخر تزامن: الحفظ اللي جوه الدمج أو التحميل مش شغل جديد،
      ومفيش داعي نكتب الدفتر كله على السحابة تاني. ده كان بيعمل PATCH بحجم
      ٢١٩ كيلو بعد كل دخول من غير أي تغيير من المستخدم. */
@@ -6117,6 +6117,11 @@ async function accAfterSignIn(isNew){
          من غير السطر ده كان أول دخول بيكتب الدفتر كله على السحابة (٢٢٨ كيلو). */
       try{ if(bookBodySig(db)===bookBodySig(row.data)) syncBaseSet(db,row) }catch(e){}
       try{ dupMarkBook(); save() }catch(e){}
+      /* الدخول بيكتب بيانات الحساب (المستخدم/الإعدادات/المالك) على الدفتر،
+         وده كان بيفتح رفع كامل بعد ثانيتين: ٢٤٤ كيلو على السحابة من غير أي
+         تغيير من المستخدم. بنقفل الرفع لحد ما الدخول يستقر — أول تعديل
+         حقيقي بعد كده بيرفع عادي. */
+      try{ window.__pullSuppress=Date.now() }catch(e){}
       log('تم دمج بيانات الحساب من السحابة');
       const addedSignin=(rep.journalsAdded||0)+(rep.docsAdded||0);
       if(addedSignin){ try{toast(T('ضميت '+addedSignin+' مستند/قيد من حسابك — مفيش حاجة على الجهاز اتمسحت','Merged '+addedSignin+' documents/entries from your account - nothing on this device was removed'),'ok')}catch(e){} }
