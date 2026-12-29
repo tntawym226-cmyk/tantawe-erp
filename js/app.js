@@ -5484,9 +5484,12 @@ function syncSig(d){
     let rest='';
     /* دليل الحسابات بيتقارن **بكوده** مش برقم الصف: البذرة بتعمل صفوف بأرقام
        مختلفة على كل جهاز، فكانت البصمة بتختلف والدفتر كله بيترفع كل دخول. */
+    /* المقارنة **بمفتاح العمل** مش برقم الصف: البذرة والتنضيف بيدّوا أرقام
+       صفوف مختلفة على كل جهاز، فكانت فروع ومخازن بنفس الاسم بتحسب «مختلفة»
+       والدفتر كله بيترفع. الاسم/الكود هو اللي بيفرّق فعلاً. */
     SYNC_CONTENT_COLL.forEach(n=>{
       const a=Array.isArray(d[n])?d[n]:[];
-      const key=(n==='coa')?(x=>String((x&&x.code)||(x&&x.name)||'')):collKeyOf;
+      const key=(n==='coa')?(x=>String((x&&x.code)||(x&&x.name)||'')):(x=>String((x&&x.name)||(x&&x.code)||(x&&x.id)||''));
       rest+=n+':'+a.length+':'+hashOf(a.map(key).sort().join(','))+';';
     });
     const per=((d&&d.periods)||[]).map(x=>String((x&&x.from)||'')+'>'+String((x&&x.to)||'')+':'+String((x&&x.st)||'')).sort().join(';');
@@ -5607,7 +5610,7 @@ async function cloudPush(opts){
           const fy=hashOf(((d.fiscalYears)||[]).map(x=>String((x&&x.name)||'')+':'+String((x&&x.st)||'')).sort().join(';'));
           const tb=hashOf(Object.keys(d.tomb||{}).sort().join(','));
           const rest={}; SYNC_CONTENT_COLL.forEach(n=>{ const a=Array.isArray(d[n])?d[n]:[];
-            const key=(n==='coa')?(x=>String((x&&x.code)||(x&&x.name)||'')):collKeyOf;
+            const key=(n==='coa')?(x=>String((x&&x.code)||(x&&x.name)||'')):(x=>String((x&&x.name)||(x&&x.code)||(x&&x.id)||''));
             rest[n]=a.length+':'+hashOf(a.map(key).sort().join(',')) });
           return {J:j,D:docs,P:per,Y:fy,T:tb,rest:rest};
         };
