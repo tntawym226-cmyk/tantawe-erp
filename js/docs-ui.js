@@ -364,7 +364,7 @@ function docNew(type,fromDoc){
   /* الإشعار الافتراضي بتاريخ أول فترة مفتوحة، مش «النهارده» اللي ممكن يكون
      جوّه فترة مقفولة فيترفض الحفظ */
   const defDate=(type==='credit'&&typeof firstOpenDate==='function')?firstOpenDate():today();
-  DOC={id:n,no:T('مسودة ','Draft ')+__seq,type,date:defDate,due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
+  DOC={id:n,no:T('مسودة ','Draft ')+__seq,uuid:newDocUuid(),type,date:defDate,due:cfg.due?due:'',partner:'',partnerType:cfg.partner,
     warehouse:(S().defWh||((db.warehouses[0]||{}).name||'')),ref:'',terms:30,pay:'آجل',dueManual:false,
     lines:[{item:'',desc:'',qty:1,price:0,disc:0,tax:true,wh:(S().defWh||((db.warehouses[0]||{}).name||''))}],
     status:'draft',notes:'',source:fromDoc?fromDoc.id:''};
@@ -551,6 +551,11 @@ function docTotalsRefresh(){
   const box=$1('#docTotalsBox'); if(box)box.innerHTML=docTotalsHtml(DOC);
   (DOC.lines||[]).forEach((l,i)=>{const el=$1('#lt_'+i); if(el){const t=docTotals({lines:[l]});el.textContent=money2(t.total)}});
 }
+/* هوية ثابتة للمستند من لحظة إنشائه — uuid مش نصه */
+function newDocUuid(){
+  try{ return (typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID():(String(Date.now())+'-'+Math.random().toString(16).slice(2)) }
+  catch(e){ return String(Date.now())+'-'+Math.random().toString(16).slice(2) }
+}
 function docLine(i,k,v){DOC.lines[i][k]=(k==='tax')?!!v:(+v||0);docTotalsRefresh()}
 /* السطر بيقبل الكود أو الاسم — الكود مطبوع على كارت الصنف، فمنطقي إن اللي
    بيكتب يكتبه. البحث هنا بنفس ترتيب بحث الأصناف: اسم مطابق، كود مطابق،
@@ -652,6 +657,9 @@ function docStore(){
   /* الترقيم وقت الترحيل بيغيّر d.id من رقم المسودة للرقم النهائي (docs-core:388)،
      فالبحث بالـid لوحده مش بيلاقي الصف وبيتضاف مستند تاني بنفس الرقم. البحث
      بالرقم كمان بيمنع النسخة المكررة اللي كانت بتظهر بعد الترحيل */
+  /* الهوية من أول لحظة: المسودة اللي بتتحفظ قبل الترحيل كانت من غير uuid،
+     فأي تعديل عليها (طرف، سطر، مبلغ) بيبان للمزامنة مستند تاني */
+  if(!DOC.uuid)DOC.uuid=newDocUuid();
   let ix=db.docs.findIndex(x=>x.id===DOC.id);
   if(ix<0&&DOC.no)ix=db.docs.findIndex(x=>String(x.no||'')===String(DOC.no)&&x.type===DOC.type);
   const before=ix>=0?JSON.parse(JSON.stringify(db.docs[ix])):null;
