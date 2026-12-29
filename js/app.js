@@ -5338,11 +5338,19 @@ function mergeDocs(local,cloud){
   const out=(local||[]).filter(Boolean).map(d=>d);
   const seen=new Set(out.map(docBody));
   const used=new Set(out.map(docKeyOf));
-  const rep={added:0,renumbered:[]};
+  /* الهوية الحقيقية للمستند هي uuid، مش نصه: الإلغاء بيغيّر status بس،
+     وdocBody بيدخل status جواه — فالسحابة كانت بتشوف «مستند مختلف» وتضيف
+     نسخة برقم جديد (conflictOf). ده اللي كان بيسيب مستندين بعد إلغاء واحد */
+  const byUuid=new Map();
+  out.forEach(d=>{ const u=String((d&&d.uuid)||''); if(u)byUuid.set(u,d) });
+  const rep={added:0,renumbered:[],sameUuid:0};
   (cloud||[]).filter(Boolean).forEach(d=>{
+    const u=String((d&&d.uuid)||'');
+    if(u&&byUuid.has(u)){ rep.sameUuid++; return }
     const body=docBody(d);
     if(seen.has(body))return;
     seen.add(body);
+    if(u)byUuid.set(u,d);
     let copy=Object.assign({},d);
     if(!docKeyOf(copy)||used.has(docKeyOf(copy))){
       const nid=nextFreeDocNo(String((d&&d.type)||''),used);
