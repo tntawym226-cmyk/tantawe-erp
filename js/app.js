@@ -5638,11 +5638,14 @@ function conflictFp(cloud){
      بتتقص قبل ما توصل لرقم النسخة وتفضل ثابتة لأي اختلاف جديد */
   try{ return hashOf(bookSigOf(db))+'@'+hashOf(bookSigOf(cloud&&cloud.data))+'@'+String((cloud&&cloud.updated_at)||'') }catch(e){ return '' }
 }
+/* علامة «اتسأل» بتتحفظ في الجلسة بس. كانت في `db.license` — والدفتر بيتزامن،
+   فالعلامة كانت بتوصل كل الأجهزة وتخلي السؤال مايظهرش تاني على أي جهاز. */
 function conflictDismissed(fp){
-  try{ return !!(fp&&db.license&&db.license.conflictDismissed===fp) }catch(e){ return false }
+  try{ return !!(fp&&sessionStorage.getItem('tantawe.cfdismiss')===fp) }catch(e){ return false }
 }
 function conflictDismiss(fp){
-  try{ if(!db.license)db.license={}; db.license.conflictDismissed=fp; save() }catch(e){}
+  try{ sessionStorage.setItem('tantawe.cfdismiss',String(fp||'')) }catch(e){}
+  try{ if(db.license&&db.license.conflictDismissed){ delete db.license.conflictDismissed } }catch(e){}
 }
 
 /* ---------- نسخ الاسترجاع: مفيش اختيار بيمسح نسخة ----------
@@ -5860,7 +5863,7 @@ async function cloudSyncDecide(row){
   /* مفيش خط أساس (جهاز قديم أو أول مرة): السحب ما بيضيّعش حاجة فبننزّل لو
      السحابة فيها أكتر. ومفيش رفع من غير دليل: جهاز فيه أكتر من السحابة ومفيش
      خط أساس يثبت إن السحابة مااتحركتش → بنسأل، مش بنكتب. */
-  if(cc.j>lc.j||cc.d>lc.d)return 'pull';
+  if(cc.j>=lc.j&&cc.d>=lc.d)return 'pull';
   return 'conflict';
 }
 async function cloudApplyPull(row){
