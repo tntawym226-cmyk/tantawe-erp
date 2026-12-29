@@ -5920,6 +5920,10 @@ function accAfterSave(){
   /* جهاز نزّل توّه من السحابة: الحفظ اللي جوه التنزيل مش تغيير من المستخدم،
      فمش بيفتح رفع. أول كتابة حقيقية من المستخدم بعد كده بترفع عادي. */
   if(window.__pullSuppress&&Date.now()-window.__pullSuppress<8000)return;
+  /* مفيش تغيير عن آخر تزامن: الحفظ اللي جوه الدمج أو التحميل مش شغل جديد،
+     ومفيش داعي نكتب الدفتر كله على السحابة تاني. ده كان بيعمل PATCH بحجم
+     ٢١٩ كيلو بعد كل دخول من غير أي تغيير من المستخدم. */
+  try{ const b0=syncBaseGet(); if(b0&&b0.sig&&b0.sig===bookBodySig(db))return }catch(e){}
   /* الدمج بيكتب على الدفتر: كتابته مش تغيير من المستخدم، فمش بتفتح رفع */
   if(window.__mergeWrite)return;
   clearTimeout(accTimer);
