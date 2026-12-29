@@ -5612,6 +5612,16 @@ async function cloudPush(opts){
       }
     }
   }catch(e){}
+  /* آخر فحص قبل الكتابة نفسها: نقرا السحابة تاني ونقارن المحتوى. لو مطابق
+     مفيش داعي نكتب — أي مسار وصل هنا (دخول، دمج، نبضة) بيمر على الفحص ده. */
+  try{
+    const chk=await cloudPull();
+    if(chk&&chk.data&&syncSig(db)===syncSig(chk.data)){
+      try{ db.license=db.license||{}; db.license.rev=chk.updated_at||db.license.rev||''; }catch(e){}
+      try{ syncBaseSet(db,chk); accMarkUnsent(false); accPaint('synced') }catch(e){}
+      return true;
+    }
+  }catch(e){}
   const rev=(db.license&&db.license.rev)||'';
   const enc=encodeURIComponent;
   const body=()=>{ const p={data:db,updated_at:new Date().toISOString()}; if(tid)p.tenant_id=tid; return p };
