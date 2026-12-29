@@ -5516,6 +5516,18 @@ async function cloudPush(opts){
      محفوظة، فالرفع السريع بيحمي حاجة محمية ويدفع تمنها السحابة. فاتقفل. */
   if(opts&&opts.keepalive)return false;
   const keep=false;
+  /* نقطة واحدة: أي رفع كامل بيعدي على نفس القرار. قبل كده مسار الرفع
+     التلقائي كان بيدمج ويكتب قبل ما حد يسأل، فالجهاز اللي شغله قديم كان
+     بيكتب على السحابة من غير ما العميل يشوف سؤال. */
+  if(!(opts&&opts.force)){
+    try{
+      const r0=await cloudPull();
+      const act0=await cloudSyncDecide(r0);
+      if(act0==='synced'){ try{ syncBaseSet(db,r0); accMarkUnsent(false); accPaint('synced') }catch(e){}; return true }
+      if(act0==='pull'){ try{ window.__syncDir='pull' }catch(e){}; await cloudApplyPull(r0); return true }
+      if(act0==='conflict'){ try{ window.__syncDir='conflict' }catch(e){}; try{ accPaint('error') }catch(e){}; try{ await cloudConflictAsk() }catch(e){}; return false }
+    }catch(e){}
+  }
   const uid=s.user.id;
   const tid=await myTenant(s);
   /* الدمج قبل الرفع: اللي على السحابة بيتضم للدفتر مش بيتمسح، والرفع بيكتب
@@ -5825,6 +5837,8 @@ async function cloudSyncDecide(row){
   if(sigL===sigC)return 'synced';
   const base=syncBaseGet();
   const lc=syncCounts(db), cc=syncCounts(row.data);
+  /* سحابة فاضية (أول رفع لدفتر جديد): مفيش حاجة تتضيّع بالكتابة */
+  if(!cc.j&&!cc.d)return 'push';
   if(base&&base.sig){
     if(base.sig===sigL)return 'pull';    /* الجهاز مااتغيرش والسحابة اتحركت */
     if(base.sig===sigC)return 'push';    /* السحابة مااتحركتش والجهاز اتحرك */
