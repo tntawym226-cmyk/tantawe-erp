@@ -5414,9 +5414,39 @@ function mergeList(local,cloud,keyOf){
 }
 /* دمج نسخة السحابة في الدفتر اللي على الشاشة. بيعدّل target ويرجّع تقرير
    باللي اتضم واللي اتغيّر رقمه — التقرير ده اللي بيتقال للمستخدم. */
+/* دليل الحسابات: الصفوف بتاخد رقم ثابت من الكود (`COA-<code>`)، والمكرر
+   بيتشال **بس** لو نفس الكود + نفس الاسم + نفس النوع + نفس الرصيد الافتتاحي.
+   سبب الحاجة: البذرة بتعمل صفوف من غير رقم، ودفتر الحساب صفوفه بأرقام، فالدمج
+   كان بيعتبر الحساب الواحد صفين — الدليل كبر من ٢٢ لـ٣٥٢ في جولات النهاردة،
+   وكل دخول كان بيرفع الدفتر كله. أي صف بكود متكرر **باسم مختلف** بيتسيب زي ما
+   هو (مش بنبلع حساب حقيقي) وبيتسجل في `window.__coaConflicts` للمراجعة. */
+function coaNormalize(d){
+  try{
+    const list=(Array.isArray(d&&d.coa)?d.coa:[]).filter(Boolean);
+    const out=[]; const seen=new Map(); const conflicts=[];
+    list.forEach(a=>{
+      const code=String(a.code||'').trim();
+      const row=Object.assign({},a);
+      if(code)row.id='COA-'+code;
+      const key=String(row.id||row.code||row.name||'');
+      if(!key){ out.push(row); return }
+      if(!seen.has(key)){ seen.set(key,row); out.push(row); return }
+      const prev=seen.get(key);
+      const same=String(prev.name||'')===String(row.name||'')&&String(prev.type||'')===String(row.type||'')
+        &&(+prev.openBal||0)===(+row.openBal||0);
+      if(same)return;                       /* نفس الحساب مكرر: يتحفظ واحد */
+      conflicts.push({code:code,a:String(prev.name||''),b:String(row.name||'')});
+      out.push(row);                        /* أسماء مختلفة: يتحفظوا الاتنين */
+    });
+    d.coa=out;
+    if(conflicts.length){ try{ window.__coaConflicts=(window.__coaConflicts||[]).concat(conflicts) }catch(e){} }
+    return conflicts.length;
+  }catch(e){ return 0 }
+}
 function bookMergeInto(target,cloud){
   const t=target||{}, c=cloud||{};
   const emptyBefore=!dbHasData(t);
+  try{ coaNormalize(t); coaNormalize(c) }catch(e){}
   const rep={journalsAdded:0,jeRenumbered:[],docsAdded:0,docRenumbered:[],recordsAdded:0,recordsKept:0};
   const jm=mergeJournals(t.journals||[],c.journals||[]);
   t.journals=jm.list; rep.journalsAdded=jm.rep.added; rep.jeRenumbered=jm.rep.renumbered;
