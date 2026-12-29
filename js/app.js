@@ -5482,7 +5482,13 @@ function syncSig(d){
     const j=((d&&d.journals)||[]).filter(Boolean).map(jeBody).sort().join(';');
     const docs=((d&&d.docs)||[]).filter(Boolean).map(docBody).sort().join(';');
     let rest='';
-    SYNC_CONTENT_COLL.forEach(n=>{ const a=Array.isArray(d[n])?d[n]:[]; rest+=n+':'+a.length+':'+hashOf(a.map(collKeyOf).sort().join(','))+';' });
+    /* دليل الحسابات بيتقارن **بكوده** مش برقم الصف: البذرة بتعمل صفوف بأرقام
+       مختلفة على كل جهاز، فكانت البصمة بتختلف والدفتر كله بيترفع كل دخول. */
+    SYNC_CONTENT_COLL.forEach(n=>{
+      const a=Array.isArray(d[n])?d[n]:[];
+      const key=(n==='coa')?(x=>String((x&&x.code)||(x&&x.name)||'')):collKeyOf;
+      rest+=n+':'+a.length+':'+hashOf(a.map(key).sort().join(','))+';';
+    });
     const per=((d&&d.periods)||[]).map(x=>String((x&&x.from)||'')+'>'+String((x&&x.to)||'')+':'+String((x&&x.st)||'')).sort().join(';');
     const fy=((d&&d.fiscalYears)||[]).map(x=>String((x&&x.name)||'')+':'+String((x&&x.st)||'')).sort().join(';');
     const tb=Object.keys(tombGet()).sort().join(',');
