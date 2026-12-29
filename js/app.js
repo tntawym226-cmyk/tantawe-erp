@@ -5471,6 +5471,24 @@ function bookBodySig(d){
     return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest)+'/P'+hashOf(per)+'/Y'+hashOf(fy)+'/T'+hashOf(tb);
   }catch(e){ return '' }
 }
+/* بصمة **المحتوى** اللي بتقرر الرفع: القيود والمستندات والفروع والمخازن
+   والعلامات والفترات والسنوات المالية. **بيانات الحساب** (المستخدمون،
+   الإعدادات، المالك، المجموعات) مش محتوى محاسبة: كل دخول بيكتبها على الدفتر،
+   فكانت بتخلي كل دخول يبان «تعديل» ويرفع الدفتر كله (٢٦٥ كيلو) من غير أي شغل
+   من العميل. */
+const SYNC_CONTENT_COLL=['branches','warehouses','items','customers','vendors','coa'];
+function syncSig(d){
+  try{
+    const j=((d&&d.journals)||[]).filter(Boolean).map(jeBody).sort().join(';');
+    const docs=((d&&d.docs)||[]).filter(Boolean).map(docBody).sort().join(';');
+    let rest='';
+    SYNC_CONTENT_COLL.forEach(n=>{ const a=Array.isArray(d[n])?d[n]:[]; rest+=n+':'+a.length+':'+hashOf(a.map(collKeyOf).sort().join(','))+';' });
+    const per=((d&&d.periods)||[]).map(x=>String((x&&x.from)||'')+'>'+String((x&&x.to)||'')+':'+String((x&&x.st)||'')).sort().join(';');
+    const fy=((d&&d.fiscalYears)||[]).map(x=>String((x&&x.name)||'')+':'+String((x&&x.st)||'')).sort().join(';');
+    const tb=Object.keys(tombGet()).sort().join(',');
+    return hashOf(j)+'/'+hashOf(docs)+'/'+hashOf(rest)+'/P'+hashOf(per)+'/Y'+hashOf(fy)+'/T'+hashOf(tb);
+  }catch(e){ return '' }
+}
 let mergeBusy=false;
 /* سحب + دمج + حفظ محلي. مفيش استبدال، ومفيش حاجة بتتمسح. */
 async function cloudMergeNow(){
@@ -5568,7 +5586,7 @@ async function cloudPush(opts){
       try{ delete db.__bookReplace }catch(e){}
       window.__mergeWrite=0;
       /* الاتنين بقوا نفس الشغل: مفيش حاجة تتكتب على السحابة */
-      if(bookBodySig(db)===bookBodySig(row.data)){ try{ window.__cloudMoved=0 }catch(e){}; return true }
+      if(syncSig(db)===syncSig(row.data)){ try{ window.__cloudMoved=0 }catch(e){}; return true }
     }
   }
   /* حاجز تاني مستقل عن المسار: أي كتابة كاملة بترفض لو الدفتر المحلي فيه
@@ -5855,13 +5873,13 @@ function cloudFlushPending(why){
 const SYNCBASE='tantawe.syncbase';
 function syncBaseGet(){ try{ return JSON.parse(localStorage.getItem(SYNCBASE)||'{}')||{} }catch(e){ return {} } }
 function syncBaseSet(d,row){
-  try{ localStorage.setItem(SYNCBASE,JSON.stringify({sig:bookBodySig(d),n:(d.journals||[]).length,at:new Date().toISOString(),cloud:row&&row.updated_at||null})) }catch(e){}
+  try{ localStorage.setItem(SYNCBASE,JSON.stringify({sig:syncSig(d),n:(d.journals||[]).length,at:new Date().toISOString(),cloud:row&&row.updated_at||null})) }catch(e){}
 }
 function syncCounts(d){ return {j:((d&&d.journals)||[]).length,d:((d&&d.docs)||[]).length} }
 async function cloudSyncDecide(row){
   /* بيرجّع: 'synced' | 'pull' | 'push' | 'conflict' */
   if(!row||!row.data)return 'push';
-  const sigL=bookBodySig(db), sigC=bookBodySig(row.data);
+  const sigL=syncSig(db), sigC=syncSig(row.data);
   if(sigL===sigC)return 'synced';
   const base=syncBaseGet();
   const lc=syncCounts(db), cc=syncCounts(row.data);
@@ -5948,7 +5966,7 @@ function accAfterSave(){
   /* مفيش تغيير عن آخر تزامن: الحفظ اللي جوه الدمج أو التحميل مش شغل جديد،
      ومفيش داعي نكتب الدفتر كله على السحابة تاني. ده كان بيعمل PATCH بحجم
      ٢١٩ كيلو بعد كل دخول من غير أي تغيير من المستخدم. */
-  try{ const b0=syncBaseGet(); if(b0&&b0.sig&&b0.sig===bookBodySig(db))return }catch(e){}
+  try{ const b0=syncBaseGet(); if(b0&&b0.sig&&b0.sig===syncSig(db))return }catch(e){}
   /* الدمج بيكتب على الدفتر: كتابته مش تغيير من المستخدم، فمش بتفتح رفع */
   if(window.__mergeWrite)return;
   clearTimeout(accTimer);
@@ -6115,7 +6133,7 @@ async function accAfterSignIn(isNew){
       /* خط الأساس بيتثبت **قبل** أي رفع: الدفتر بعد الدمج بيبقى مطابق للسحابة،
          فأي حفظ بعد كده (حفظ الدمج نفسه) مش تغيير من المستخدم ومش محتاج يرفع.
          من غير السطر ده كان أول دخول بيكتب الدفتر كله على السحابة (٢٢٨ كيلو). */
-      try{ if(bookBodySig(db)===bookBodySig(row.data)) syncBaseSet(db,row) }catch(e){}
+      try{ if(syncSig(db)===syncSig(row.data)) syncBaseSet(db,row) }catch(e){}
       try{ dupMarkBook(); save() }catch(e){}
       /* الدخول بيكتب بيانات الحساب (المستخدم/الإعدادات/المالك) على الدفتر،
          وده كان بيفتح رفع كامل بعد ثانيتين: ٢٤٤ كيلو على السحابة من غير أي
