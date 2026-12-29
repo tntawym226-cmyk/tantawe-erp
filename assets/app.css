@@ -15,7 +15,7 @@ button{cursor:pointer;font-weight:700}
 .inp{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;font-size:13px}
 .inp:focus{outline:2px solid #93b4f8;background:#fff;border-color:var(--b)}
 .btn{background:linear-gradient(135deg,var(--n),var(--b));color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:13px}
-.btn:hover{filter:brightness(1.12)}.btn.sec{background:#e2e8f0;color:#0f172a}.btn.red{background:#be123c}.btn.green{background:#059669;color:#fff}
+.btn:hover{filter:brightness(1.12)}/* لون أساسي ثابت: أزرار جوه نوافذ بتورّث متغيرات ثيم مختلفة، فزرار عادي كان بيطلع بتدرّج أخضر/برتقالي بدل لون التطبيق */.btn.brand{background:linear-gradient(135deg,#0b1f44,#1d4ed8);color:#fff}.btn.sec{background:#e2e8f0;color:#0f172a}.btn.red{background:#be123c}.btn.green{background:#059669;color:#fff}
 .err{background:#fff1f2;color:#be123c;border:1px solid #fecdd3;padding:8px;border-radius:8px;text-align:center;font-weight:700}
 .top{background:linear-gradient(90deg,var(--k),var(--n));color:#fff;display:flex;align-items:center;gap:14px;padding:10px 22px;position:sticky;top:0;z-index:10}
 .top .logo{font-weight:900;font-size:16px;cursor:pointer;display:flex;align-items:center;gap:8px}

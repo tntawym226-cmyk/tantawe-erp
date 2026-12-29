@@ -5853,7 +5853,7 @@ async function cloudConflictAsk(force){
   </div>`;
   const m=openModal(body,{title:T('تعارض في المزامنة','Sync conflict'),width:620,
     footer:`<button class="btn sec" onclick="cloudConflictTakeTheirs()">${T('كمّل بنسخة السحابة','Continue with the cloud copy')}</button>
-            <button class="btn" onclick="cloudConflictKeepMine()">${T('كمّل بشغلي — والنسخة التانية تتحفظ','Continue with mine - the other copy is kept')}</button>
+            <button class="btn brand" onclick="cloudConflictKeepMine()">${T('كمّل بشغلي — والنسخة التانية تتحفظ','Continue with mine - the other copy is kept')}</button>
             <button class="btn sec" onclick="restoreAsk()">${T('نسخ الاسترجاع','Saved copies')}</button>`});
   try{m.setAttribute('data-cloud','conflict')}catch(e){}
   try{accPaint('error')}catch(e){}
