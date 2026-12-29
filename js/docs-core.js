@@ -386,6 +386,13 @@ function confirmDoc(id){
     seqBefore=+(((db.seq||{})[d.type])||0);
     const fin=nextDocNo(d.type);
     d.no=fin; d.id=fin; numbered=true;
+    /* صف المسودة اللي اتخزن قبل الترقيم بيفضل في القايمة برقم المسودة، وبعد
+       الترقيم بيبقى مستند تاني بنفس المحتوى — النسخة المكررة اللي كانت
+       بتظهر بعد كل ترحيل. بنشيل صف المسودة بعد ما الرقم النهائي اتحدد */
+    try{
+      const stale=db.docs.findIndex(x=>x&&String(x.id)===String(draftNo)&&String(x.id)!==String(fin));
+      if(stale>=0)db.docs.splice(stale,1);
+    }catch(e){}
   }
   try{
   if(cfg.stock){
