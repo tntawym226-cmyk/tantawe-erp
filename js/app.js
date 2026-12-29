@@ -5532,6 +5532,9 @@ async function cloudPush(opts){
   if(db.license){db.license.syncAt=Date.now();db.license.rev=rows[0].updated_at||new Date().toISOString();try{delete db.license.pendingPush;localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
   /* الرفع نجح: كل مستند في الدفتر بقى على السحابة */
   try{ if(typeof syncMarkPushed==='function')syncMarkPushed() }catch(e){}
+  /* خط الأساس: البصمة اللي السحابة والجهاز اتفقوا عليها. من غيرها الجهاز
+     مايعرفش مين اتحرك، ويفتكر نفسه هو الصح ويرفع فوق شغل أحدث. */
+  try{ if(typeof syncBaseSet==='function')syncBaseSet(db,{updated_at:rows[0]&&rows[0].updated_at}) }catch(e){}
   try{ window.__cloudMoved=0 }catch(e){}
   return true;
 }
@@ -5764,20 +5767,73 @@ function cloudFlushPending(why){
    بيعيد كتابة license، فالعلامة بتضيع والصفحة تفتح وتقول «متزامن» وفيه قيد
    معلّق فعلاً. بنقارن **المحتوى**: بنسحب صف السحابة، ولو بصمة الدفتر المحلي
    مختلفة عنها، بنرفع (والرفع بيدمج قبل ما يكتب). */
+/* قاعدة التزامن: اتجاه واحد ومحسوم. جهاز بياناته أقدم من السحابة **مايرفعش
+   من نفسه أبدًا** — ينزّل. والاتجاه التاني (السحابة أقدم) يرفع. ولو الاتنين
+   اتحركوا من غير تزامن، مايحسمش لوحده: يسأل ويستنى. قيود مش بتتمسح من غير
+   موافقة صريحة. */
+const SYNCBASE='tantawe.syncbase';
+function syncBaseGet(){ try{ return JSON.parse(localStorage.getItem(SYNCBASE)||'{}')||{} }catch(e){ return {} } }
+function syncBaseSet(d,row){
+  try{ localStorage.setItem(SYNCBASE,JSON.stringify({sig:bookBodySig(d),n:(d.journals||[]).length,at:new Date().toISOString(),cloud:row&&row.updated_at||null})) }catch(e){}
+}
+function syncCounts(d){ return {j:((d&&d.journals)||[]).length,d:((d&&d.docs)||[]).length} }
+async function cloudSyncDecide(row){
+  /* بيرجّع: 'synced' | 'pull' | 'push' | 'conflict' */
+  if(!row||!row.data)return 'push';
+  const sigL=bookBodySig(db), sigC=bookBodySig(row.data);
+  if(sigL===sigC)return 'synced';
+  const base=syncBaseGet();
+  const lc=syncCounts(db), cc=syncCounts(row.data);
+  if(base&&base.sig){
+    if(base.sig===sigL)return 'pull';    /* الجهاز مااتغيرش والسحابة اتحركت */
+    if(base.sig===sigC)return 'push';    /* السحابة مااتحركتش والجهاز اتحرك */
+    return 'conflict';
+  }
+  /* مفيش خط أساس (جهاز قديم أو أول مرة): العدد بيقول مين ورا. سحب ما بيضيّعش
+     حاجة، ورفع ممكن يضيّع — فالأمان في اتجاه السحب. */
+  if(cc.j>lc.j||cc.d>lc.d)return 'pull';
+  if(lc.j>cc.j||lc.d>cc.d)return 'push';
+  return 'conflict';
+}
+async function cloudApplyPull(row){
+  /* تنزيل بس: بنضم السحابة للدفتر المحلي ومش بنرفع. الرفع بعد كده لو
+     المستخدم كتب حاجة بنفسه. */
+  if(!row||!row.data)return false;
+  const rep=bookMergeInto(db,row.data);
+  window.__mergeWrite=1;
+  try{ db.__bookReplace=true; save() }catch(e){}
+  try{ delete db.__bookReplace }catch(e){}
+  window.__mergeWrite=0;
+  try{ window.__lastMerge=rep }catch(e){}
+  syncBaseSet(db,row);
+  try{ accMarkUnsent(false); accPaint('synced') }catch(e){}
+  try{ render(); licPaint() }catch(e){}
+  return true;
+}
 async function cloudReconcileAtBoot(){
   try{
     if(typeof cloudReady==='function'&&!cloudReady())return false;
     if(typeof sessGet==='function'&&!sessGet())return false;
     if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    if(cloudConflictPending())return false;          /* سؤال مفتوح: مفيش كتابة */
     const row=await cloudPull();
-    if(!row||!row.data){ return await cloudPush() }
-    if(bookBodySig(row.data)===bookBodySig(db)){
-      try{ accMarkUnsent(false); accPaint('synced') }catch(e){}
+    const act=await cloudSyncDecide(row);
+    if(act==='synced'){ syncBaseSet(db,row); try{ accMarkUnsent(false); accPaint('synced') }catch(e){} return true }
+    if(act==='pull'){
+      try{ window.__syncDir='pull' }catch(e){}
+      await cloudApplyPull(row);
       return true;
     }
+    if(act==='conflict'){
+      try{ window.__syncDir='conflict' }catch(e){}
+      try{ accPaint('error') }catch(e){}
+      try{ await cloudConflictAsk() }catch(e){}
+      return false;
+    }
+    try{ window.__syncDir='push' }catch(e){}
     try{ accPaint('pending') }catch(e){}
     const ok=await cloudPush();
-    try{ if(ok!==false){ accMarkUnsent(false); accPaint('synced') } else accPaint('error') }catch(e){}
+    try{ if(ok!==false){ accMarkUnsent(false); accPaint('synced'); syncBaseSet(db,await cloudPull().catch(()=>row)) } else accPaint('error') }catch(e){}
     return ok!==false;
   }catch(e){ return false }
 }
