@@ -5789,10 +5789,10 @@ async function cloudSyncDecide(row){
     if(base.sig===sigC)return 'push';    /* السحابة مااتحركتش والجهاز اتحرك */
     return 'conflict';
   }
-  /* مفيش خط أساس (جهاز قديم أو أول مرة): العدد بيقول مين ورا. سحب ما بيضيّعش
-     حاجة، ورفع ممكن يضيّع — فالأمان في اتجاه السحب. */
+  /* مفيش خط أساس (جهاز قديم أو أول مرة): السحب ما بيضيّعش حاجة فبننزّل لو
+     السحابة فيها أكتر. ومفيش رفع من غير دليل: جهاز فيه أكتر من السحابة ومفيش
+     خط أساس يثبت إن السحابة مااتحركتش → بنسأل، مش بنكتب. */
   if(cc.j>lc.j||cc.d>lc.d)return 'pull';
-  if(lc.j>cc.j||lc.d>cc.d)return 'push';
   return 'conflict';
 }
 async function cloudApplyPull(row){
