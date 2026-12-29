@@ -5600,7 +5600,22 @@ async function cloudPush(opts){
       window.__mergeWrite=0;
       /* الاتنين بقوا نفس الشغل: مفيش حاجة تتكتب على السحابة */
       if(syncSig(db)===syncSig(row.data)){ try{ window.__cloudMoved=0 }catch(e){}; return true }
-      try{ window.__sigDiff={l:syncSig(db),c:syncSig(row.data)} }catch(e){}
+      try{
+        const parts=d=>{ const j=hashOf(((d.journals)||[]).filter(Boolean).map(jeBody).sort().join(';'));
+          const docs=hashOf(((d.docs)||[]).filter(Boolean).map(docBody).sort().join(';'));
+          const per=hashOf(((d.periods)||[]).map(x=>String((x&&x.from)||'')+'>'+String((x&&x.to)||'')+':'+String((x&&x.st)||'')).sort().join(';'));
+          const fy=hashOf(((d.fiscalYears)||[]).map(x=>String((x&&x.name)||'')+':'+String((x&&x.st)||'')).sort().join(';'));
+          const tb=hashOf(Object.keys(d.tomb||{}).sort().join(','));
+          const rest={}; SYNC_CONTENT_COLL.forEach(n=>{ const a=Array.isArray(d[n])?d[n]:[];
+            const key=(n==='coa')?(x=>String((x&&x.code)||(x&&x.name)||'')):collKeyOf;
+            rest[n]=a.length+':'+hashOf(a.map(key).sort().join(',')) });
+          return {J:j,D:docs,P:per,Y:fy,T:tb,rest:rest};
+        };
+        const A=parts(db), C=parts(row.data); const d=[];
+        ['J','D','P','Y','T'].forEach(k=>{ if(A[k]!==C[k])d.push(k) });
+        Object.keys(A.rest).forEach(k=>{ if(A.rest[k]!==C.rest[k])d.push(k+' '+A.rest[k]+' vs '+C.rest[k]) });
+        window.__sigParts=d;
+      }catch(e){}
     }
   }
   /* حاجز تاني مستقل عن المسار: أي كتابة كاملة بترفض لو الدفتر المحلي فيه
