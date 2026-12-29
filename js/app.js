@@ -5294,6 +5294,30 @@ function mergeJournals(local,cloud){
   });
   return {list:out,rep:rep};
 }
+/* تعليم التوائم: قيدين بنفس اليوم ونفس الوصف ونفس المبلغ ونفس الحسابات
+   برقمين مختلفين = توأم محتمل، والقرار للمستخدم. المقارنة **من غير** الرقم
+   والمرجع: كانوا داخلين في البصمة فالتوأم ماكانش بيتعلّم أبدًا. */
+function jeDupKey(j){
+  try{
+    const L=(typeof jeLinesOf==='function')?jeLinesOf(j):((j&&j.lines)||[]);
+    const dr=(L||[]).reduce((a,l)=>a+(+l.dr||0),0).toFixed(2);
+    const cr=(L||[]).reduce((a,l)=>a+(+l.cr||0),0).toFixed(2);
+    const accs=(L||[]).map(l=>String(l.acc||'')).sort().join('+');
+    return [String((j&&j.dt)||''),String((j&&j.desc)||''),dr,cr,accs].join('|');
+  }catch(e){ return '' }
+}
+function dupMarkBook(){
+  try{
+    const seen=new Map(); let n=0;
+    (db.journals||[]).forEach(j=>{
+      if(!j)return;
+      const k=jeDupKey(j); if(!k)return;
+      if(seen.has(k)){ const tw=seen.get(k); if(!j.dupOf){ j.dupOf=String((tw&&tw.id)||''); n++ } }
+      else seen.set(k,j);
+    });
+    return n;
+  }catch(e){ return 0 }
+}
 function docKeyOf(d){ return String((d&&(d.id||d.no))||'') }
 function docBody(d){
   try{
@@ -5869,6 +5893,7 @@ async function cloudApplyPull(row){
   try{ delete db.__bookReplace }catch(e){}
   window.__mergeWrite=0;
   try{ window.__lastMerge=rep }catch(e){}
+  try{ dupMarkBook() }catch(e){}
   syncBaseSet(db,row);
   try{ accMarkUnsent(false); accPaint('synced') }catch(e){}
   try{ render(); licPaint() }catch(e){}
@@ -6083,6 +6108,11 @@ async function accAfterSignIn(isNew){
       window.__mergeWrite=1;
       db.__bookReplace=true; save(); try{ delete db.__bookReplace }catch(e){}
       window.__mergeWrite=0;
+      /* خط الأساس بيتثبت **قبل** أي رفع: الدفتر بعد الدمج بيبقى مطابق للسحابة،
+         فأي حفظ بعد كده (حفظ الدمج نفسه) مش تغيير من المستخدم ومش محتاج يرفع.
+         من غير السطر ده كان أول دخول بيكتب الدفتر كله على السحابة (٢٢٨ كيلو). */
+      try{ if(bookBodySig(db)===bookBodySig(row.data)) syncBaseSet(db,row) }catch(e){}
+      try{ dupMarkBook(); save() }catch(e){}
       log('تم دمج بيانات الحساب من السحابة');
       const addedSignin=(rep.journalsAdded||0)+(rep.docsAdded||0);
       if(addedSignin){ try{toast(T('ضميت '+addedSignin+' مستند/قيد من حسابك — مفيش حاجة على الجهاز اتمسحت','Merged '+addedSignin+' documents/entries from your account - nothing on this device was removed'),'ok')}catch(e){} }
