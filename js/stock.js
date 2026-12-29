@@ -135,6 +135,20 @@ function postJE(dt,ref,desc,lines,doc,opts){
       if(typeof toast==='function')toast(why,'bad');
       throw new Error(why);
     }
+    /* الترحيل على حساب أب بيخلي تحليل المصروفات مش مفيد (التصنيف بيتحسب
+       مرتين). الواجهة أصلاً مش بتعرض حساب أب في قايمة القيد، لكن الاستيراد
+       والأتمتة بيمروا من هنا — فالحارس مكانه هنا. `opts.migrate` بيسمح
+       بتحميل دفاتر قديمة فيها سطور على حسابات أب من غير ما المزامنة تتفشل. */
+    if(!(opts&&opts.migrate)){
+      const a=(db.coa||[]).find(x=>x.name===l.acc);
+      const isParent=!!(a&&(!a.parent||((typeof accKids==='function')&&accKids(a.code).length)));
+      if(isParent){
+        const why2=T('الحساب «','Account «')+l.acc+T('» حساب أب — الترحيل على حساب فرعي بس.','» is a parent account - post to a sub-account.');
+        if(typeof fieldError==='function')fieldError(null,why2);
+        if(typeof toast==='function')toast(why2,'bad');
+        throw new Error(why2);
+      }
+    }
   });
   const entry={id:jeNextNo(),dt,ref,desc,lines:kept};
   if(doc)entry.doc=doc;
