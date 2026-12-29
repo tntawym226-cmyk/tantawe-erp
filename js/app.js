@@ -5801,6 +5801,10 @@ async function cloudApplyPull(row){
   if(!row||!row.data)return false;
   const rep=bookMergeInto(db,row.data);
   window.__mergeWrite=1;
+  /* التنزيل بيكتب الدفتر، والكتابة دي بتفتح رفع بعد ثانيتين — فالجهاز القديم
+     كان بينزّل وبعدها يرفع تاني (كتابة زيادة على السحابة). اتجاه التنزيل
+     بيقفل الرفع لحد ما المستخدم يكتب بنفسه. */
+  window.__pullSuppress=Date.now();
   try{ db.__bookReplace=true; save() }catch(e){}
   try{ delete db.__bookReplace }catch(e){}
   window.__mergeWrite=0;
@@ -5853,6 +5857,9 @@ function accMarkUnsent(on){ try{ if(!db.license)db.license={};
 let accJSeen=-1, accFlushArmed=0;
 function accAfterSave(){
   if(!cloudReady()||!sessGet())return;
+  /* جهاز نزّل توّه من السحابة: الحفظ اللي جوه التنزيل مش تغيير من المستخدم،
+     فمش بيفتح رفع. أول كتابة حقيقية من المستخدم بعد كده بترفع عادي. */
+  if(window.__pullSuppress&&Date.now()-window.__pullSuppress<8000)return;
   /* الدمج بيكتب على الدفتر: كتابته مش تغيير من المستخدم، فمش بتفتح رفع */
   if(window.__mergeWrite)return;
   clearTimeout(accTimer);
