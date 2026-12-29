@@ -5433,7 +5433,15 @@ function bookMergeInto(target,cloud){
        والقوايم اللي بتتحسب «حسب الفرع» بتطلع جزئية. لو فيه id بنستخدمه، وإلا
        الاسم — والاتنين بيمنعوا تكرار نفس الفرع بعد الدمج. */
     const brKey=x=>{ const id=(x&&x.id!=null&&x.id!=='')?String(x.id):''; return id?('B:'+id):('BN:'+String((x&&x.name)||'')) };
-    const keyOf=(name==='periods')?periodKey:((name==='fiscalYears')?fyKey:((name==='branches')?brKey:collKeyOf));
+    /* دليل الحسابات والفروع والمخازن بيتدمجوا بمفتاح العمل (الكود/الاسم) مش
+       برقم الصف. البذرة بتعمل صفوف من غير رقم، ودفتر الحساب صفوفه برقم، فكان
+       الاتحاد بيضيف ٢٢ حساب كل دخول من جهاز نضيف. */
+    const coaKey=x=>{ const k=String((x&&x.code)||(x&&x.name)||''); return k?('C:'+k):collKeyOf(x) };
+    const nameKey=x=>{ const k=String((x&&x.name)||(x&&x.code)||''); return k?('N:'+k):collKeyOf(x) };
+    const keyOf=(name==='periods')?periodKey
+      :((name==='fiscalYears')?fyKey
+      :((name==='branches'||name==='warehouses'||name==='items'||name==='customers'||name==='vendors')?nameKey
+      :((name==='coa')?coaKey:collKeyOf)));
     const lm=mergeList(Array.isArray(t[name])?t[name]:[],Array.isArray(c[name])?c[name]:[],keyOf);
     t[name]=lm.list; rep.recordsAdded+=lm.rep.added; rep.recordsKept+=lm.rep.keptLocal;
   });
