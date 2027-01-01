@@ -217,6 +217,9 @@ function errHuman(e,fallback){
   return fallback||T('حصل خطأ — جرّب تاني','Something went wrong - try again');
 }
 function toast(msg,type,action,opts){
+  /* تهيئة الديمو بترحّل قيودها بنفسها؛ إشعاراتها الخضرا كانت بتطلع فوق فورم
+     الدخول أول ما حد يفتح. بنكتم «تم» وقت التهيئة بس — الأخطاء بتتكلم. */
+  try{ if(window.__quietOkToasts&&String(type||'')==='ok')return }catch(e){}
   try{ if(/^(bad|warn)$/.test(String(type||'')))modalErr(msg) }catch(e){}
   /* مفيش رسالة نجاح بعد حفظ اترفض: الرفض نفسه بيقول للمستخدم إيه اللي حصل،
      ورسالة «اتحفظ» بعدها بتكذّب عليه. كل رسائل النجاح في البرنامج بتعدي من

@@ -25,8 +25,21 @@
     if(DEMO){
       const savedDemo=(typeof demoLoad==='function')?demoLoad():null;
       window.__demoFresh=!savedDemo;
+      /* التهيئة بتكتب قيود بتاعت المثال — مش محتاجة تقول «اتسجل القيد» لمستخدم
+         لسه بيشوف شاشة الدخول */
+      window.__quietOkToasts=true;
+      /* شبكة أمان: لو التهيئة وقعت، الكتم مايفضلش شغال على طول */
+      setTimeout(function(){ window.__quietOkToasts=false },7000);
       if(savedDemo){db=savedDemo;}
       else{db=demoData();demoPostAll();}
+      /* الدخول في الديمو تلقائي: «جرّب من غير تسجيل» لازم تبقى صح فعلًا */
+      try{
+        if(!db.session&&typeof demoEnsureUser==='function'){
+          demoEnsureUser();
+          const u0=(db.users||[]).find(x=>x&&String(x.username||'').toLowerCase()==='admin');
+          if(u0){ db.session=u0.username; db.lock=false; try{ if(typeof authBind==='function')authBind(u0) }catch(e){} }
+        }
+      }catch(e){console.error('demoLogin',e)}
       /* بعض حركات الديمو بتترحّل بعد التهيئة، فالتنضيف بيتنفذ كمان بعد ما
          الشاشة تقف — عشان مفيش صنف يفضل برصيد سالب في أول تقرير */
       try{docUuidBackfill()}catch(e){console.error('uuid',e)}
@@ -41,7 +54,8 @@
         try{if(typeof seqRepair==='function')seqRepair()}catch(e){console.error('seq',e)}
         save();render();
         try{if(typeof demoSelfCheck==='function')window.__demoTie=demoSelfCheck()}catch(e){console.error('demoCheck',e)}
-      }catch(e){console.error('demoStock2',e)}},1600);
+      }catch(e){console.error('demoStock2',e)}
+      finally{ setTimeout(function(){ window.__quietOkToasts=false }, 600) }},1600);
     }
     else{migrateDocs();try{docUuidBackfill()}catch(e){console.error('uuid',e)}try{seqRepair()}catch(e){console.error('seq',e)}try{if(typeof branchBackfill==='function')branchBackfill()}catch(e){console.error('br',e)}legacySync()}
     /* كل installer معزول: واحد بيرمي استثناء ميكسرش اللي بعده
