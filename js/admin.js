@@ -206,9 +206,9 @@ function brandView(B,tb){
         <div class="field"><label>${T('ملاحظة أسفل المستند','Footer note')}</label><input class="inp" value="${esc2(s.invFooter||'')}" onchange="setS('invFooter',this.value)"></div>
         <div class="field"><label>${T('حجم الورق','Paper size')}</label><select class="select" onchange="setS('paper',this.value)">
           ${PAPER_OPTS.map(o=>`<option value="${o.v}" ${paperNorm(s.paper)===o.v?'selected':''}>${T(o.l,o.en)}</option>`).join('')}</select>
-          <div class="hint" style="font-size:11px;color:var(--muted)">${T('نفس القيمة اللي بتظهر في إعدادات الطباعة','The same value shown in the print settings')}</div></div>
+          <div class="hint" style="font-size:11px;color:var(--muted)">${T('القيمة دي هي اللي المستندات بتتطبع عليها','This is the paper your documents print on')}</div></div>
         <label class="chk"><input type="checkbox" ${s.askPrint?'checked':''} onchange="setS('askPrint',this.checked)"><span>${T('اطبع المستند بعد التأكيد','Print after confirming')}</span></label>
-        <label class="chk"><input type="checkbox" ${setDefault('showLogo')?'checked':''} onchange="setS('showLogo',this.checked)"><span>${T('أظهر الشعار في المطبوع','Show the logo on prints')}</span></label>
+        <label class="chk"><input type="checkbox" ${setDefault('showLogo')?'checked':''} onchange="setS('showLogo',this.checked)"><span>${T('أظهر ترويسة الشركة في المطبوع','Show the company header on prints')}</span></label>
         <label class="chk"><input type="checkbox" ${s.slipShowPrices===true?'checked':''} onchange="setS('slipShowPrices',this.checked)"><span>${T('إظهار الأسعار في أذون المخزن','Show prices on warehouse slips')}</span></label>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
