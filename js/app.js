@@ -256,7 +256,7 @@ let db=(()=>{
    بدل التخمين. */
 const DATE_KEYS=/^(date|dt|due|from|to|validTo|validFrom|fyStart|periodFrom|periodTo|closedTo|lockUntil|expiry|exp|dob|hireDate|postDate)$/i;
 function dateAudit(dbx){
-  const fixed=[],ambiguous=[],bad=[],seen=new Set();
+  const fixed=[],ambiguous=[],bad=[],refs=[],seen=new Set();
   const walk=(obj,path,depth)=>{
     if(!obj||typeof obj!=='object'||depth>4||seen.has(obj))return;
     seen.add(obj);
@@ -272,7 +272,7 @@ function dateAudit(dbx){
       if(/^\d{4}-\d{2}-\d{2}([T ].*)?$/.test(t))return;   /* ISO سليم */
       /* يوم وشهر الاتنين ≤ ١٢ = مش عارفين ٣ مارس ولا ٤ أبريل: بنعرضها، مابنخمّنش */
       const dm=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
-      if(dm&&+dm[1]<=12&&+dm[2]<=12){ambiguous.push(p+': '+t);return}
+      if(dm&&+dm[1]<=12&&+dm[2]<=12){ambiguous.push(p+': '+t);refs.push({path:p,value:t,ref:obj});return}
       let iso=(typeof isoDate==='function')?isoDate(t):'';
       /* يوم-أولاً فشل والتاني أكبر من ١٢: يبقى التاريخ شهر/يوم (بيانات قديمة
          اتكتبت أمريكي) — ده تفسير وحيد، مش تخمين */
@@ -282,7 +282,7 @@ function dateAudit(dbx){
     });
   };
   walk(dbx,'',0);
-  return {fixed,ambiguous,bad};
+  return {fixed,ambiguous,bad,refs};
 }
 function runDateAudit(){
   if(typeof isoDate!=='function')return null;
@@ -295,7 +295,41 @@ function runDateAudit(){
     try{console.warn('[dates] fixed '+au.fixed.length,au.fixed.slice(0,50))}catch(e){}
   }
   if(au.ambiguous.length||au.bad.length){try{console.warn('[dates] need review',au.ambiguous,au.bad)}catch(e){}}
+  try{ if(au.ambiguous.length)showDateNotice(au) }catch(e){}
   return au;
+}
+/* إشعار صغير مش تحذير: التواريخ اللي مش واضحة بتتعرض مرة واحدة أول ما الدفتر
+   يفتح، ومابتوقفش أي شغل — والتاجر بيوصل للمستند بعينه بضغطة. */
+function showDateNotice(au){
+  if(document.getElementById('dateNotice'))return;
+  const pending=(au.refs||[]).slice();
+  const docOf=r=>{ try{ return (db.docs||[]).find(d=>d===r.ref)||((r.ref&&r.ref.id)?(db.docs||[]).find(d=>d.id===r.ref.id):null) }catch(e){ return null } };
+  const box=document.createElement('div');
+  box.id='dateNotice';
+  box.setAttribute('role','status');
+  const paint=()=>{
+    if(!pending.length){box.remove();return}
+    box.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      +'<span>📅 '+T('فيه '+pending.length+' تاريخ محتاج مراجعة',pending.length+' dates need a look')+'</span>'
+      +'<button class="btn sm" id="dnOpen">'+T('افتح الأول','Open the first')+'</button>'
+      +'<button class="btn ghost sm" id="dnClose" aria-label="'+T('إغلاق','Dismiss')+'">✕</button></div>';
+    box.querySelector('#dnClose').onclick=()=>box.remove();
+    box.querySelector('#dnOpen').onclick=()=>{
+      const r=pending[0]; const d=docOf(r);
+      pending.shift();
+      try{
+        if(d&&typeof docOpen==='function'){ docOpen(d.id) }
+        else if(d&&typeof docPreview==='function'){ docPreview(d) }
+        else if(typeof go==='function'){ go('ops','docs') }
+      }catch(e){}
+      paint();
+    };
+  };
+  box.style.cssText='position:fixed;inset-inline-start:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9998;'
+    +'background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:9px 12px;box-shadow:0 6px 22px rgba(15,23,42,.12);'
+    +'font-size:12.5px;color:#0f172a;max-width:min(92vw,360px)';
+  document.body.appendChild(box);
+  paint();
 }
 /* app.js بيسبق datefield.js في التحميل، فبنستنى دورة واحدة عشان isoDate تكون جاهزة */
 setTimeout(()=>{try{runDateAudit()}catch(e){console.warn('date audit',e)}},0);

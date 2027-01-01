@@ -700,6 +700,31 @@ function docSaveDraft(){
   toast(T('تم حفظ المسودة','Draft saved'),'ok');
 }
 function docConfirmSave(){
+  /* الطرف اللي مش في القايمة: الرسالة القديمة كانت بتقول «روح ضيفه من شاشة
+     العملاء» — والمستخدم بيسيب الفاتورة، والمسودة بتضيع في الطريق. بنضيفه من
+     هنا بضغطة واحدة ونكمّل، من غير ما يخرج من المستند. */
+  try{
+    const side=(DOCS[DOC.type]||{}).side||'sales';
+    const list=(side==='sales'?(db.customers||[]):(db.vendors||[]));
+    const name=String(DOC.partner||'').trim();
+    if(name&&!list.some(x=>String(x.name||'').trim()===name)&&typeof confirmDialog==='function'){
+      const who=side==='sales'?T('العميل','the customer'):T('المورد','the supplier');
+      confirmDialog(T('الطرف مش في القايمة','Not in the list'),
+        T('«'+name+'» مش في قايمة '+(side==='sales'?'العملاء':'الموردين')+'. أضيفه كسجل جديد وأكمّل حفظ المستند؟',
+          '«'+name+'» is not in the list. Add it as a new record and carry on saving?'),
+        ()=>{
+          try{
+            if(side==='sales')db.customers.push({name:name,phone:'',email:'',addr:'',taxNo:'',limit:0,rep:'',acc:'العملاء'});
+            else db.vendors.push({name:name,phone:'',email:'',addr:'',taxNo:'',limit:0,acc:'الموردون'});
+            save();
+            toast(T('اتضاف «'+name+'» — كمّل','Added «'+name+'» - carrying on'),'ok');
+          }catch(e){}
+          docConfirmSave();
+        },
+        T('أضيفه وكمّل','Add and carry on'));
+      return;
+    }
+  }catch(e){}
   try{ __docConfirmSave() }
   catch(e){
     const m=String(e&&e.message||'');
