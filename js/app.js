@@ -2669,7 +2669,7 @@ function setView(B,tb){
       if(f.t=='b'){writes.push([f.k,el.checked]);return}
       if(f.t=='d'){writes.push([f.k,el.dataset.iso||'']);return}
       if(f.t=='n'||f.t=='num'){
-        if(String(el.value).trim()===''){ if(REQ_KEYS.indexOf(f.k)>=0)missing.push(L(f.l)); return }
+        if(String(el.value).trim()===''){ if(REQ_KEYS.indexOf(f.k)>=0){missing.push(L(f.l));return} writes.push([f.k,null]); return }
         let n=+el.value;
         if(!Number.isFinite(n)){bad.push(L(f.l));return}
         if(f.min!==undefined&&n<f.min)n=f.min;
@@ -2684,12 +2684,13 @@ function setView(B,tb){
         else writes.push([f.k,name]);
         return;
       }
-      if(String(el.value)===''){ if(REQ_KEYS.indexOf(f.k)>=0)missing.push(L(f.l)); return }
+      if(String(el.value)===''){ if(REQ_KEYS.indexOf(f.k)>=0){missing.push(L(f.l));return} writes.push([f.k,null]); return }
       writes.push([f.k,el.value]);
     });
     if(bad.length){toast(T('أرقام مش مظبوطة: ','Bad numbers: ')+bad.join(' · '),'bad');return}
     if(missing.length){toast(T('ناقص: ','Missing: ')+missing.join(' · '),'bad');return}
-    writes.forEach(w=>{S()[w[0]]=w[1]});
+    /* الفاضي بيفضل فاضي: بنشيل المفتاح بدل ما نخزّن نص فاضي */
+    writes.forEach(w=>{ if(w[1]===null)delete S()[w[0]]; else S()[w[0]]=w[1] });
     log('تعديل '+g.title);save();
     if(cname)cname.textContent=S().name;
     toast(T('اتحفظت الإعدادات','Settings saved'),'ok');render();
