@@ -228,7 +228,7 @@ function toast(msg,type,action,opts){
   /* الديمو مايحفظش (save بيرجع من غير كتابة)، فرسالة «تمت الإضافة» لوحدها
      كذبة: المستخدم بيعمل شغل ويرجع بعد إعادة التحميل ما يلاقيهوش. كل رسائل
      النجاح بتعدي من هنا، فالتنبيه واحد لكل الشاشات. */
-  try{ if(typeof DEMO!=='undefined'&&DEMO&&String(type||'')==='ok'&&!/ديمو|demo/i.test(String(msg)))msg=msg+T(' — ديمو، التغيير مش محفوظ',' — demo, not saved') }catch(e){}
+  try{ if(typeof DEMO!=='undefined'&&DEMO&&String(type||'')==='ok'&&!/ديمو|demo/i.test(String(msg)))msg=msg+T(' — ديمو، اتسجل على جهازك',' — demo, saved on this device') }catch(e){}
   const host=$1('#toasts'); if(!host)return;
   /* رسالة نجاح جنب رفض قديم = رسالتين متضادتين على الشاشة. النجاح بيمسح
      الرفض/التحذير اللي قبله، والقاعدة هنا فبتسري على كل الشاشات. */

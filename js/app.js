@@ -38,6 +38,10 @@ const K='tantawe_erp_v2',$=s=>document.querySelector(s);
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=/[?&]demo=1/.test(location.search);
+/* جملة واحدة عن التخزين في الديمو، في كل مكان بيظهر فيه: الدفتر بيتحفظ على
+   الجهاز فعلًا (demoSave/demoLoad)، فالكلام لازم يقول الحقيقة دي. */
+const DEMO_STORE_AR='بياناتك بتتحفظ على جهازك في مساحة الديمو، وبتفضل بعد ما تقفل وتفتح. مفيش سيرفر بيشوفها.';
+const DEMO_STORE_EN='Your data is saved on this device in the demo workspace and stays after you close and reopen. No server sees it.';
 /* كل زائر للديمو ليه مساحة خاصة بيه على المتصفح ده: معرّف بيتولد مرة واحدة،
    والدفتر بيتخزن في مفتاح باسمه، فزائر تاني مش بيشوف شغله. وبيعيش بعد ما
    يقفل الصفحة، فلو رجع تاني بيلاقي اللي كتبه. */
@@ -1757,9 +1761,9 @@ function demoBar(){
   /* التواصل من غير أي سيرفر: لينكات واتساب جاهزة، ومفيش أي سعر مكتوب في الصفحة */
   const waSay='https://wa.me/201028438896?text=%D8%B4%D9%81%D8%AA+%D8%A7%D9%84%D8%AF%D9%8A%D9%85%D9%88+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A7%D9%84%D8%B3%D8%B9%D8%B1';
   const waMine='https://wa.me/201028438896?text=%D8%B9%D8%A7%D9%8A%D8%B2+%D9%86%D8%B3%D8%AE%D8%A9+%D8%AE%D8%A7%D8%B5%D8%A9+%D8%A8%D8%B4%D8%B1%D9%83%D8%AA%D9%8A+%D8%B9%D9%84%D9%89+TANTAWE+ERP';
-  d.innerHTML='<span class="demo-mob">مساحة ديمو خاصة بيك — شغلك بيتحفظ هنا.</span>'
+  d.innerHTML='<span class="demo-mob">'+DEMO_STORE_AR+'</span>'
     +'<span>🔎 <b>'+tt('نسخة تجريبية','Demo data')+'</b> — '
-    +'<span class="demo-long">'+tt('دي مساحة ديمو خاصة بيك على المتصفح ده — اللي بتكتبه فيها بيفضل لما ترجع، ومحدش تاني بيشوفه.','This demo workspace is private to this browser - what you write stays when you come back, and nobody else sees it.')+'</span>'
+    +'<span class="demo-long">'+tt(DEMO_STORE_AR,DEMO_STORE_EN)+'</span>'
     +'<span class="demo-short">'+tt('بيانات وهمية — عايزها ببياناتك؟','Sample data. Want it with yours?')+'</span>'
     +'</span>'
     +'<a class="demo-wa" href="'+waSay+'" target="_blank" rel="noopener" data-wa="price">'
@@ -6635,7 +6639,7 @@ function authRender(){
       (AUTH.err?'<div class="ob-err">'+esc(AUTH.err)+'</div>':'')+
       (DEMO?`<div class="ob-ok" style="margin-bottom:10px;line-height:1.9">
         <b>${T('بيانات التجربة','Demo credentials')}:</b> <span dir="ltr" class="mono">admin</span> / <span dir="ltr" class="mono">123456</span>
-        <div style="font-size:12px;color:var(--muted)">${T('حساب واحد مشترك للتجربة — البيانات تجريبية ومش بتتحفظ على حسابك.','One shared demo account - the data is sample data and is not saved to your account.')}</div>
+        <div style="font-size:12px;color:var(--muted)">${T('حساب واحد مشترك للتجربة — '+DEMO_STORE_AR,'One shared demo account - '+DEMO_STORE_EN)}</div>
       </div>`:'')+
       '<div class="ob-field"><label>'+T('المستخدم','User')+'</label><input id="lu_name" value="'+esc((DEMO?DEMO_USER:((localOwner()||{}).username||'admin')))+'"></div>'+
       '<div class="ob-field"><label>'+T('كلمة المرور','Password')+'</label><input id="lu_pass" type="password" autocomplete="current-password" value="'+esc(DEMO?DEMO_PASS:'')+'"></div>'+
@@ -6857,7 +6861,7 @@ function accSettingsView(B){
   if(DEMO){
     const st=S();
     const kv=(l,v)=>'<div class="lic-kv"><small>'+esc(l)+'</small><b>'+esc(v||'—')+'</b></div>';
-    B.innerHTML='<div class="card"><h3>🔎 '+T('نسخة تجريبية','Demo')+'</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. أي حاجة تضيفها أو تعدّلها هنا مش بتتحفظ ومش بتتبعت لأي حساب، وبيانات جهازك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div></div>'
+    B.innerHTML='<div class="card"><h3>🔎 '+T('نسخة تجريبية','Demo')+'</h3><div class="ai-lim" style="margin:0 0 12px">انت شغال على نظام ببيانات وهمية للعرض. '+DEMO_STORE_AR+' وبياناتك الحقيقية مش متأثرة.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="demoExit()">ابدأ بنشاطك الحقيقي</button><button class="btn sec" onclick="go()">رجوع للرئيسية</button></div></div>'
     +'<div class="card"><h3>🏢 '+T('بيانات النشاط في النسخة دي','The business on this copy')+'</h3><div class="lic-grid">'
       +kv(T('الاسم التجاري','Trade name'),st.name)+kv(T('الرقم الضريبي','Tax number'),st.taxNo)+kv(T('الهاتف','Phone'),st.phone)+kv(T('العنوان','Address'),st.addr)
       +kv(T('العملة','Currency'),st.currency)+kv(T('المستخدمون','Users'),(db.users||[]).length+'')
