@@ -211,7 +211,11 @@ function bookRaw(tk){
 }
 function bookOf(tk){
   if(!tk)return null;
-  try{const p=bookRaw(tk);if(!p)return null;const s=seed();const b={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};dedupeDocs(b);return b}catch(e){return null}
+  try{const p=bookRaw(tk);if(!p)return null;const s=seed();const b={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};
+    /* هامش التقارير كان مخزّن في marginMm من الخانة القديمة: القيمة بتتنقل
+       للمفتاح الجديد مرة واحدة، فاللي كان 20 مم يفضل 20 مم */
+    if(b.settings.repMarginMm===undefined&&b.settings.marginMm!==undefined)b.settings.repMarginMm=b.settings.marginMm;
+    dedupeDocs(b);return b}catch(e){return null}
 }
 /* one-time adoption of the old single-blob book, with a backup and a count check */
 function migrateLegacyBook(){
@@ -223,6 +227,7 @@ function migrateLegacyBook(){
   try{localStorage.setItem(TKEY+'backup::'+today(),raw)}catch(e){}
   const s=seed();
   const merged={...s,...p,settings:{...s.settings,...p.settings},tenantKey:tk};
+  if(merged.settings.repMarginMm===undefined&&merged.settings.marginMm!==undefined)merged.settings.repMarginMm=merged.settings.marginMm;
   try{localStorage.setItem(storeKey(tk),JSON.stringify(merged))}catch(e){return null}
   let back=null;try{back=JSON.parse(localStorage.getItem(storeKey(tk))||'null')}catch(e){}
   if(!back||!sameCounts(dbCounts(merged),dbCounts(back)))return null;   // never switch on a mismatch
@@ -1042,11 +1047,15 @@ const UNITS=['قطعة','كرتونة','كجم','طن','متر','متر مربع
 const MONTHS=['1 - يناير','2 - فبراير','3 - مارس','4 - أبريل','5 - مايو','6 - يونيو','7 - يوليو','8 - أغسطس','9 - سبتمبر','10 - أكتوبر','11 - نوفمبر','12 - ديسمبر'];
 const TZS=['إفريقيا/القاهرة','آسيا/الرياض','آسيا/دبي','آسيا/الكويت','آسيا/الدوحة','أفريقيا/الخرطوم','أفريقيا/طرابلس','أفريقيا/تونس','أفريقيا/الجزائر','أفريقيا/الدار البيضاء','أوروبا/لندن','UTC'];
 /* الافتراضيات اللي الكود بيمشي عليها لو الخانة لسه مااتظبطتش — بتتعرض بدل ما تفتح فاضية */
-const SETDEF={lockAfter:5,pwdDays:0,sessionMin:60,minPwd:6,copies:1,marginMm:12,logoMm:18,taxRate:14,fxRate:1,decimals:2,
+const SETDEF={lockAfter:5,pwdDays:0,sessionMin:60,minPwd:6,copies:1,marginMm:12,repMarginMm:12,logoMm:18,taxRate:14,fxRate:1,decimals:2,
   /* showLogo: نفس اللي الطباعة بتعمله فعلاً لو الخانة مااتظبطتش (الترويسة مخفية)،
      عشان الشاشتين يعرضوا نفس الحالة بدل ما واحدة تقول مفعّل والتانية مقفول */
   showLogo:false};
 function setDefault(k){const v=S()[k];if(v!==undefined&&v!==null)return v;return SETDEF[k]!==undefined?SETDEF[k]:''}
+/* هوامش التقارير: مصدر واحد. الكتب القديمة كانت بتظبط الهوامش من خانة
+   «هامش الورق» اللي اتشالت، فقيمتها بتتنقل للمفتاح الجديد مرة واحدة عند
+   التحميل (شوف bookOf) — عشان تقارير حد ظابط 20 مم متتغيّرش من غير ما يعرف */
+function repMargin(){ return numOr(S().repMarginMm,12) }
 /* قايمة الورق في مكان واحد: نفس القيمة تتختار وتتعرض في أي شاشة،
    و«إيصال 80mm» و«80mm» بيتقروا كحاجة واحدة عشان القيمة المخزنة متتغيّرش لوحدها */
 const PAPER_OPTS=[{v:'A4',l:'A4',en:'A4'},{v:'A5',l:'A5',en:'A5'},{v:'80mm',l:'إيصال 80 مم',en:'80mm receipt'}];
@@ -1082,6 +1091,9 @@ const SET=[
 {id:'snum',title:'ترقيم المستندات',icon:'🔢',f:[t('sinvPrefix','بادئة فواتير المبيعات'),t('pinvPrefix','بادئة فواتير المشتريات'),t('docPrefix','بادئة باقي المستندات')]},
 {id:'sprint',title:'إعدادات الطباعة',icon:'🖨️',f:[
  n('copies','عدد النسخ'),
+ /* هوامش التقارير ليها مفتاحها: مش هامش المستند (ده في المصمم) ومش هامش
+    الإيصال الحراري (ده ثابت على 3 مم) */
+ n('repMarginMm','هوامش التقارير (مم)',12),
  s('logoPos','مكان اللوجو',['يمين','وسط','شمال']),
  n('logoMm','حجم اللوجو (مم)',18),
  b('showTaxNo','إظهار الرقم الضريبي في الترويسة'),
@@ -3410,7 +3422,7 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
 function plainDocHtml(title,body,opts){
   const o=opts||{};
   const foot=(o.footer!==undefined&&o.footer!==null)?o.footer:`<footer>${esc(S().invFooter||'')}</footer>`;
-  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(numOr(S().marginMm,12)+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}${(o.css||'')}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}${foot}</body></html>`;
+  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(repMargin()+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}${(o.css||'')}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}${foot}</body></html>`;
 }
 function printHtml(title,body,chainCall,opts){
   const w=window.open('','_blank');
