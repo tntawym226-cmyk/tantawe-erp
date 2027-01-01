@@ -106,6 +106,7 @@ function docView(B,tb){
   const page=Math.min(Math.max(1,+st.page||1),pages);
   const shown=rows.slice((page-1)*PAGE,page*PAGE);
   B.innerHTML=`
+  ${(typeof docDraftBannerHtml==='function'?docDraftBannerHtml(type):'')}
   ${pageHead(docLab(type),T('مستند بسطور متعددة، ضريبة تلقائية، وترحيل على المخزون والحسابات عند التأكيد.','Multi-line documents, automatic tax, and posting to stock and the ledger on confirm.'),
     `<button class="btn" onclick="docNew('${type}')">${icon('plus')} ${T('مستند جديد','New document')}</button>
      <button class="btn sec" onclick="docExport('${type}')">${icon('download')} ${T('تصدير','Export')}</button>`,cfg.ic)}
@@ -449,6 +450,7 @@ function docPreview(d){
 }
 function docPaint(){
   const d=DOC, cfg=DOCS[d.type], side=cfg.side;
+  try{ if(typeof docDraftSave==='function')docDraftSave() }catch(e){}
   const partners=(side==='sales'?db.customers:db.vendors).map(x=>x.name);
   const main=$1('#main');
   const t=docTotals(d);
@@ -582,6 +584,37 @@ function docAddLine(){
   docPaint();
 }
 function docDelLine(i){DOC.lines.splice(i,1);if(!DOC.lines.length)DOC.lines.push({item:'',qty:1,price:0,disc:0,tax:true});docPaint()}
+/* ---------- مسودة المستند بتتحفظ لوحدها ----------
+   المستخدم بيكتب خمس سطور ويخرج (يضيف عميل، يشوف صنف، يرد على تليفون) ويرجع
+   يلاقي الشغل راح. بنحفظ المستند المفتوح كل ما يتغيّر، وبنعرضه عند الرجوع. */
+function docDraftKey(){ return 'tantawe_doc_draft_'+String((db&&db.tenantKey)||'local') }
+let __docDraftTimer=null;
+function docDraftSave(){
+  try{
+    if(!DOC||DOC.status!=='draft'||!DOC.type)return;
+    clearTimeout(__docDraftTimer);
+    __docDraftTimer=setTimeout(function(){ try{ localStorage.setItem(docDraftKey(),JSON.stringify({doc:DOC,ts:Date.now()})) }catch(e){} },250);
+  }catch(e){}
+}
+function docDraftGet(){ try{ const r=localStorage.getItem(docDraftKey()); return r?JSON.parse(r):null }catch(e){ return null } }
+function docDraftClear(){ try{ localStorage.removeItem(docDraftKey()) }catch(e){} }
+function docDraftResume(type){
+  const d=docDraftGet();
+  if(!d||!d.doc||(type&&d.doc.type!==type))return;
+  DOC=d.doc; docPaint();
+}
+function docDraftBannerHtml(type){
+  const d=docDraftGet();
+  if(!d||!d.doc||d.doc.type!==type)return '';
+  const n=(d.doc.lines||[]).filter(function(l){return l&&String(l.item||'').trim()}).length;
+  return '<div class="card tight" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px">'
+    +'<b>'+T('فيه مستند مكمّلش','An unfinished document')+'</b>'
+    +'<span style="color:var(--muted);font-size:12px">'+esc2(String(d.doc.partner||T('بدون طرف','no party')))+' · '+n+' '+T('سطر','line(s)')+'</span>'
+    +'<span style="flex:1"></span>'
+    +'<button class="btn sm" onclick="docDraftResume(\''+type+'\')">'+T('كمّل','Continue')+'</button>'
+    +'<button class="btn ghost sm" onclick="docDraftClear();render()">'+T('امسح','Discard')+'</button>'
+    +'</div>';
+}
 function docBack(type){go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab)}
 /* ===== طبقة التحقق المركزية للمستندات =====
    كل محرر مستندات (فاتورة، سند، قيد، إذن مخزن) بيحفظ من docStore، فالفحص هنا
@@ -778,6 +811,7 @@ function __docConfirmSave(){
   /* البوابة مالهاش تنبيه بعد الحفظ: التاجر عمل الصح، والبرنامج مايقولوش
      «فيه ناقص» في وشه. الناقص بيظهر في شاشة «الفاتورة الإلكترونية» بس. */
   if(d&&d.status==='confirmed'){
+    try{ if(typeof docDraftClear==='function')docDraftClear() }catch(e){}
     if(S().askPrint)docPrint(id);
     go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab);
     /* الانتقال بين الشاشات بيمسح التوستات، فالإشعار الدائن كان بيترحّل في
