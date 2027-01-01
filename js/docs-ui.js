@@ -179,7 +179,7 @@ function docSetFilter(type,k,v,soft){
   render();
 }
 function docExport(type){
-  const rows=docsOf(type).map(d=>[d.no,fmtDate(d.date),d.partner,docStatusText(d),d.total,docPaid(d),docOpenAmount(d)]);
+  const rows=docsOf(type).map(d=>[d.no,String(d.date||'').slice(0,10),d.partner,docStatusText(d),d.total,docPaid(d),docOpenAmount(d)]);
   const tot=totalRowOf([1,1,1,1,1,1,1],rows);
   if(tot)rows.push(tot);
   exportCSV(`${docLab(type)}-${today()}.csv`,[T('الرقم','No.'),T('التاريخ','Date'),T('الطرف','Party'),T('الحالة','Status'),T('الإجمالي','Total'),T('المسدد','Paid'),T('المتبقي','Open')],rows);

@@ -24,7 +24,7 @@ function fyPeriodClosed(row){
     return !!(L&&String(row.to||'').slice(0,10)<=L);
   }catch(e){return false}
 }
-function cellText(f,row){
+function cellText(f,row,opt){
   let v=row[f.k];
   /* ضريبة السند: لو متخزنة صفر وفيه نسبة، الرقم الحقيقي هو المحسوب — نفس
      الرقم اللي القيد بيرحّله. السند مايقولش صفر والدفاتر فيها ٥٦٠. */
@@ -64,7 +64,8 @@ function cellText(f,row){
     const isQty=/_custs|qty|days|min|lifeYears|copies|rate|comm|disc|sessionMin|minPwd|taxRate|insRate|otRate|lowStock|workDays/i.test(f.k);
     return isQty?fmtNum(v,v%1?2:0):fmtNum(v);
   }
-  if(f.t=='d')return fmtDate(v);
+  /* التصدير بيتقرا ببرنامج: التاريخ بيطلع ISO زي التخزين، والشاشة بتفضل بالشكل المفهوم */
+  if(f.t=='d')return (opt&&opt.raw)?String(v).slice(0,10):fmtDate(v);
   if(f.t=='s'){
     if(f.k==='st'&&String(v)==='مفتوحة'&&fyPeriodClosed(row))return T('مغلقة (فترتها)','Closed (period)');
     return L(String(v));
@@ -1270,7 +1271,7 @@ function exportCSV(filename,cols,rows){
 }
 function exportList(tbId){
   const tb=findTab(tbId), fs=tb.fields||[], cols=fs.slice(0,8);
-  const rows=filteredRows(tb).map(({r})=>[(tb.num?r.id:''),...cols.map(f=>cellText(f,r))].filter((_,i)=>tb.num||i>0));
+  const rows=filteredRows(tb).map(({r})=>[(tb.num?r.id:''),...cols.map(f=>cellText(f,r,{raw:1}))].filter((_,i)=>tb.num||i>0));
   const head=[...(tb.num?[T('الرقم','No.')]:[]),...cols.map(f=>fLabel(f))];
   const tot=totalRowOf(head,rows);
   exportCSV(`${L(tb.title)}-${today()}.csv`,head,tot?[...rows,tot]:rows);

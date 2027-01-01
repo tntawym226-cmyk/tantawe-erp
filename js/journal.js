@@ -347,7 +347,7 @@ function jeExportCsv(){
   const rows=[];
   (db.journals||[]).forEach(j=>{
     const L=jeLinesOf(j);
-    L.forEach((l,i)=>rows.push([j.id,fmtDate(j.dt),i+1,l.acc,l.dr||0,l.cr||0,l.cc||'',l.desc||j.desc||'',j.ref||'']));
+    L.forEach((l,i)=>rows.push([j.id,String(j.dt||'').slice(0,10),i+1,l.acc,l.dr||0,l.cr||0,l.cc||'',l.desc||j.desc||'',j.ref||'']));
   });
   const tot=jeTotals(rows.flatMap(r=>[{dr:r[4],cr:r[5]}]));
   rows.push([T('الإجمالي','Total'),'','','',Math.round(tot.dr*100)/100,Math.round(tot.cr*100)/100,'','','']);
