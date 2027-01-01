@@ -1042,7 +1042,15 @@ const UNITS=['قطعة','كرتونة','كجم','طن','متر','متر مربع
 const MONTHS=['1 - يناير','2 - فبراير','3 - مارس','4 - أبريل','5 - مايو','6 - يونيو','7 - يوليو','8 - أغسطس','9 - سبتمبر','10 - أكتوبر','11 - نوفمبر','12 - ديسمبر'];
 const TZS=['إفريقيا/القاهرة','آسيا/الرياض','آسيا/دبي','آسيا/الكويت','آسيا/الدوحة','أفريقيا/الخرطوم','أفريقيا/طرابلس','أفريقيا/تونس','أفريقيا/الجزائر','أفريقيا/الدار البيضاء','أوروبا/لندن','UTC'];
 /* الافتراضيات اللي الكود بيمشي عليها لو الخانة لسه مااتظبطتش — بتتعرض بدل ما تفتح فاضية */
-const SETDEF={lockAfter:5,pwdDays:0,sessionMin:60,minPwd:6,copies:1,marginMm:12,logoMm:18,taxRate:14,fxRate:1,decimals:2};
+const SETDEF={lockAfter:5,pwdDays:0,sessionMin:60,minPwd:6,copies:1,marginMm:12,logoMm:18,taxRate:14,fxRate:1,decimals:2,
+  /* showLogo: نفس اللي الطباعة بتعمله فعلاً لو الخانة مااتظبطتش (الترويسة مخفية)،
+     عشان الشاشتين يعرضوا نفس الحالة بدل ما واحدة تقول مفعّل والتانية مقفول */
+  showLogo:false};
+function setDefault(k){const v=S()[k];if(v!==undefined&&v!==null)return v;return SETDEF[k]!==undefined?SETDEF[k]:''}
+/* قايمة الورق في مكان واحد: نفس القيمة تتختار وتتعرض في أي شاشة،
+   و«إيصال 80mm» و«80mm» بيتقروا كحاجة واحدة عشان القيمة المخزنة متتغيّرش لوحدها */
+const PAPER_OPTS=[{v:'A4',l:'A4',en:'A4'},{v:'A5',l:'A5',en:'A5'},{v:'80mm',l:'إيصال 80 مم',en:'80mm receipt'}];
+function paperNorm(v){const t=String(v||'');return t.indexOf('80')>=0?'80mm':(t==='A5'?'A5':'A4')}
 const SET=[
 {id:'general',title:'الإعدادات العامة',icon:'🎛️',f:[
  {k:'currency',l:'رمز العملة المعروضة',t:'cur'},
@@ -1055,8 +1063,10 @@ const SET=[
  {k:'defPurAcc',l:'حساب المشتريات الافتراضي',t:'acc',types:['مصروفات'],map:'purchase'},
  {k:'defTaxAcc',l:'حساب الضريبة الافتراضي',t:'acc',types:['التزامات'],map:'vatOut'},
  {k:'unit',l:'الوحدة الافتراضية',t:'s',o:UNITS},
- {k:'invFooter',l:'ملاحظة أسفل المستندات',t:'t'},
  {k:'confirmSave','l':'تأكيد منبثق عند حفظ أي مستند',t:'b'}]},
+{id:'company',title:'بيانات الشركة',icon:'🏢',f:[
+ t('name','الاسم التجاري'),t('legal','الاسم القانوني'),t('taxNo','الرقم الضريبي'),t('crNo','السجل التجاري'),
+ t('addr','العنوان'),t('phone','الهاتف'),t('email','البريد الإلكتروني')]},
 {id:'stypes',title:'أنواع المصروفات والإيرادات',icon:'🏷️',f:[],customSettings:typesSettingsView},
 {id:'sacc',title:'إعدادات الحسابات',icon:'🧮',f:[r('revAcc','حساب الإيرادات الافتراضي',CO),r('expAcc','حساب المصروفات الافتراضي',CO),b('autoJournal','قيد تلقائي مع الفواتير'),d('fyStart','أول يوم في السنة المالية')]},
 {id:'ssales',title:'إعدادات المبيعات',icon:'🛒',f:[s('salesPay','طريقة الدفع الافتراضية',['آجل','نقدي','تحويل بنكي']),n('maxDisc','أقصى خصم مسموح %'),b('lockPrice','منع تعديل سعر البيع'),b('creditCheck','منع البيع عند تجاوز حد الائتمان'),b('autoInvMove','توليد إذن المخزن (صرف/إضافة) تلقائياً مع الفاتورة')]},
@@ -1065,17 +1075,13 @@ const SET=[
 {id:'sui',title:'التحكم في العرض والأعمدة',icon:'👁️',f:[
  b('showDiscCol','إظهار عمود الخصم في الجدول والطباعة'),
  b('showTaxCol','إظهار قيمة الضريبة منفصلة'),
- b('slipShowPrices','إظهار الأسعار في أذون المخزن'),
  b('denseRows','صفوف مضغوطة')]},
 {id:'shr',title:'إعدادات الموارد البشرية',icon:'👥',f:[n('workDays','أيام العمل في الشهر'),n('insRate','نسبة التأمينات %'),n('otRate','معدل الإضافي'),b('hrAdj','احتساب السلف والخصومات في المسير')]},
 /* شاشة الضرائب ليها رسم مخصص (taxSettingsView) — الجدول اللي بيوريك أثر النسبة */
 {id:'stax',title:'إعدادات الضرائب',icon:'％',f:[n('taxRate','نسبة ضريبة القيمة المضافة %'),b('taxIncl','الأسعار شاملة الضريبة')]},
 {id:'snum',title:'ترقيم المستندات',icon:'🔢',f:[t('sinvPrefix','بادئة فواتير المبيعات'),t('pinvPrefix','بادئة فواتير المشتريات'),t('docPrefix','بادئة باقي المستندات')]},
 {id:'sprint',title:'إعدادات الطباعة',icon:'🖨️',f:[
- b('askPrint','سؤال الطباعة بعد كل حفظ'),
- s('paper','حجم الورق',['A4','A5','إيصال 80mm']),
  n('copies','عدد النسخ'),
- b('showLogo','إظهار اسم الشركة بالترويسة'),
  n('marginMm','هامش الورق (مم)',12),
  s('logoPos','مكان اللوجو',['يمين','وسط','شمال']),
  n('logoMm','حجم اللوجو (مم)',18),
@@ -2578,7 +2584,7 @@ function setView(B,tb){
       '</select>'+hint(f.k)+'</div>';
   };
   const cell=f=>{
-    if(f.t=='b')return '<div class="set-field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(S()[f.k]?'checked':'')+'><span>'+esc(f.l)+'</span></label>'+hint(f.k)+'</div>';
+    if(f.t=='b')return '<div class="set-field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(setDefault(f.k)?'checked':'')+'><span>'+esc(f.l)+'</span></label>'+hint(f.k)+'</div>';
     if(f.t=='d'){const dv=String(curOf(f.k)||'');return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
     if(f.t=='num')return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="number" step="'+(f.step||'any')+'" min="'+(f.min!==undefined?f.min:'')+'" max="'+(f.max!==undefined?f.max:'')+'" class="inp" value="'+esc(curOf(f.k))+'"></div>'+hint(f.k);
     if(f.t=='acc'){

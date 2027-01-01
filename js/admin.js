@@ -183,7 +183,7 @@ function auditView(B,tb){
 /* ---------------- branding & numbering ---------------- */
 function brandView(B,tb){
   const s=S();
-  B.innerHTML=`${pageHead(T('هوية الشركة والطباعة','Brand & print'),T('الشعار وبيانات الشركة اللي تظهر في كل مستند مطبوع.','The logo and company details that appear on every printed document.'),
+  B.innerHTML=`${pageHead(T('هوية الشركة والطباعة','Brand & print'),T('الشعار وإعدادات الطباعة. بيانات الشركة بقت في «بيانات الشركة».','The logo and print settings. Company details now live in Company data.'),
     `<button class="btn" onclick="settingsSaved()">${T('حفظ الإعدادات','Save settings')}</button>`,'building')}
   <div class="grid2">
     <div class="card">
@@ -199,23 +199,16 @@ function brandView(B,tb){
           <div class="hint" style="font-size:11px;color:var(--muted)">PNG أو SVG بخلفية شفافة أفضل نتيجة</div>
         </div>
       </div>
-      <div class="form-grid" style="margin-top:14px">
-        <div class="field"><label>${T('الاسم التجاري','Trade name')}</label><input class="inp" value="${esc2(s.name||'')}" onchange="setS('name',this.value)"></div>
-        <div class="field"><label>${T('الاسم القانوني','Legal name')}</label><input class="inp" value="${esc2(s.legal||'')}" onchange="setS('legal',this.value)"></div>
-        <div class="field"><label>${T('الرقم الضريبي','Tax number')}</label><input class="inp" value="${esc2(s.taxNo||'')}" onchange="setS('taxNo',this.value)"></div>
-        <div class="field"><label>${T('السجل التجاري','Commercial register')}</label><input class="inp" value="${esc2(s.crNo||'')}" onchange="setS('crNo',this.value)"></div>
-        <div class="field"><label>${T('الهاتف','Phone')}</label><input class="inp" value="${esc2(s.phone||'')}" onchange="setS('phone',this.value)"></div>
-        <div class="field"><label>${T('العنوان','Address')}</label><input class="inp" value="${esc2(s.addr||'')}" onchange="setS('addr',this.value)"></div>
-      </div>
     </div>
     <div class="card">
       <div class="card-h"><h3>${T('الطباعة','Printing')}</h3></div>
       <div class="form-grid">
         <div class="field"><label>${T('ملاحظة أسفل المستند','Footer note')}</label><input class="inp" value="${esc2(s.invFooter||'')}" onchange="setS('invFooter',this.value)"></div>
         <div class="field"><label>${T('حجم الورق','Paper size')}</label><select class="select" onchange="setS('paper',this.value)">
-          ${['A4','A5'].map(o=>`<option ${s.paper===o?'selected':''}>${o}</option>`).join('')}</select></div>
+          ${PAPER_OPTS.map(o=>`<option value="${o.v}" ${paperNorm(s.paper)===o.v?'selected':''}>${T(o.l,o.en)}</option>`).join('')}</select>
+          <div class="hint" style="font-size:11px;color:var(--muted)">${T('نفس القيمة اللي بتظهر في إعدادات الطباعة','The same value shown in the print settings')}</div></div>
         <label class="chk"><input type="checkbox" ${s.askPrint?'checked':''} onchange="setS('askPrint',this.checked)"><span>${T('اطبع المستند بعد التأكيد','Print after confirming')}</span></label>
-        <label class="chk"><input type="checkbox" ${s.showLogo!==false?'checked':''} onchange="setS('showLogo',this.checked)"><span>${T('أظهر الشعار في المطبوع','Show the logo on prints')}</span></label>
+        <label class="chk"><input type="checkbox" ${setDefault('showLogo')?'checked':''} onchange="setS('showLogo',this.checked)"><span>${T('أظهر الشعار في المطبوع','Show the logo on prints')}</span></label>
         <label class="chk"><input type="checkbox" ${s.slipShowPrices===true?'checked':''} onchange="setS('slipShowPrices',this.checked)"><span>${T('إظهار الأسعار في أذون المخزن','Show prices on warehouse slips')}</span></label>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
