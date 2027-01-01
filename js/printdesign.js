@@ -38,8 +38,10 @@ function tplOf(type){
   const draft=(window.__prDraft&&window.__prDraft.type===type)?window.__prDraft.tpl:null;
   const t=Object.assign({},base,saved,draft||{});
   t.cols=Object.assign({},base.cols,saved.cols||{},(draft&&draft.cols)||{});
-  /* قالب قديم محفوظ فيه ورق مش هيغلب الإعداد العام */
-  t.paper=prPreviewPaper();
+  /* القالب عمره ما بيحدد الورق — لا قالب قديم محفوظ ولا اختيار المعاينة.
+     الطباعة الحقيقية بتقرأ الورق المخزّن بس، وإلا معاينة في المصمم تطلع فاتورة
+     على ورق تاني. */
+  t.paper=prPaperStored();
   return t;
 }
 function prDraft(){
@@ -70,7 +72,8 @@ function prPaint(){
   const html=docHtml(doc.id);
   /* المعاينة بنفس مقاس الورق الحقيقي، ومتحجّمة لتدخل اللوحة — ممنوع أي قص */
   const t=tplOf(d.type);
-  const W={'A4':794,'A5':559,'80mm':302}[t.paper]||794;
+  const pv=prPreviewPaper();
+  const W={'A4':794,'A5':559,'80mm':302}[pv]||794;
   const H=Math.round(W*1.414);
   const cap=640;
   const boxW=Math.max(240,(box.clientWidth||560)-16);
@@ -79,7 +82,7 @@ function prPaint(){
     <div style="width:${Math.round(W*scale)}px;height:${Math.round(Math.min(H,cap)*1)}px;overflow:hidden">
       <iframe srcdoc="${esc2(html)}" style="width:${W}px;height:${Math.min(H,cap)}px;border:0;background:#fff;transform:scale(${scale});transform-origin:top right"></iframe>
     </div>
-    <div style="text-align:center;font-size:11px;color:var(--ink-2);padding:4px 0">${t.paper} · ${Math.round(scale*100)}%</div>
+    <div style="text-align:center;font-size:11px;color:var(--ink-2);padding:4px 0">${pv} · ${Math.round(scale*100)}%</div>
   </div>`;
   const meta=document.getElementById('pr_meta');
   if(meta)meta.textContent=T('معاينة على: ','Previewing: ')+doc.no;
