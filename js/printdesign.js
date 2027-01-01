@@ -91,16 +91,9 @@ function prSave(){
   const d=prDraft();
   if(d.tpl&&'paper' in d.tpl)delete d.tpl.paper;
   prAll()[d.type]=JSON.parse(JSON.stringify(d.tpl));
-  /* الهامش ومقاس الورق إعداد واحد مش اتنين: تقرير بيتطبع بعد ما المستخدم ظبط
-     المصمم لازم يطلع بنفس الهامش اللي المستند بيطلع بيه، وإلا الحقل بيوعد
-     بحاجة والطباعة بتعمل حاجة تانية */
-  /* القالب لكل نوع على حدة. الإعدادات العامة بتتغيّر من قالب الفاتورة بس
-     (هو المرجع الافتراضي)، فحفظ قالب عرض سعر مش بيغيّر طباعة الفواتير. */
-  try{
-    if(db.settings&&d.type==='invoice'){
-      if(d.tpl.marginMm!==undefined)db.settings.marginMm=+d.tpl.marginMm;
-    }
-  }catch(e){}
+  /* الهامش جزء من القالب، والقالب لكل نوع مستند على حدة: حفظ هامش الفاتورة
+     مش بيغيّر هامش عروض الأسعار، ومفيش نسخة تانية من نفس القيمة في الإعداد
+     العام — مصدر واحد، والمعاينة والطباعة بيقروا منه الاتنين. */
   save();
   toast(T('اتحفظ القالب — الطباعة بقت بتستخدمه','Template saved - printing uses it now'),'ok');
   render();
@@ -108,9 +101,7 @@ function prSave(){
 function prReset(){
   const d=prDraft();
   delete prAll()[d.type];
-  /* الهامش ومقاس الورق بقوا إعداد واحد مع القالب، فإرجاع الافتراضي لازم يرجّعهم
-     كمان — وإلا الحقول تفضل على القديم والزرار يبان إنه مش بيعمل حاجة */
-  try{ if(db.settings){ db.settings.marginMm=12; } }catch(e){}
+  /* رجوع القالب للافتراضي بيمسح هامش النوع ده بس — الإعداد العام مالوش دعوة */
   save(); window.__prPaper=null; window.__prDraft={type:d.type,tpl:{}};
   toast(T('رجع للقالب الافتراضي','Back to the default template'),'ok');
   render();
