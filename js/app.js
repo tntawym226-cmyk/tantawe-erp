@@ -1051,6 +1051,9 @@ const SETDEF={lockAfter:5,pwdDays:0,sessionMin:60,minPwd:6,copies:1,marginMm:12,
   /* showLogo: نفس اللي الطباعة بتعمله فعلاً لو الخانة مااتظبطتش (الترويسة مخفية)،
      عشان الشاشتين يعرضوا نفس الحالة بدل ما واحدة تقول مفعّل والتانية مقفول */
   showLogo:false};
+/* خانات لازم تكون ليها قيمة صريحة: فلوس، ضرائب، مخزون، ترقيم. لو المستخدم
+   فضاها بنقول له ناقصة ومابنحفظش — مابنحطش قيمة من عندنا في صمت. */
+const REQ_KEYS=['currency','baseCur','fxRate','taxRate','insRate','otRate','sinvPrefix','pinvPrefix','docPrefix','lowStock','workDays','defWh','defSalesAcc','defPurAcc','defTaxAcc','unit'];
 function setDefault(k){const v=S()[k];if(v!==undefined&&v!==null)return v;return SETDEF[k]!==undefined?SETDEF[k]:''}
 /* هوامش التقارير: مصدر واحد. الكتب القديمة كانت بتظبط الهوامش من خانة
    «هامش الورق» اللي اتشالت، فقيمتها بتتنقل للمفتاح الجديد مرة واحدة عند
@@ -2588,16 +2591,19 @@ function setView(B,tb){
     if(v&&list.indexOf(v)<0)list.unshift(v);   /* القيمة الحالية مش في القايمة: تفضل معروضة ومختارة */
     return list;
   };
+  /* «مفيش قيمة» مش «أول قيمة»: الخانة الفاضية بتتعرض بخيار فاضي صريح، عشان
+     الشاشة تقول الحقيقة ومايتحفظش اختيار المستخدم مالمسهوش */
+  const EMPTY_OPT='<option value="">'+T('— اختر —','— choose —')+'</option>';
   const selBox=(f,list,extra)=>{
     const v=String(curOf(f.k));
-    return '<div class="set-field"><label>'+esc(L(f.l))+'</label><select id="s_'+f.k+'" class="inp">'+
-      (extra||'')+list.map(o=>'<option value="'+esc2(o)+'" '+(String(o)===v?'selected':'')+'>'+esc2(o)+'</option>').join('')+
+    return '<div class="set-field"><label>'+esc(L(f.l))+'</label><select id="s_'+f.k+'" class="inp" data-cur="'+esc2(v)+'">'+
+      (extra||'')+(v===''?EMPTY_OPT:'')+list.map(o=>'<option value="'+esc2(o)+'" '+(String(o)===v?'selected':'')+'>'+esc2(o)+'</option>').join('')+
       '</select>'+hint(f.k)+'</div>';
   };
   const cell=f=>{
-    if(f.t=='b')return '<div class="set-field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="s_'+f.k+'" '+(setDefault(f.k)?'checked':'')+'><span>'+esc(f.l)+'</span></label>'+hint(f.k)+'</div>';
-    if(f.t=='d'){const dv=String(curOf(f.k)||'');return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
-    if(f.t=='num')return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="number" step="'+(f.step||'any')+'" min="'+(f.min!==undefined?f.min:'')+'" max="'+(f.max!==undefined?f.max:'')+'" class="inp" value="'+esc(curOf(f.k))+'"></div>'+hint(f.k);
+    if(f.t=='b')return '<div class="set-field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="s_'+f.k+'" data-cur="'+(setDefault(f.k)?'1':'0')+'" '+(setDefault(f.k)?'checked':'')+'><span>'+esc(f.l)+'</span></label>'+hint(f.k)+'</div>';
+    if(f.t=='d'){const dv=String(curOf(f.k)||'');return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp date-mask" data-iso="'+esc(dv)+'" data-cur="'+esc(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" value="'+(typeof dfIsoToMask==='function'?dfIsoToMask(dv):dv)+'" placeholder="DD/MM/YYYY"></div>'+hint(f.k)}
+    if(f.t=='num')return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="number" step="'+(f.step||'any')+'" min="'+(f.min!==undefined?f.min:'')+'" max="'+(f.max!==undefined?f.max:'')+'" class="inp" data-cur="'+esc(curOf(f.k))+'" value="'+esc(curOf(f.k))+'"></div>'+hint(f.k);
     if(f.t=='acc'){
       const opts=(typeof accPickerOptions==='function'?accPickerOptions(f.types||[]):[]);
       const list=opts.map(o=>o.code+' · '+o.value);
@@ -2605,14 +2611,14 @@ function setView(B,tb){
       const hit=opts.find(o=>o.value===wantName);
       const cur=hit?(hit.code+' · '+hit.value):(wantName||'');
       const list2=list.indexOf(cur)<0&&cur?[cur].concat(list):list;
-      return '<div class="set-field"><label>'+esc(L(f.l))+'</label><select id="s_'+f.k+'" class="inp"><option value="">'+T('— اختار الحساب —','— pick the account —')+'</option>'+
+      return '<div class="set-field"><label>'+esc(L(f.l))+'</label><select id="s_'+f.k+'" class="inp" data-cur="'+esc2(cur)+'"><option value="">'+T('— اختار الحساب —','— pick the account —')+'</option>'+
         list2.map(o=>'<option value="'+esc2(o)+'" '+(o===cur?'selected':'')+'>'+esc2(o)+'</option>').join('')+'</select>'+hint(f.k)+'</div>';
     }
     if(f.t=='wh'){const list=(db.warehouses||[]).map(w=>String(w.name||'')).filter(Boolean);return selBox(f,list)}
     if(f.t=='cur')return selBox(f,f.o||CURRENCIES);
     if(f.t=='s')return selBox(f,optsOf(f));
     if(f.t=='month')return selBox(f,MONTHS);
-    return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp" value="'+esc(curOf(f.k))+'">'+hint(f.k)+'</div>';
+    return '<div class="set-field"><label>'+esc(L(f.l))+'</label><input id="s_'+f.k+'" type="text" class="inp" data-cur="'+esc(curOf(f.k))+'" value="'+esc(curOf(f.k))+'">'+hint(f.k)+'</div>';
   };
   let body='';
   if(SET_GROUPS[g.id]){
@@ -2650,30 +2656,40 @@ function setView(B,tb){
       ${brs.length?'':`<div class="cmuted" style="font-size:12px;margin-top:8px">${T('مفيش فروع لسه — ضيفها من «الفروع» الأول.','No branches yet - add them in “Branches” first.')}</div>`}
     </div>`;
   })():''}`;
+  /* الحفظ بياخد اللي المستخدم عدّله بس. الخانة اللي مالمسهاش مابتتكتبش،
+     والخانة اللي لازم تكون ليها قيمة بتتبلّغ باسمها بدل ما تاخد قيمة من عندنا. */
   $('#sf').onsubmit=e=>{
     e.preventDefault();
-    const bad=[];
+    const bad=[],missing=[],writes=[];
     g.f.forEach(f=>{
       const el=$('#s_'+f.k); if(!el)return;
-      if(f.t=='b'){S()[f.k]=el.checked;return}
-      if(f.t=='d'){S()[f.k]=el.dataset.iso||'';return}
+      const now=(f.t=='b')?(el.checked?'1':'0'):String(el.value===undefined?'':el.value);
+      const was=(el.dataset.cur===undefined)?null:String(el.dataset.cur);
+      if(was!==null&&now===was)return;          /* مالمسهوش: مفيش كتابة */
+      if(f.t=='b'){writes.push([f.k,el.checked]);return}
+      if(f.t=='d'){writes.push([f.k,el.dataset.iso||'']);return}
       if(f.t=='n'||f.t=='num'){
+        if(String(el.value).trim()===''){ if(REQ_KEYS.indexOf(f.k)>=0)missing.push(L(f.l)); return }
         let n=+el.value;
         if(!Number.isFinite(n)){bad.push(L(f.l));return}
         if(f.min!==undefined&&n<f.min)n=f.min;
         if(f.max!==undefined&&n>f.max)n=f.max;
-        S()[f.k]=n;return;
+        writes.push([f.k,n]);return;
       }
       if(f.t=='acc'){
         const parts=String(el.value||'').split(' · ');
         const name=parts.length>1?parts.slice(1).join(' · '):'';
-        if(f.map&&typeof accSet==='function'){ if(name)accSet(f.map,name); }
-        else S()[f.k]=name;
+        if(!name){ if(REQ_KEYS.indexOf(f.k)>=0)missing.push(L(f.l)); return }
+        if(f.map&&typeof accSet==='function')accSet(f.map,name);
+        else writes.push([f.k,name]);
         return;
       }
-      S()[f.k]=el.value;
+      if(String(el.value)===''){ if(REQ_KEYS.indexOf(f.k)>=0)missing.push(L(f.l)); return }
+      writes.push([f.k,el.value]);
     });
     if(bad.length){toast(T('أرقام مش مظبوطة: ','Bad numbers: ')+bad.join(' · '),'bad');return}
+    if(missing.length){toast(T('ناقص: ','Missing: ')+missing.join(' · '),'bad');return}
+    writes.forEach(w=>{S()[w[0]]=w[1]});
     log('تعديل '+g.title);save();
     if(cname)cname.textContent=S().name;
     toast(T('اتحفظت الإعدادات','Settings saved'),'ok');render();
