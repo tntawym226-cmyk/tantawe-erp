@@ -775,10 +775,8 @@ function __docConfirmSave(){
     const ix=db.docs.findIndex(x=>x&&x.id===id);
     if(ix>=0){ db.docs.splice(ix,1); try{ save() }catch(e){} }
   }
-  /* تنبيه غير مانع: الفاتورة اتحفظت، بس ناقصة للبوابة */
-  /* تنبيه البوابة بعد ترحيل ناجح بس: كان بيغطي رسالة الرفض فيبان المستند
-     كأنه اتحفظ وهو لسه مسودة */
-  if(d&&d.status==='confirmed'&&typeof etaWarnAfterSave==='function')etaWarnAfterSave(d);
+  /* البوابة مالهاش تنبيه بعد الحفظ: التاجر عمل الصح، والبرنامج مايقولوش
+     «فيه ناقص» في وشه. الناقص بيظهر في شاشة «الفاتورة الإلكترونية» بس. */
   if(d&&d.status==='confirmed'){
     if(S().askPrint)docPrint(id);
     go(DOCS[type].side==='sales'?'sales':'pur',DOCS[type].docTab);

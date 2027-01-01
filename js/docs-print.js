@@ -128,7 +128,7 @@ function docHtml(id){
 @page{size:${st.paper==='A5'?'A5':(String(st.paper||'').indexOf('80')>=0?'80mm 297mm':'A4')};margin:${String(st.paper||'').indexOf('80')>=0?'3mm':(numOr(st.marginMm,12)+'mm')}}
 
 *{box-sizing:border-box;font-family:Cairo,Tahoma,sans-serif}
-body{margin:0 auto;font-size:${numOr(st.fontPx,String(st.paper||'').indexOf('80')>=0?10.5:(st.paper==='A5'?11:12))+'px'};width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};max-width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};box-sizing:border-box;color:#0f1a2b;line-height:${String(st.paper||'').indexOf('80')>=0?'1.5':'1.65'}}
+body{font-variant-numeric:lining-nums tabular-nums;margin:0 auto;font-size:${numOr(st.fontPx,String(st.paper||'').indexOf('80')>=0?10.5:(st.paper==='A5'?11:12))+'px'};width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};max-width:${(()=>{const pw=st.paper==='A5'?148:(String(st.paper||'').indexOf('80')>=0?80:210);const mg=String(st.paper||'').indexOf('80')>=0?3:numOr(st.marginMm,12);return (pw-2*mg)+'mm'})()};box-sizing:border-box;color:#0f1a2b;line-height:${String(st.paper||'').indexOf('80')>=0?'1.5':'1.65'}}
 ${narrow?`table.lines{width:100%;table-layout:fixed}table.lines th:nth-child(1),table.lines td:nth-child(1),table.lines th:nth-child(5),table.lines td:nth-child(5),table.lines th:nth-child(6),table.lines td:nth-child(6){display:none}table.lines th,table.lines td{padding:3px 4px !important;font-size:12px !important;word-break:break-word}table.lines th:nth-child(2),table.lines td:nth-child(2){width:46%}table.lines th:nth-child(3),table.lines td:nth-child(3){width:14%}table.lines th:nth-child(4),table.lines td:nth-child(4){width:18%}table.lines th:nth-child(7),table.lines td:nth-child(7){width:22%}.meta{flex-direction:column;gap:6px}.meta .box{min-width:0;width:100%;flex:1 1 auto}.tot{font-size:12px}`:''}
 .head{display:flex;${String(st.paper||'').indexOf('80')>=0?'flex-direction:column;gap:6px;':'justify-content:space-between;align-items:flex-start;gap:18px;'}border-bottom:2px solid #0d1727;padding-bottom:12px}
 .co b{font-size:17px;display:block}
@@ -265,13 +265,13 @@ ${(function(){
 })();
 </script>
 </body></html>`;
-  return html;
+  return (typeof westDigits==='function')?westDigits(html):html;
 }
 function docPrint(id){
   const html=docHtml(id); if(!html)return;
   const w=window.open('','_blank');
   if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad',{label:T('اطبع','Print'),fn:()=>docPrint(id)});return}
-  w.document.write(html);w.document.close();
+  w.document.write((typeof westDigits==='function')?westDigits(html):html);w.document.close();
   setTimeout(()=>{try{w.focus();w.print()}catch(e){}},450);
 }
 function docPreviewHtml(id){
@@ -375,7 +375,7 @@ function printSettle(coll,row,chainCall){
   const html=settleHtml(coll,row); if(!html)return;
   const w=window.open('','_blank');
   if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad',{label:T('اطبع','Print'),fn:()=>printSettle(coll,row,chainCall)});return}
-  w.document.write(html);w.document.close();
+  w.document.write((typeof westDigits==='function')?westDigits(html):html);w.document.close();
   setTimeout(()=>{try{w.focus();w.print()}catch(e){}; if(chainCall)chainCall()},450);
 }
 
@@ -754,7 +754,7 @@ ${foot.length?`<tfoot><tr><td colspan="${Math.max(1,cols.length)}" style="font-w
   const html=`<!DOCTYPE html><html dir="${(typeof LANG!=='undefined'&&LANG==='en')?'ltr':'rtl'}" lang="${(typeof LANG!=='undefined'&&LANG)||'ar'}"><head><meta charset="utf-8"><title>${esc2(o.title||'')}</title><style>${css}</style></head><body>${head}${table}${totals}${fnote}${pager}</body></html>`;
   const w=window.open('','_blank');
   if(!w){ try{alert(T('اسمح بالنوافذ المنبثقة للطباعة','Allow pop-ups to print'))}catch(e){}; return false }
-  w.document.write(html); w.document.close(); w.focus();
+  w.document.write((typeof westDigits==='function')?westDigits(html):html); w.document.close(); w.focus();
   setTimeout(()=>{ try{ w.print() }catch(e){} },400);
   return true;
 }

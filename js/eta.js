@@ -943,8 +943,10 @@ function installEtaTab(){
   /* حقول البوابة على الصنف — بتتحقن هنا عشان قايمة أكواد الوحدات تفضل في مكان واحد */
   const inv=MODS.find(m=>m.id==='inv'), it=inv&&(inv.tabs||[]).find(t=>t.id==='it');
   if(it&&Array.isArray(it.fields)){
-    if(!it.fields.some(f=>f.k==='codeType'))it.fields.splice(1,0,{k:'codeType',l:'نوع كود البوابة',t:'s',o:ETA_CODE_TYPES});
-    if(!it.fields.some(f=>f.k==='etaUnit'))it.fields.splice(2,0,{k:'etaUnit',l:'وحدة البوابة (ETA)',t:'s',o:ETA_UNIT_OPTS});
+    /* حقول البوابة في آخر الفورم ومطوية: التاجر بيفتح الفورم عشان اسم وسعر،
+       مش عشان «نوع كود البوابة» — دي بيانات تانية ووقتها تاني */
+    if(!it.fields.some(f=>f.k==='codeType'))it.fields.push({k:'codeType',l:'نوع كود البوابة',t:'s',o:ETA_CODE_TYPES,portal:1});
+    if(!it.fields.some(f=>f.k==='etaUnit'))it.fields.push({k:'etaUnit',l:'وحدة البوابة (ETA)',t:'s',o:ETA_UNIT_OPTS,portal:1});
   }
   return true;
 }

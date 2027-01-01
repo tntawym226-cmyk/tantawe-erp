@@ -85,6 +85,9 @@ d.coa=[['1','الأصول','أصول','',0],['11','الأصول المتداول
 d.expenseTypes=[{name:'مصاريف إيجار',acc:'مصاريف إيجار وصيانة'},{name:'كهرباء ومياه',acc:'مصاريف عمومية وإدارية'},{name:'صيانة وتشغيل',acc:'مصاريف إيجار وصيانة'},{name:'دعاية وإعلان',acc:'مصاريف عمومية وإدارية'},{name:'مصاريف نثرية',acc:'مصاريف عمومية وإدارية'}];
 d.revenueTypes=[{name:'إيراد خدمات وفحص',acc:'إيرادات متنوعة وأرباح أخرى'},{name:'عمولات واستشارات',acc:'إيرادات متنوعة وأرباح أخرى'},{name:'أرباح بيع أصول',acc:'إيرادات متنوعة وأرباح أخرى'}];
 d.branches=[{name:'الفرع الرئيسي'}];d.warehouses=[{name:'المخزن الرئيسي'}];d.itemGroups=[{name:'عام'}];
+/* أول فاتورة عند أغلب التجار لزبون واقف: عميل نقدي جاهز من أول يوم بدل ما
+   أول حاجة يعملها تكون إضافة عميل */
+d.customers=[{name:'عميل نقدي',phone:'',email:'',addr:'',taxNo:'',limit:0,rep:'',acc:'العملاء'}];
   /* مركز تكلفة افتراضي مربوط بالفرع الرئيسي: الفرع بيتولد تلقائي، فلما المركز
      مايتولدش، العميل يستنتج إن المراكز حاجة متقدمة مش لازمة له. مركز واحد
      بس — مش شبكة مراكز جاهزة. */
@@ -1031,7 +1034,7 @@ const MODS=[
    const tie=(typeof lfTies==='function')?lfTies(r.from||fy.from||'',r.to||fy.to||'').cf:null;
    return{cols:['البند','المبلغ'],tie:tie,rows}}}]},
 {id:'sales',name:'المبيعات',icon:'🛒',color:'#0891b2',sub:'العملاء، الفواتير والتحصيل',tabs:[
- X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),s('ctype','نوع العميل (للبوابة)',['B شركة','P فرد','F أجنبي']),t('natId','الرقم القومي (للفرد)'),t('gov','المحافظة'),t('city','المدينة/المنطقة'),n('limit','حد الائتمان',0),{k:'_adv',l:'دفعة مقدمة',t:'n'},r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO)],{importFn:'importCustomersCsv'}),
+ X('cu','العملاء','👥','customers',[t('name','اسم العميل'),t('phone','الهاتف'),t('email','البريد'),t('addr','العنوان'),t('taxNo','الرقم الضريبي'),t('gov','المحافظة'),t('city','المدينة/المنطقة'),n('limit','حد الائتمان',0),{k:'_adv',l:'دفعة مقدمة',t:'n'},r('rep','المندوب','reps.name'),r('acc','حساب العميل',CO),Object.assign(s('ctype','نوع العميل (للبوابة)',['B شركة','P فرد','F أجنبي']),{portal:1}),Object.assign(t('natId','الرقم القومي (للفرد)'),{portal:1})],{importFn:'importCustomersCsv'}),
  X('sq','عروض الأسعار','📄','quotes',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1}),
  X('so','أوامر البيع','🧾','salesOrders',docF('cust',CU),{num:1,pf:'docPrefix',calc:1,tax:1,importFrom:'quotes',importLabel:'📥 استدعاء عرض سعر'}),
  X('si','فواتير المبيعات','🧮','salesInvoices',[...docF('cust',CU),s('pay','طريقة الدفع',['آجل','نقدي','تحويل بنكي'])],{num:1,pf:'sinvPrefix',calc:1,tax:1,sale:1,feat:1,importFrom:'salesOrders',importLabel:'📥 استدعاء أمر بيع'}),
@@ -1054,7 +1057,7 @@ const MODS=[
  {id:'vs',title:'كشف حساب مورد',icon:'📑',rep:()=>({cols:['المورد','المشتريات','المدفوع','إشعارات مدينة','الرصيد'],
    rows:db.vendors.map(x=>{const d=lfPartyDocs(x.name,'purchase');return[x.name,money(d.invoiced),money(d.collected),money(d.noted),money(d.balance)]})})}]},
 {id:'inv',name:'المخازن',icon:'🏬',color:'#ea580c',sub:'الأصناف، الأذون والجرد',tabs:[
- X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),t('unit','الوحدة','قطعة'),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1,importFn:'importItemsCsv'}),
+ X('it','الأصناف','📦','items',[t('code','الكود'),t('name','اسم الصنف'),r('grp','المجموعة','itemGroups.name'),r('wh','المخزن',WH),s('unit','الوحدة',UNITS),n('cost','سعر التكلفة'),n('price','سعر البيع'),n('qty','الرصيد الحالي',0),n('min','حد الطلب',0)],{feat:1,importFn:'importItemsCsv'}),
  X('ig','مجموعات الأصناف','🗂️','itemGroups',[t('name','اسم المجموعة'),r('acc','حساب المخزون المرتبط',CO)]),
  X('wh','المخازن','🏚️','warehouses',[t('name','اسم المخزن'),t('loc','الموقع'),t('keeper','أمين المخزن'),r('br','الفرع','branches.name')]),
  {id:'kart',title:'كارت الصنف',icon:'box2',custom:(B)=>{ if(typeof kartView==='function')kartView(B) }},
@@ -3523,7 +3526,7 @@ function resetAll(){if(confirm('سيتم حذف كل البيانات. متاب�
 function plainDocHtml(title,body,opts){
   const o=opts||{};
   const foot=(o.footer!==undefined&&o.footer!==null)?o.footer:`<footer>${esc(S().invFooter||'')}</footer>`;
-  return `<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(repMargin()+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}${(o.css||'')}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}${foot}</body></html>`;
+  return (typeof westDigits==='function'?westDigits:function(x){return x})(`<html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>@page{size:${S().paper=='A5'?'A5':(String(S().paper||'').indexOf('80')>=0?'80mm auto':'A4')};margin:${String(S().paper||'').indexOf('80')>=0?'3mm':(repMargin()+'mm')}}body{font-family:Cairo,Tahoma,sans-serif;padding:${String(S().paper||'').indexOf('80')>=0?'6px':'24px'};color:#0f172a;font-size:${String(S().paper||'').indexOf('80')>=0?'11px':'13px'}}h1{margin:0;color:#0b1f44}h2{border-bottom:2px solid #1d4ed8;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#e8eef9}footer{margin-top:30px;text-align:center;color:#64748b}${(o.css||'')}</style></head><body>${S().showLogo?`<div style="text-align:${(S().logoPos==='شمال'?'left':(S().logoPos==='وسط'?'center':'right'))}"><h1 style="font-size:${Math.max(12,numOr(S().logoMm,18))}px">${esc(S().name)}</h1><div>${esc(S().addr||'')} ${esc(S().phone||'')} ${(S().showTaxNo!==false&&S().taxNo)?'| ض: '+esc(S().taxNo):''}${(db.license&&db.license.profile&&db.license.profile.activity)?' | '+esc(db.license.profile.activity):''}</div></div>`:''}<h2>${esc(title)}</h2>${body}${foot}</body></html>`);
 }
 function printHtml(title,body,chainCall,opts){
   const w=window.open('','_blank');

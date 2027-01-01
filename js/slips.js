@@ -117,7 +117,7 @@ function printSlip(id){
   const html=slipHtml(id);
   const w=window.open('','_blank');
   if(!w){toast(T('المتصفح منع نافذة الطباعة','The browser blocked the print window'),'bad',{label:T('اطبع','Print'),fn:()=>printSlip(id)});return}
-  w.document.write(html);w.document.close();
+  w.document.write((typeof westDigits==='function')?westDigits(html):html);w.document.close();
   setTimeout(()=>{try{w.focus();w.print()}catch(e){}},450);
 }
 function slipLabel(type){const k=slipKind(type);return k?(k.dir==='out'?T('طباعة إذن صرف','Print issue slip'):T('طباعة إذن إضافة','Print receipt slip')):''}

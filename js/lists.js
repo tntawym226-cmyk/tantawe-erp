@@ -76,8 +76,12 @@ function fieldInput(f,val,prefix){
   const id=prefix+f.k;
   const v=val!==undefined&&val!==null?val:(f.t=='d'?today():(f.v!==undefined?f.v:''));
   if(f.t=='s'){
+    /* القيمة المخزّنة اللي مش في القايمة تفضل معروضة ومختارة — القايمة بتتغيّر
+       والصنف القديم مابيتغيّرش لوحده */
+    const opts=(f.o||[]).slice();
+    if(v!==undefined&&v!==null&&v!==''&&opts.indexOf(v)<0)opts.unshift(v);
     return `<div class="field"><label for="${id}">${esc2(fLabel(f))}</label>
-      <select id="${id}" class="select">${(f.o||[]).map(o=>`<option value="${esc2(o)}" ${o==v?'selected':''}>${esc2(L(o))}</option>`).join('')}</select></div>`;
+      <select id="${id}" class="select">${opts.map(o=>`<option value="${esc2(o)}" ${o==v?'selected':''}>${esc2(L(o))}</option>`).join('')}</select></div>`;
   }
   if(f.t=='r'&&f.types&&typeof accPickerOptions==='function'){
     /* f.not: استثناء بالاسم — «تكلفة المشتريات» و«فروق الجرد» حسابات تكلفة،
@@ -362,7 +366,11 @@ function openRecordForm(tbId,index){
   const isEdit=index!==undefined&&index!==null;
   const rec=isEdit?(db[tb.coll][index]||{}):{};
   const fs=(tb.fields||[]).filter(f=>String(f.k)[0]!=='_').concat(typeof cfFormFields==='function'?cfFormFields(tb.coll):[]);
-  openModal(`<form id="recForm" class="form-grid">${fs.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')}</form>`,
+  const portal=fs.filter(f=>f.portal), plain=fs.filter(f=>!f.portal);
+  const portalBlock=portal.length?('<details class="portal-block" style="grid-column:1/-1;margin-top:6px">'
+    +'<summary style="cursor:pointer;font-weight:800;font-size:12.5px;color:var(--muted)">'+T('بيانات البوابة (اختياري)','Portal data (optional)')+'</summary>'
+    +'<div class="form-grid" style="margin-top:8px">'+portal.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')+'</div></details>'):'';
+  openModal(`<form id="recForm" class="form-grid">${plain.map(f=>fieldInput(f,isEdit?rec[f.k]:undefined,'rf_')).join('')}${portalBlock}</form>`,
    {title:`<span class="ttl-ic">${icon(moduleIcon(view.m),'sm')}</span>${esc2(L(tb.title))}<span class="ttl-sep">&nbsp;—&nbsp;</span>${isEdit?T('تعديل','Edit'):T('سجل جديد','New record')}`,width:720,
     footer:`<button class="btn sec" onclick="closeModal()">${T('إلغاء','Cancel')}</button>
             <button class="btn" id="recSave">${T('حفظ','Save')}</button>`,
