@@ -142,7 +142,7 @@ function posReceipt(id,rcId){
   const html=`<div style="font-family:Cairo,sans-serif;font-size:12.5px;color:#e9f3f1;background:transparent">
     <div style="text-align:center;border-bottom:1px dashed rgba(255,255,255,.22);padding-bottom:9px;margin-bottom:9px">
       <div style="font-weight:800;font-size:15px">${esc2(co)}</div>
-      <div style="color:#8b9a97;font-size:11px;margin-top:3px">${esc2(d.no)} · ${esc2(d.date)} · ${esc2(d.warehouse||'')}</div></div>
+      <div style="color:#8b9a97;font-size:11px;margin-top:3px">${esc2(d.no)} · ${esc2(d.date?fmtDate(d.date):'')} · ${esc2(d.warehouse||'')}</div></div>
     <table style="width:100%;border-collapse:collapse;background:transparent">${rows}</table>
     <div style="border-top:1px dashed rgba(255,255,255,.22);margin-top:8px;padding-top:8px">
       <div style="display:flex;justify-content:space-between"><span>${T('قبل الضريبة','Before tax')}</span><span>${money2((+d.total||0)-(+d.taxTotal||0))}</span></div>

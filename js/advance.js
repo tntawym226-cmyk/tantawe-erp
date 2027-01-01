@@ -117,7 +117,7 @@ function advanceView(B){
       <tbody>${all.map((a,i)=>`<tr>
         <td class="mono">${esc2(a.id)}</td>
         <td><b>${esc2(a.cust)}</b>${a.note?`<div style="font-size:11px;color:var(--muted)">${esc2(a.note)}</div>`:''}</td>
-        <td class="mono">${esc2(a.dt||'')}</td>
+        <td class="mono">${esc2(a.dt?fmtDate(a.dt):'')}</td>
         <td class="num" style="text-align:end">${money2(a.amt)}</td>
         <td class="num" style="text-align:end">${advApplied(a)?money2(advApplied(a)):'—'}</td>
         <td class="num" style="text-align:end;font-weight:800;color:${advLeft(a)>0.005?'var(--warn,#f0b429)':'var(--brand)'}">${money2(advLeft(a))}</td>

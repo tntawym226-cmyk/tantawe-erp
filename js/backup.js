@@ -512,7 +512,7 @@ function bkView(B){
     <p class="sub" style="margin:10px 0 0">${T('ده غير النسخ اليومية اللي تحت: دي نسخة بتفضل على حسابك لو المتصفح اتمسح.','This is separate from the daily copies below: it stays on your account if the browser is wiped.')}</p>
   </div>
   <div class="kpis k4">
-    <div class="kpi"><small>${T('آخر نسخة','Last snapshot')}</small><b style="font-size:20px">${last?esc2(last.date):T('لسه مفيش','none yet')}</b></div>
+    <div class="kpi"><small>${T('آخر نسخة','Last snapshot')}</small><b style="font-size:20px">${last?esc2(fmtDate(last.date)):T('لسه مفيش','none yet')}</b></div>
     <div class="kpi"><small>${T('النسخ على حسابك','Copies on your account')}</small><b>${fmtNum(cloudRows,0)}</b></div>
     <div class="kpi"><small>${T('المساحة المستخدمة','Space used')}</small><b style="font-size:20px">${fmtNum(totalKb,0)} KB</b></div>
     <div class="kpi"><small>${T('الحفظ التلقائي','Automatic')}</small><b style="font-size:18px;color:var(--brand)">${T('كل يوم','Daily')}</b></div>

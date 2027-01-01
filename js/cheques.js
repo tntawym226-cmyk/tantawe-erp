@@ -64,7 +64,7 @@ function chqFormOpen(){
       <div class="field"><label>${T('البنك','Bank')}</label>
         <select class="select" onchange="chqFormSet('bank',this.value)">${opts(banks.concat(['بنك آخر']),f.bank)}</select></div>
       <div class="field"><label>${T('تاريخ الاستحقاق','Due date')}</label>
-        <input class="inp date-mask" type="text" value="${esc2(f.due||today())}" onchange="chqFormSet('due',this.dataset.iso||this.value)"></div>
+        <input class="inp date-mask" type="text" value="${esc2(f.due||today())}" onchange="chqFormSet('due',this.dataset.iso||(typeof isoDate==='function'?isoDate(this.value):this.value))"></div>
       <div class="field"><label>${T('المبلغ','Amount')}</label>
         <input class="inp num" value="${esc2(f.amt||'')}" onchange="chqFormSet('amt',this.value)"></div>
     </div>

@@ -380,7 +380,8 @@ function rptExport(){
     return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
   const lines=[];
   lines.push([cell(T('التقرير','Report')),cell(d.name||'')].join(','));
-  lines.push([cell(T('الفترة','Period')),cell((per.from?dfIsoToMask(per.from):'—')+' → '+(per.to?dfIsoToMask(per.to):'—'))].join(','));
+  /* التصدير بيتقرا ببرنامج مش بعين: التاريخ فيه ISO زي التخزين */
+  lines.push([cell(T('الفترة','Period')),cell((per.from||'—')+' → '+(per.to||'—'))].join(','));
   lines.push([cell(T('تاريخ التصدير','Exported')),cell(today())].join(','));
   lines.push('');
   lines.push(cols.map(cell).join(','));

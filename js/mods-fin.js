@@ -730,7 +730,7 @@ function chatterPaint(){
       <span style="font-size:11.5px;font-weight:800;color:var(--ink-2)">${T('جدولة متابعة','Schedule a follow-up')}</span>
       <input class="inp date-mask" type="text" id="chDue" value="${today()}" style="max-width:170px">
       <button class="btn sec sm" onclick="chatterLogActivity()">${icon('clock')} ${T('إضافة نشاط','Add activity')}</button>
-      ${acts.map(a=>`<span class="badge ${actIsDone(a)?'ok':'warn'}">${esc2(a.due)} · ${esc2(L(actIsDone(a)?'منجز':'مفتوح'))}</span>`).join('')}
+      ${acts.map(a=>`<span class="badge ${actIsDone(a)?'ok':'warn'}">${esc2(a.due?fmtDate(a.due):'')} · ${esc2(L(actIsDone(a)?'منجز':'مفتوح'))}</span>`).join('')}
     </div>`;
 }
 function opAppendChatter(){

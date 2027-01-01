@@ -74,7 +74,7 @@ function obDel(tab,idx){
 function obSetDate(v){
   const s=ob();
   if(s.posted){toast(T('التاريخ مقفول بعد الترحيل','The date is locked after posting'),'warn');render();return}
-  s.date=String(v||'').slice(0,10);save();render();
+  s.date=(typeof isoDate==='function'?isoDate(v):String(v||'').slice(0,10));save();render();
 }
 function obSetOffset(field,val){
   const s=ob();

@@ -842,7 +842,7 @@ function channelOpening(name){
 function channelOpeningSave(name){
   const amt=Math.round((+((document.getElementById('co_amt')||{}).value||0))*100)/100;
   const el=document.getElementById('co_dt');
-  const dt=(el&&(el.dataset.iso||el.value))||today();
+  const dt=(el&&(el.dataset.iso||(typeof isoDate==='function'?isoDate(el.value):el.value)))||today();
   if(!(amt>0)){toast(T('اكتب مبلغ أكبر من صفر','Enter an amount above zero'),'bad');return}
   if(typeof periodGuard==='function'&&periodGuard(dt,T('رصيد افتتاحي','an opening balance')))return;
   const off=(typeof ensureAcc==='function')?ensureAcc('أرصدة افتتاحية','حقوق ملكية','3','3103'):'أرصدة افتتاحية';

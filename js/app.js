@@ -250,6 +250,56 @@ let db=(()=>{
   return seed();
 })();
 
+/* ---------- تدقيق التواريخ المخزّنة ----------
+   التواريخ في الدفتر لازم تكون ISO. أي قيمة قديمة متخزّنة بالشكل المعروض
+   بتتحوّل مرة واحدة، والمشكوك فيها (يوم/شهر مش واضحين) بتتسجّل للمراجعة
+   بدل التخمين. */
+const DATE_KEYS=/^(date|dt|due|from|to|validTo|validFrom|fyStart|periodFrom|periodTo|closedTo|lockUntil|expiry|exp|dob|hireDate|postDate)$/i;
+function dateAudit(dbx){
+  const fixed=[],ambiguous=[],bad=[],seen=new Set();
+  const walk=(obj,path,depth)=>{
+    if(!obj||typeof obj!=='object'||depth>4||seen.has(obj))return;
+    seen.add(obj);
+    if(Array.isArray(obj)){obj.forEach((v,i)=>walk(v,path+'['+i+']',depth+1));return}
+    Object.keys(obj).forEach(k=>{
+      const v=obj[k], p=path?path+'.'+k:k;
+      if(v&&typeof v==='object'){walk(v,p,depth+1);return}
+      if(typeof v!=='string'||!DATE_KEYS.test(k))return;
+      const t=v.trim(); if(!t)return;
+      /* مفاتيح زي «from» و«to» بتتحط كمان على حقول مش تواريخ (سجل التغييرات)،
+         فالقيمة لازم تشبه تاريخ أصلاً قبل ما نتكلم */
+      if(!/\d/.test(t))return;
+      if(/^\d{4}-\d{2}-\d{2}([T ].*)?$/.test(t))return;   /* ISO سليم */
+      /* يوم وشهر الاتنين ≤ ١٢ = مش عارفين ٣ مارس ولا ٤ أبريل: بنعرضها، مابنخمّنش */
+      const dm=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+      if(dm&&+dm[1]<=12&&+dm[2]<=12){ambiguous.push(p+': '+t);return}
+      let iso=(typeof isoDate==='function')?isoDate(t):'';
+      /* يوم-أولاً فشل والتاني أكبر من ١٢: يبقى التاريخ شهر/يوم (بيانات قديمة
+         اتكتبت أمريكي) — ده تفسير وحيد، مش تخمين */
+      if(!iso&&dm&&+dm[2]>12&&+dm[1]<=12&&typeof dfMaskToIso==='function')iso=dfMaskToIso(dm[2]+'/'+dm[1]+'/'+dm[3])||'';
+      if(iso){obj[k]=iso;fixed.push(p+': '+t+' → '+iso);return}
+      if(/[\/.\-]/.test(t)||/^\d{4,8}$/.test(t))bad.push(p+': '+t);
+    });
+  };
+  walk(dbx,'',0);
+  return {fixed,ambiguous,bad};
+}
+function runDateAudit(){
+  if(typeof isoDate!=='function')return null;
+  let before=null; try{before=JSON.stringify(db)}catch(e){}
+  const au=dateAudit(db);
+  window.__dateAudit=au;
+  if(au.fixed.length&&before){
+    try{localStorage.setItem('tantawe_dates_backup',before)}catch(e){}
+    try{save()}catch(e){}
+    try{console.warn('[dates] fixed '+au.fixed.length,au.fixed.slice(0,50))}catch(e){}
+  }
+  if(au.ambiguous.length||au.bad.length){try{console.warn('[dates] need review',au.ambiguous,au.bad)}catch(e){}}
+  return au;
+}
+/* app.js بيسبق datefield.js في التحميل، فبنستنى دورة واحدة عشان isoDate تكون جاهزة */
+setTimeout(()=>{try{runDateAudit()}catch(e){console.warn('date audit',e)}},0);
+
 /* ---------- حارس التابات: الدفتر الواحد بيتفتح في أكتر من تاب ----------
    كل حفظ بيسجّل رقم نسخة (revSeq) واسم التاب اللي كتبه. التاب اللي بيحاول
    يكتب وهو شايف نسخة أحدث من اللي بدأ منها بيترفض قبل ما يكتب، مش بعده:
@@ -2540,7 +2590,7 @@ function openImportModal(tb){
   }
   m.innerHTML=`<div><h3>${esc(tb.importLabel||'استدعاء مستند')}</h3><div style="color:#64748b;font-size:12px">اختر المستند المراد تحويله إلى ${esc(tb.title)}:</div>
   <div style="max-height:240px;overflow-y:auto;text-align:right" class="tw"><table><thead><tr><th>الرقم</th><th>التاريخ</th><th>الطرف</th><th>الصنف</th><th>الإجمالي</th><th></th></tr></thead><tbody>
-  ${list.map((r,idx)=>`<tr><td><b>${esc(r.id||(idx+1))}</b></td><td>${esc(r.dt)}</td><td>${esc(r.cust||r.vnd||'-')}</td><td>${esc(r.item||'-')}</td><td>${money(r.total||r.amt)}</td><td><button class="btn green" onclick="doImportRow('${tb.id}','${srcColl}',${idx})">اختيار</button></td></tr>`).join('')}
+  ${list.map((r,idx)=>`<tr><td><b>${esc(r.id||(idx+1))}</b></td><td>${esc(r.dt?fmtDate(r.dt):'')}</td><td>${esc(r.cust||r.vnd||'-')}</td><td>${esc(r.item||'-')}</td><td>${money(r.total||r.amt)}</td><td><button class="btn green" onclick="doImportRow('${tb.id}','${srcColl}',${idx})">اختيار</button></td></tr>`).join('')}
   </tbody></table></div>
   <button class="btn sec" onclick="$('#modal').classList.add('hidden')">إلغاء</button></div>`;
   m.classList.remove('hidden');

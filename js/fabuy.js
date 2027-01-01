@@ -132,7 +132,7 @@ function fabView(B){
         return `<tr>
         <td class="mono">${esc2(b.id)}</td>
         <td><b>${esc2(b.name)}</b><div style="font-size:11px;color:var(--muted)">${esc2(b.code||'')}</div></td>
-        <td class="mono">${esc2(b.dt||'')}</td>
+        <td class="mono">${esc2(b.dt?fmtDate(b.dt):'')}</td>
         <td class="num" style="text-align:end;font-weight:700">${money2(b.cost)}</td>
         <td>${esc2(b.paidTo||'')}</td>
         <td style="text-align:center">${b.settled?badge(T('مسدد','Settled'),'ok'):badge(T('مستحق','Owed'),'warn')}</td>

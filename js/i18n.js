@@ -70,11 +70,20 @@ function toggleLang(){ setLang(LANG==='en'?'ar':'en'); }
 const fmtNum=(v,d=2)=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtInt=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:0});
 const fmtPct=v=>fmtNum(v,1)+'%';
+/* العرض الوحيد للتواريخ في الواجهة. المدخل ISO، والمخرج بالشكل اللي المستخدم
+   بيفهمه. مفيش new Date() على نص تاريخ: ده بيزحف يوم في توقيت سالب، وبيغلط
+   في أي نص مش ISO. اللي مش ISO بيظهر زي ما هو — مش بنخمّن. */
 function fmtDate(s){
-  if(!s)return '—';
-  const d=new Date(s); if(isNaN(d))return s;
-  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');
-  return (typeof S==='function'&&S().dateFmt==='DD/MM/YYYY')?`${dd}/${m}/${y}`:`${y}-${m}-${dd}`;
+  if(s===undefined||s===null||s==='')return '—';
+  if(s instanceof Date){
+    const y=s.getFullYear(),m=String(s.getMonth()+1).padStart(2,'0'),dd=String(s.getDate()).padStart(2,'0');
+    return fmtDate(y+'-'+m+'-'+dd);
+  }
+  const raw=String(s).trim();
+  const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/);
+  if(!m)return raw;
+  const want=(typeof S==='function'&&S().dateFmt)?S().dateFmt:'DD/MM/YYYY';
+  return want==='YYYY-MM-DD' ? (m[1]+'-'+m[2]+'-'+m[3]) : (m[3]+'/'+m[2]+'/'+m[1]);
 }
 const MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const MONTHS_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];

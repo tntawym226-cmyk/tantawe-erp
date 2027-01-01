@@ -105,7 +105,7 @@ function scCountRow(j,newest){
   return `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:9px 11px;margin-bottom:8px">
     <div style="line-height:1.7">
       <b class="mono" dir="ltr">${esc2(c.ref)}</b>${newest?` <span class="badge ok">${T('الأحدث','Newest')}</span>`:''}
-      <div class="cmuted" style="font-size:12px">${esc2(c.dt)} · ${T('مخزن','Warehouse')}: ${esc2(c.whs.join('، ')||'—')} · ${c.lines} ${T('سطر','line(s)')} · ${money2(c.val)}</div>
+      <div class="cmuted" style="font-size:12px">${esc2(c.dt?fmtDate(c.dt):'')} · ${T('مخزن','Warehouse')}: ${esc2(c.whs.join('، ')||'—')} · ${c.lines} ${T('سطر','line(s)')} · ${money2(c.val)}</div>
     </div>
     <button class="btn sec sm" type="button" onclick="scVoidCount('${esc2(c.ref)}')">${T('الغِ','Void')}</button>
   </div>`;
@@ -131,7 +131,7 @@ function scVoidCount(ref){
   const ci=scCountInfo(j);
   if(typeof guardWrite==='function'&&!guardWrite('delete'))return;
   confirmDialog(T('إلغاء جرد مرحّل','Void a posted count'),
-    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بتاريخ','dated')} <b>${esc2(ci.dt||'—')}</b> ${T('على مخزن','on warehouse')} <b>${esc2(ci.whs.join('، ')||'—')}</b> ${T('بقيمة','for')} ${money2(jeLinesOf(j).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
+    `${T('هيتعمل قيد عكسي للجرد','A reversing entry will be posted for the count')} <b>${esc2(j.ref)}</b> ${T('بتاريخ','dated')} <b>${esc2(ci.dt?fmtDate(ci.dt):'—')}</b> ${T('على مخزن','on warehouse')} <b>${esc2(ci.whs.join('، ')||'—')}</b> ${T('بقيمة','for')} ${money2(jeLinesOf(j).reduce((s,l)=>s+(+l.dr||0),0))}. ${T('القيد الأصلي بيفضل في السجل، وكمية كل صنف ترجع للي كانت عليه قبل الجرد.','The original stays in the register, and every product goes back to the quantity it had before the count.')}`,
     ()=>{
       /* الحارس قبل أي عكس: لو عكس الجرد هيوصّل مخزن لسالب، منلمسش القيود
          ولا الحالة، ونقول للمستخدم السبب — قبل كده كان القيد بيتعكس

@@ -18,6 +18,21 @@ function dfMaskToIso(txt){
   if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)return null;
   return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 }
+/* التحويل الوحيد للتخزين: أي إدخال بشري → YYYY-MM-DD أو '' لو مش تاريخ صالح.
+   يوم/شهر مش واضحين (٠٣/٠٤) مابيتخمّنوش — بيرجعوا '' عشان مايتخزّنش غلط. */
+function isoDate(v){
+  const t=String(v===undefined||v===null?'':v).trim();
+  if(!t)return '';
+  let m=t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/);
+  if(m)return dfMaskToIso(m[3]+'/'+m[2]+'/'+m[1])||'';
+  m=t.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
+  if(m)return dfMaskToIso(String(+m[3]).padStart(2,'0')+'/'+String(+m[2]).padStart(2,'0')+'/'+m[1])||'';
+  /* صيغة الإدخال في البرنامج يوم/شهر/سنة، فالتفسير يوم-أولاً. التاريخ المشكوك
+     فيه في البيانات القديمة بيتعامل معاه في dateAudit — مش هنا. */
+  m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+  if(m)return dfMaskToIso(m[1]+'/'+m[2]+'/'+m[3])||'';
+  return '';
+}
 function dfMaskTyping(el){
   /* اللي بيكتب التاريخ بالصيغة الدولية 2026-01-01 أو 20260101 كان القناع
      بيحوّلها لـ20/26/0101 ويرفضها — والفورم يقول «القيمة دي مش موجودة» */

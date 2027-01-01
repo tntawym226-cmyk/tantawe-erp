@@ -135,7 +135,7 @@ function xpView(B){
         <td class="mono">${esc2(c.id)}</td>
         <td><b>${esc2(c.emp||'')}</b>${c.note?`<div style="font-size:11px;color:var(--muted)">${esc2(c.note)}</div>`:''}</td>
         <td>${esc2(c.type||'')}</td>
-        <td class="mono">${esc2(c.dt||'')}</td>
+        <td class="mono">${esc2(c.dt?fmtDate(c.dt):'')}</td>
         <td class="num" style="text-align:end;font-weight:700">${money2(c.amt)}</td>
         <td style="text-align:center">${stateBadge(c)}</td>
         <td style="text-align:center;white-space:nowrap">
