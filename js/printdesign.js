@@ -19,19 +19,27 @@ function prDefaults(type){
   return {
     logo:true, logoPos:'يمين', logoMm:18,
     showCompany:true, showTaxNo:true, showAddr:true,
-    paper:s.paper||'A4', marginMm:(typeof numOr==='function'?numOr(s.marginMm,12):12), fontPx:(typeof numOr==='function'?numOr(s.fontPx,12):12),
+    /* الورق مش جزء من القالب — بيتقرأ من الإعداد العام دايمًا */
+    paper:(typeof paperNorm==='function'?paperNorm(s.paper):(s.paper||'A4')), marginMm:(typeof numOr==='function'?numOr(s.marginMm,12):12), fontPx:(typeof numOr==='function'?numOr(s.fontPx,12):12),
     footer:(s.invFooter||''), footerAlign:'وسط',
     qr:(type==='invoice'||type==='bill'||type==='credit'),
     cols:{item:true,qty:true,price:true,disc:true,tax:true,total:true}
   };
 }
 function prAll(){ db.printTpl=db.printTpl||{}; return db.printTpl }
+/* مقاس الورق في المصمم معاينة بس: مش بيتحفظ في القالب ومش بيكتب في الإعداد
+   العام. اللي بيتطبع فعلاً هو الورق المخزّن من «الهوية والطباعة». */
+function prPaperStored(){ let sp=''; try{ sp=(typeof S==='function')?(S().paper||''):'' }catch(e){}
+  return (typeof paperNorm==='function'?paperNorm(sp):(sp||'A4')) }
+function prPreviewPaper(){ const p=window.__prPaper; return p?String(p):prPaperStored() }
 function tplOf(type){
   const base=prDefaults(type);
   const saved=(prAll()[type])||{};
   const draft=(window.__prDraft&&window.__prDraft.type===type)?window.__prDraft.tpl:null;
   const t=Object.assign({},base,saved,draft||{});
   t.cols=Object.assign({},base.cols,saved.cols||{},(draft&&draft.cols)||{});
+  /* قالب قديم محفوظ فيه ورق مش هيغلب الإعداد العام */
+  t.paper=prPreviewPaper();
   return t;
 }
 function prDraft(){
@@ -42,10 +50,11 @@ function prDraft(){
   return window.__prDraft;
 }
 function prSetType(t){
-  window.__prType=t; window.__prDraft={type:t,tpl:JSON.parse(JSON.stringify(prAll()[t]||{}))};
+  window.__prType=t; window.__prPaper=null; window.__prDraft={type:t,tpl:JSON.parse(JSON.stringify(prAll()[t]||{}))};
   render();
 }
 function prSet(k,v){
+  if(k==='paper'){ window.__prPaper=String(v||''); prPaint(); return }
   const d=prDraft();
   if(k.indexOf('cols.')===0)d.tpl.cols=Object.assign({},d.tpl.cols,{[k.slice(5)]:v});
   else d.tpl[k]=v;
@@ -77,6 +86,7 @@ function prPaint(){
 }
 function prSave(){
   const d=prDraft();
+  if(d.tpl&&'paper' in d.tpl)delete d.tpl.paper;
   prAll()[d.type]=JSON.parse(JSON.stringify(d.tpl));
   /* الهامش ومقاس الورق إعداد واحد مش اتنين: تقرير بيتطبع بعد ما المستخدم ظبط
      المصمم لازم يطلع بنفس الهامش اللي المستند بيطلع بيه، وإلا الحقل بيوعد
@@ -86,7 +96,6 @@ function prSave(){
   try{
     if(db.settings&&d.type==='invoice'){
       if(d.tpl.marginMm!==undefined)db.settings.marginMm=+d.tpl.marginMm;
-      if(d.tpl.paper)db.settings.paper=d.tpl.paper;
     }
   }catch(e){}
   save();
@@ -98,8 +107,8 @@ function prReset(){
   delete prAll()[d.type];
   /* الهامش ومقاس الورق بقوا إعداد واحد مع القالب، فإرجاع الافتراضي لازم يرجّعهم
      كمان — وإلا الحقول تفضل على القديم والزرار يبان إنه مش بيعمل حاجة */
-  try{ if(db.settings){ db.settings.marginMm=12; db.settings.paper='A4'; } }catch(e){}
-  save(); window.__prDraft={type:d.type,tpl:{}};
+  try{ if(db.settings){ db.settings.marginMm=12; } }catch(e){}
+  save(); window.__prPaper=null; window.__prDraft={type:d.type,tpl:{}};
   toast(T('رجع للقالب الافتراضي','Back to the default template'),'ok');
   render();
 }
@@ -116,7 +125,7 @@ function prExport(){
 function prValidateTpl(tpl){
   const out={}, bad=[];
   const okNum=(v,min,max)=>{const n=Number(v);return Number.isFinite(n)&&n>=min&&n<=max};
-  if(tpl.paper!==undefined){ if(['A4','A5','80mm'].indexOf(String(tpl.paper))>=0)out.paper=tpl.paper; else bad.push('paper') }
+  /* paper في ملف قديم بيتجاهل بهدوء: الورق مش بيتحفظ في القالب */
   if(tpl.marginMm!==undefined){ if(okNum(tpl.marginMm,0,50))out.marginMm=+tpl.marginMm; else bad.push('marginMm') }
   if(tpl.fontPx!==undefined){ if(okNum(tpl.fontPx,6,40))out.fontPx=+tpl.fontPx; else bad.push('fontPx') }
   if(tpl.logoMm!==undefined){ if(okNum(tpl.logoMm,4,60))out.logoMm=+tpl.logoMm; else bad.push('logoMm') }
@@ -140,6 +149,7 @@ function prApplyJson(text){
   if(!Object.keys(v.tpl).length)return {ok:false,reason:'nothing-usable',rejected:v.bad};
   const target=type||prDraft().type;
   prAll()[target]=Object.assign({},prDefaults(target),v.tpl);
+  if('paper' in prAll()[target])delete prAll()[target].paper;
   try{save()}catch(e){}
   window.__prType=target;
   window.__prDraft={type:target,tpl:JSON.parse(JSON.stringify(prAll()[target]))};
@@ -175,7 +185,8 @@ function printDesignView(B,tb){
       <div class="field" style="margin-bottom:10px"><label>${T('نوع المستند','Document')}</label>
         <select class="select" onchange="prSetType(this.value)">${PR_TYPES.map(([k,ar,en])=>`<option value="${k}" ${k===d.type?'selected':''}>${T(ar,en)}</option>`).join('')}</select></div>
       <div class="field" style="margin-bottom:10px"><label>${T('مقاس الورق','Paper')}</label>
-        <select class="select" onchange="prSet('paper',this.value)">${['A4','A5','80mm'].map(p=>`<option ${p===t.paper?'selected':''}>${p}</option>`).join('')}</select></div>
+        <select class="select" onchange="prSet('paper',this.value)">${PAPER_OPTS.map(o=>`<option value="${o.v}" ${prPreviewPaper()===o.v?'selected':''}>${T(o.l,o.en)}</option>`).join('')}</select>
+        <div style="color:var(--muted);font-size:11px;margin-top:4px">${T('معاينة بس · الورق الفعلي من «الهوية والطباعة»','Preview only · the real paper comes from Branding and printing')}</div></div>
       <div class="field" style="margin-bottom:10px"><label>${T('الهامش (مم)','Margin (mm)')}</label>
         <input type="number" class="inp" value="${t.marginMm}" onchange="prSet('marginMm',+this.value)"></div>
       <div class="field" style="margin-bottom:10px"><label>${T('حجم الخط (px)','Font size (px)')}</label>
